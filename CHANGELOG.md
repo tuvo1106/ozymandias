@@ -598,6 +598,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A discovered check keeps its container's image tags** (#37). If an image tag had been moved to a new build while the container kept running, a check the agent
+  then built (after an agent restart, or a rename) was tagged with the image id, so a dashboard filtering on `image_name` lost it. Autodiscovery now inspects the
+  container when it builds a check, as the Docker collector does.
 - **A service row's p50, p95 and p99 could describe different data.** They are three queries; a sketch bucket
   landing between them gave a p95 with no p50 (the flake behind #68). A request now reads each series'
   sketches once and answers all three from that read.

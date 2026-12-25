@@ -54,6 +54,43 @@ type lister struct {
 	mu   sync.Mutex
 	list []dockerapi.Container
 	err  error
+	// images is what inspect says a container was started from, by id; one not
+	// here gets the list's Image. inspectErr fails every inspect.
+	images     map[string]string
+	inspectErr error
+	inspects   int
+}
+
+func (l *lister) Inspect(_ context.Context, id string) (dockerapi.ContainerJSON, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.inspects++
+	var j dockerapi.ContainerJSON
+	if l.inspectErr != nil {
+		return j, l.inspectErr
+	}
+	for _, c := range l.list {
+		if c.ID == id {
+			j.Config.Image = c.Image
+		}
+	}
+	if img, ok := l.images[id]; ok {
+		j.Config.Image = img
+	}
+	return j, nil
+}
+
+// inspectSays sets what the next inspects answer.
+func (l *lister) inspectSays(images map[string]string, err error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.images, l.inspectErr = images, err
+}
+
+func (l *lister) inspected() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.inspects
 }
 
 func (l *lister) set(list []dockerapi.Container, err error) {

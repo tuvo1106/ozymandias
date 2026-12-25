@@ -31,6 +31,7 @@ const DefaultInterval = 10 * time.Second
 // Lister is the part of the Docker API discovery uses.
 type Lister interface {
 	ListContainers(ctx context.Context) ([]dockerapi.Container, error)
+	Inspect(ctx context.Context, id string) (dockerapi.ContainerJSON, error)
 }
 
 // Scheduler is where discovered instances run; *collector.Scheduler is one.
@@ -91,6 +92,10 @@ type member struct {
 	fp     string
 	folded string // check and folded name, when the name was rewritten
 	slot   int    // its replica tag, when folded
+	// image is the reference its tags name. guessed means the inspect that
+	// gives it failed, so it is the list's: later syncs ask again.
+	image   string
+	guessed bool
 }
 
 // New returns a Discovery. Call Run to start it.
@@ -173,25 +178,31 @@ func (d *Discovery) Sync(ctx context.Context) {
 			delete(d.failed, k)
 		}
 	}
+	// One interval for all of a sync's inspects together: each may wait out
+	// the client's whole timeout on a daemon that hangs, and one after another
+	// they would keep discovery from noticing containers that left.
+	ictx, cancel := context.WithTimeout(ctx, d.opts.Interval)
+	defer cancel()
 	// In a stable order, so replica numbers do not depend on map order.
 	for _, k := range slices.SortedFunc(maps.Keys(seen), func(a, b key) int {
 		return strings.Compare(a.id+"\x00"+a.check, b.id+"\x00"+b.check)
 	}) {
 		it := seen[k]
-		d.sync(k, it.ct, it.check, it.raw)
+		d.sync(ictx, k, it.ct, it.check, it.raw)
 	}
 	d.count.Set(float64(len(d.running)))
 }
 
 // sync brings one container's instance of one check up to date.
-func (d *Discovery) sync(k key, ct dockerapi.Container, check string, raw map[string]string) {
+func (d *Discovery) sync(ctx context.Context, k key, ct dockerapi.Container, check string, raw map[string]string) {
 	resolved, rerr := d.resolveAll(ct, raw)
 	// The name is part of what the instance was built from (its name, its
 	// container_name tag): docker rename keeps the id and the labels, and
 	// the check must follow the container's metrics to the new name.
 	fp := ct.Name() + "\x01" + fingerprint(resolved, rerr)
 	old := d.running[k]
-	if old != nil && old.fp == fp || old == nil && d.failed[k] == fp {
+	unchanged := old != nil && old.fp == fp
+	if unchanged && !old.guessed || old == nil && d.failed[k] == fp {
 		return
 	}
 	stop := func() {
@@ -211,8 +222,24 @@ func (d *Discovery) sync(k key, ct dockerapi.Container, check string, raw map[st
 		fail(rerr)
 		return
 	}
+	image, ierr := d.image(ctx, ct)
+	if unchanged {
+		// Only its image was in doubt. Still unknown, or as guessed: leave the
+		// check running, since rebuilding it would reset its rates.
+		if ierr != nil {
+			return
+		}
+		if image == old.image {
+			old.guessed = false
+			return
+		}
+	} else if ierr != nil {
+		d.log.Warn("inspecting a container failed; its check's image tags come from the container list until it succeeds",
+			"container", ct.Name(), "check", check, "error", ierr)
+	}
+	ct.Image = image
 	tags := docker.Tags(ct, d.opts.Rewrites, d.opts.NameCap)
-	m := &member{fp: fp}
+	m := &member{fp: fp, image: image, guessed: ierr != nil}
 	if name := containerName(ct, tags); !slices.ContainsFunc(tags, func(t string) bool { return strings.HasPrefix(t, "container_id:") }) {
 		m.folded = check + "\x00" + name
 		m.slot = d.freeSlot(m.folded, old)
@@ -234,7 +261,23 @@ func (d *Discovery) sync(k key, ct dockerapi.Container, check string, raw map[st
 	if old != nil {
 		verb = "restarted a container's check: its settings changed"
 	}
+	if unchanged {
+		verb = "restarted a container's check: the image it was started from is now known"
+	}
 	d.log.Info(verb, "container", ct.Name(), "check", c.Name())
+}
+
+// image is the reference ct was started from, as the Docker collector tags
+// its metrics: the inspect's Config.Image. The list's Image says the same
+// only until that tag is moved to a new build, and then gives the image id.
+// Which of the two the list gave is not guessed from its text; asking costs
+// one call each time a check is built. On an error it returns the list's.
+func (d *Discovery) image(ctx context.Context, ct dockerapi.Container) (string, error) {
+	j, err := d.opts.API.Inspect(ctx, ct.ID)
+	if err != nil || j.Config.Image == "" {
+		return ct.Image, err
+	}
+	return j.Config.Image, nil
 }
 
 // freeSlot is the lowest replica number no other running instance folded
