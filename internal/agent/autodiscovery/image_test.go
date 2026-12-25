@@ -3,6 +3,7 @@ package autodiscovery
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -48,9 +49,11 @@ func TestSync_ImageTagsAreTheReferenceTheContainerWasStartedFrom(t *testing.T) {
 	d.Sync(context.Background())
 	wantImage(t, tagsOf(t, s, "probe:web"), "myapp", "1.2")
 
-	// A rename rebuilds the check, and must not fall back to the list's id.
+	// A rename rebuilds the check. The reference is known by now, so a daemon
+	// that does not answer must not cost the check its tags.
 	ct.Names = []string{"/web2"}
 	api.set([]dockerapi.Container{ct}, nil)
+	api.inspectSays(nil, errors.New("daemon busy"))
 	d.Sync(context.Background())
 	wantImage(t, tagsOf(t, s, "probe:web2"), "myapp", "1.2")
 
@@ -118,31 +121,60 @@ func TestSync_AGuessThatWasRightDoesNotRestartTheCheck(t *testing.T) {
 	}
 }
 
-// hangs is a daemon that lists containers but never answers an inspect.
-type hangs struct{ *lister }
-
-func (hangs) Inspect(ctx context.Context, _ string) (dockerapi.ContainerJSON, error) {
-	<-ctx.Done()
-	return dockerapi.ContainerJSON{}, ctx.Err()
+// hangs is a daemon that lists containers but never answers an inspect of one
+// whose id starts with stuck ("" for any). It records each inspect's deadline.
+type hangs struct {
+	*lister
+	stuck     string
+	deadlines []time.Time
 }
 
+func (h *hangs) Inspect(ctx context.Context, id string) (dockerapi.ContainerJSON, error) {
+	dl, _ := ctx.Deadline()
+	h.deadlines = append(h.deadlines, dl)
+	if strings.HasPrefix(id, h.stuck) {
+		<-ctx.Done()
+	}
+	if err := ctx.Err(); err != nil {
+		return dockerapi.ContainerJSON{}, err
+	}
+	return h.lister.Inspect(ctx, id)
+}
+
+// Every inspect hangs: the sync still ends, with every check running. The last
+// inspects have one deadline between them, the sync's, not each its own.
 func TestSync_AHangingDaemonDelaysASyncByOneIntervalInAll(t *testing.T) {
 	d, api, s, _, _ := setup(t, Options{Interval: 100 * time.Millisecond})
-	d.opts.API = hangs{api}
+	h := &hangs{lister: api}
+	d.opts.API = h
+	const n = 25 // more than the ten tenths of a sync's budget
 	var list []dockerapi.Container
-	for _, id := range []string{"a1", "b2", "c3", "d4"} {
+	for i := range n {
+		id := fmt.Sprintf("a%02d", i)
 		list = append(list, container(id, id, map[string]string{"ozy.check.probe.host": "h"}))
 	}
 	api.set(list, nil)
-	done := make(chan struct{})
-	go func() { d.Sync(context.Background()); close(done) }()
-	select {
-	case <-done:
-	case <-time.After(10 * time.Second):
-		t.Fatal("a sync waits on the daemon without a bound")
+	d.Sync(context.Background())
+	if got := s.names(); len(got) != n {
+		t.Fatalf("%d checks running, want all %d", len(got), n)
 	}
-	if got := s.names(); len(got) != 4 {
-		t.Fatalf("running %v, want all four checks", got)
+	if a, b := h.deadlines[n-2], h.deadlines[n-1]; a.IsZero() || !a.Equal(b) {
+		t.Fatalf("the last two inspects' deadlines are %v and %v, want the sync's for both", a, b)
+	}
+}
+
+// One container's inspect hangs: the one sorted after it is still answered.
+func TestSync_AHangingInspectDoesNotStarveTheNextContainer(t *testing.T) {
+	d, api, s, _, _ := setup(t, Options{Interval: 5 * time.Second})
+	d.opts.API = &hangs{lister: api, stuck: "a0"}
+	web, images := moved("web") // id a1…
+	stuck := container("a0", "stuck", map[string]string{"ozy.check.probe.host": "h"})
+	api.set([]dockerapi.Container{stuck, web}, nil)
+	api.inspectSays(images, nil)
+	d.Sync(context.Background())
+	wantImage(t, tagsOf(t, s, "probe:web"), "myapp", "1.2")
+	if s.get("probe:stuck") == nil {
+		t.Fatal("no check for the container whose inspect hangs")
 	}
 }
 

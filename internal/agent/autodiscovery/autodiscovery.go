@@ -178,9 +178,10 @@ func (d *Discovery) Sync(ctx context.Context) {
 			delete(d.failed, k)
 		}
 	}
-	// One interval for all of a sync's inspects together: each may wait out
-	// the client's whole timeout on a daemon that hangs, and one after another
-	// they would keep discovery from noticing containers that left.
+	// One interval for all of a sync's inspects together, and a tenth of it for
+	// each (see image): a daemon that hangs must not keep discovery from
+	// noticing containers that left, and one container whose inspect hangs must
+	// not use up the time of those after it, on this sync and every later one.
 	ictx, cancel := context.WithTimeout(ctx, d.opts.Interval)
 	defer cancel()
 	// In a stable order, so replica numbers do not depend on map order.
@@ -222,7 +223,13 @@ func (d *Discovery) sync(ctx context.Context, k key, ct dockerapi.Container, che
 		fail(rerr)
 		return
 	}
-	image, ierr := d.image(ctx, ct)
+	var image string
+	var ierr error
+	if old != nil && !old.guessed {
+		image = old.image // it cannot change while the container keeps its id
+	} else {
+		image, ierr = d.image(ctx, ct)
+	}
 	if unchanged {
 		// Only its image was in doubt. Still unknown, or as guessed: leave the
 		// check running, since rebuilding it would reset its rates.
@@ -271,8 +278,11 @@ func (d *Discovery) sync(ctx context.Context, k key, ct dockerapi.Container, che
 // its metrics: the inspect's Config.Image. The list's Image says the same
 // only until that tag is moved to a new build, and then gives the image id.
 // Which of the two the list gave is not guessed from its text; asking costs
-// one call each time a check is built. On an error it returns the list's.
+// one call for each check a container starts with. On an error it returns the
+// list's.
 func (d *Discovery) image(ctx context.Context, ct dockerapi.Container) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, d.opts.Interval/10)
+	defer cancel()
 	j, err := d.opts.API.Inspect(ctx, ct.ID)
 	if err != nil || j.Config.Image == "" {
 		return ct.Image, err
