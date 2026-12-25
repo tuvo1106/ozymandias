@@ -57,6 +57,12 @@
 // logged once and counted in ozy.agent.autodiscovery.errors, and tried
 // again only when its settings change (it gets an address), not every sync.
 //
+// Building an instance also inspects its container, for the image reference
+// it was started from: the list replaces that with an image id once the tag
+// is moved to a new build, and the check's tags would no longer match the
+// container's. If the inspect fails the check starts anyway, tagged with the
+// list's image, and is rebuilt when a later sync gets a different answer.
+//
 // Discovery polls the container list rather than following the event
 // stream the Docker collector's watcher reads. A poll is one cheap call
 // every ten seconds, and it cannot miss a change the way a dropped stream

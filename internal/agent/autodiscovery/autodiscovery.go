@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -31,6 +32,7 @@ const DefaultInterval = 10 * time.Second
 // Lister is the part of the Docker API discovery uses.
 type Lister interface {
 	ListContainers(ctx context.Context) ([]dockerapi.Container, error)
+	Inspect(ctx context.Context, id string) (dockerapi.ContainerJSON, error)
 }
 
 // Scheduler is where discovered instances run; *collector.Scheduler is one.
@@ -91,6 +93,10 @@ type member struct {
 	fp     string
 	folded string // check and folded name, when the name was rewritten
 	slot   int    // its replica tag, when folded
+	// image is the reference its tags name. guessed means the inspect that
+	// gives it failed, so it is the list's: later syncs ask again.
+	image   string
+	guessed bool
 }
 
 // New returns a Discovery. Call Run to start it.
@@ -149,15 +155,17 @@ func (d *Discovery) Sync(ctx context.Context) {
 		return
 	}
 	d.lastErr = ""
-	type item struct {
-		ct    dockerapi.Container
-		check string
-		raw   map[string]string
-	}
 	seen := map[key]item{}
 	for _, ct := range list {
 		for check, raw := range groups(ct.Labels) {
-			seen[key{ct.ID, check}] = item{ct, check, raw}
+			it := item{ct: ct, check: check}
+			it.resolved, it.err = d.resolveAll(ct, raw)
+			// The name is part of what the instance was built from (its name,
+			// its container_name tag): docker rename keeps the id and the
+			// labels, and the check must follow the container's metrics to
+			// the new name.
+			it.fp = ct.Name() + "\x01" + fingerprint(it.resolved, it.err)
+			seen[key{ct.ID, check}] = it
 		}
 	}
 	// Gone first, so a replica number a departed container held is free
@@ -173,25 +181,91 @@ func (d *Discovery) Sync(ctx context.Context) {
 			delete(d.failed, k)
 		}
 	}
+	images := d.images(ctx, seen)
 	// In a stable order, so replica numbers do not depend on map order.
 	for _, k := range slices.SortedFunc(maps.Keys(seen), func(a, b key) int {
 		return strings.Compare(a.id+"\x00"+a.check, b.id+"\x00"+b.check)
 	}) {
-		it := seen[k]
-		d.sync(k, it.ct, it.check, it.raw)
+		d.sync(k, seen[k], images[k.id])
 	}
 	d.count.Set(float64(len(d.running)))
 }
 
-// sync brings one container's instance of one check up to date.
-func (d *Discovery) sync(k key, ct dockerapi.Container, check string, raw map[string]string) {
-	resolved, rerr := d.resolveAll(ct, raw)
-	// The name is part of what the instance was built from (its name, its
-	// container_name tag): docker rename keeps the id and the labels, and
-	// the check must follow the container's metrics to the new name.
-	fp := ct.Name() + "\x01" + fingerprint(resolved, rerr)
+// item is one instance the running containers ask for.
+type item struct {
+	ct       dockerapi.Container
+	check    string
+	resolved map[string]string // settings after template substitution
+	err      error             // why they could not be resolved
+	fp       string
+}
+
+// imageAnswer is what an inspect said a container was started from; image is
+// the list's when err is set.
+type imageAnswer struct {
+	image string
+	err   error
+}
+
+// inspectConcurrency bounds the inspects one sync has open at the daemon.
+const inspectConcurrency = 8
+
+// images inspects the containers an instance is about to be built for, or was
+// built for on a guess, and returns the reference each was started from, by
+// container id. That is what the Docker collector tags a container's metrics
+// with. The list's Image says the same only until that tag is moved to a new
+// build, and then gives the image id; which of the two it gave is not judged
+// from its text. A settled instance costs no call.
+//
+// They run side by side, with half an interval between them all. A container
+// whose inspect hangs holds one slot and not the answers of the rest, a slow
+// daemon has seconds to answer in, and a sync always ends.
+func (d *Discovery) images(ctx context.Context, seen map[key]item) map[string]imageAnswer {
+	need := map[string]string{} // container id → the list's image
+	for k, it := range seen {
+		m := d.running[k]
+		if it.err == nil && (m != nil && m.guessed || m == nil && d.failed[k] != it.fp) {
+			need[k.id] = it.ct.Image
+		}
+	}
+	ctx, cancel := context.WithTimeout(ctx, d.opts.Interval/2)
+	defer cancel()
+	var (
+		wg  sync.WaitGroup
+		mu  sync.Mutex
+		sem = make(chan struct{}, inspectConcurrency)
+		out = make(map[string]imageAnswer, len(need))
+	)
+	for id, listed := range need {
+		wg.Go(func() {
+			a := imageAnswer{image: listed}
+			select {
+			case sem <- struct{}{}:
+				var j dockerapi.ContainerJSON
+				j, a.err = d.opts.API.Inspect(ctx, id)
+				if a.err == nil && j.Config.Image != "" {
+					a.image = j.Config.Image
+				}
+				<-sem
+			case <-ctx.Done():
+				a.err = ctx.Err()
+			}
+			mu.Lock()
+			out[id] = a
+			mu.Unlock()
+		})
+	}
+	wg.Wait()
+	return out
+}
+
+// sync brings one container's instance of one check up to date. ans is the
+// container's image, for an instance [Discovery.images] found in need of one.
+func (d *Discovery) sync(k key, it item, ans imageAnswer) {
+	ct, check, resolved, fp := it.ct, it.check, it.resolved, it.fp
 	old := d.running[k]
-	if old != nil && old.fp == fp || old == nil && d.failed[k] == fp {
+	unchanged := old != nil && old.fp == fp
+	if unchanged && !old.guessed || old == nil && d.failed[k] == fp {
 		return
 	}
 	stop := func() {
@@ -207,12 +281,35 @@ func (d *Discovery) sync(k key, ct dockerapi.Container, check string, raw map[st
 		d.log.Warn("container's check labels do not make a valid check; ignoring them",
 			"container", ct.Name(), "check", check, "error", err)
 	}
-	if rerr != nil {
-		fail(rerr)
+	if it.err != nil {
+		fail(it.err)
 		return
 	}
+	image, ierr := ans.image, ans.err
+	switch {
+	case old == nil:
+	case !old.guessed:
+		image, ierr = old.image, nil // it cannot change while the container keeps its id
+	case ierr != nil:
+		image = old.image // the list as it was then: a tag moved since is an id now
+	}
+	if unchanged {
+		// Only its image was in doubt. Still unknown, or as guessed: leave the
+		// check running, since rebuilding it would reset its rates.
+		if ierr != nil {
+			return
+		}
+		if image == old.image {
+			old.guessed = false
+			return
+		}
+	} else if ierr != nil {
+		d.log.Warn("inspecting a container failed; its check's image tags come from the container list until it succeeds",
+			"container", ct.Name(), "check", check, "error", ierr)
+	}
+	ct.Image = image
 	tags := docker.Tags(ct, d.opts.Rewrites, d.opts.NameCap)
-	m := &member{fp: fp}
+	m := &member{fp: fp, image: image, guessed: ierr != nil}
 	if name := containerName(ct, tags); !slices.ContainsFunc(tags, func(t string) bool { return strings.HasPrefix(t, "container_id:") }) {
 		m.folded = check + "\x00" + name
 		m.slot = d.freeSlot(m.folded, old)
@@ -233,6 +330,9 @@ func (d *Discovery) sync(k key, ct dockerapi.Container, check string, raw map[st
 	verb := "started a check for a container"
 	if old != nil {
 		verb = "restarted a container's check: its settings changed"
+	}
+	if unchanged {
+		verb = "restarted a container's check: the image it was started from is now known"
 	}
 	d.log.Info(verb, "container", ct.Name(), "check", c.Name())
 }
