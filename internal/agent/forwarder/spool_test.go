@@ -78,13 +78,20 @@ func newSpoolEnv(t *testing.T) *spoolEnv {
 }
 
 func (e *spoolEnv) forwarder(t *testing.T, dir string, memBytes int) *Forwarder {
+	t.Helper()
+	f := e.unstarted(dir, memBytes)
+	f.Start()
+	return f
+}
+
+// unstarted is forwarder without the send loop, for a test that must queue everything before any of it is sent.
+func (e *spoolEnv) unstarted(dir string, memBytes int) *Forwarder {
 	f := New(Options{
 		URL: e.url, Clock: e.clk, Registry: selfmetrics.NewRegistry(), Logger: slog.New(slog.DiscardHandler),
 		Rand: rand.New(rand.NewPCG(1, 2)), BufferDir: dir, MaxQueueBytes: memBytes,
 		MaxDiskBytes: 8 << 20, BackoffMin: time.Second, BackoffMax: 4 * time.Second,
 	})
 	e.reg = f.opts.Registry
-	f.Start()
 	return f
 }
 
@@ -170,14 +177,18 @@ func TestForwarder_ASpilledQueueSurvivesARestart(t *testing.T) {
 // After an outage the cheapest, most valuable signal drains first.
 func TestForwarder_DrainsSeriesThenSketchesThenSpans(t *testing.T) {
 	e := newSpoolEnv(t)
-	f := e.forwarder(t, t.TempDir(), 1) // every payload exceeds the memory cap and goes straight to disk
-	defer func() { _ = f.Shutdown(context.Background()) }()
+	f := e.unstarted(t.TempDir(), 1) // every payload exceeds the memory cap and goes straight to disk
 	for i := range 2 {
 		f.SubmitSpans([]wire.Span{{TraceID: "t", SpanID: "s", Name: fmt.Sprintf("span%d", i), Service: "x"}})
 		f.SubmitSketches([]wire.SketchSeries{{Metric: fmt.Sprintf("sk%d", i), Interval: 10}})
 		f.Submit(one(fmt.Sprintf("se%d", i)))
 	}
+	// The loop starts only now, with everything queued and the server up. If it ran during the submits, a
+	// span could already be in flight (or a series in backoff) when the server came up, and be delivered
+	// first: correct behaviour, but not the order this test is about.
 	e.in.up.Store(true)
+	f.Start()
+	defer func() { _ = f.Shutdown(context.Background()) }()
 	e.drain(t, 6)
 	want := []string{"/v1/series se0", "/v1/series se1", "/v1/sketches sk0", "/v1/sketches sk1", "/v1/traces span0", "/v1/traces span1"}
 	if fmt.Sprint(e.in.got()) != fmt.Sprint(want) {
