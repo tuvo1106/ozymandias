@@ -29,6 +29,21 @@ disagree, Conventions wins.
   alternative gets an ADR in `docs/adr/` using `adr-template.md` (see ADR-0001). ADRs are
   immutable once accepted — supersede, don't edit.
 - PRs fill out `.github/PULL_REQUEST_TEMPLATE.md`.
+- **Prefer enforcement over instruction.** If a rule matters, make it a lint rule, type
+  constraint or hook, not a sentence in this file. Prose rules drift; enforced ones don't.
+
+### Comments
+
+Default to no comments inside functions: names, types and tests should carry intent. The
+template's policy, adapted to a repo that teaches ([ADR-0068](docs/adr/0068-comments-say-why-briefly.md)).
+
+- **Allowed:** package docs and docs on exported names (required, `revive`); docs on unexported
+  names that say more than the name; a short *why* for a non-obvious constraint; config reference comments.
+- **Not allowed:** narrating what the code does; telling its history (that is what commits and
+  ADRs are for); justifying a workaround. Fix the root cause, or open an issue and link it.
+- Reasoning that needs more than five lines inside a function belongs in the doc comment or an ADR.
+- `scripts/check-comments.py` enforces history wording, unlinked TODOs and the five lines, on the
+  comment blocks a change touches. Narration is for review to catch.
 
 ## 1. This is a learning project
 
@@ -42,7 +57,7 @@ what "done" means:
 - **Code teaches the why.** Every Go package gets a `doc.go` framing the mental
   model. Exported types/functions explain reasoning, invariants and rejected
   alternatives — not what the next line does. Same standard for the SDKs
-  (docstrings / JSDoc).
+  (docstrings / JSDoc). Inside a function, see [Comments](#comments).
 - **Every milestone ends with `docs/notes/M<n>.md`**: what was built, how the
   mechanism works, trade-offs taken, how production systems (Prometheus, Loki,
   Tempo) differ,

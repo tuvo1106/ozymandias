@@ -58,6 +58,9 @@ pre-commit:
     docs-check:
       glob: "*.{go,md,yaml,yml}"
       run: scripts/check-docs.sh
+    comments-check:
+      glob: "*.{go,ts,tsx,js,mjs,cjs,css,py,sh,yml,yaml}"
+      run: scripts/check-comments.py --staged
     no-app-coupling:
       glob: "*.{go,ts,tsx,py}"
       run: scripts/check-no-app-coupling.sh
