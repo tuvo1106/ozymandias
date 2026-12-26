@@ -43,6 +43,13 @@ services:
       # Discord, if you set it (docs/operations.md#notifiers); unset, the
       # discord-ops notifier fails each delivery saying so.
       DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+      # Auth (docs/operations.md#securing-ozyd). No value here on purpose: each is
+      # passed on only if it is set where compose runs. A default of "false"
+      # would override auth.enabled: true in ozyd.yaml and leave ozyd open.
+      # Keep them in deploy/.env: only exported, the next `make up` from another
+      # terminal would turn auth off.
+      OZY_AUTH_ENABLED:
+      OZYMANDIAS_ADMIN_PASSWORD:
     extra_hosts:
       # Docker Desktop defines host.docker.internal; Linux and Colima need it.
       - "host.docker.internal:host-gateway"

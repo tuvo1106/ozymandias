@@ -408,7 +408,7 @@ $ ozyd restore -config deploy/ozyd.yaml /var/backups/ozymandias/nightly   # offl
 ## Failure runbook and the chaos drills
 
 Each drill in `scripts/chaos/` breaks one thing on purpose and asserts what must still be true
-(`make chaos` runs them all in about three minutes; `make chaos-long` at the acceptance settings,
+(`make chaos` runs them all in about four minutes; `make chaos-long` at the acceptance settings,
 about 40). They run ozyd and the agent from `./bin` in a temp directory, so they never touch a real
 data dir. What an operator sees, and does, for each:
 
@@ -421,15 +421,14 @@ data dir. What an operator sees, and does, for each:
 | `ozy.tsdb.ooo_rejected` or `ozy.intake.series_rejected` rising | the sender's clock (`date`, NTP) | A point more than 10 minutes ahead is refused at intake; one older than the series' newest is refused by the store. Neither corrupts anything, including across a restart. Fix the clock (`clock-jump.sh`). |
 | `ozy.queue.lag_*` growing with `ozy.consumer.sync_errors` rising or `consumer: store failed` / `store sync failed` in `ozyd.log` (queued mode) | `/readyz`: it names the store whose log stopped (`tsdb`, `logstore`). The sync counter can stay 0 if the TSDB's own periodic sync hit the failure first | A store's fsync failed. The WALs are fail-stop: the store refuses writes until restart, so the topic backs up behind it and intake answers 429 when it fills. Fix the disk, restart: the uncommitted batch is redelivered from the queue and stored again (ADR-0063). |
 | `ozy.tsdb.series_limit_rejected` rising | which tag carries an unbounded value | `storage.max_series_per_metric` holds, other metrics are unaffected, memory is bounded. In queued mode the sender is not told (it gets `202`): look at `ozy.consumer.series_rejected`. Drop the tag in the app (`cardinality-bomb.sh`). |
-| `ozy.tsdb.blocks_quarantined` > 0, or `block quarantined` (ERROR) in `ozyd.log` | the log line: the block, where it moved, why, and the time range it covered (`min_time`..`max_time`) | A block of the metric store was damaged (a bad index, a missing or short file, a lost `meta.json`) and ozyd started without it (ADR-0064). Nothing was deleted: it is `blocks/<ulid>.corrupt-<unix>`. **Queries over that time range return less than was stored, and the API does not say so.** Fix the cause (the disk) first. To restore it: repair or copy back the damaged file, rename the directory to `<ulid>` (drop `.corrupt-<unix>`), restart. To give up on it: delete the directory; the gauge counts the directories on disk, so it falls at once. `/readyz` stays 200 on purpose. A version mismatch or an I/O error is *not* quarantined: ozyd refuses to start and names the block. |
-| `ozy.tsdb.corrupt_reads` climbing, `a read found a damaged block` (ERROR), queries over one time range failing, or compactions failing | the log line names the block directory | A chunk inside a block fails its checksum. Opening does not read chunks, so this is not quarantined, and a restart does not find it either: **every query over that block's range, and every compaction that includes it, fails until you move the block aside by hand** (`mv blocks/<ulid> blocks/<ulid>.corrupt-$(date +%s)`, restart). ozyd then treats it like any quarantined block. |
+| `ozy.tsdb.blocks_quarantined` > 0, or `block quarantined` (ERROR) in `ozyd.log` | the log line: the block, where it moved, why, and the time range it covered (`min_time`..`max_time`) | A block of the metric store was damaged (a bad index, a missing or short file, a lost `meta.json`) and ozyd started without it (ADR-0064). Nothing was deleted: it is `blocks/<ulid>.corrupt-<unix>`. **Queries over that time range return less than was stored, and the API does not say so.** Fix the cause (the disk) first. To restore it: repair or copy back the damaged file, rename the directory to `<ulid>` (drop `.corrupt-<unix>`), restart. To give up on it: delete the directory; the gauge counts the directories on disk, so it falls at once. `/readyz` stays 200 on purpose. A version mismatch or an I/O error is *not* quarantined: ozyd refuses to start and names the block (`corrupt-block.sh`, which also follows this repair). |
+| `ozy.tsdb.corrupt_reads` climbing, `a read found a damaged block` (ERROR), queries over one time range failing, or compactions failing | the log line names the block directory | A chunk inside a block fails its checksum. Opening does not read chunks, so this is not quarantined, and a restart does not find it either: **every query over that block's range, and every compaction that includes it, fails until you move the block aside by hand** (`mv blocks/<ulid> blocks/<ulid>.corrupt-$(date +%s)`, restart). ozyd then treats it like any quarantined block (`corrupt-block.sh` shows the failing query and the counter). |
 | the disk is slow (fsyncs take seconds) | `ozy.queue.lag_seconds` and `ozy.queue.lag_records` growing; acknowledged requests slow down; `ozy.tsdb.wal_syncs` | Nothing is lost and ozyd stays ready: an ack waits for the queue's fsync, and the stores' consumers wait for theirs, so the queue absorbs the backlog on disk. Fix the disk; the backlog drains by itself. A kill during the backlog loses nothing acknowledged (`slow-disk.sh`, which does not fill the queue). A full queue is a separate condition: at `pipeline.queue.max_bytes` (at least 64 MiB) intake answers 429, covered by its own tests. |
 | the data volume is full | `ozy.store.broken`, `/readyz` 503, `df` | Intake refuses what it cannot keep, nothing is acknowledged and lost, `/healthz` stays 200, no panic. Free space, restart ozyd, and everything acknowledged before and after is there (`disk-full.sh`). |
 | a store says it is broken | `/readyz`, `ozy.store.broken{store}` | A failed fsync stops the store until restart (see Readiness). Not drilled: no portable way to make a disk fail an fsync; the unit tests inject it. |
 
-Not drilled: the apps' latency with ozymandias down (it needs the private app repos). A slow disk has a drill (`slow-disk.sh`, ADR-0063's notes); a
-damaged block is covered by tests and not by a drill, because making one needs a block, which takes wall-clock hours to cut (see *Recovering from a corrupt block*).
-See ADR-0061.
+Not drilled: the apps' latency with ozymandias down (it needs the private app repos). Damage to the trace and sketch stores (Pebble) is
+neither quarantined nor drilled. See ADR-0061.
 
 ## Securing ozyd
 
@@ -445,6 +444,19 @@ $ curl -s -X POST localhost:9400/api/v1/keys \
 {"id":1,"name":"app-node",...,"key":"ozy_..."}      # shown once; only its hash is stored
 $ OZYMANDIAS_API_KEY=ozy_... agent -config deploy/agent.yaml
 ```
+
+With compose, put the settings in `deploy/.env` (gitignored; compose reads it there, not at the root of the repo) and run `make up`:
+
+```
+OZY_AUTH_ENABLED=true
+OZYMANDIAS_ADMIN_PASSWORD=something long
+```
+
+Then make the agent's key as above, add `OZYMANDIAS_API_KEY=ozy_...` to the same file, and run `make up` again, which recreates the
+agent with it. **Do not only `export` them:** compose passes on what is set at the time, so the next `make up` from another terminal
+would recreate ozyd with auth off, and nothing would say so. For a stack that must never be open, also set `auth.enabled: true` in
+`deploy/ozyd.yaml`: without a password ozyd then refuses to start. `make smoke-auth` runs the whole smoke test on a stack of its
+own with auth on.
 
 - `/v1/*` needs the key in `X-Ozy-Key`. `/api/*` and `/debug/*` need the admin login: the UI
   shows a password form, scripts send the password as `Authorization: Bearer`. `/healthz`
