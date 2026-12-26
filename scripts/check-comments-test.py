@@ -94,6 +94,9 @@ class Length(unittest.TestCase):
             "after.go": "func f() {}\n\nfunc g() {\n" + block(6, "\t") + "}\n",
             "method.ts": "class A {\n  f(a: string): Map<string, number> {\n" + block(6, "    ") + "  }\n}\n",
             "returns.ts": "function f(a: number): { a: string; b: { c: number } } {\n" + block(6, "  ") + "}\n",
+            "callback.ts": "function f(): () => void {\n" + block(6, "  ") + "}\n",
+            "tag.tsx": "function F() {\n  g(<p><A b={c} />{/* x */}</p>)\n" + block(6, "  ") + "}\n",
+            "text.tsx": "function F() {\n  g(<p>Don't {xs.map((x) => {\n    h(x)\n  })}</p>)\n" + block(6, "  ") + "}\n",
             "generic.ts": "async function f(): Promise<{ a: string }> {\n" + block(6, "  ") + "}\n",
             "object.ts": "const f = () => ({\n" + block(6, "  ") + "  a: 1,\n})\n",
             "newer.py": "type A = int\nasync def f[T](a: T):\n    x = 1\n" + block(6, "    ", "#"),
@@ -115,6 +118,9 @@ class Syntax(unittest.TestCase):
         for path, src in {
             "a.go": "/*\nThis used to be.\n*/\nvar x int\n",
             "a.css": ".a {\n  /* This used to be. */\n  color: red;\n}\n",
+            "b.tsx": "const a = <p>Don't <A b={c} />{/* TODO later */}</p>\n",
+            "eof.py": "x = 1\n# TODO later",
+            "a.sh": "cat <<EOF\n# TODO text\nEOF\necho 'a' # TODO later\n",
             "a.tsx": "const a = (\n  <p>\n    {/* TODO later */}\n    don't\n  </p>\n)\n",
         }.items():
             self.assertEqual(len(found(path, src)), 1, path)
@@ -123,6 +129,8 @@ class Syntax(unittest.TestCase):
         for path, src in {
             "a.go": 'var a = "x // it used to"\nvar b = `\n// it used to\n`\n',
             "a.ts": "const a = 'x // it used to'\nconst b = `\n// it used to ${c}\n`\nconst u = `https://a`\n",
+            "a.sh": 'echo "see # TODO x"\ncat >f <<-\'EOF\'\n# previously x\nEOF\necho \'it # used to\'\n',
+            "a.yaml": "a: 'x # TODO x'\n",
             "a.py": 'a = "x # it used to"\nb = """\n# it used to\n"""\n',
         }.items():
             self.assertEqual(found(path, src), [], path)
@@ -138,7 +146,7 @@ class Changed(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
 
             def run(*args):
-                return subprocess.run(args, cwd=d, capture_output=True, text=True)
+                return subprocess.run(args, cwd=d, capture_output=True, encoding="utf-8")
 
             def git(*args):
                 r = run("git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args)
@@ -163,6 +171,14 @@ class Changed(unittest.TestCase):
             git("add", ".")
             f.write_text("package a\n\n// It used to a.\nvar a int\n")
             self.assertEqual(run(sys.executable, SCRIPT, "--staged").returncode, 1, "fixed, but not staged")
+            pathlib.Path(d, "café.go").write_text("// TODO x\n")
+            g = pathlib.Path(d, "g.go")
+            g.write_text("package a\n\nfunc f() {\n" + block(3, "\t") + "\tx()\n" + block(3, "\t") + "}\n")
+            git("add", ".")
+            self.assertIn("café.go:1:", run(sys.executable, SCRIPT, "--staged").stdout)
+            git("commit", "-qm", "more")
+            g.write_text(g.read_text().replace("\tx()\n", ""))
+            self.assertIn("g.go:4: 6 lines", run(sys.executable, SCRIPT, "HEAD").stdout)
             self.assertNotEqual(run(sys.executable, SCRIPT, "no-such-ref").returncode, 0)
 
 

@@ -72,11 +72,13 @@ def scan_slash(src, ext):
             comments.append((src.count("\n", 0, i) + 1, text, whole))
             blank(i, end)
             i = end
+        elif c == "'" and ext == "tsx" and before[-1:].isalnum():
+            i += 1  # an apostrophe in JSX text
         elif c in "\"'" or (c == "`" and ext != "css"):
             end = string_end(i)
             blank(i + 1, end - 1)
             i = end
-        elif c == "/" and ext not in ("go", "css") and re.search(r"(?:^|[(,=:\[!&|?{};]|\breturn)\s*$", before):
+        elif c == "/" and src[i + 1 : i + 2] != ">" and ext not in ("go", "css") and re.search(r"(?:^|[(,=:\[!&|?{};]|\breturn)\s*$", before):
             m = re.compile(r"/(?:\\.|\[(?:\\.|[^\]\n])*\]|[^/\\\n\[])+/").match(src, i)
             end = m.end() if m else i + 1
             blank(i, end)
@@ -110,7 +112,7 @@ def js_bodies(code):
                 body.add(line)
         elif c == "{":
             head = code[since:i]
-            returns = bool(re.search(r"\)\s*:[^=;]*$", head)) or (in_type and bool(re.fullmatch(r"[\s>\[\]|&]*(?:null|undefined)?\s*>?\s*", head)))
+            returns = bool(re.search(r"\)\s*:(?:[^=;]|=>)*$", head)) or (in_type and bool(re.fullmatch(r"[\s>\[\]|&]*(?:null|undefined)?\s*>?\s*", head)))
             stack.append((returns or bool(re.search(r"(?:=>\s*\(?|\))\s*$", head)), returns))
             since = i + 1
         elif c == "}":
@@ -131,13 +133,31 @@ def scan_python(src):
             if any(col > f for f in functions):
                 body.add(row)
         elif t.type == tokenize.NEWLINE:
-            if re.match(r"(?:async\s+)?def\b", start.line[start.start[1] :]):
+            if start and re.match(r"(?:async\s+)?def\b", start.line[start.start[1] :]):
                 functions.append(start.start[1])
             start = None
         elif start is None and t.type not in (tokenize.NL, tokenize.INDENT, tokenize.DEDENT, tokenize.ENDMARKER):
             start = t
             functions = [f for f in functions if col > f]
     return comments, body
+
+
+def scan_hash(src, ext):
+    """The comments of a shell or YAML file, leaving out heredocs and a `#` inside quotes on one line."""
+    found, heredoc = [], None
+    for n, line in enumerate(src.splitlines(), 1):
+        if heredoc:
+            heredoc = None if line.strip() == heredoc else heredoc
+            continue
+        code = re.sub(r"""\\.|"(?:\\.|[^"\\])*"|'[^']*'""", lambda m: "_" * len(m.group()), line)
+        if m := re.match(r"\s*#(?!!)", line):
+            found.append((n, line[m.end() - 1 :], True))
+        elif m := re.search(r"\s#\s", code):
+            code = code[: m.start()]
+            found.append((n, line[m.start() + 1 :], False))
+        if ext == "sh" and not re.match(r"\s*#", line) and (m := re.search(r"<<-?\s*([\"']?)(\w+)\1", line)) and "<<" in code:
+            heredoc = m.group(2)
+    return found
 
 
 def scan(src, ext):
@@ -147,13 +167,7 @@ def scan(src, ext):
     if ext in SLASH:
         comments, code = scan_slash(src, ext)
         return comments, go_bodies(code) if ext == "go" else js_bodies(code) if ext != "css" else set()
-    found = []
-    for n, line in enumerate(src.splitlines(), 1):
-        if m := re.match(r"\s*(#(?!!).*)", line):
-            found.append((n, m.group(1), True))
-        elif m := re.search(r"\s(#\s.*)", line):
-            found.append((n, m.group(1), False))
-    return found, set()
+    return scan_hash(src, ext), set()
 
 
 def blocks(comments):
@@ -199,7 +213,7 @@ def check(path, content, changed):
 
 
 def git(*args):
-    return subprocess.run(["git", *args], check=True, capture_output=True, encoding="utf-8", errors="replace").stdout
+    return subprocess.run(["git", "-c", "core.quotePath=false", *args], check=True, capture_output=True, encoding="utf-8", errors="replace").stdout
 
 
 def changed_lines(diff):
@@ -207,10 +221,11 @@ def changed_lines(diff):
     files, path = {}, None
     for line in diff.splitlines():
         if line.startswith("+++ "):
-            path = line[6:].rstrip("\t") if line.startswith("+++ b/") else None
+            path = line[6:].rstrip("\t").strip('"') if line.startswith("+++ b/") else None
         elif path and (m := re.match(r"@@ -\S+ \+(\d+)(?:,(\d+))? @@", line)):
             first, n = int(m.group(1)), int(m.group(2) or 1)
-            files.setdefault(path, set()).update(range(first, first + n))
+            # A deletion touches the lines on both sides of it.
+            files.setdefault(path, set()).update(range(first, first + n) if n else (first, first + 1))
     return files
 
 
