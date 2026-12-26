@@ -141,7 +141,7 @@ func (s *Store) Search(ctx context.Context, f Filter, fromUs, toUs int64, limit 
 			}
 		}
 		it, err := s.db.NewIter(&pebble.IterOptions{LowerBound: lo, UpperBound: hi})
-		if err != nil {
+		if s.db.Note(err) != nil {
 			return nil, err
 		}
 		src := &source{it: it, pair: p, prefixLen: len(prefix)}
@@ -151,7 +151,7 @@ func (s *Store) Search(ctx context.Context, f Filter, fromUs, toUs int64, limit 
 		}
 		if src.valid {
 			*h = append(*h, src)
-		} else if err := it.Close(); err != nil {
+		} else if err := s.db.Note(it.Close()); err != nil {
 			return nil, err
 		}
 	}
@@ -188,7 +188,7 @@ func (s *Store) Search(ctx context.Context, f Filter, fromUs, toUs int64, limit 
 		if src.valid {
 			heap.Fix(h, 0)
 		} else {
-			if err := src.it.Close(); err != nil {
+			if err := s.db.Note(src.it.Close()); err != nil {
 				return nil, err
 			}
 			heap.Pop(h)
@@ -230,7 +230,7 @@ func (s *Store) summaryFor(src *source, kind byte) (Summary, bool, error) {
 		if errors.Is(err, pebble.ErrNotFound) {
 			return Summary{}, false, nil // swept between the index read and this one
 		}
-		if err != nil {
+		if s.db.Note(err) != nil {
 			return Summary{}, false, err
 		}
 		raw = slices.Clone(v)
@@ -310,7 +310,7 @@ func (s *Store) ServiceEdges(ctx context.Context, env string, fromUs, toUs int64
 		x.Errors += v.errors
 		x.DurationSumUs += v.durSum
 	}
-	if err := errors.Join(it.Error(), it.Close()); err != nil {
+	if err := s.db.Note(errors.Join(it.Error(), it.Close())); err != nil {
 		return nil, err
 	}
 	out := make([]Edge, 0, len(sums))

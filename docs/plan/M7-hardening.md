@@ -96,7 +96,7 @@ dropping log lines (files are their own buffer) — statsd and traces are shed.
 | UDP flood 500k pkt/s for 60s | agent stays up, drops counted, other pipelines (logs, traces) keep flowing |
 | slow disk (fsync delay injected via fault FS / `dm-delay` optional) | backpressure engages; acks never precede durability |
 | 1M-series cardinality bomb from one key | series limit holds; other metrics unaffected; memory bounded |
-| Pebble/TSDB block corruption (bit-flip a file) | detected, block quarantined, rest served, loud self-metric + log (TSDB blocks done, ADR-0064; Pebble stores not) |
+| Pebble/TSDB block corruption (bit-flip a file) | detected, block quarantined, rest served, loud self-metric + log (a TSDB block alone, ADR-0064; a Pebble database whole, ADR-0067) |
 | clock jump ±1h on the agent host | future/ancient points rejected and counted; no head corruption |
 | all three apps' test suites with ozymandias in each failure state | green (app-ruby has no runtime dependency on ozymandias at all until M8 — assert its `/metrics` latency is unaffected by a hung scraper) |
 
@@ -143,9 +143,8 @@ shed order, single-admin auth; `docs/notes/M7.md` with each drill's evidence.
 
 ## 9. Acceptance criteria
 
-- [ ] Every drill in §6 passes and is scripted. *All are, at full size on Linux in the nightly (run 51937983246, 2026-12-26), and the
-  apps' suites and app-ruby's hung scraper by hand ("app-node" and "app-ruby" in the notes), except for half of one row: ozyd neither detects nor quarantines damage to the Pebble
-  stores (traces, sketches), and nothing drills it.*
+- [x] Every drill in §6 passes and is scripted. *At full size on Linux in the nightly (run 51937983246, 2026-12-26), except `corrupt-pebble.sh`, added since and run on macOS so far, and the
+  apps' suites and app-ruby's hung scraper, which were run by hand ("app-node" and "app-ruby" in the notes).*
 - [x] Queued mode: `kill -9` loop (50×) shows zero acknowledged loss and no visible duplicates. *`kill9.sh`, same nightly: 50 kills, every acknowledged
   log and point stored, none twice. Known exception, accepted by the owner on 2026-12-25: a crash between a log block's seal and the next commit stores those
   lines twice.*

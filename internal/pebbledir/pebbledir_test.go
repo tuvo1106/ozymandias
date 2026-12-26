@@ -1,0 +1,518 @@
+package pebbledir
+
+import (
+	"bytes"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/cockroachdb/pebble"
+	"github.com/cockroachdb/pebble/record"
+	"github.com/cockroachdb/pebble/vfs"
+	"pgregory.net/rapid"
+
+	"github.com/tuvo1106/ozymandias/internal/selfmetrics"
+)
+
+var now = time.Unix(1_790_000_000, 0)
+
+func options(dir string, log io.Writer) Options {
+	return Options{Dir: dir, Store: "teststore", Now: now, Logger: slog.New(slog.NewTextHandler(log, nil)), Registry: selfmetrics.NewRegistry()}
+}
+
+func mustOpen(t *testing.T, dir string) (*DB, *bytes.Buffer) {
+	t.Helper()
+	log := &bytes.Buffer{}
+	d, err := Open(options(dir, log))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	return d, log
+}
+
+const rows = 6000
+
+// fill writes a database of two tables and a write-ahead log, 2000 rows in each: 000005.sst, 000007.sst, 000006.log.
+func fill(t *testing.T, dir string) {
+	t.Helper()
+	d, _ := mustOpen(t, dir)
+	for i := range rows {
+		k := fmt.Appendf(nil, "k%06d", i)
+		if err := d.Set(k, append(k, "-valuevaluevaluevalue"...), pebble.NoSync); err != nil {
+			t.Fatal(err)
+		}
+		if i == 1999 || i == 3999 {
+			if err := d.Flush(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := errors.Join(d.LogData(nil, pebble.Sync), d.Close()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func count(t *testing.T, d *DB) (int, error) {
+	t.Helper()
+	it, err := d.NewIter(nil)
+	if err != nil {
+		return 0, d.Note(err)
+	}
+	n := 0
+	for ok := it.First(); ok; ok = it.Next() {
+		n++
+	}
+	return n, d.Note(errors.Join(it.Error(), it.Close()))
+}
+
+func edit(t *testing.T, path string, f func([]byte) []byte) {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, f(b), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+func flipMiddle(b []byte) []byte { b[len(b)/2] ^= 0xff; return b }
+func half(b []byte) []byte       { return b[:len(b)/2] }
+func empty([]byte) []byte        { return nil }
+
+func snapshot(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	es, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]string{}
+	for _, e := range es {
+		b, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out[e.Name()] = string(b)
+	}
+	return out
+}
+
+// Every damage that stops Pebble, or that it would act on by losing data, sets the database aside whole.
+func TestOpen_SetsADamagedDatabaseAside(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "db")
+	fill(t, src)
+	for _, c := range []struct {
+		name, file string
+		damage     func([]byte) []byte // nil removes the file
+	}{
+		{"table cut short", "000005.sst", half},
+		{"table empty", "000005.sst", empty},
+		{"table missing", "000005.sst", nil},
+		{"CURRENT missing", "CURRENT", nil},
+		{"CURRENT empty", "CURRENT", empty},
+		{"CURRENT garbled", "CURRENT", flipMiddle},
+		{"manifest missing", "MANIFEST-000001", nil},
+		{"manifest empty", "MANIFEST-000001", empty},
+		{"manifest damaged in the middle", "MANIFEST-000001", flipMiddle},
+		{"options cut short", "OPTIONS-000003", half},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "db")
+			if err := os.CopyFS(dir, os.DirFS(src)); err != nil {
+				t.Fatal(err)
+			}
+			if c.damage == nil {
+				if err := os.Remove(filepath.Join(dir, c.file)); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				edit(t, filepath.Join(dir, c.file), c.damage)
+			}
+			before := snapshot(t, dir)
+
+			d, log := mustOpen(t, dir)
+			defer func() { _ = d.Close() }()
+			if n, err := count(t, d); n != 0 || err != nil {
+				t.Errorf("the new database has %d rows, err %v; want an empty one", n, err)
+			}
+			if err := d.Set([]byte("a"), []byte("b"), pebble.Sync); err != nil {
+				t.Errorf("the new database refuses writes: %v", err)
+			}
+			aside := fmt.Sprintf("%s.corrupt-%d", dir, now.Unix())
+			after := snapshot(t, aside)
+			for name, b := range before {
+				if after[name] != b {
+					t.Errorf("%s changed on the way to quarantine", name)
+				}
+			}
+			if d.Quarantined() != 1 {
+				t.Errorf("Quarantined() = %d, want 1", d.Quarantined())
+			}
+			if s := log.String(); !strings.Contains(s, "level=ERROR") || !strings.Contains(s, aside) || strings.Contains(s, "stack trace") {
+				t.Errorf("no short ERROR line names %s:\n%s", aside, s)
+			}
+		})
+	}
+}
+
+// Damage that Pebble opens with stays in service: the reads that meet it fail, and the rest is served.
+func TestOpen_AFlippedBitInATableFailsOnlyTheReadsThatMeetIt(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "db")
+	fill(t, dir)
+	edit(t, filepath.Join(dir, "000005.sst"), flipMiddle)
+	d, log := mustOpen(t, dir)
+	defer func() { _ = d.Close() }()
+	if d.Quarantined() != 0 {
+		t.Fatal("set aside")
+	}
+	for range 3 {
+		if _, err := count(t, d); !pebble.IsCorruptionError(err) {
+			t.Fatalf("a scan over the damage returned %v, want corruption", err)
+		}
+	}
+	if d.CorruptReads() != 3 || strings.Count(log.String(), "a read found damage") != 1 {
+		t.Errorf("counted %d reads, want 3, logged once:\n%s", d.CorruptReads(), log)
+	}
+	if v, closer, err := d.Get([]byte("k003000")); err != nil || !strings.HasPrefix(string(v), "k003000") {
+		t.Errorf("a row in the healthy table: %q, %v", v, err)
+	} else {
+		_ = closer.Close()
+	}
+	if d.Broken() != nil {
+		t.Errorf("a read stopped the store: %v", d.Broken())
+	}
+	if _, closer, err := d.Get([]byte("absent")); d.Note(err) == nil || d.CorruptReads() != 3 {
+		_ = closer
+		t.Errorf("not-found was counted as damage, or Note lost it: %v", err)
+	}
+}
+
+// A compaction that meets damage would be retried for ever, and writes would block. The store stops itself instead, and
+// the next start sets the database aside.
+func TestCompactionDamage_StopsTheStoreAndTheNextStartHeals(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "db")
+	fill(t, dir)
+	edit(t, filepath.Join(dir, "000005.sst"), flipMiddle)
+	d, log := mustOpen(t, dir)
+	val := make([]byte, 1000)
+	deadline := time.Now().Add(20 * time.Second)
+	for i := 0; d.Broken() == nil; i++ {
+		if time.Now().After(deadline) {
+			t.Fatal("no compaction met the damage")
+		}
+		_, _ = rand.Read(val) // bytes that do not compress
+		if err := d.Set(fmt.Appendf(nil, "k%06d", i*7919%rows), val, pebble.NoSync); err != nil {
+			t.Fatal(err)
+		}
+		if i%200 == 0 {
+			if err := d.Flush(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := d.Broken(); !errors.Is(err, ErrBroken) || !pebble.IsCorruptionError(err) {
+		t.Errorf("Broken() = %v, want ErrBroken and the cause", err)
+	}
+	closed := make(chan error, 1)
+	go func() { closed <- d.Close() }()
+	select {
+	case <-closed: // the error, if any, is Pebble's to have: the store is damaged
+	case <-time.After(20 * time.Second):
+		t.Fatal("Close did not return on a damaged store")
+	}
+	if n := strings.Count(log.String(), "a compaction found damage"); n != 1 {
+		t.Errorf("logged %d times, want once", n)
+	}
+
+	d, log = mustOpen(t, dir)
+	if d.Quarantined() != 1 || d.Broken() != nil {
+		t.Fatalf("after a restart: %d set aside, broken %v; want 1 and nil", d.Quarantined(), d.Broken())
+	}
+	if !strings.Contains(log.String(), "checksum mismatch") {
+		t.Errorf("the log does not carry the cause the earlier run saw:\n%s", log)
+	}
+	// The marker is gone from the directory that was set aside, so that one renamed back opens.
+	aside := fmt.Sprintf("%s.corrupt-%d", dir, now.Unix())
+	if err := errors.Join(d.Close(), os.RemoveAll(dir), os.Rename(aside, dir)); err != nil {
+		t.Fatal(err)
+	}
+	d, _ = mustOpen(t, dir)
+	defer func() { _ = d.Close() }()
+	if d.Quarantined() != 0 {
+		t.Error("a directory renamed back was set aside again")
+	}
+}
+
+// The write-ahead log: damage in the middle is reported, and the tables are still served.
+func TestOpen_ReportsAWriteAheadLogDamagedInTheMiddle(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		damage func([]byte) []byte
+		gap    float64
+	}{
+		{"flipped in the middle", flipMiddle, 1},
+		{"cut short, as a crash leaves it", half, 0},
+		{"healthy", func(b []byte) []byte { return b }, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "db")
+			fill(t, dir)
+			edit(t, filepath.Join(dir, "000006.log"), c.damage)
+			o := options(dir, io.Discard)
+			d, err := Open(o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = d.Close() }()
+			if n, err := count(t, d); n < 4000 || err != nil {
+				t.Errorf("%d rows, err %v; want at least the 4000 in tables", n, err)
+			}
+			if got := gauge(t, o.Registry, "ozy.store.wal_damaged"); got != c.gap {
+				t.Errorf("ozy.store.wal_damaged = %v, want %v", got, c.gap)
+			}
+			if got := gauge(t, o.Registry, "ozy.store.quarantined"); got != 0 {
+				t.Errorf("set aside for a damaged log")
+			}
+		})
+	}
+}
+
+func gauge(t *testing.T, r *selfmetrics.Registry, name string) float64 {
+	t.Helper()
+	for _, m := range r.Snapshot() {
+		if m.Name == name {
+			return m.Value
+		}
+	}
+	t.Fatalf("no gauge %s", name)
+	return 0
+}
+
+type failFS struct {
+	vfs.FS
+	suffix string
+	err    error
+}
+
+func (f failFS) Open(name string, opts ...vfs.OpenOption) (vfs.File, error) {
+	if strings.HasSuffix(name, f.suffix) {
+		return nil, &os.PathError{Op: "open", Path: name, Err: f.err}
+	}
+	return f.FS.Open(name, opts...)
+}
+func (f failFS) Stat(name string) (os.FileInfo, error) {
+	if strings.HasSuffix(name, f.suffix) {
+		return nil, &os.PathError{Op: "stat", Path: name, Err: f.err}
+	}
+	return f.FS.Stat(name)
+}
+
+type noRename struct{ vfs.FS }
+
+func (noRename) Rename(string, string) error { return syscall.EROFS }
+
+// What is not damage stops the start and moves nothing: the database may be perfectly good.
+func TestOpen_AFaultThatIsNotDamageMovesNothing(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "db")
+	fill(t, src)
+	for _, c := range []struct {
+		name  string
+		setup func(t *testing.T, dir string, o *Options)
+	}{
+		{"I/O error on the manifest", func(_ *testing.T, _ string, o *Options) {
+			o.Pebble.FS = failFS{vfs.Default, "MANIFEST-000001", syscall.EIO}
+		}},
+		{"I/O error on a table", func(_ *testing.T, _ string, o *Options) { o.Pebble.FS = failFS{vfs.Default, ".sst", syscall.EIO} }},
+		{"too many open files", func(_ *testing.T, _ string, o *Options) { o.Pebble.FS = failFS{vfs.Default, "CURRENT", syscall.EMFILE} }},
+		{"one table short and another unreadable", func(t *testing.T, dir string, o *Options) {
+			edit(t, filepath.Join(dir, "000005.sst"), half)
+			o.Pebble.FS = failFS{vfs.Default, "000007.sst", syscall.EIO}
+		}},
+		{"written by a newer version", func(t *testing.T, dir string, _ *Options) {
+			if err := os.WriteFile(filepath.Join(dir, "marker.format-version.000001.999"), nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"open in another process", func(t *testing.T, dir string, _ *Options) {
+			d, _ := mustOpen(t, dir)
+			t.Cleanup(func() { _ = d.Close() })
+		}},
+		{"a load error that is not damage", func(_ *testing.T, _ string, o *Options) {
+			o.Load = func(*pebble.DB) error { return errors.New("unexpected key") }
+		}},
+		{"damaged, on a volume that cannot rename", func(t *testing.T, dir string, o *Options) {
+			edit(t, filepath.Join(dir, "000005.sst"), half)
+			o.Pebble.FS = noRename{vfs.Default}
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			parent := t.TempDir()
+			dir := filepath.Join(parent, "db")
+			if err := os.CopyFS(dir, os.DirFS(src)); err != nil {
+				t.Fatal(err)
+			}
+			o := options(dir, io.Discard)
+			c.setup(t, dir, &o)
+			d, err := Open(o)
+			if err == nil {
+				_ = d.Close()
+				t.Fatal("opened")
+			}
+			es, _ := os.ReadDir(parent)
+			if len(es) != 1 || es[0].Name() != "db" {
+				t.Errorf("the directory was touched: %v", es)
+			}
+		})
+	}
+}
+
+// Damage that Load meets is damage found at startup.
+func TestOpen_DamageMetByLoadSetsTheDatabaseAside(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "db")
+	fill(t, dir)
+	edit(t, filepath.Join(dir, "000005.sst"), flipMiddle)
+	o := options(dir, io.Discard)
+	loads := 0
+	o.Load = func(db *pebble.DB) error {
+		loads++
+		it, err := db.NewIter(nil)
+		if err != nil {
+			return err
+		}
+		for ok := it.First(); ok; ok = it.Next() {
+		}
+		return errors.Join(it.Error(), it.Close())
+	}
+	// A database set aside in the same second is already there: the name must not collide.
+	if err := os.Mkdir(fmt.Sprintf("%s.corrupt-%d", dir, now.Unix()), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	d, err := Open(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = d.Close() }()
+	if d.Quarantined() != 2 || loads != 2 {
+		t.Errorf("%d set aside and %d loads, want 2 and 2", d.Quarantined(), loads)
+	}
+}
+
+func TestBackground_OtherErrorsAreLoggedOnceAndDoNotStopTheStore(t *testing.T) {
+	d, log := mustOpen(t, filepath.Join(t.TempDir(), "db"))
+	defer func() { _ = d.Close() }()
+	for range 5 {
+		d.background(syscall.ENOSPC)
+	}
+	if d.Broken() != nil || strings.Count(log.String(), "flush or compaction failed") != 1 {
+		t.Errorf("broken %v, log:\n%s", d.Broken(), log)
+	}
+}
+
+func TestLogger(t *testing.T) {
+	var buf bytes.Buffer
+	l := logger{slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))}
+	l.Infof("compacted %d", 1)
+	l.Errorf("bad %d", 2)
+	if s := buf.String(); !strings.Contains(s, "level=DEBUG msg=\"pebble: compacted 1\"") || !strings.Contains(s, "level=ERROR msg=\"pebble: bad 2\"") {
+		t.Errorf("log:\n%s", s)
+	}
+	defer func() {
+		if recover() == nil {
+			t.Error("Fatalf returned: Pebble would carry on with a database it called unusable")
+		}
+	}()
+	l.Fatalf("manifest")
+}
+
+// Whatever Pebble's own writer writes reads as whole; cut anywhere, as a crash cuts it, it is never called damaged; and a
+// flipped byte anywhere before the last record always is.
+func TestDamagedInside_AgainstPebblesWriter(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		var buf bytes.Buffer
+		w := record.NewWriter(&buf)
+		n := rapid.IntRange(2, 12).Draw(t, "records")
+		lastStart := 0
+		for i := range n {
+			size := rapid.OneOf(rapid.IntRange(1, 300), rapid.IntRange(30_000, 70_000)).Draw(t, "size")
+			if i == n-1 {
+				_ = w.Flush()
+				lastStart = buf.Len()
+				size = rapid.IntRange(1, 300).Draw(t, "last")
+			}
+			rec, err := w.Next()
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, _ = rec.Write(bytes.Repeat([]byte{byte(i + 1)}, size))
+		}
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		b := buf.Bytes()
+		if at, bad := damagedInside(b, false, 0); bad {
+			t.Fatalf("a healthy file is called damaged at %d", at)
+		}
+		cut := rapid.IntRange(0, len(b)).Draw(t, "cut")
+		if at, bad := damagedInside(b[:cut], false, 0); bad {
+			t.Fatalf("cut at %d, called damaged at %d", cut, at)
+		}
+		if at, bad := damagedInside(append(bytes.Clone(b[:cut]), make([]byte, 40_000)...), false, 0); bad {
+			t.Fatalf("cut at %d and zero-filled, called damaged at %d", cut, at)
+		}
+		pos := rapid.IntRange(0, lastStart-1).Draw(t, "flip")
+		// The zeros that pad the end of a block are nobody's data.
+		c := bytes.Clone(b)
+		c[pos] ^= 0xff
+		if _, bad := damagedInside(c, false, 0); !bad && !inPadding(b, pos) {
+			t.Fatalf("a flip at %d of %d (last record at %d) went unnoticed", pos, len(b), lastStart)
+		}
+	})
+}
+
+func inPadding(b []byte, pos int) bool {
+	at := 0
+	for at < len(b) {
+		n := chunkAt(b, at, false, 0)
+		if n == 0 {
+			end := (at/recordBlock + 1) * recordBlock
+			if pos >= at && pos < end {
+				return true
+			}
+			at = end
+			continue
+		}
+		if pos < at+n {
+			return false
+		}
+		at += n
+	}
+	return true
+}
+
+// A recycled log ends in the whole chunks of the log it used to be.
+func TestDamagedInside_IgnoresTheOldEndOfARecycledLog(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "db")
+	fill(t, dir)
+	b, err := os.ReadFile(filepath.Join(dir, "000006.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, bad := damagedInside(b, true, 6); bad {
+		t.Error("a healthy log is called damaged")
+	}
+	stale := bytes.Clone(b)
+	stale[0] ^= 0xff // where the new log, number 7, ends in the file that used to be log 6
+	if _, bad := damagedInside(stale, true, 7); bad {
+		t.Error("chunks of another log were taken for this one's")
+	}
+	if _, bad := damagedInside(flipMiddle(bytes.Clone(b)), true, 6); !bad {
+		t.Error("damage in the middle went unnoticed")
+	}
+}

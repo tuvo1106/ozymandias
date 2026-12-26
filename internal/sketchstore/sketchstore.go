@@ -19,6 +19,7 @@ import (
 	"github.com/cockroachdb/pebble/vfs"
 
 	"github.com/tuvo1106/ozymandias/internal/clock"
+	"github.com/tuvo1106/ozymandias/internal/pebbledir"
 	"github.com/tuvo1106/ozymandias/internal/selfmetrics"
 	"github.com/tuvo1106/ozymandias/internal/sketch"
 	"github.com/tuvo1106/ozymandias/internal/tsdb"
@@ -144,7 +145,7 @@ type Options struct {
 //
 // Safe for concurrent use.
 type Store struct {
-	db        *pebble.DB
+	db        *pebbledir.DB
 	deferSync bool
 	retention time.Duration
 	grace     time.Duration
@@ -193,9 +194,14 @@ func Open(opts Options) (*Store, error) {
 	if opts.Grace < 0 {
 		opts.Grace = 0
 	}
-	db, err := pebble.Open(opts.Dir, &pebble.Options{Logger: pebbleLogger{opts.Logger}, FS: opts.fs})
+	var ids map[uint64]string
+	db, err := pebbledir.Open(pebbledir.Options{
+		Dir: opts.Dir, Store: "sketchstore", Pebble: pebble.Options{FS: opts.fs},
+		Load: func(db *pebble.DB) (err error) { ids, err = loadIDs(db); return err },
+		Now:  opts.Clock.Now(), Logger: opts.Logger, Registry: opts.Registry,
+	})
 	if err != nil {
-		return nil, fmt.Errorf("sketchstore: opening %s: %w", opts.Dir, err)
+		return nil, err
 	}
 	s := &Store{
 		db:         db,
@@ -204,13 +210,10 @@ func Open(opts Options) (*Store, error) {
 		grace:      opts.Grace,
 		clock:      opts.Clock,
 		log:        opts.Logger,
-		ids:        map[uint64]string{},
+		ids:        ids,
 		appended:   opts.Registry.Counter("ozy.sketchstore.points_appended"),
 		rejected:   opts.Registry.Counter("ozy.sketchstore.series_rejected"),
 		collisions: opts.Registry.Counter("ozy.sketchstore.id_collisions"),
-	}
-	if err := s.loadIDs(); err != nil {
-		return nil, errors.Join(err, db.Close())
 	}
 	opts.Registry.GaugeFunc("ozy.sketchstore.series", func() float64 { return float64(s.Stats().Series) })
 	opts.Registry.GaugeFunc("ozy.sketchstore.disk_bytes", func() float64 { return float64(s.Stats().DiskBytes) })
@@ -220,13 +223,14 @@ func Open(opts Options) (*Store, error) {
 // loadIDs reads the series keyspace into memory. It is one entry per series,
 // not per point, so it stays small enough to hold: a hundred thousand series
 // is a few megabytes.
-func (s *Store) loadIDs() (err error) {
-	it, err := s.db.NewIter(&pebble.IterOptions{
+func loadIDs(db *pebble.DB) (ids map[uint64]string, err error) {
+	ids = map[uint64]string{}
+	it, err := db.NewIter(&pebble.IterOptions{
 		LowerBound: []byte{prefixSeries},
 		UpperBound: []byte{prefixSeries + 1},
 	})
 	if err != nil {
-		return fmt.Errorf("sketchstore: reading the series index: %w", err)
+		return nil, fmt.Errorf("sketchstore: reading the series index: %w", err)
 	}
 	// An iterator reports read errors from Close as well as from Error, so
 	// both are joined into the result rather than one being trusted.
@@ -234,11 +238,11 @@ func (s *Store) loadIDs() (err error) {
 	for it.First(); it.Valid(); it.Next() {
 		k := it.Key()
 		if len(k) != seriesKeyLen {
-			return fmt.Errorf("sketchstore: series index holds a %d-byte key", len(k))
+			return nil, fmt.Errorf("sketchstore: series index holds a %d-byte key", len(k))
 		}
-		s.ids[binary.BigEndian.Uint64(k[1:])] = string(it.Value())
+		ids[binary.BigEndian.Uint64(k[1:])] = string(it.Value())
 	}
-	return it.Error()
+	return ids, it.Error()
 }
 
 func pointKey(id uint64, tsSec int64) []byte {
@@ -270,6 +274,9 @@ func seriesKey(id uint64) []byte {
 func (s *Store) Append(ctx context.Context, entries []Entry) (res AppendResult, err error) {
 	if len(entries) == 0 {
 		return res, nil
+	}
+	if err := s.db.Broken(); err != nil {
+		return res, err
 	}
 	s.sweepMu.RLock()
 	defer s.sweepMu.RUnlock()
@@ -439,9 +446,9 @@ func (s *Store) ReadEach(ctx context.Context, ref tsdb.SeriesRef, fromMs, toMs i
 		UpperBound: upper,
 	})
 	if err != nil {
-		return fmt.Errorf("sketchstore: reading %s: %w", ref.Key(), err)
+		return fmt.Errorf("sketchstore: reading %s: %w", ref.Key(), s.db.Note(err))
 	}
-	defer func() { err = errors.Join(err, it.Close()) }()
+	defer func() { err = s.db.Note(errors.Join(err, it.Close())) }()
 
 	for it.First(); it.Valid(); it.Next() {
 		if err := ctx.Err(); err != nil {
@@ -479,7 +486,7 @@ func clampSeconds(ms int64) int64 {
 // it is one range per series, and a store with a hundred thousand series
 // issues a hundred thousand tiny tombstones rather than reading every point.
 func (s *Store) Truncate(ctx context.Context, beforeMs int64) (droppedSeries int, err error) {
-	if err := ctx.Err(); err != nil {
+	if err := errors.Join(ctx.Err(), s.db.Broken()); err != nil {
 		return 0, err
 	}
 	if beforeMs <= 0 {
@@ -552,9 +559,9 @@ func (s *Store) isEmpty(id uint64) (empty bool, err error) {
 		UpperBound: seriesEnd(id),
 	})
 	if err != nil {
-		return false, fmt.Errorf("sketchstore: checking %d: %w", id, err)
+		return false, fmt.Errorf("sketchstore: checking %d: %w", id, s.db.Note(err))
 	}
-	defer func() { err = errors.Join(err, it.Close()) }()
+	defer func() { err = s.db.Note(errors.Join(err, it.Close())) }()
 	return !it.First(), it.Error()
 }
 
@@ -593,7 +600,7 @@ func (s *Store) Backup(dst string) error {
 	if s.closed.Load() {
 		return errors.New("sketchstore: backup of a closed store")
 	}
-	if err := backup.PebbleCheckpoint(s.db, dst); err != nil {
+	if err := backup.PebbleCheckpoint(s.db.DB, dst); err != nil {
 		return fmt.Errorf("sketchstore: backup: %w", err)
 	}
 	return nil
@@ -614,6 +621,9 @@ func (s *Store) Close() error {
 	return err
 }
 
+// Broken is nil, or why the store takes no more writes: a compaction found damage ([pebbledir.DB.Broken]).
+func (s *Store) Broken() error { return s.db.Broken() }
+
 // DeferSync reports whether Append leaves its fsync to Sync (the DeferSync option), so a caller that
 // owns durability, and a test of how the server opened its stores, can ask.
 func (s *Store) DeferSync() bool { return s.deferSync }
@@ -628,30 +638,11 @@ func (s *Store) Sync() error {
 	if s.closed.Load() {
 		return errors.New("sketchstore: closed")
 	}
+	if err := s.db.Broken(); err != nil {
+		return err
+	}
 	if err := s.db.LogData(nil, pebble.Sync); err != nil {
 		return fmt.Errorf("sketchstore: syncing WAL: %w", err)
 	}
 	return nil
-}
-
-// pebbleLogger sends Pebble's own chatter to the server's structured logger,
-// so a compaction note does not arrive as an unattributed line on stderr.
-type pebbleLogger struct{ log *slog.Logger }
-
-func (l pebbleLogger) Infof(format string, args ...any) {
-	l.log.Debug("pebble: " + fmt.Sprintf(format, args...))
-}
-
-func (l pebbleLogger) Errorf(format string, args ...any) {
-	l.log.Error("pebble: " + fmt.Sprintf(format, args...))
-}
-
-// Fatalf must not return — Pebble calls it when it has found something it
-// cannot continue past, such as a corrupt manifest. Panicking gives the
-// process a stack and its deferred closes; returning would carry on with a
-// database Pebble has just said is unusable.
-func (l pebbleLogger) Fatalf(format string, args ...any) {
-	msg := fmt.Sprintf(format, args...)
-	l.log.Error("pebble: fatal", "err", msg)
-	panic("sketchstore: pebble: " + msg)
 }

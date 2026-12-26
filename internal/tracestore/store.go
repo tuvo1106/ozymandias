@@ -18,6 +18,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 
 	"github.com/tuvo1106/ozymandias/internal/clock"
+	"github.com/tuvo1106/ozymandias/internal/pebbledir"
 	"github.com/tuvo1106/ozymandias/internal/selfmetrics"
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
@@ -84,7 +85,7 @@ type claim struct {
 // spans they point at. Everything else is derived: the service map from a
 // counter updated as spans arrive, retention from a first-seen index.
 type Store struct {
-	db        *pebble.DB
+	db        *pebbledir.DB
 	retention time.Duration
 	pendTTL   time.Duration
 	noSync    bool
@@ -147,9 +148,14 @@ func Open(opts Options) (*Store, error) {
 	if opts.PendingTTL <= 0 {
 		opts.PendingTTL = DefaultPendingTTL
 	}
-	db, err := pebble.Open(opts.Dir, &pebble.Options{Logger: pebbleLogger{opts.Logger}, Merger: edgeMerger, FS: opts.fs})
+	var known map[string]struct{}
+	db, err := pebbledir.Open(pebbledir.Options{
+		Dir: opts.Dir, Store: "tracestore", Pebble: pebble.Options{Merger: edgeMerger, FS: opts.fs},
+		Load: func(db *pebble.DB) (err error) { known, err = loadKnown(db); return err },
+		Now:  opts.Clock.Now(), Logger: opts.Logger, Registry: opts.Registry,
+	})
 	if err != nil {
-		return nil, fmt.Errorf("tracestore: opening %s: %w", opts.Dir, err)
+		return nil, err
 	}
 	enc, err := zstd.NewWriter(nil, zstd.WithEncoderLevel(zstd.SpeedDefault))
 	if err != nil {
@@ -162,16 +168,13 @@ func Open(opts Options) (*Store, error) {
 	r := opts.Registry
 	s := &Store{
 		db: db, retention: opts.Retention, pendTTL: opts.PendingTTL, noSync: opts.NoSync, deferSync: opts.DeferSync, clock: opts.Clock, log: opts.Logger,
-		enc: enc, dec: dec, known: map[string]struct{}{}, pending: map[string][]pendingEdge{}, inflight: map[string]*claim{},
+		enc: enc, dec: dec, known: known, pending: map[string][]pendingEdge{}, inflight: map[string]*claim{},
 		spansAppended:  r.Counter("ozy.tracestore.spans_appended"),
 		entriesIndexed: r.Counter("ozy.tracestore.entries_indexed"),
 		edgesRecorded:  r.Counter("ozy.tracestore.edges_recorded"),
 		pendingExpired: r.Counter("ozy.tracestore.edges_unresolved"),
 		pendingDropped: r.Counter("ozy.tracestore.edges_dropped"),
 		sweptTraces:    r.Counter("ozy.tracestore.traces_swept"),
-	}
-	if err := s.loadKnown(); err != nil {
-		return nil, errors.Join(err, s.Close())
 	}
 	r.GaugeFunc("ozy.tracestore.disk_bytes", func() float64 {
 		if s.closed.Load() {
@@ -183,15 +186,16 @@ func Open(opts Options) (*Store, error) {
 	return s, nil
 }
 
-func (s *Store) loadKnown() error {
-	it, err := s.db.NewIter(&pebble.IterOptions{LowerBound: []byte{prefixService}, UpperBound: []byte{prefixService + 1}})
+func loadKnown(db *pebble.DB) (map[string]struct{}, error) {
+	known := map[string]struct{}{}
+	it, err := db.NewIter(&pebble.IterOptions{LowerBound: []byte{prefixService}, UpperBound: []byte{prefixService + 1}})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for ok := it.First(); ok; ok = it.Next() {
-		s.known[string(it.Key())] = struct{}{}
+		known[string(it.Key())] = struct{}{}
 	}
-	return errors.Join(it.Error(), it.Close())
+	return known, errors.Join(it.Error(), it.Close())
 }
 
 // Backup writes a consistent copy of the store into dst, which must not exist,
@@ -205,7 +209,7 @@ func (s *Store) Backup(dst string) error {
 	if s.closed.Load() {
 		return errors.New("tracestore: backup of a closed store")
 	}
-	if err := backup.PebbleCheckpoint(s.db, dst); err != nil {
+	if err := backup.PebbleCheckpoint(s.db.DB, dst); err != nil {
 		return fmt.Errorf("tracestore: backup: %w", err)
 	}
 	return nil
@@ -240,6 +244,9 @@ func (s *Store) appendOpts() *pebble.WriteOptions {
 	return pebble.Sync
 }
 
+// Broken is nil, or why the store takes no more writes: a compaction found damage ([pebbledir.DB.Broken]).
+func (s *Store) Broken() error { return s.db.Broken() }
+
 // DeferSync reports whether Append leaves its fsync to Sync (the DeferSync option), so a caller that
 // owns durability, and a test of how the server opened its stores, can ask.
 func (s *Store) DeferSync() bool { return s.deferSync }
@@ -257,6 +264,9 @@ func (s *Store) Sync() error {
 	}
 	if s.closed.Load() {
 		return errors.New("tracestore: closed")
+	}
+	if err := s.db.Broken(); err != nil {
+		return err
 	}
 	if err := s.db.LogData(nil, pebble.Sync); err != nil {
 		return fmt.Errorf("tracestore: syncing WAL: %w", err)
@@ -279,6 +289,9 @@ func (s *Store) Append(ctx context.Context, spans []wire.Span) error {
 		return errors.New("tracestore: closed")
 	}
 	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := s.db.Broken(); err != nil {
 		return err
 	}
 	s.sweepMu.RLock()
@@ -486,7 +499,7 @@ func (s *Store) Append(ctx context.Context, spans []wire.Span) error {
 
 func (s *Store) exists(key []byte) bool {
 	_, closer, err := s.db.Get(key)
-	if err != nil {
+	if s.db.Note(err) != nil {
 		return false
 	}
 	_ = closer.Close()
@@ -514,7 +527,7 @@ func (s *Store) Trace(ctx context.Context, traceID string) ([]wire.Span, error) 
 	}
 	prefix := tracePrefix(trace)
 	it, err := s.db.NewIter(&pebble.IterOptions{LowerBound: prefix, UpperBound: successor(prefix)})
-	if err != nil {
+	if s.db.Note(err) != nil {
 		return nil, err
 	}
 	var out []wire.Span
@@ -530,7 +543,7 @@ func (s *Store) Trace(ctx context.Context, traceID string) ([]wire.Span, error) 
 		}
 		out = append(out, sp)
 	}
-	if err := errors.Join(it.Error(), it.Close()); err != nil {
+	if err := s.db.Note(errors.Join(it.Error(), it.Close())); err != nil {
 		return nil, err
 	}
 	slices.SortStableFunc(out, func(a, b wire.Span) int {
@@ -571,14 +584,4 @@ func cmpStr(a, b string) int {
 		return 1
 	}
 	return 0
-}
-
-// pebbleLogger sends Pebble's chatter to slog at debug.
-type pebbleLogger struct{ l *slog.Logger }
-
-func (p pebbleLogger) Infof(format string, args ...interface{}) {
-	p.l.Debug(fmt.Sprintf(format, args...))
-}
-func (p pebbleLogger) Fatalf(format string, args ...interface{}) {
-	p.l.Error(fmt.Sprintf(format, args...))
 }

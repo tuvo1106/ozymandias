@@ -1,10 +1,8 @@
 package sketchstore
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"log/slog"
 	"math"
 	"os"
 	"path/filepath"
@@ -433,31 +431,6 @@ func TestStore_RespectsContextCancellation(t *testing.T) {
 	if _, err := s.Truncate(ctx, 1000); !errors.Is(err, context.Canceled) {
 		t.Errorf("Truncate: got %v, want context.Canceled", err)
 	}
-}
-
-// Pebble talks to whatever logger it is given, and the default is stderr.
-// Routing it into slog is what keeps a compaction note attributable; Fatalf
-// must not return, because Pebble calls it when it has found something it
-// cannot continue past.
-func TestPebbleLogger(t *testing.T) {
-	var buf bytes.Buffer
-	l := pebbleLogger{slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))}
-
-	l.Infof("compacting %d files", 3)
-	l.Errorf("cannot read %s", "000123.sst")
-	out := buf.String()
-	if !strings.Contains(out, "compacting 3 files") || !strings.Contains(out, "cannot read 000123.sst") {
-		t.Errorf("pebble output did not reach the logger: %q", out)
-	}
-
-	func() {
-		defer func() {
-			if recover() == nil {
-				t.Error("Fatalf returned; Pebble calls it when continuing is not an option")
-			}
-		}()
-		l.Fatalf("manifest is corrupt")
-	}()
 }
 
 // A data directory that cannot be opened is a startup failure, not a first-

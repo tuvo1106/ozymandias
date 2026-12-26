@@ -243,7 +243,7 @@ func New(cfg config.Ozyd, opts Options) (*Server, error) {
 	s.reg.GaugeFunc("ozy.process.uptime_seconds", func() float64 {
 		return s.clock.Now().Sub(s.started).Seconds()
 	}, "component:"+Component)
-	s.ready = &readiness{s: s, stores: []namedStore{{"logstore", ls}}}
+	s.ready = &readiness{s: s, stores: []namedStore{{"logstore", ls}, {"sketchstore", sk}, {"tracestore", ts}}}
 	if b, ok := store.(brokenStore); ok {
 		s.ready.stores = append([]namedStore{{"tsdb", b}}, s.ready.stores...)
 	}

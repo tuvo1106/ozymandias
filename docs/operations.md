@@ -359,7 +359,7 @@ $ curl -s localhost:9400/readyz        # when it is not
 ```
 
 `/readyz` is 503 while any of these fails: `meta` (the SQLite database does not answer), `tsdb`
-and `logstore` (the store stopped itself after a failed fsync), `queue:<topic>` (a topic
+and `logstore` (the store stopped itself after a failed fsync), `sketchstore` and `tracestore` (a compaction found damage), `queue:<topic>` (a topic
 stopped the same way, queued mode), `consumers` (queued mode: fewer consumers running than
 topics), `draining` (shutdown has begun). It is public, like `/healthz`. With `auth.enabled`, only a caller on this host sees the reason for a failure (it can name paths under `data_dir`); anyone else gets `"failed"`, and the reason is logged once per change.
 
@@ -427,11 +427,12 @@ data dir. What an operator sees, and does, for each:
 | `ozy.tsdb.corrupt_reads` climbing, `a read found a damaged block` (ERROR), queries over one time range failing, or compactions failing | the log line names the block directory | A chunk inside a block fails its checksum. Opening does not read chunks, so this is not quarantined, and a restart does not find it either: **every query over that block's range, and every compaction that includes it, fails until you move the block aside by hand** (`mv blocks/<ulid> blocks/<ulid>.corrupt-$(date +%s)`, restart). ozyd then treats it like any quarantined block (`corrupt-block.sh` shows the failing query and the counter). |
 | the disk is slow (fsyncs take seconds) | `ozy.queue.lag_seconds` and `ozy.queue.lag_records` growing; acknowledged requests slow down; `ozy.tsdb.wal_syncs` | Nothing is lost and ozyd stays ready: an ack waits for the queue's fsync, and the stores' consumers wait for theirs, so the queue absorbs the backlog on disk. Fix the disk; the backlog drains by itself. A kill during the backlog loses nothing acknowledged (`slow-disk.sh`, which does not fill the queue). A full queue is a separate condition: at `pipeline.queue.max_bytes` (at least 64 MiB) intake answers 429, covered by its own tests. |
 | the data volume is full | `ozy.store.broken`, `/readyz` 503, `df` | Intake refuses what it cannot keep, nothing is acknowledged and lost, `/healthz` stays 200, no panic. Free space, restart ozyd, and everything acknowledged before and after is there (`disk-full.sh`). |
+| `ozy.store.quarantined{store}` > 0, or `database quarantined` (ERROR) | the log line: where it went and why | The trace or sketch database was damaged and ozyd started with an empty one (ADR-0067). See *Recovering a damaged trace or sketch database* (`corrupt-pebble.sh`). |
+| `/readyz` names `tracestore` or `sketchstore` | `a compaction found damage` (ERROR) | That store takes no more writes; everything else works. Restart ozyd: the database is set aside and an empty one takes over. Queued mode stores what arrived meanwhile (`corrupt-pebble.sh`). |
 | a store says it is broken | `/readyz`, `ozy.store.broken{store}` | A failed fsync stops the store until restart (see Readiness). Not drilled: no portable way to make a disk fail an fsync; the unit tests inject it. |
 
 Not a drill, because it needs an app: what the SDK adds to request latency in each of these states is measured with
-`scripts/bench/app-latency.py` (results in `docs/notes/M7.md`). Damage to the trace and sketch stores (Pebble) is
-neither quarantined nor drilled. See ADR-0061.
+`scripts/bench/app-latency.py` (results in `docs/notes/M7.md`). See ADR-0061.
 
 ### Capacity planning
 
@@ -681,6 +682,30 @@ ozyd then treats it like any quarantined block.
 A directory ending in `.tmp`, or an empty one, is the wreckage of an interrupted write
 and is deleted automatically at startup. Those are expected after a hard kill and need
 no action.
+
+### Recovering a damaged trace or sketch database
+
+Traces (`traces/`) and distributions (`sketches/`) are Pebble databases. One that is damaged is set aside **whole**, as
+`traces.corrupt-<unix>` next to it, and ozyd starts with an empty one (ADR-0067). Metric points and logs are not affected. **The history in it is not
+served, and the API does not say so**: alert on `ozy.store.quarantined`.
+
+Find the cause first (the disk). Then either give it up:
+
+```
+rm -r data/ozyd/traces.corrupt-<unix>
+```
+
+or repair it, with ozyd stopped: put the damaged file back from a backup of the same database (the log line's `cause` names it), and swap the directories. What the new database has collected goes with it:
+
+```
+mv data/ozyd/traces data/ozyd/traces.new && mv data/ozyd/traces.corrupt-<unix> data/ozyd/traces   # then start ozyd
+```
+
+A backup taken later has different files. In that case restore the whole `traces/` directory from the backup instead.
+
+**A flipped bit in a table is not looked for at startup.** Reads that meet it fail (`ozy.store.corrupt_reads`). When a compaction meets it, the store
+stops: `/readyz` is 503 and names it, and a restart sets the database aside. `ozy.store.wal_damaged` = 1 means the last start found its write-ahead log damaged
+in the middle, so the newest writes before that start are lost; right after a power cut these can be writes that were never synced.
 
 ## Colima: UDP from the Mac doesn't reach containers
 

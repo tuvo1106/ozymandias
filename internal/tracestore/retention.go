@@ -46,13 +46,16 @@ func (s *Store) Sweep(ctx context.Context) (int, error) {
 	// Edges are keyed by hour first, so they go with one range delete.
 	s.sweepMu.Lock()
 	defer s.sweepMu.Unlock()
+	if err := s.db.Broken(); err != nil {
+		return total, err
+	}
 	return total, s.db.DeleteRange([]byte{prefixEdge}, binary.BigEndian.AppendUint32([]byte{prefixEdge}, cutoff), s.writeOpts())
 }
 
 func (s *Store) sweepSome(ctx context.Context, cutoff uint32) (int, error) {
 	s.sweepMu.Lock()
 	defer s.sweepMu.Unlock()
-	if err := ctx.Err(); err != nil {
+	if err := errors.Join(ctx.Err(), s.db.Broken()); err != nil {
 		return 0, err
 	}
 	it, err := s.db.NewIter(&pebble.IterOptions{LowerBound: []byte{prefixSeen}, UpperBound: binary.BigEndian.AppendUint32([]byte{prefixSeen}, cutoff)})
@@ -63,7 +66,7 @@ func (s *Store) sweepSome(ctx context.Context, cutoff uint32) (int, error) {
 	for ok := it.First(); ok && len(seen) < sweepBatch; ok = it.Next() {
 		seen = append(seen, append([]byte(nil), it.Key()...))
 	}
-	if err := errors.Join(it.Error(), it.Close()); err != nil {
+	if err := s.db.Note(errors.Join(it.Error(), it.Close())); err != nil {
 		return 0, err
 	}
 	if len(seen) == 0 {
@@ -89,7 +92,7 @@ func (s *Store) sweepSome(ctx context.Context, cutoff uint32) (int, error) {
 			_ = b.Delete(errorKey(env, sp.Service, sp.Start, trace, span), nil)
 			_ = b.Delete(resourceKey(env, sp.Service, truncate(sp.Resource, summaryResource), sp.Start, trace, span), nil)
 		}
-		if err := errors.Join(sit.Error(), sit.Close()); err != nil {
+		if err := s.db.Note(errors.Join(sit.Error(), sit.Close())); err != nil {
 			return 0, err
 		}
 		_ = b.DeleteRange(prefix, successor(prefix), nil)
