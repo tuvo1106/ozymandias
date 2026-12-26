@@ -23,7 +23,7 @@ import (
 )
 
 func main() {
-	scenario := flag.String("scenario", "statsd-flood", "load scenario: statsd-flood, intake-latency, intake-throughput (bench.go), or ack-ingest and verify (the chaos drills' oracle: see chaos.go)")
+	scenario := flag.String("scenario", "statsd-flood", "load scenario: statsd-flood, intake-latency, intake-throughput, statsd-latency (bench.go), or ack-ingest and verify (the chaos drills' oracle: see chaos.go)")
 	addr := flag.String("addr", "127.0.0.1:8125", "agent statsd UDP address")
 	agent := flag.String("agent", "http://127.0.0.1:8126", "agent HTTP base URL for /debug/vars (empty: don't measure)")
 	rate := flag.Int("rate", 50000, "messages per second")
@@ -34,19 +34,22 @@ func main() {
 	acks := flag.String("acks", "", "acks file (ack-ingest appends, verify reads)")
 	settle := flag.Duration("settle", 60*time.Second, "verify: how long to wait for the stores to catch up with the acks")
 	workers := flag.Int("workers", 8, "intake-throughput: concurrent senders")
-	signal := flag.String("signal", "series", "intake-throughput: series or logs")
-	count := flag.Int("n", 200, "intake-latency: how many single-point requests")
+	signal := flag.String("signal", "series", "intake-throughput: series, logs or spans")
+	count := flag.Int("n", 200, "intake-latency: how many single-point requests; statsd-latency: how many packets, spread over -duration")
 	flag.Parse()
 	switch *scenario {
-	case "intake-latency", "intake-throughput":
+	case "intake-latency", "intake-throughput", "statsd-latency":
 		if err := checkIntakeFlags(*workers, *batch, *count, *duration); err != nil {
 			fmt.Fprintln(os.Stderr, "loadgen:", err)
 			os.Exit(2)
 		}
 		var err error
-		if *scenario == "intake-latency" {
+		switch *scenario {
+		case "intake-latency":
 			err = intakeLatency(os.Stdout, *ozyd, *count)
-		} else {
+		case "statsd-latency":
+			err = statsdLatency(os.Stdout, *addr, *ozyd, *count, *duration/time.Duration(*count), 30*time.Second)
+		default:
 			err = intakeThroughput(os.Stdout, *ozyd, *signal, *workers, *batch, *duration)
 		}
 		if err != nil {
