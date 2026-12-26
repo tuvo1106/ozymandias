@@ -86,8 +86,8 @@ describe("colours", () => {
 
 describe("lineStats", () => {
   it("skips gaps, and says nothing about a line with no value", () => {
-    expect(lineStats([null, 1, null, 5, 3, null])).toEqual({ avg: 3, max: 5, last: 3 });
-    expect(lineStats([null, undefined])).toEqual({ avg: null, max: null, last: null });
+    expect(lineStats([null, 1, null, 5, 3, null])).toEqual({ avg: 3, min: 1, max: 5, last: 3 });
+    expect(lineStats([null, undefined])).toEqual({ avg: null, min: null, max: null, last: null });
     expect(lineStats([-4, -2]).max).toBe(-2);
   });
 });

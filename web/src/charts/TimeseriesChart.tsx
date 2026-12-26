@@ -64,7 +64,7 @@ export interface TimeseriesChartProps {
   /** Pins an end of the y axis. */
   yPin?: YPin;
   /** See Legend. */
-  legend?: "table" | "inline";
+  legend?: "table" | "full" | "inline";
   /**
    * The x extent in unix seconds, normally the query window. Without it
    * the axis would shrink to the first and last point, hiding the fact that

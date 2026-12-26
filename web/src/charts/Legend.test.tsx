@@ -51,4 +51,16 @@ describe("Legend", () => {
     expect(lineIds(["a", "b", "c"])[2]).toBe(lineIds(["a", "c"])[1]);
     expect(new Set(lineIds(["a", "a", "b"])).size).toBe(3);
   });
+
+  it("adds the minimum in the full layout", () => {
+    render(<Legend {...props} layout="full" />);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Series", "avg", "min", "max", "last"]);
+    expect(row("b")).toEqual(["20 ms", "10 ms", "30 ms", "30 ms"]);
+  });
+
+  // Nothing was measured, which is not the same as measuring nothing.
+  it("shows dashes, not zeros, for a line with no values", () => {
+    render(<Legend {...props} data={[[0], [null], [null]]} layout="full" />);
+    expect(row("a")).toEqual(["—", "—", "—", "—"]);
+  });
 });

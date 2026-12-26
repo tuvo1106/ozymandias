@@ -88,10 +88,10 @@ export function LogExplorer() {
 
   const suggestions = useMemo(() => completions(draft, facetQ.data?.facets ?? {}), [draft, facetQ.data]);
   const error = logsQ.error ?? histQ.error;
-  const btn = "rounded-md border border-edge px-2 py-1 text-sm hover:bg-raised";
+  const btn = "rounded-md border border-edge bg-panel px-2 py-1 hover:bg-raised aria-pressed:border-accent aria-pressed:bg-accent/10";
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-lg font-semibold">Logs</h1>
         <Autocomplete
@@ -147,7 +147,7 @@ export function LogExplorer() {
             value={colDraft}
             onChange={(e) => setColDraft(e.target.value)}
             placeholder="+ attribute"
-            className="w-28 rounded-md border border-edge bg-transparent px-2 py-1"
+            className="w-28 rounded-md border border-edge bg-panel px-2 py-1"
           />
         </form>
         <span className="ml-auto flex items-center gap-2">
@@ -158,7 +158,7 @@ export function LogExplorer() {
               const v = views.find((x) => x.name === e.target.value);
               if (v) setParams(new URLSearchParams(v.search));
             }}
-            className="rounded-md border border-edge bg-transparent px-2 py-1"
+            className="rounded-md border border-edge bg-panel px-2 py-1"
           >
             <option value="">Saved views…</option>
             {views.map((v) => (
@@ -209,9 +209,9 @@ export function LogExplorer() {
         onSelect={(from, to) => update({ range: { kind: "absolute", from: Math.floor(from / 1000), to: Math.max(Math.ceil(to / 1000), Math.floor(from / 1000) + 1) }, tail: false })}
       />
 
-      <div className="grid gap-3" style={{ gridTemplateColumns: selected ? "13rem 1fr 22rem" : "13rem 1fr" }}>
+      <div className="grid gap-2 max-md:!flex max-md:flex-col" style={{ gridTemplateColumns: selected ? "13rem 1fr 22rem" : "13rem 1fr" }}>
         <Facets data={facetQ.data} onPick={pick} />
-        <div className="min-w-0">
+        <div className="min-w-0 rounded-lg border border-line bg-panel py-1">
           {logsQ.isPending && !error ? (
             <p className="p-6 text-center text-mute">Searching…</p>
           ) : (
@@ -223,7 +223,7 @@ export function LogExplorer() {
               onNearEnd={onNearEnd}
             />
           )}
-          <p className="mt-1 text-xs text-mute">
+          <p className="border-t border-line px-3 pt-1 text-xs text-mute">
             {logs.length} logs{hasNext ? "+" : ""}
             {truncated && " — the scan budget ran out; this is the newest part of the range, not all of it"}
             {truncated && hasNext && !state.tail && (

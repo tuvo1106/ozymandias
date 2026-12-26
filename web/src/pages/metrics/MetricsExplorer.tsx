@@ -1,9 +1,9 @@
+import { shortNames } from "../../lib/legend";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { TimeseriesChart } from "../../charts/TimeseriesChart";
-import { reduceSeries, type Reducer } from "../../lib/dashboard";
-import { alignSeries, formatValue, seriesLabel } from "../../lib/chartData";
+import { alignSeries, seriesLabel } from "../../lib/chartData";
 import { parseExplorerState, serializeExplorerState, type ExplorerState } from "../../lib/explorerState";
 import { ApiError, type QueryResult } from "../../lib/metricsApi";
 import {
@@ -92,11 +92,28 @@ export function MetricsExplorer() {
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-lg font-semibold">Metrics Explorer</h1>
-      <MetricsTabs />
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="mr-2 text-lg font-semibold">Metrics Explorer</h1>
+        <MetricsTabs />
+        <span className="flex-1" />
+        <TimeRangePicker key={JSON.stringify(state.range)} range={state.range} onChange={(range) => update({ range })} />
+        <label
+          className="flex items-center gap-2 text-sm"
+          title={state.range.kind === "absolute" ? "A fixed time window doesn't change, so there is nothing to refresh." : `Auto-refresh every ${REFRESH_INTERVAL_MS / 1000}s`}
+        >
+          <input
+            type="checkbox"
+            checked={autoRefresh}
+            disabled={state.range.kind === "absolute"}
+            onChange={(e) => update({ live: e.target.checked })}
+          />
+          <span aria-hidden>Live</span>
+          <span className="sr-only">Auto-refresh every {REFRESH_INTERVAL_MS / 1000}s</span>
+        </label>
+      </div>
 
-      <section aria-label="Query" className="flex flex-col gap-3 rounded-lg border border-line bg-panel p-4">
+      <section aria-label="Query" className="flex flex-col gap-2 rounded-lg border border-line bg-panel px-3 py-2">
         <QueryEditor label="Query" value={draft} onChange={setDraft} variables={[]} onSubmit={run} />
         <div className="flex flex-wrap items-center gap-4">
           <button
@@ -126,24 +143,11 @@ export function MetricsExplorer() {
               The box is empty; the chart is still the query in the URL. Clear removes it.
             </span>
           ) : null}
-          <TimeRangePicker key={JSON.stringify(state.range)} range={state.range} onChange={(range) => update({ range })} />
-          <label
-            className="flex items-center gap-2 text-sm"
-            title={state.range.kind === "absolute" ? "A fixed time window doesn't change, so there is nothing to refresh." : undefined}
-          >
-            <input
-              type="checkbox"
-              checked={autoRefresh}
-              disabled={state.range.kind === "absolute"}
-              onChange={(e) => update({ live: e.target.checked })}
-            />
-            Auto-refresh every {REFRESH_INTERVAL_MS / 1000}s
-          </label>
         </div>
         <SaveToDashboard q={state.q} edited={edited && canRun} />
       </section>
 
-      <section aria-label="Chart" className="flex flex-col gap-3 rounded-lg border border-line bg-panel p-4">
+      <section aria-label="Chart" className="flex flex-col gap-2 rounded-lg border border-line bg-panel px-3 py-2">
         {state.q === "" && state.legacy !== "" ? (
           <LegacyArea legacy={state.legacy} translation={legacy} />
         ) : (
@@ -296,7 +300,6 @@ function Answer({ answer }: { answer: ExplorerAnswer }) {
             ) : null}
           </p>
           <ResultChart result={result} />
-          <Legend result={result} />
         </>
       )}
     </div>
@@ -313,49 +316,6 @@ function ResultChart({ result }: { result: QueryResult }) {
     const first = data[0]?.[0];
     return [first !== undefined ? first : result.from, result.to];
   }, [data, result]);
-  return <TimeseriesChart data={data} labels={labels} xRange={xRange} height={320} />;
-}
-
-const LEGEND_REDUCERS = ["last", "avg", "min", "max"] as const satisfies readonly Reducer[];
-
-/**
- * One row per line, with the numbers a reader otherwise hovers for. A line
- * with no value in the window shows dashes, not zeros: nothing was measured,
- * which is not the same as measuring nothing.
- */
-function Legend({ result }: { result: QueryResult }) {
-  return (
-    <table aria-label="Series" className="w-full text-left text-xs tabular-nums">
-      <thead className="text-mute">
-        <tr>
-          <th className="py-1 font-medium">Series</th>
-          {LEGEND_REDUCERS.map((r) => (
-            <th key={r} className="py-1 text-right font-medium">
-              {r}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {result.series.map((s, i) => {
-          const label = seriesLabel(s);
-          const values = s.points.map((p) => p[1]);
-          return (
-            <tr key={`${label}-${i}`} className="border-t border-line">
-              <td className="py-1 font-mono">{label}</td>
-              {LEGEND_REDUCERS.map((r) => (
-                <td key={r} className="py-1 text-right">
-                  {formatNumber(reduceSeries(values, r))}
-                </td>
-              ))}
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
-  );
-}
-
-function formatNumber(v: number | null): string {
-  return v === null ? "—" : formatValue(v);
+  const names = useMemo(() => shortNames(result.series), [result]);
+  return <TimeseriesChart data={data} labels={labels} names={names} legend="full" xRange={xRange} height={360} />;
 }

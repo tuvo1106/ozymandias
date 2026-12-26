@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useFillHeight } from "../../ui/useFillHeight";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { TraceSummary } from "../../lib/apmApi";
 import { traceLink } from "../../lib/apmState";
@@ -26,8 +27,11 @@ export interface TraceListProps {
  * handlers. Failed entry spans, and traces where some other span failed, are
  * told apart: the second is not the user's error, but is the one to look at.
  */
-export function TraceList({ traces, onNearEnd, height = 360, empty = "No traces match." }: TraceListProps) {
+export function TraceList({ traces, onNearEnd, height: fixed, empty = "No traces match." }: TraceListProps) {
+  const ref = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
+  const fill = useFillHeight(ref, 48);
+  const height = fixed ?? fill;
   const { start, end } = visibleRange(scrollTop, height, TRACE_ROW_HEIGHT, traces.length);
   const nearEnd = traces.length > 0 && end >= traces.length - 10;
   useEffect(() => {
@@ -36,7 +40,7 @@ export function TraceList({ traces, onNearEnd, height = 360, empty = "No traces 
 
   if (traces.length === 0) return <p className="p-6 text-center text-mute">{empty}</p>;
   return (
-    <div role="list" aria-label="Traces" className="overflow-y-auto overflow-x-hidden text-sm" style={{ height }} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}>
+    <div ref={ref} role="list" aria-label="Traces" className="overflow-y-auto overflow-x-hidden text-sm" style={{ height }} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}>
       <div style={{ height: traces.length * TRACE_ROW_HEIGHT, position: "relative" }}>
         {traces.slice(start, end).map((t, i) => (
           <div

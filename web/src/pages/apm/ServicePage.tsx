@@ -1,3 +1,4 @@
+import { Panel } from "../../ui/Panel";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { fetchResources, fetchTraces, type RedRow } from "../../lib/apmApi";
@@ -24,7 +25,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "ba
 /** One card per entry-span kind: kinds are not merged because their latencies are different operations. */
 function KindCard({ row }: { row: RedRow }) {
   return (
-    <section aria-label={`${row.name} summary`} className="rounded-lg border border-line bg-panel p-3">
+    <section aria-label={`${row.name} summary`} className="rounded-lg border border-line bg-panel px-3 py-2">
       <h3 className="mb-2 text-sm font-medium text-dim">
         {row.name}
         {row.env ? ` · ${row.env}` : ""}
@@ -72,7 +73,7 @@ export function ServicePage() {
   const error = kinds.error ?? resources.error;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-2">
       <ApmHeader title={service} state={state} update={update}>
         <button
           type="button"
@@ -94,15 +95,14 @@ export function ServicePage() {
       ) : kinds.data && mine.length === 0 ? (
         <p className="p-4 text-center text-mute">No requests for “{service}” in this window.</p>
       ) : (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid gap-2 lg:grid-cols-2">
           {mine.map((r) => (
             <KindCard key={`${r.env ?? ""}|${r.name}`} row={r} />
           ))}
         </div>
       )}
 
-      <section aria-label="Resources">
-        <h2 className="mb-1 font-semibold">Resources</h2>
+      <Panel title="Resources">
         {resources.isPending && !resources.error ? (
           <p className="p-4 text-mute">Loading resources…</p>
         ) : resources.data && resources.data.services.length === 0 ? (
@@ -110,15 +110,16 @@ export function ServicePage() {
         ) : resources.data ? (
           <RedTable rows={resources.data.services} mode="resource" state={state} service={service} />
         ) : null}
-      </section>
+      </Panel>
 
-      <section aria-label="Recent error traces">
-        <div className="mb-1 flex items-baseline justify-between">
-          <h2 className="font-semibold">Recent error traces</h2>
-          <Link to={traceSearchLink(state, { service, error: true })} className="text-sm text-accent hover:underline">
+      <Panel
+        title="Recent error traces"
+        aside={
+          <Link to={traceSearchLink(state, { service, error: true })} className="text-accent hover:underline">
             Search all
           </Link>
-        </div>
+        }
+      >
         {errors.isPending ? (
           <p className="p-4 text-mute">Loading traces…</p>
         ) : errors.error ? (
@@ -127,7 +128,7 @@ export function ServicePage() {
           <TraceList traces={errors.data?.traces ?? []} onNearEnd={noop} height={Math.min(280, Math.max(1, errors.data?.traces.length ?? 1) * 28)} empty="No failed traces were kept in this window." />
         )}
         <p className="mt-1 text-xs text-mute">Only traces the sampler kept are listed; the error rate above counts every request.</p>
-      </section>
+      </Panel>
     </div>
   );
 }

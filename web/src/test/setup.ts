@@ -7,3 +7,10 @@ import { configure } from "@testing-library/react";
 // long a failing assertion waits; a passing one returns as soon as it holds.
 // vite.config.ts raises testTimeout above it to match.
 configure({ asyncUtilTimeout: 5000 });
+
+// jsdom has no layout, so nothing ever resizes.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};

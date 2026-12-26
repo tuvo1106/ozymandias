@@ -71,7 +71,7 @@ export function RedTable({ rows, mode, state, service }: RedTableProps) {
               ? { pathname: `/apm/services/${encodeURIComponent(r.service)}`, search: scopeSearch(state) }
               : traceSearchLink(state, { service: service ?? r.service, resource: r.resource });
           return (
-            <tr key={`${r.service}|${r.env ?? ""}|${r.name}|${r.resource ?? ""}`} className="border-b border-line hover:bg-raised">
+            <tr key={`${r.service}|${r.env ?? ""}|${r.name}|${r.resource ?? ""}`} className="border-b border-line last:border-0 hover:bg-raised">
               <td className="px-2 py-1">
                 <Link to={to} className="font-medium text-accent hover:underline">
                   {label}

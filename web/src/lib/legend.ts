@@ -106,6 +106,7 @@ export function lineColors(lines: readonly LegendLine[], map?: ColorMap): string
 /** A line's numbers over the window; null where it has no value at all. */
 export interface LineStats {
   avg: number | null;
+  min: number | null;
   max: number | null;
   last: number | null;
 }
@@ -113,9 +114,10 @@ export interface LineStats {
 /** Summarises one line, skipping its gaps. */
 export function lineStats(ys: readonly (number | null | undefined)[]): LineStats {
   const values = ys.filter((v): v is number => v !== null && v !== undefined);
-  if (values.length === 0) return { avg: null, max: null, last: null };
+  if (values.length === 0) return { avg: null, min: null, max: null, last: null };
   return {
     avg: values.reduce((a, b) => a + b, 0) / values.length,
+    min: values.reduce((a, b) => Math.min(a, b)),
     max: values.reduce((a, b) => Math.max(a, b)),
     last: values[values.length - 1]!,
   };

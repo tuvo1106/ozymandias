@@ -12,7 +12,7 @@ export function ServiceList() {
   const { state, update } = useApmState();
   const q = useServiceTable(state.env, state.range);
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2">
       <ApmHeader title="APM" state={state} update={update}>
         <button type="button" className={BTN} onClick={() => void q.refetch()}>
           Refresh
@@ -27,7 +27,9 @@ export function ServiceList() {
         </p>
       ) : q.data ? (
         <>
-          <RedTable rows={q.data.services} mode="service" state={state} />
+          <div className="overflow-x-auto rounded-lg border border-line bg-panel px-1 py-1">
+            <RedTable rows={q.data.services} mode="service" state={state} />
+          </div>
           <p className="text-xs text-mute">Counted from every request before trace sampling. “—” means no latency was recorded in the window, not zero.</p>
         </>
       ) : null}

@@ -7,23 +7,9 @@
  * there is no row behind it to open. Merging them would mean explaining why
  * half the list cannot be deleted.
  */
+import { Panel } from "../../ui/Panel";
 import { Link } from "react-router";
 import { useDashboardList, useServices } from "../../lib/useDashboards";
-
-function Panel({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section aria-label={title} className="flex flex-col gap-2">
-      <h2 className="text-lg font-medium">{title}</h2>
-      {children}
-    </section>
-  );
-}
 
 /** Lists the dashboards and the services with one. */
 export function DashboardsIndex() {
@@ -37,7 +23,7 @@ export function DashboardsIndex() {
   const saved = list.data?.dashboards.filter((d) => !d.template);
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-lg font-semibold">Dashboards</h1>
         <Link
@@ -70,17 +56,17 @@ export function DashboardsIndex() {
                 to={`/dashboards/${d.id}`}
                 className="flex items-baseline gap-2 rounded-md px-2 py-1.5 hover:bg-raised"
               >
-                <span className="font-medium">{d.title}</span>
+                <span className="shrink-0 font-medium">{d.title}</span>
                 {d.provisioned ? (
                   <span
                     title="Provisioned from a file; edits through the UI would be undone at the next restart."
-                    className="rounded bg-raised px-1.5 py-0.5 text-xs text-mute"
+                    className="shrink-0 rounded bg-raised px-1.5 py-0.5 text-xs text-mute"
                   >
                     from file
                   </span>
                 ) : null}
                 {d.description ? (
-                  <span className="truncate text-sm text-mute">
+                  <span className="min-w-0 truncate text-mute">
                     {d.description}
                   </span>
                 ) : null}

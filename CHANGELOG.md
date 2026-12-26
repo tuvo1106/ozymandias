@@ -24,6 +24,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Dashboards are denser and easier to read**: legends show only what tells lines apart, with avg, max and last; axes use the
   widget's unit and its `yaxis` limits, which were ignored; a tag value keeps its colour across charts; the header is one row; a selector set to
   "All" no longer prints a warning on every widget. The shipped dashboards lose their notes (the text is behind the header's **i** button).
+- **Metrics, logs, APM and monitors follow the same design**: the explorer has one legend with avg, min, max and last, the log histogram has a time axis, log and trace
+  lists fill the window, and a pressed toggle looks pressed.
 
 ## [0.7.0] - 2026-12-26
 

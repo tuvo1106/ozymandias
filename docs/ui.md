@@ -39,6 +39,14 @@ The middle one is why clearing a selector does not simply fall back to the
 default: "show me all environments" is a choice, and a link has to be able to
 carry it.
 
+![A dashboard: request rate, error rate, latency, queue, containers](images/ui-dashboard-dark.png)
+
+![The log explorer: histogram, facets and the matching logs](images/ui-logs-dark.png)
+
+![The service overview in the light theme](images/ui-service-light.png)
+
+These show the hour of synthetic data that `scripts/seed-dashboards.py` posts.
+
 ## 2. Sections
 
 The sidebar lists the sections that exist. In a narrow window it shrinks to icons.

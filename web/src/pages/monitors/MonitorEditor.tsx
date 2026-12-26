@@ -116,7 +116,7 @@ export function MonitorEditor({ initial, id, provisioned = false }: { initial: M
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-2">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-lg font-semibold">{form.name || "Untitled monitor"}</h1>
@@ -149,7 +149,7 @@ export function MonitorEditor({ initial, id, provisioned = false }: { initial: M
       <Preview read={preview} validation={validation.data} validating={validation.isFetching} validateError={validation.error?.message}
         backtest={backtest.data} backtestLoading={backtest.isFetching} backtestError={backtest.error?.message} />
 
-      <section aria-label="Definition" className="grid gap-4 md:grid-cols-2">
+      <section aria-label="Definition" className="grid gap-4 rounded-lg border border-line bg-panel px-3 py-2 md:grid-cols-2">
         <div className="flex flex-col gap-3">
           <Field label="Name">
             <input className={input} value={form.name} onChange={(e) => set("name", e.target.value)} />
