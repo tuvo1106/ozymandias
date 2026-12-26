@@ -39,10 +39,10 @@ export function DashboardsIndex() {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Dashboards</h1>
+        <h1 className="text-lg font-semibold">Dashboards</h1>
         <Link
           to="/dashboards/new"
-          className="rounded-md bg-violet-600 px-3 py-1 text-sm font-medium text-white hover:bg-violet-700"
+          className="rounded-md bg-accent px-3 py-1 text-sm font-medium text-on-accent hover:bg-accent/85"
         >
           New dashboard
         </Link>
@@ -50,15 +50,15 @@ export function DashboardsIndex() {
 
       <Panel title="Saved">
         {list.isPending ? (
-          <p className="text-sm text-zinc-500">Loading…</p>
+          <p className="text-sm text-mute">Loading…</p>
         ) : null}
         {list.error ? (
-          <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+          <p role="alert" className="text-sm text-bad">
             {list.error.message}
           </p>
         ) : null}
         {saved?.length === 0 ? (
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-mute">
             None yet. Dashboards provisioned from{" "}
             <code>provisioning.paths</code> appear here at startup.
           </p>
@@ -68,19 +68,19 @@ export function DashboardsIndex() {
             <li key={d.id}>
               <Link
                 to={`/dashboards/${d.id}`}
-                className="flex items-baseline gap-2 rounded-md px-2 py-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                className="flex items-baseline gap-2 rounded-md px-2 py-1.5 hover:bg-raised"
               >
                 <span className="font-medium">{d.title}</span>
                 {d.provisioned ? (
                   <span
                     title="Provisioned from a file; edits through the UI would be undone at the next restart."
-                    className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-500 dark:bg-zinc-800"
+                    className="rounded bg-raised px-1.5 py-0.5 text-xs text-mute"
                   >
                     from file
                   </span>
                 ) : null}
                 {d.description ? (
-                  <span className="truncate text-sm text-zinc-500">
+                  <span className="truncate text-sm text-mute">
                     {d.description}
                   </span>
                 ) : null}
@@ -92,7 +92,7 @@ export function DashboardsIndex() {
             response tells us it is there, and silence would make it look
             deleted. */}
         {list.data?.unreadable.length ? (
-          <p className="text-xs text-amber-700 dark:text-amber-500">
+          <p className="text-xs text-warn">
             {list.data.unreadable.length} stored dashboard(s) could not be read
             (ids {list.data.unreadable.join(", ")}); ozyd's log says why.
           </p>
@@ -100,17 +100,17 @@ export function DashboardsIndex() {
       </Panel>
 
       <Panel title="Services">
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-mute">
           Every service a template dashboard covers, discovered from the metrics
           the templates query.
         </p>
         {services.error ? (
-          <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+          <p role="alert" className="text-sm text-bad">
             {services.error.message}
           </p>
         ) : null}
         {services.data?.services.length === 0 ? (
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-mute">
             No service is reporting a metric any template queries yet.
           </p>
         ) : null}
@@ -119,7 +119,7 @@ export function DashboardsIndex() {
             <li key={name}>
               <Link
                 to={`/dashboards/service/${encodeURIComponent(name)}`}
-                className="rounded-md border border-zinc-200 px-2 py-1 text-sm hover:bg-zinc-100 dark:border-zinc-800 dark:hover:bg-zinc-800"
+                className="rounded-md border border-line px-2 py-1 text-sm hover:bg-raised"
               >
                 {name}
               </Link>
@@ -127,7 +127,7 @@ export function DashboardsIndex() {
           ))}
         </ul>
         {services.data?.truncated ? (
-          <p className="text-xs text-amber-700 dark:text-amber-500">
+          <p className="text-xs text-warn">
             This list is partial: ozyd stopped before covering every service.
           </p>
         ) : null}

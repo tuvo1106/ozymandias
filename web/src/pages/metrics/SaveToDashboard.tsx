@@ -38,16 +38,16 @@ export function SaveToDashboard({ q, edited }: SaveToDashboardProps) {
     : `/dashboards/new?${new URLSearchParams({ add: q })}`;
 
   return (
-    <div className="flex flex-col gap-1 border-t border-zinc-100 pt-3 text-sm dark:border-zinc-800">
+    <div className="flex flex-col gap-1 border-t border-line pt-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor="save-target" className="text-zinc-600 dark:text-zinc-300">
+        <label htmlFor="save-target" className="text-dim">
           Save to dashboard
         </label>
         <select
           id="save-target"
           value={chosen ? target : NEW}
           onChange={(e) => setTarget(e.target.value)}
-          className="rounded-md border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
+          className="rounded-md border border-edge bg-panel px-2 py-1"
         >
           <option value={NEW}>A new dashboard</option>
           {dashboards.map((d) => (
@@ -61,16 +61,16 @@ export function SaveToDashboard({ q, edited }: SaveToDashboardProps) {
           ))}
         </select>
         {q ? (
-          <Link to={href} className="rounded-md border border-zinc-300 px-3 py-1 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800">
+          <Link to={href} className="rounded-md border border-edge px-3 py-1 hover:bg-raised">
             Open in the editor
           </Link>
         ) : (
-          <span className="text-xs text-zinc-500">Run a query first; the one charted is the one saved.</span>
+          <span className="text-xs text-mute">Run a query first; the one charted is the one saved.</span>
         )}
       </div>
       <ListNote list={list} />
       {q && edited ? (
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-mute">
           Saves the charted query, <code className="font-mono">{q}</code>, not the unrun edit in the box.
         </p>
       ) : null}
@@ -82,16 +82,16 @@ function ListNote({ list }: { list: ReturnType<typeof useDashboardList> }) {
   if (list.data) {
     const n = list.data.unreadable.length;
     return n ? (
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-mute">
         {n} stored dashboard{n === 1 ? "" : "s"} could not be read, so {n === 1 ? "it is" : "they are"} not offered.
       </p>
     ) : null;
   }
   if (list.error)
     return (
-      <p role="alert" className="text-xs text-red-700 dark:text-red-400">
+      <p role="alert" className="text-xs text-bad">
         Could not list the dashboards ({list.error.message}); a new one still works.
       </p>
     );
-  return <p className="text-xs text-zinc-500">Loading the dashboards…</p>;
+  return <p className="text-xs text-mute">Loading the dashboards…</p>;
 }

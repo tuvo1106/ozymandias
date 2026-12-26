@@ -18,13 +18,13 @@ export function Sparkline({ values, width = 96, height = 22, label }: SparklineP
   const points = sparkPoints(values, width, height);
   if (!points) {
     return (
-      <span role="img" aria-label={`${label}: no data`} className="text-zinc-400">
+      <span role="img" aria-label={`${label}: no data`} className="text-mute">
         —
       </span>
     );
   }
   return (
-    <svg role="img" aria-label={label} width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="text-violet-500">
+    <svg role="img" aria-label={label} width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="text-series-1">
       <polyline points={points} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );

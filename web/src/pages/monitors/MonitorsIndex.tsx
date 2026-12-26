@@ -43,7 +43,7 @@ function MuteButton({ m, now }: { m: StoredMonitor; now: number }) {
         title={muted ? "Unmute: notifications resume" : "Mute for an hour: evaluation continues, notifications stop"}>
         {muted ? "Unmute" : "Mute 1h"}
       </button>
-      {error ? <span role="alert" className="text-xs text-red-700 dark:text-red-400">{error}</span> : null}
+      {error ? <span role="alert" className="text-xs text-bad">{error}</span> : null}
     </span>
   );
 }
@@ -75,7 +75,7 @@ export function MonitorsIndex() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Monitors</h1>
+        <h1 className="text-lg font-semibold">Monitors</h1>
         <Link to="/monitors/new" className={primary}>
           New monitor
         </Link>
@@ -83,15 +83,15 @@ export function MonitorsIndex() {
 
       <div className="flex flex-wrap items-end gap-2 text-sm">
         <label className="flex flex-col gap-0.5">
-          <span className="text-xs text-zinc-500">Name</span>
+          <span className="text-xs text-mute">Name</span>
           <input aria-label="Filter by name" className={input} value={q} onChange={(e) => set("q", e.target.value)} placeholder="contains…" />
         </label>
         <label className="flex flex-col gap-0.5">
-          <span className="text-xs text-zinc-500">Tag</span>
+          <span className="text-xs text-mute">Tag</span>
           <input aria-label="Filter by tag" className={input} value={tag} onChange={(e) => set("tag", e.target.value.trim())} placeholder="team:shop" />
         </label>
         <label className="flex flex-col gap-0.5">
-          <span className="text-xs text-zinc-500">Status</span>
+          <span className="text-xs text-mute">Status</span>
           <select aria-label="Filter by status" className={input} value={status ?? ""} onChange={(e) => set("status", e.target.value)}>
             <option value="">any</option>
             {STATUSES.map((s) => (
@@ -103,16 +103,16 @@ export function MonitorsIndex() {
         </label>
       </div>
 
-      {list.isPending ? <p className="text-sm text-zinc-500">Loading…</p> : null}
+      {list.isPending ? <p className="text-sm text-mute">Loading…</p> : null}
       {list.error ? <ErrorText>{list.error.message}</ErrorText> : null}
       {rows?.length === 0 ? (
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-mute">
           {filtered ? "No monitor matches these filters." : "No monitors yet. Create one, or provision them from provisioning.monitor_paths."}
         </p>
       ) : null}
       {rows && rows.length > 0 ? (
         <table className="w-full text-left text-sm">
-          <thead className="text-xs text-zinc-500">
+          <thead className="text-xs text-mute">
             <tr>
               <th className="py-1 pr-2 font-normal">Status</th>
               <th className="py-1 pr-2 font-normal">Name</th>
@@ -125,7 +125,7 @@ export function MonitorsIndex() {
           </thead>
           <tbody>
             {rows.map((m) => (
-              <tr key={m.id} className="border-t border-zinc-200 align-top dark:border-zinc-800">
+              <tr key={m.id} className="border-t border-line align-top">
                 <td className="py-2 pr-2">
                   <StatusPill status={m.status} monitor={m} />
                 </td>
@@ -133,16 +133,16 @@ export function MonitorsIndex() {
                   <Link to={`/monitors/${m.id}`} className="font-medium hover:underline">
                     {m.name}
                   </Link>
-                  <div className="flex flex-wrap gap-1 text-xs text-zinc-500">
+                  <div className="flex flex-wrap gap-1 text-xs text-mute">
                     {m.provisioned ? <span title="Provisioned from a file: read-only here">from file</span> : null}
                     {muteLabel(m.muted_until, now) ? <span>{muteLabel(m.muted_until, now)}</span> : null}
-                    {m.problem ? <span className="text-amber-700 dark:text-amber-500">{m.problem}</span> : null}
+                    {m.problem ? <span className="text-warn">{m.problem}</span> : null}
                   </div>
                 </td>
                 <td className="py-2 pr-2">
                   <GroupCounts groups={m.groups} />
                 </td>
-                <td className="py-2 pr-2 text-xs text-zinc-500">{m.tags.join(" ")}</td>
+                <td className="py-2 pr-2 text-xs text-mute">{m.tags.join(" ")}</td>
                 <td className="py-2">
                   <MuteButton m={m} now={now} />
                 </td>

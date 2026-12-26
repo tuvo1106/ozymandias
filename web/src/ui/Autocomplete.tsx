@@ -103,17 +103,17 @@ export function Autocomplete({
           onBlur?.();
         }}
         onKeyDown={onKeyDown}
-        className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm outline-none focus:border-violet-500 dark:border-zinc-700 dark:bg-zinc-900"
+        className="w-full rounded-md border border-edge bg-panel px-2 py-1 text-sm outline-none focus:border-accent"
       />
       {shown && (
         <ul
           id={listId}
           role="listbox"
           aria-label={`${label} suggestions`}
-          className="absolute z-10 mt-1 max-h-64 w-full min-w-48 overflow-auto rounded-md border border-zinc-200 bg-white py-1 text-sm shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
+          className="absolute z-10 mt-1 max-h-64 w-full min-w-48 overflow-auto rounded-md border border-line bg-panel py-1 text-sm shadow-lg"
         >
           {loading && options.length === 0 ? (
-            <li className="px-2 py-1 text-zinc-500">Loading…</li>
+            <li className="px-2 py-1 text-mute">Loading…</li>
           ) : (
             options.map((o, i) => (
               <li
@@ -128,7 +128,7 @@ export function Autocomplete({
                   choose(o);
                 }}
                 className={`cursor-pointer truncate px-2 py-1 ${
-                  i === active ? "bg-violet-100 dark:bg-violet-500/20" : "hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  i === active ? "bg-accent/10" : "hover:bg-raised"
                 }`}
               >
                 {o}

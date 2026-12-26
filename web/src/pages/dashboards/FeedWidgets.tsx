@@ -13,6 +13,7 @@
  * triggered, no monitor has that uid, no service handled a request. A blank
  * square on Home reads as "all is well" whichever of those it is.
  */
+import { STATUS_DOT, STATUS_TEXT } from "../../lib/status";
 import { Link } from "react-router";
 import type { RedRow } from "../../lib/apmApi";
 import { DEFAULT_APM_STATE } from "../../lib/apmState";
@@ -68,13 +69,13 @@ export function MonitorSummaryWidget({ widget, range }: WidgetProps) {
       : "No monitor matches this widget's filter.";
     return (
       <WidgetFrame title={widget.title} warnings={[...staleWarning("the monitors", list.error, true), ...nowWarning(range)]}>
-        <p className="text-sm text-zinc-500">{msg}</p>
+        <p className="text-sm text-mute">{msg}</p>
       </WidgetFrame>
     );
   }
   return (
     <WidgetFrame title={widget.title} warnings={[...staleWarning("the monitors", list.error, true), ...nowWarning(range)]}>
-      <ul className="min-h-0 flex-1 divide-y divide-zinc-100 overflow-auto text-sm dark:divide-zinc-800">
+      <ul className="min-h-0 flex-1 divide-y divide-line overflow-auto text-sm">
         {rows.map((m) => (
           <li key={m.id} className="flex items-center gap-2 py-1">
             <StatusPill status={m.status} monitor={m} />
@@ -86,7 +87,7 @@ export function MonitorSummaryWidget({ widget, range }: WidgetProps) {
         ))}
       </ul>
       {more > 0 && (
-        <p className="mt-1 shrink-0 text-xs text-zinc-500">
+        <p className="mt-1 shrink-0 text-xs text-mute">
           and {more} more · <Link to={monitorsLink(filter)} className="underline">all of them</Link>
         </p>
       )}
@@ -128,7 +129,7 @@ export function AlertValueWidget({ widget, range }: WidgetProps) {
         >
           {value === undefined || value === null ? "—" : formatValue(value)}
         </span>
-        <span className="flex items-center gap-1 text-xs text-zinc-500">
+        <span className="flex items-center gap-1 text-xs text-mute">
           <StatusPill status={m.status} monitor={m} />
           {worst && worst.group !== "*" ? <span className="truncate">{worst.group}</span> : null}
         </span>
@@ -137,13 +138,7 @@ export function AlertValueWidget({ widget, range }: WidgetProps) {
   );
 }
 
-const VALUE_COLOR: Record<Status | "none", string> = {
-  OK: "text-emerald-700 dark:text-emerald-400",
-  WARN: "text-amber-600 dark:text-amber-400",
-  ALERT: "text-red-600 dark:text-red-400",
-  NO_DATA: "text-zinc-500",
-  none: "text-zinc-500",
-};
+const VALUE_COLOR: Record<Status | "none", string> = { ...STATUS_TEXT, none: "text-mute" };
 
 function formatValue(v: number): string {
   const abs = Math.abs(v);
@@ -166,7 +161,7 @@ export function ServiceSummaryWidget({ widget, range }: WidgetProps) {
   if (rows.length === 0) {
     return (
       <WidgetFrame title={widget.title} warnings={staleWarning("the services", services.error, true)}>
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-mute">
           No service handled a request in this window{env ? ` in env “${env}”` : ""}. Services appear once an instrumented app does.
         </p>
       </WidgetFrame>
@@ -193,17 +188,10 @@ export function ServiceSummaryWidget({ widget, range }: WidgetProps) {
           />
         ))}
       </ul>
-      {rows.length > limit && <p className="mt-1 shrink-0 text-xs text-zinc-500">and {rows.length - limit} more in APM</p>}
+      {rows.length > limit && <p className="mt-1 shrink-0 text-xs text-mute">and {rows.length - limit} more in APM</p>}
     </WidgetFrame>
   );
 }
-
-const DOT: Record<Status, string> = {
-  OK: "bg-emerald-500",
-  WARN: "bg-amber-500",
-  ALERT: "bg-red-500",
-  NO_DATA: "bg-zinc-400",
-};
 
 /**
  * One service's card. The dot says what its monitors say: no dot and "no
@@ -213,14 +201,14 @@ const DOT: Record<Status, string> = {
 function ServiceCard({ row, range, status, known }: { row: RedRow; range: TimeRange; status: Status | null | undefined; known: boolean }) {
   const dot =
     !known ? null : status === undefined ? (
-      <span className="text-[10px] text-zinc-500">no monitors</span>
+      <span className="text-[10px] text-mute">no monitors</span>
     ) : status === null ? (
-      <span title="Its monitors have no group for this environment, or none is running" className="inline-block h-2 w-2 rounded-full border border-zinc-400" />
+      <span title="Its monitors have no group for this environment, or none is running" className="inline-block h-2 w-2 rounded-full border border-edge" />
     ) : (
-      <span title={`Monitors: ${status.replace("_", " ")}`} className={`inline-block h-2 w-2 rounded-full ${DOT[status]}`} />
+      <span title={`Monitors: ${status.replace("_", " ")}`} className={`inline-block h-2 w-2 rounded-full ${STATUS_DOT[status]}`} />
     );
   return (
-    <li className="rounded-md border border-zinc-200 p-2 text-sm dark:border-zinc-800">
+    <li className="rounded-md border border-line bg-panel p-2 text-sm">
       <div className="flex items-center gap-1.5">
         <Link
           to={{ pathname: `/apm/services/${encodeURIComponent(row.service)}`, search: scopeSearch({ ...DEFAULT_APM_STATE, env: row.env ?? "", range }) }}
@@ -229,18 +217,18 @@ function ServiceCard({ row, range, status, known }: { row: RedRow; range: TimeRa
         </Link>
         {dot}
       </div>
-      <p className="truncate text-xs text-zinc-500">{row.name}</p>
+      <p className="truncate text-xs text-mute">{row.name}</p>
       <dl className="mt-1 grid grid-cols-3 gap-1 text-xs tabular-nums">
         <div>
-          <dt className="text-zinc-500">req/s</dt>
+          <dt className="text-mute">req/s</dt>
           <dd>{row.requests_per_second.toFixed(row.requests_per_second < 10 ? 2 : 0)}</dd>
         </div>
         <div>
-          <dt className="text-zinc-500">errors</dt>
-          <dd className={row.error_pct > 0 ? "text-red-600 dark:text-red-400" : ""}>{row.error_pct.toFixed(1)}%</dd>
+          <dt className="text-mute">errors</dt>
+          <dd className={row.error_pct > 0 ? "text-bad" : ""}>{row.error_pct.toFixed(1)}%</dd>
         </div>
         <div>
-          <dt className="text-zinc-500">p95</dt>
+          <dt className="text-mute">p95</dt>
           <dd>{row.p95_ms === null ? "—" : `${row.p95_ms.toFixed(row.p95_ms < 10 ? 1 : 0)} ms`}</dd>
         </div>
       </dl>

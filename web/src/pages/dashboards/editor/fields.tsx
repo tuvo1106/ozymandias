@@ -6,8 +6,8 @@
 /** A titled group of fields. */
 export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <fieldset className="flex flex-col gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-800">
-      <legend className="pr-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">{title}</legend>
+    <fieldset className="flex flex-col gap-2 border-t border-line pt-3">
+      <legend className="pr-2 text-xs font-semibold uppercase tracking-wide text-mute">{title}</legend>
       {children}
     </fieldset>
   );
@@ -27,7 +27,7 @@ export function TextField({
 }) {
   return (
     <label className="flex flex-col gap-0.5 text-sm">
-      <span className="text-xs text-zinc-500">{label}</span>
+      <span className="text-xs text-mute">{label}</span>
       <input
         type="text"
         value={value ?? ""}
@@ -35,7 +35,7 @@ export function TextField({
         // Empty means absent: an optional text field left blank is not saved
         // as "", which for `name` would be a blank column header.
         onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value)}
-        className="rounded-md border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
+        className="rounded-md border border-edge bg-panel px-2 py-1"
       />
     </label>
   );
@@ -43,5 +43,5 @@ export function TextField({
 
 /** The editor's small secondary button. */
 export const button =
-  "rounded-md border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800";
+  "rounded-md border border-edge px-2 py-1 text-xs hover:bg-raised";
 

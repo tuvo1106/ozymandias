@@ -70,12 +70,12 @@ export function staleAfterSave(queryKey: readonly unknown[]): boolean {
 export const PREVIEW_DEBOUNCE_MS = 400;
 
 function Loading({ what }: { what: string }) {
-  return <p className="text-sm text-zinc-500">Loading {what}…</p>;
+  return <p className="text-sm text-mute">Loading {what}…</p>;
 }
 
 function Failed({ message }: { message: string }) {
   return (
-    <p role="alert" className="rounded-md border border-red-200 p-3 text-sm text-red-700 dark:border-red-900 dark:text-red-400">
+    <p role="alert" className="rounded-md border border-bad/40 p-3 text-sm text-bad">
       {message}
     </p>
   );
@@ -141,8 +141,8 @@ export function EditDashboardPage() {
     // is kinder than after it.
     return (
       <div className="flex flex-col gap-3">
-        <h1 className="text-2xl font-semibold">{query.data.title}</h1>
-        <p className="rounded-md border border-zinc-200 p-3 text-sm dark:border-zinc-800">
+        <h1 className="text-lg font-semibold">{query.data.title}</h1>
+        <p className="rounded-md border border-line bg-panel p-3 text-sm">
           This dashboard is provisioned from a file, so an edit saved here would be undone at the next restart. Edit the file — or{" "}
           <Link
             className="underline"
@@ -305,8 +305,8 @@ function Editor({ base, add, storedId: initialId, initialSave }: EditorProps) {
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-semibold">{draft.title || "Untitled"}</h1>
-          <p className="text-xs text-zinc-500">
+          <h1 className="text-lg font-semibold">{draft.title || "Untitled"}</h1>
+          <p className="text-xs text-mute">
             {storedId === undefined ? "New dashboard, not saved yet" : `Editing dashboard #${storedId}`}
             {dirty ? " · unsaved changes" : ""}
           </p>
@@ -318,7 +318,7 @@ function Editor({ base, add, storedId: initialId, initialSave }: EditorProps) {
               aria-label="Widget type to add"
               value={addType}
               onChange={(e) => setAddType(e.target.value as WidgetType)}
-              className="rounded-md border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
+              className="rounded-md border border-edge bg-panel px-2 py-1"
             >
               {WIDGET_TYPES.map((t) => (
                 <option key={t} value={t}>
@@ -354,7 +354,7 @@ function Editor({ base, add, storedId: initialId, initialSave }: EditorProps) {
             type="button"
             disabled={save.kind === "saving" || locked || (!dirty && storedId !== undefined)}
             onClick={() => void doSave(false)}
-            className="rounded-md bg-violet-600 px-3 py-1 text-sm font-medium text-white hover:bg-violet-700 disabled:opacity-40"
+            className="rounded-md bg-accent px-3 py-1 text-sm font-medium text-on-accent hover:bg-accent/85 disabled:opacity-40"
           >
             {save.kind === "saving" ? "Saving…" : storedId === undefined ? "Create" : "Save"}
           </button>
@@ -363,7 +363,7 @@ function Editor({ base, add, storedId: initialId, initialSave }: EditorProps) {
 
       <SaveStatus save={save} dirty={dirty} onSaveAsNew={() => void doSave(true)} />
       {notice ? (
-        <p role="status" className="text-xs text-zinc-600 dark:text-zinc-300">
+        <p role="status" className="text-xs text-dim">
           {notice}
         </p>
       ) : null}
@@ -374,7 +374,7 @@ function Editor({ base, add, storedId: initialId, initialSave }: EditorProps) {
         <div className="min-w-0 flex-1">
           {data.error ? <Failed message={data.error.message} /> : null}
           {draft.widgets.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500 dark:border-zinc-700">
+            <p className="rounded-lg border border-dashed border-edge p-8 text-center text-sm text-mute">
               No widgets yet. Choose a type and add one; a dashboard needs at least one to be saved.
             </p>
           ) : (
@@ -398,7 +398,7 @@ function Editor({ base, add, storedId: initialId, initialSave }: EditorProps) {
             </div>
           )}
         </div>
-        <div className="w-full shrink-0 rounded-lg border border-zinc-200 p-3 lg:w-[26rem] dark:border-zinc-800">
+        <div className="w-full shrink-0 rounded-lg border border-line bg-panel p-3 lg:w-[26rem]">
           {panel.kind === "json" ? (
             <JsonPanel
               dashboard={draft}
@@ -447,7 +447,7 @@ function SaveStatus({
       {children}
     </div>
   );
-  const bad = "border-red-200 text-red-700 dark:border-red-900 dark:text-red-400";
+  const bad = "border-bad/40 text-bad";
   switch (save.kind) {
     case "idle":
     case "saving":
@@ -456,7 +456,7 @@ function SaveStatus({
       return dirty
         ? null
         : box(
-            "border-emerald-200 text-emerald-800 dark:border-emerald-900 dark:text-emerald-400",
+            "border-ok/40 text-ok",
             <>
               Saved.{" "}
               <Link className="underline" to={`/dashboards/${save.dashboard.id}`}>
@@ -466,7 +466,7 @@ function SaveStatus({
           );
     case "savedUnreadable":
       return box(
-        "border-amber-200 text-amber-800 dark:border-amber-900 dark:text-amber-400",
+        "border-warn/40 text-warn",
         save.created ? (
           <>
             Saved — ozyd said so — but its answer could not be read, so this page does not know the new dashboard&apos;s id. Find it in the{" "}

@@ -127,7 +127,7 @@ export function QueryEditor({ label, value, onChange, variables, onSubmit }: Que
 
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-xs text-zinc-500">
+      <label htmlFor={id} className="text-xs text-mute">
         {label}
       </label>
       <div className="relative">
@@ -158,7 +158,7 @@ export function QueryEditor({ label, value, onChange, variables, onSubmit }: Que
           // A variable only where there are variables: the Explorer has none,
           // and would refuse the example it offered.
           placeholder={`sum:http.request.count{${variables[0] ? `$${variables[0]}` : "*"}} by {route}.as_rate()`}
-          className="w-full resize-y rounded-md border border-zinc-300 bg-white px-2 py-1 font-mono text-xs outline-none focus:border-violet-500 aria-[invalid=true]:border-red-400 dark:border-zinc-700 dark:bg-zinc-900"
+          className="w-full resize-y rounded-md border border-edge bg-panel px-2 py-1 font-mono text-xs outline-none focus:border-accent aria-[invalid=true]:border-bad"
         />
         {shown ? <Suggestions id={listId} list={list} active={active} onChoose={choose} /> : null}
       </div>
@@ -180,7 +180,7 @@ function Suggestions({
   active: number;
   onChoose: (c: Completion) => void;
 }) {
-  const status = (text: string, tone = "text-zinc-500") => (
+  const status = (text: string, tone = "text-mute") => (
     <li role="presentation" className={`px-2 py-1 ${tone}`}>
       {text}
     </li>
@@ -190,12 +190,12 @@ function Suggestions({
       id={id}
       role="listbox"
       aria-label="Suggestions"
-      className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-md border border-zinc-200 bg-white py-1 text-xs shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
+      className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-md border border-line bg-panel py-1 text-xs shadow-lg"
     >
       {list.status === "loading"
         ? status("Loading suggestions…")
         : list.status === "failed"
-          ? status(list.message, "text-red-700 dark:text-red-400")
+          ? status(list.message, "text-bad")
           : list.status === "blocked" || list.status === "empty"
             ? status(list.message)
             : list.status === "ready"
@@ -212,11 +212,11 @@ function Suggestions({
                       onChoose(item);
                     }}
                     className={`flex cursor-pointer justify-between gap-2 px-2 py-1 font-mono ${
-                      i === active ? "bg-violet-100 dark:bg-violet-500/20" : "hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                      i === active ? "bg-accent/10" : "hover:bg-raised"
                     }`}
                   >
                     <span className="truncate">{item.label}</span>
-                    {item.detail ? <span className="shrink-0 font-sans text-zinc-400">{item.detail}</span> : null}
+                    {item.detail ? <span className="shrink-0 font-sans text-mute">{item.detail}</span> : null}
                   </li>
                 ))
               : null}
@@ -240,7 +240,7 @@ function Verdict({
   verdict: ValidationState;
   onFormat: (q: string) => void;
 }) {
-  const line = (children: React.ReactNode, tone = "text-zinc-500") => (
+  const line = (children: React.ReactNode, tone = "text-mute") => (
     <div id={id} role="status" className={`text-xs ${tone}`}>
       {children}
     </div>
@@ -249,11 +249,11 @@ function Verdict({
     case "blank":
       return line("Empty — this query is skipped until it says something, and refused on save.");
     case "checking":
-      return line("Checking…", "text-zinc-400");
+      return line("Checking…", "text-mute");
     case "ok":
       return line(
         <>
-          <span className="text-emerald-700 dark:text-emerald-400">Parses.</span>
+          <span className="text-ok">Parses.</span>
           {verdict.canonical !== text.trim() ? (
             <>
               {" "}
@@ -265,14 +265,14 @@ function Verdict({
         </>,
       );
     case "invalid":
-      return line(<ParseError text={text} verdict={verdict} />, "text-red-700 dark:text-red-400");
+      return line(<ParseError text={text} verdict={verdict} />, "text-bad");
     case "unrecognised":
       return line(
         "ozyd answered, but not in a form this build understands — the query has not been checked.",
-        "text-amber-700 dark:text-amber-500",
+        "text-warn",
       );
     case "failed":
-      return line(`Could not check this query: ${verdict.message}`, "text-amber-700 dark:text-amber-500");
+      return line(`Could not check this query: ${verdict.message}`, "text-warn");
   }
 }
 
@@ -286,7 +286,7 @@ function ParseError({ text, verdict }: { text: string; verdict: Extract<Validati
     return (
       <p>
         {verdict.msg}{" "}
-        <span className="text-zinc-500">
+        <span className="text-mute">
           (ozyd pointed at byte {verdict.col}, which is not a character of this text, so nothing is underlined)
         </span>
       </p>
@@ -302,11 +302,11 @@ function ParseError({ text, verdict }: { text: string; verdict: Extract<Validati
   return (
     <div>
       <p>
-        {verdict.msg} <span className="text-zinc-500">(line {line}, column {column})</span>
+        {verdict.msg} <span className="text-mute">(line {line}, column {column})</span>
       </p>
-      <pre data-testid="parse-error" className="mt-0.5 overflow-x-auto font-mono text-zinc-700 dark:text-zinc-300">
+      <pre data-testid="parse-error" className="mt-0.5 overflow-x-auto font-mono text-dim">
         {text.slice(start, at)}
-        <mark aria-label="error here" className="bg-transparent text-red-700 underline decoration-red-500 decoration-wavy dark:text-red-400">
+        <mark aria-label="error here" className="bg-transparent text-bad underline decoration-bad decoration-wavy">
           {/* The end of the query has no character to underline, so a
               placeholder stands in for "here, where something is missing". */}
           {culprit || "␣"}

@@ -77,7 +77,7 @@ describe("statusColor", () => {
   it("is distinct per known status and neutral otherwise", () => {
     const known = ["debug", "info", "warn", "error", "critical"].map(statusColor);
     expect(new Set(known).size).toBe(5);
-    expect(statusColor("weird")).toBe("bg-zinc-500");
+    expect(statusColor("weird")).toBe("bg-nodata/50");
   });
 });
 

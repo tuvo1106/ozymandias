@@ -43,7 +43,7 @@ export function NumberField({ label, value, onChange, integer, min, max, placeho
   const reading = readNumber(text, { integer, min, max });
   return (
     <div className={`flex flex-col gap-0.5 text-sm ${className}`}>
-      <label htmlFor={id} className="text-xs text-zinc-500">
+      <label htmlFor={id} className="text-xs text-mute">
         {label}
       </label>
       <input
@@ -60,10 +60,10 @@ export function NumberField({ label, value, onChange, integer, min, max, placeho
           setState({ text: next, synced: written });
           if (r.kind !== "invalid" && written !== value) onChange(written);
         }}
-        className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
+        className="w-full rounded-md border border-edge bg-panel px-2 py-1"
       />
       {reading.kind === "invalid" ? (
-        <p role="note" className="text-xs text-red-700 dark:text-red-400">
+        <p role="note" className="text-xs text-bad">
           {/* Says what the definition holds meanwhile — typing "1.5" passed
               through "1", which was written — so the box and the save never
               disagree without the page saying so. */}

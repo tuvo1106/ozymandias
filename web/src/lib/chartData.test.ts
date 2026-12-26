@@ -96,17 +96,15 @@ describe("formatValue", () => {
 });
 
 describe("seriesColor", () => {
-  it("gives the first eight series distinct colours in both themes", () => {
-    for (const dark of [false, true]) {
-      const colours = Array.from({ length: 8 }, (_, i) => seriesColor(i, dark));
-      expect(new Set(colours).size).toBe(8);
-      expect(colours).not.toContain(dark ? OVERFLOW_COLOR.dark : OVERFLOW_COLOR.light);
-    }
+  it("gives the first seven series distinct colours", () => {
+    const colours = Array.from({ length: 7 }, (_, i) => seriesColor(i));
+    expect(new Set(colours).size).toBe(7);
+    expect(colours).not.toContain(OVERFLOW_COLOR);
   });
 
   it("never cycles: series past the palette share the neutral overflow colour", () => {
-    expect(seriesColor(8, false)).toBe(OVERFLOW_COLOR.light);
-    expect(seriesColor(20, true)).toBe(OVERFLOW_COLOR.dark);
+    expect(seriesColor(7)).toBe(OVERFLOW_COLOR);
+    expect(seriesColor(20)).toBe(OVERFLOW_COLOR);
   });
 });
 

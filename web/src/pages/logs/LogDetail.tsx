@@ -24,16 +24,16 @@ const LABEL_FIELDS = ["service", "status", "host", "source"] as const;
  */
 export function LogDetail({ log, onClose, onPick, onToggleColumn, columns }: LogDetailProps) {
   const attrs = flattenAttrs(log.attrs);
-  const btn = "rounded px-1 text-xs text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-700";
+  const btn = "rounded px-1 text-xs text-mute hover:bg-raised";
   return (
-    <aside aria-label="Log detail" className="flex h-full flex-col overflow-y-auto border-l border-zinc-200 p-4 dark:border-zinc-800">
+    <aside aria-label="Log detail" className="flex h-full flex-col overflow-y-auto border-l border-line p-4">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="font-semibold">{new Date(log.ts).toISOString()}</h2>
         <button type="button" onClick={onClose} aria-label="Close detail" className={btn}>
           ✕
         </button>
       </div>
-      <pre className="mb-4 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-zinc-100 p-2 text-sm dark:bg-zinc-900">{log.message}</pre>
+      <pre className="mb-4 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-raised p-2 text-sm">{log.message}</pre>
       <dl className="space-y-1 text-sm">
         {LABEL_FIELDS.map((k) =>
           log[k] ? (
@@ -45,9 +45,9 @@ export function LogDetail({ log, onClose, onPick, onToggleColumn, columns }: Log
         ))}
         {log.trace_id && (
           <div className="flex gap-2">
-            <dt className="w-24 shrink-0 text-zinc-500">trace_id</dt>
+            <dt className="w-24 shrink-0 text-mute">trace_id</dt>
             <dd className="break-all">
-              <Link to={traceLink(log.trace_id)} className="text-violet-700 hover:underline dark:text-violet-300">
+              <Link to={traceLink(log.trace_id)} className="text-accent hover:underline">
                 {log.trace_id}
               </Link>
             </dd>
@@ -83,7 +83,7 @@ function Row({
 }) {
   return (
     <div className="group flex gap-2">
-      <dt className="w-24 shrink-0 truncate text-zinc-500" title={name}>
+      <dt className="w-24 shrink-0 truncate text-mute" title={name}>
         {name}
       </dt>
       <dd className="min-w-0 flex-1 break-all">{value}</dd>

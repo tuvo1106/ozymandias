@@ -1,1 +1,97 @@
 @import "tailwindcss";
+
+/*
+ * Every colour in the UI, by role (docs/plan/ui-remodel.md §2). Components name a role; ESLint
+ * rejects a palette class or a literal colour anywhere else, and theme.test.ts checks contrast.
+ * `static` keeps the variables no class uses, because canvas code reads them (lib/color.ts).
+ */
+@theme static {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-page: #f5f6f8;
+  --color-panel: #ffffff;
+  --color-raised: #eceef2;
+  --color-line: #dcdfe5;
+  --color-edge: #b4bac5;
+
+  --color-ink: #16181d;
+  --color-dim: #454b56;
+  --color-mute: #5d6471;
+
+  --color-accent: #6340c8;
+  --color-on-accent: #ffffff;
+
+  --color-ok: #0d6e4c;
+  --color-warn: #7d5200;
+  --color-bad: #b32a27;
+  --color-info: #1b5db1;
+  --color-critical: #962a96;
+  --color-nodata: #5d6471;
+
+  --color-series-1: #2a78d6;
+  --color-series-2: #eb6834;
+  --color-series-3: #1baf7a;
+  --color-series-4: #eda100;
+  --color-series-5: #e87ba4;
+  --color-series-6: #008300;
+  --color-series-7: #4a3aa7;
+  --color-series-rest: #a1a1aa;
+
+  /* The same in both themes. */
+  --color-nav: #1b1430;
+  --color-nav-on: #3b2a6b;
+  --color-nav-dim: #c3bcd6;
+  --color-nav-ink: #ffffff;
+  --color-on-service: #16181d;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.25rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-page: #15171c;
+    --color-panel: #1d2026;
+    --color-raised: #272b33;
+    --color-line: #2f343d;
+    --color-edge: #474d59;
+
+    --color-ink: #e6e8ec;
+    --color-dim: #b3b9c4;
+    --color-mute: #969eac;
+
+    --color-accent: #a78bfa;
+    --color-on-accent: #1b1430;
+
+    --color-ok: #3fb68b;
+    --color-warn: #e0a63a;
+    --color-bad: #f27c79;
+    --color-info: #6ba7f2;
+    --color-critical: #e07be0;
+    --color-nodata: #969eac;
+
+    --color-series-1: #3987e5;
+    --color-series-2: #d95926;
+    --color-series-3: #199e70;
+    --color-series-4: #c98500;
+    --color-series-5: #d55181;
+    --color-series-6: #008300;
+    --color-series-7: #9085e9;
+    --color-series-rest: #71717a;
+  }
+}
+
+@layer base {
+  :root {
+    accent-color: var(--color-accent);
+  }
+  input,
+  textarea,
+  select {
+    background-color: var(--color-panel);
+  }
+}

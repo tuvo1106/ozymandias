@@ -47,11 +47,11 @@ export function MonitorPage() {
   const [deleted, setDeleted] = useState<number | null>(null);
   const m = useMonitor(Number.isInteger(id) && deleted !== id ? id : undefined);
   if (!Number.isInteger(id)) return <ErrorText>Not a monitor id.</ErrorText>;
-  if (deleted === id) return <p className="text-sm text-zinc-500">Deleted.</p>;
+  if (deleted === id) return <p className="text-sm text-mute">Deleted.</p>;
   // A failed refetch keeps the last answer on screen, with a note: this page
   // is read during incidents, and a blink of 5xx must not blank it.
   if (m.error && !m.data) return <ErrorText>{m.error.message}</ErrorText>;
-  if (!m.data) return <p className="text-sm text-zinc-500">Loading…</p>;
+  if (!m.data) return <p className="text-sm text-mute">Loading…</p>;
   // "Now" is when the monitor was fetched: render stays a function of the
   // data, and it refetches every 15 seconds.
   return (
@@ -117,7 +117,7 @@ function Actions({ m, now, onDeleted }: { m: StoredMonitor; now: number; onDelet
         </Link>
         {m.provisioned ? null : confirmDelete ? (
           <>
-            <button type="button" className={`${button} text-red-700 dark:text-red-400`} disabled={busy}
+            <button type="button" className={`${button} text-bad`} disabled={busy}
               onClick={() => void run(() => deleteMonitor(m.id), () => {
                 // Its queries leave the cache before run's refresh, which
                 // then updates the list, badge and overlay but cannot refetch
@@ -143,7 +143,7 @@ function Actions({ m, now, onDeleted }: { m: StoredMonitor; now: number; onDelet
       {results ? (
         <ul aria-label="Test results" className="text-xs">
           {results.map((r) => (
-            <li key={r.notifier} className={r.ok ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}>
+            <li key={r.notifier} className={r.ok ? "text-ok" : "text-bad"}>
               @{r.notifier}: {r.ok ? "sent" : r.error}
             </li>
           ))}
@@ -197,10 +197,10 @@ function MonitorDetail({ m, now, onDeleted }: { m: StoredMonitor; now: number; o
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
             <StatusPill status={m.status} monitor={m} />
-            <h1 className="text-2xl font-semibold">{m.name}</h1>
+            <h1 className="text-lg font-semibold">{m.name}</h1>
           </div>
-          <code className="text-xs text-zinc-500">{m.query}</code>
-          <div className="flex flex-wrap gap-2 text-xs text-zinc-500">
+          <code className="text-xs text-mute">{m.query}</code>
+          <div className="flex flex-wrap gap-2 text-xs text-mute">
             <GroupCounts groups={m.groups} />
             {muted ? <span>{muted}: evaluated, not notified</span> : null}
             {m.provisioned ? <span>provisioned from a file</span> : null}
@@ -215,11 +215,11 @@ function MonitorDetail({ m, now, onDeleted }: { m: StoredMonitor; now: number; o
         <h2 className="text-lg font-medium">Groups</h2>
         {states.error ? <ErrorText>{states.error.message}</ErrorText> : null}
         {states.data?.length === 0 ? (
-          <p className="text-sm text-zinc-500">No group has had data yet.</p>
+          <p className="text-sm text-mute">No group has had data yet.</p>
         ) : null}
         {states.data?.length ? (
           <table className="w-full text-left text-sm">
-            <thead className="text-xs text-zinc-500">
+            <thead className="text-xs text-mute">
               <tr>
                 <th className="py-1 pr-2 font-normal">Group</th>
                 <th className="py-1 pr-2 font-normal">Status</th>
@@ -231,7 +231,7 @@ function MonitorDetail({ m, now, onDeleted }: { m: StoredMonitor; now: number; o
             </thead>
             <tbody>
               {states.data.map((s) => (
-                <tr key={s.group} className="border-t border-zinc-200 dark:border-zinc-800">
+                <tr key={s.group} className="border-t border-line">
                   <td className="py-1 pr-2 font-mono text-xs">{s.group}</td>
                   <td className="py-1 pr-2">
                     <StatusPill status={s.status} />
@@ -262,7 +262,7 @@ function MonitorDetail({ m, now, onDeleted }: { m: StoredMonitor; now: number; o
           </div>
         ) : null}
         {knownFrom !== undefined ? (
-          <p className="text-xs text-amber-700 dark:text-amber-500">
+          <p className="text-xs text-warn">
             More than {TIMELINE_LIMIT} changes in the last day: the timeline and markers start at{" "}
             {new Date(knownFrom * 1000).toLocaleString()}.
           </p>
@@ -273,7 +273,7 @@ function MonitorDetail({ m, now, onDeleted }: { m: StoredMonitor; now: number; o
         {replayed && valid ? (
           <>
             <MonitorChart backtest={replayed} levels={valid.levels} evalWindow={valid.window} markers={markers} />
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-mute">
               The line is the last day replayed with today&apos;s data;{" "}
               {changes.data ? "the markers are the transitions that were recorded." : "the recorded transitions are not loaded, so there are no markers."}
             </p>
@@ -292,12 +292,12 @@ function EventTable({ title, events, error }: { title: string; events: MonitorEv
     <section aria-label={title} className="flex flex-col gap-2">
       <h2 className="text-lg font-medium">{title}</h2>
       {error ? <ErrorText>{error}</ErrorText> : null}
-      {events?.length === 0 ? <p className="text-sm text-zinc-500">Nothing in the last day.</p> : null}
+      {events?.length === 0 ? <p className="text-sm text-mute">Nothing in the last day.</p> : null}
       {events?.length ? (
         <table className="w-full text-left text-sm">
           <tbody>
             {events.map((e) => (
-              <tr key={e.id} className="border-t border-zinc-200 dark:border-zinc-800">
+              <tr key={e.id} className="border-t border-line">
                 <td className="py-1 pr-2 text-xs whitespace-nowrap">{time(e.ts)}</td>
                 <td className="py-1 pr-2 font-mono text-xs">{e.group ?? ""}</td>
                 <td className="py-1 pr-2">{describeEvent(e)}</td>

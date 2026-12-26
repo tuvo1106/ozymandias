@@ -23,17 +23,22 @@ as a theme. Canvas code reads the same variables through one helper. Components 
 
 | Role | Dark | Light | Used for |
 |---|---|---|---|
-| `bg` | `#15171c` | `#f5f6f8` | behind everything |
-| `panel` | `#1d2026` | `#ffffff` | widgets, tables, toolbars |
+| `page` | `#15171c` | `#f5f6f8` | behind everything |
+| `panel` | `#1d2026` | `#ffffff` | widgets, tables, toolbars, inputs |
 | `raised` | `#272b33` | `#eceef2` | hover, selection, popovers |
 | `line` | `#2f343d` | `#dcdfe5` | borders and dividers |
-| `text` / `dim` / `mute` | `#e6e8ec` / `#b3b9c4` / `#969eac` | `#16181d` / `#454b56` / `#626977` | main, secondary and label text |
-| `accent` | `#a78bfa` | `#6340c8` | links, focus, the current page, the main action |
-| `ok` | `#3fb68b` | `#0f7a55` | OK |
-| `warn` | `#e0a63a` | `#8a5a00` | WARN, `warn` logs |
-| `bad` | `#ef6f6c` | `#c2322e` | ALERT, errors, `error` logs, 5xx |
-| `info` | `#5b9df0` | `#1f66c1` | `info` logs |
-| `nodata` | `#969eac` | `#626977` | NO_DATA, `debug` logs |
+| `edge` | `#474d59` | `#b4bac5` | the border of a control, and synthetic marks |
+| `ink` | `#e6e8ec` | `#16181d` | main text |
+| `dim` | `#b3b9c4` | `#454b56` | secondary text |
+| `mute` | `#969eac` | `#5d6471` | labels |
+| `accent` | `#a78bfa` | `#6340c8` | links, focus, the main action |
+| `ok` | `#3fb68b` | `#0d6e4c` | OK |
+| `warn` | `#e0a63a` | `#7d5200` | WARN, `warn` logs |
+| `bad` | `#f27c79` | `#b32a27` | ALERT, errors, `error` logs, 5xx |
+| `info` | `#6ba7f2` | `#1b5db1` | `info` logs |
+| `critical` | `#e07be0` | `#962a96` | `critical` logs |
+| `nodata` | `#969eac` | `#5d6471` | NO_DATA, `debug` logs |
+| `nav` | `#1b1430` | `#1b1430` | the sidebar, with `nav-on`, `nav-dim` and `nav-ink` |
 
 Rules:
 
@@ -47,8 +52,8 @@ Rules:
 5. **Colour is never the only sign.** A status also has a word or a shape.
 6. Text is at least 4.5:1 against every surface it is used on. A unit test computes it from the variables.
 
-A lint rule rejects palette classes (`text-zinc-500`) and hex values in `web/src` outside the colour file (ADR-0068's
-template: enforce, do not instruct).
+A lint rule rejects palette classes (`text-zinc-500`) and literal colours in `web/src` outside the colour file. Two
+files compute theirs and are exempt: the heatmap's ramp, and the hue per service, which leaves out the hues near red.
 
 ## 3. Layout
 
@@ -73,8 +78,8 @@ template: enforce, do not instruct).
 
 One pull request each. The browser test of every shipped dashboard (`make e2e`) passes after each one.
 
-1. **Colour and shell**: the variables, the lint rule, the sidebar and page bar, the shared buttons, inputs, tables and status labels, on every page.
-2. **Dashboards**: widget frame, legends, units, single values, warnings; the shipped dashboards re-laid out. A tile and a
+1. **Colour and shell**: the variables, the lint rule, the sidebar, headings, boxes, inputs and status labels, on every page.
+2. **Dashboards**: the page bar, widget frame, legends, units, single values, warnings; the shipped dashboards re-laid out. A tile and a
    monitor for a store that was set aside (`ozy.store.quarantined`, `ozy.tsdb.blocks_quarantined`), which nothing shipped watches.
 3. **Explorer and logs.**
 4. **APM and monitors.**

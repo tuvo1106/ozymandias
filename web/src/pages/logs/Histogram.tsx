@@ -16,7 +16,7 @@ export interface HistogramProps {
  */
 export function Histogram({ data, onSelect }: HistogramProps) {
   if (!data || data.buckets.length === 0) {
-    return <div className="flex h-20 items-center justify-center text-sm text-zinc-500">No logs in this range</div>;
+    return <div className="flex h-20 items-center justify-center text-sm text-mute">No logs in this range</div>;
   }
   // The axis is the window that was queried: 40 logs in four seconds of "the last hour"
   // are one thin bar at the right edge, not a block as wide as the page. Bars are aligned

@@ -20,15 +20,15 @@ export function ServiceList() {
       </ApmHeader>
       {q.error && <ErrorNote error={q.error} />}
       {q.isPending && !q.error ? (
-        <p className="p-6 text-center text-zinc-500">Loading services…</p>
+        <p className="p-6 text-center text-mute">Loading services…</p>
       ) : q.data && q.data.services.length === 0 ? (
-        <p className="p-6 text-center text-zinc-500">
+        <p className="p-6 text-center text-mute">
           No requests in this window{state.env ? ` for env “${state.env}”` : ""}. Services appear here once an instrumented app handles a request.
         </p>
       ) : q.data ? (
         <>
           <RedTable rows={q.data.services} mode="service" state={state} />
-          <p className="text-xs text-zinc-500">Counted from every request before trace sampling. “—” means no latency was recorded in the window, not zero.</p>
+          <p className="text-xs text-mute">Counted from every request before trace sampling. “—” means no latency was recorded in the window, not zero.</p>
         </>
       ) : null}
     </div>

@@ -5,7 +5,7 @@ vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, remo
 const { buildOptions } = await import("./TimeseriesChart");
 
 const opts = (yInclude?: number[]) =>
-  buildOptions(["a"], false, 600, 300, { current: undefined }, undefined, { current: { yInclude } }, (yInclude?.length ?? 0) > 0);
+  buildOptions(["a"], 600, 300, { current: undefined }, undefined, { current: { yInclude } }, (yInclude?.length ?? 0) > 0);
 
 describe("buildOptions", () => {
   // Every other chart keeps uPlot's own y range; only one that asks to

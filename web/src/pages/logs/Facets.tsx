@@ -16,7 +16,7 @@ export interface FacetsProps {
  * by narrowing rather than typed from scratch.
  */
 export function Facets({ data, onPick }: FacetsProps) {
-  if (!data) return <p className="text-sm text-zinc-500">Loading facets…</p>;
+  if (!data) return <p className="text-sm text-mute">Loading facets…</p>;
   return (
     <div className="space-y-4">
       {FACET_KEYS.map((key) => {
@@ -25,7 +25,7 @@ export function Facets({ data, onPick }: FacetsProps) {
         const top = Math.max(...values.map((v) => v.count));
         return (
           <section key={key} aria-label={`${key} facet`}>
-            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">{key}</h3>
+            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-mute">{key}</h3>
             <ul className="space-y-0.5">
               {values.map((v) => (
                 <li key={v.value}>
@@ -33,15 +33,15 @@ export function Facets({ data, onPick }: FacetsProps) {
                     type="button"
                     title="Click to filter, shift-click to exclude"
                     onClick={(e) => onPick(key, v.value, e.shiftKey)}
-                    className="relative flex w-full items-center justify-between rounded px-1.5 py-0.5 text-left text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                    className="relative flex w-full items-center justify-between rounded px-1.5 py-0.5 text-left text-sm hover:bg-raised"
                   >
                     <span
                       aria-hidden
-                      className="absolute inset-y-0 left-0 rounded bg-sky-500/10"
+                      className="absolute inset-y-0 left-0 rounded bg-info/10"
                       style={{ width: `${(v.count / top) * 100}%` }}
                     />
                     <span className="relative truncate">{v.value || "(none)"}</span>
-                    <span className="relative ml-2 tabular-nums text-zinc-500">{v.count}</span>
+                    <span className="relative ml-2 tabular-nums text-mute">{v.count}</span>
                   </button>
                 </li>
               ))}
@@ -49,7 +49,7 @@ export function Facets({ data, onPick }: FacetsProps) {
           </section>
         );
       })}
-      {data.truncated && <p className="text-xs text-amber-600">Counts cover only part of the range (scan budget).</p>}
+      {data.truncated && <p className="text-xs text-warn">Counts cover only part of the range (scan budget).</p>}
     </div>
   );
 }

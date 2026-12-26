@@ -11,15 +11,15 @@ import { useDashboard, useServiceDashboards } from "../../lib/useDashboards";
 import { DashboardView } from "./DashboardView";
 
 const action =
-  "rounded-md border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800";
+  "rounded-md border border-edge px-2 py-1 text-xs hover:bg-raised";
 
 function Loading() {
-  return <p className="text-sm text-zinc-500">Loading…</p>;
+  return <p className="text-sm text-mute">Loading…</p>;
 }
 
 function Failed({ error }: { error: Error }) {
   return (
-    <p role="alert" className="rounded-md border border-red-200 p-3 text-sm text-red-700 dark:border-red-900 dark:text-red-400">
+    <p role="alert" className="rounded-md border border-bad/40 p-3 text-sm text-bad">
       {error.message}
     </p>
   );
@@ -42,7 +42,7 @@ export function StoredDashboardPage() {
       actions={
         query.data.provisioned ? (
           <span className="flex items-center gap-2">
-            <span className="rounded bg-zinc-100 px-2 py-1 text-xs text-zinc-500 dark:bg-zinc-800">
+            <span className="rounded bg-raised px-2 py-1 text-xs text-mute">
               Provisioned from a file — edit the file, not this page
             </span>
             <Link className={action} to={`/dashboards/new?copy=${query.data.id}`}>
@@ -73,7 +73,7 @@ export function ServiceDashboardPage() {
   if (query.isPending) return <Loading />;
   if (query.error) return <Failed error={query.error as Error} />;
   if (!query.data?.length) {
-    return <p className="text-sm text-zinc-500">No template dashboard covers {name}.</p>;
+    return <p className="text-sm text-mute">No template dashboard covers {name}.</p>;
   }
   return (
     <div className="flex flex-col gap-10">
@@ -84,7 +84,7 @@ export function ServiceDashboardPage() {
           syncKey={`service-${name}-${instance.template_id}`}
           actions={
             <span className="flex items-center gap-2">
-              <span className="text-xs text-zinc-500">
+              <span className="text-xs text-mute">
                 from the {instance.template_uid ?? `#${instance.template_id}`} template
               </span>
               <Link

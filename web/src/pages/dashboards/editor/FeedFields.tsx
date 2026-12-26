@@ -32,11 +32,11 @@ export function FeedFields({ widget, rules, set }: { widget: Widget; rules: Type
         <Section title="Services">
           <TextField label="Environment" placeholder="every environment" value={widget.env} onChange={(env) => set({ env })} />
           {/[,{}\n\r]/.test(widget.env ?? "") ? (
-            <p role="note" className="text-xs text-red-700 dark:text-red-400">
+            <p role="note" className="text-xs text-bad">
               An environment cannot hold a comma, a brace or a line break.
             </p>
           ) : null}
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-mute">
             A card per service, with a status dot from the monitors tagged <code>service:&lt;name&gt;</code>.
           </p>
         </Section>
@@ -57,7 +57,7 @@ function MonitorFilterFields({ widget, set }: { widget: Widget; set: (patch: Par
         <TextField label="Name contains" value={f.q} onChange={(q) => update({ q })} />
       </div>
       <fieldset className="flex flex-wrap gap-3 text-sm">
-        <legend className="text-xs text-zinc-500">Statuses (none ticked: every monitor)</legend>
+        <legend className="text-xs text-mute">Statuses (none ticked: every monitor)</legend>
         {FILTER_STATUSES.map((s) => (
           <label key={s} className="flex items-center gap-1">
             <input
@@ -82,11 +82,11 @@ function MonitorPicker({ widget, set }: { widget: Widget; set: (patch: Partial<W
   return (
     <Section title="Monitor">
       <label className="flex flex-col gap-0.5 text-sm">
-        <span className="text-xs text-zinc-500">Monitor (by uid)</span>
+        <span className="text-xs text-mute">Monitor (by uid)</span>
         <select
           value={widget.monitor_uid ?? ""}
           onChange={(e) => set({ monitor_uid: e.target.value })}
-          className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          className="rounded-md border border-edge bg-panel px-2 py-1 text-sm"
         >
           <option value="">Choose a monitor</option>
           {missing ? <option value={widget.monitor_uid}>{widget.monitor_uid} (no such monitor)</option> : null}
@@ -97,15 +97,15 @@ function MonitorPicker({ widget, set }: { widget: Widget; set: (patch: Partial<W
           ))}
         </select>
       </label>
-      {list.error ? <p role="note" className="text-xs text-red-700 dark:text-red-400">Could not list monitors: {String(list.error)}</p> : null}
+      {list.error ? <p role="note" className="text-xs text-bad">Could not list monitors: {String(list.error)}</p> : null}
       {list.data && withUid.length < list.data.length ? (
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-mute">
           {list.data.length - withUid.length} monitor(s) have no uid and cannot be chosen: a widget names its monitor by uid, so a
           shipped dashboard can name a shipped monitor.
         </p>
       ) : null}
       {(widget.monitor_uid ?? "") === "" ? (
-        <p role="note" className="text-xs text-amber-700 dark:text-amber-500">
+        <p role="note" className="text-xs text-warn">
           An alert value needs a monitor; one without is refused on save.
         </p>
       ) : null}

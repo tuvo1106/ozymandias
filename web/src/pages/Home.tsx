@@ -27,27 +27,27 @@ export function Home() {
   const home = list.data?.dashboards.find((d) => d.uid === HOME_UID);
   return (
     <div className="flex flex-col gap-4">
-      <section aria-label="Server status" className="rounded-lg border border-zinc-200 px-4 py-2 text-sm dark:border-zinc-800">
-        {health.kind === "loading" && <p className="text-zinc-500">Checking ozyd…</p>}
+      <section aria-label="Server status" className="rounded-lg border border-line bg-panel px-4 py-2 text-sm">
+        {health.kind === "loading" && <p className="text-mute">Checking ozyd…</p>}
         {health.kind === "error" && (
-          <p role="alert" className="text-red-600 dark:text-red-400">
+          <p role="alert" className="text-bad">
             {health.message}
           </p>
         )}
         {health.kind === "ok" && (
           <p>
-            <span className="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-500" aria-hidden />
+            <span className="mr-2 inline-block h-2 w-2 rounded-full bg-ok" aria-hidden />
             {health.health.component} {health.health.version} is up — {formatUptime(health.health.uptime_seconds)}
           </p>
         )}
       </section>
 
       {home ? (
-        <Suspense fallback={<p className="text-sm text-zinc-500">Loading the home dashboard…</p>}>
+        <Suspense fallback={<p className="text-sm text-mute">Loading the home dashboard…</p>}>
           <DashboardView dashboard={home} syncKey="home" />
         </Suspense>
       ) : list.isPending ? (
-        <p className="text-sm text-zinc-500">Loading the home dashboard…</p>
+        <p className="text-sm text-mute">Loading the home dashboard…</p>
       ) : (
         <Sections
           note={
@@ -66,11 +66,11 @@ export function Home() {
 function Sections({ note }: { note: string }) {
   return (
     <div className="max-w-3xl">
-      <h1 className="text-2xl font-semibold">ozymandias</h1>
-      <p className="mt-1 text-zinc-600 dark:text-zinc-400">
+      <h1 className="text-lg font-semibold">ozymandias</h1>
+      <p className="mt-1 text-dim">
         An observability platform, built from scratch to learn how these systems work.
       </p>
-      <p role="note" className="mt-3 text-sm text-amber-700 dark:text-amber-500">
+      <p role="note" className="mt-3 text-sm text-warn">
         {note}
       </p>
       <h2 className="mt-8 text-lg font-semibold">Sections</h2>
@@ -79,13 +79,10 @@ function Sections({ note }: { note: string }) {
           <li key={item.path}>
             <Link
               to={item.path}
-              className="block rounded-lg border border-zinc-200 p-4 hover:border-violet-400 dark:border-zinc-800"
+              className="block rounded-lg border border-line bg-panel p-4 hover:border-accent"
             >
               <span className="font-medium">{item.label}</span>
-              <span className={`ml-2 text-xs ${item.live ? "text-emerald-600 dark:text-emerald-400" : "text-zinc-500"}`}>
-                {item.live ? "live" : item.milestone}
-              </span>
-              <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{item.description}</p>
+              <p className="mt-1 text-sm text-dim">{item.description}</p>
             </Link>
           </li>
         ))}

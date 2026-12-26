@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { routes } from "../../app/routes";
-import { STATUS_COLOR } from "../../lib/monitorChart";
+import { STATUS_COLOR } from "../../lib/status";
 import type { TimeseriesChartProps } from "../../charts/TimeseriesChart";
 import type { HeatmapChartProps } from "../../charts/HeatmapChart";
 

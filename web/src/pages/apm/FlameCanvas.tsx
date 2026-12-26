@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { resolveColor } from "../../lib/color";
 import { formatDuration, hitTest, panView, serviceColor, viewOf, zoomView, type FlameLayout, type View } from "../../lib/flame";
 
 /** Row height in CSS px. */
@@ -81,10 +82,15 @@ export function FlameCanvas({ layout, view, onView, selected, onSelect, critical
     el.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
+    const role = (name: string) => resolveColor(`var(--color-${name})`);
+    const C = {
+      mute: role("mute"), edge: role("edge"), raised: role("raised"), ink: role("ink"), dim: role("dim"),
+      bad: role("bad"), warn: role("warn"), accent: role("accent"), onService: role("on-service"),
+    };
     const colors = new Map<string, string>(); // a hash per rect per paint adds up at 5000 spans
     const colorOf = (service: string) => {
       let c = colors.get(service);
-      if (!c) colors.set(service, (c = serviceColor(service, dark)));
+      if (!c) colors.set(service, (c = serviceColor(service)));
       return c;
     };
     const span = view.x1 - view.x0 || 1;
@@ -98,7 +104,7 @@ export function FlameCanvas({ layout, view, onView, selected, onSelect, critical
     const h = hatch.getContext("2d");
     let pattern: CanvasPattern | null = null;
     if (h) {
-      h.strokeStyle = dark ? "#a1a1aa" : "#71717a";
+      h.strokeStyle = C.mute;
       h.lineWidth = 1;
       h.beginPath();
       h.moveTo(0, 8);
@@ -111,9 +117,9 @@ export function FlameCanvas({ layout, view, onView, selected, onSelect, critical
       const w = px(g.x + g.w) - x;
       if (x + w < 0 || x > width) continue;
       const y = g.row * ROW_H + 1;
-      ctx.fillStyle = pattern ?? "#a1a1aa";
+      ctx.fillStyle = pattern ?? C.edge;
       ctx.fillRect(x, y, Math.max(w, MIN_BAR_PX), ROW_H - 2);
-      ctx.strokeStyle = dark ? "#71717a" : "#a1a1aa";
+      ctx.strokeStyle = C.edge;
       ctx.strokeRect(x + 0.5, y + 0.5, Math.max(w, MIN_BAR_PX) - 1, ROW_H - 3);
     }
 
@@ -125,10 +131,10 @@ export function FlameCanvas({ layout, view, onView, selected, onSelect, critical
       const dim = critical && !r.critical;
       ctx.globalAlpha = dim ? 0.35 : 1;
       if (r.synthetic) {
-        ctx.fillStyle = dark ? "#3f3f46" : "#e4e4e7";
+        ctx.fillStyle = C.raised;
         ctx.fillRect(x, y, w, ROW_H - 2);
         ctx.setLineDash([4, 3]);
-        ctx.strokeStyle = "#a1a1aa";
+        ctx.strokeStyle = C.edge;
         ctx.strokeRect(x + 0.5, y + 0.5, w - 1, ROW_H - 3);
         ctx.setLineDash([]);
       } else {
@@ -136,30 +142,30 @@ export function FlameCanvas({ layout, view, onView, selected, onSelect, critical
         ctx.fillRect(x, y, w, ROW_H - 2);
       }
       if (r.error) {
-        ctx.strokeStyle = "#dc2626";
+        ctx.strokeStyle = C.bad;
         ctx.lineWidth = 2;
         ctx.strokeRect(x + 1, y + 1, Math.max(w - 2, 1), ROW_H - 4);
         ctx.lineWidth = 1;
       } else if (critical && r.critical) {
-        ctx.strokeStyle = dark ? "#fafafa" : "#18181b";
+        ctx.strokeStyle = C.ink;
         ctx.lineWidth = 2;
         ctx.strokeRect(x + 1, y + 1, Math.max(w - 2, 1), ROW_H - 4);
         ctx.lineWidth = 1;
       }
       if (r.clamped) {
         // A small notch at the left edge: this bar was pulled inside its parent (clock skew).
-        ctx.fillStyle = "#f59e0b";
+        ctx.fillStyle = C.warn;
         ctx.fillRect(x, y, 3, 3);
       }
       if (r.id === selected) {
-        ctx.strokeStyle = "#7c3aed";
+        ctx.strokeStyle = C.accent;
         ctx.lineWidth = 2;
         ctx.strokeRect(x, y, Math.max(w, 2), ROW_H - 2);
         ctx.lineWidth = 1;
       }
       if (w >= LABEL_MIN_PX) {
         ctx.globalAlpha = dim ? 0.6 : 1;
-        ctx.fillStyle = r.synthetic ? (dark ? "#e4e4e7" : "#3f3f46") : "#fff";
+        ctx.fillStyle = r.synthetic ? C.dim : C.onService;
         const label = r.synthetic ? "missing parent" : r.span!.name;
         const text = `${r.collapsed ? `+${r.hidden} ` : ""}${label}  ${r.synthetic ? "" : formatDuration(r.end - r.start)}`;
         ctx.save();
@@ -182,7 +188,7 @@ export function FlameCanvas({ layout, view, onView, selected, onSelect, critical
   const gapAt = (xf: number, row: number) => layout.gaps.find((g) => g.row === row && xf >= g.x && xf <= g.x + g.w);
 
   return (
-    <div ref={wrap} className="relative w-full overflow-hidden rounded border border-zinc-200 dark:border-zinc-800">
+    <div ref={wrap} className="relative w-full overflow-hidden rounded border border-line bg-panel">
       <canvas
         ref={canvas}
         role="img"
@@ -234,7 +240,7 @@ export function FlameCanvas({ layout, view, onView, selected, onSelect, critical
         }}
       />
       {tip && (
-        <div role="tooltip" className="pointer-events-none absolute z-10 max-w-sm whitespace-pre-wrap rounded bg-zinc-900 px-2 py-1 text-xs text-white shadow dark:bg-zinc-100 dark:text-zinc-900" style={{ left: tip.x, top: tip.y }}>
+        <div role="tooltip" className="pointer-events-none absolute z-10 max-w-sm whitespace-pre-wrap rounded bg-ink px-2 py-1 text-xs text-page shadow" style={{ left: tip.x, top: tip.y }}>
           {tip.text}
         </div>
       )}

@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { routes } from "../../app/routes";
 import type { ChartAnnotations } from "../../lib/annotations";
-import { STATUS_COLOR } from "../../lib/monitorChart";
+import { STATUS_COLOR } from "../../lib/status";
 import { TIMELINE_LIMIT } from "./MonitorPage";
 import { backtestAnswer, fakeServer, HANG, monitor, validAnswer, type Reply } from "./testServer";
 

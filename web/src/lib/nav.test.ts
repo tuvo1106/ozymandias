@@ -13,19 +13,12 @@ describe("findNavItem", () => {
 });
 
 describe("NAV_ITEMS", () => {
-  it("has unique, absolute paths and a milestone for every section", () => {
+  it("has unique, absolute paths and an icon for every section", () => {
     const paths = NAV_ITEMS.map((i) => i.path);
     expect(new Set(paths).size).toBe(paths.length);
     for (const item of NAV_ITEMS) {
       expect(item.path).toMatch(/^\/[a-z]+$/);
-      expect(item.milestone).toMatch(/^M\d$/);
+      expect(item.icon).toMatch(/^M/);
     }
-  });
-
-  // The list grows a milestone at a time, and a section going live is a
-  // deliberate act — so it is written down here rather than inferred, and
-  // turning a flag on without meaning to fails.
-  it("has Metrics, Dashboards, Logs, APM and Monitors live, and everything else still coming", () => {
-    expect(NAV_ITEMS.filter((i) => i.live).map((i) => i.label)).toEqual(["Metrics", "Dashboards", "Logs", "APM", "Monitors"]);
   });
 });

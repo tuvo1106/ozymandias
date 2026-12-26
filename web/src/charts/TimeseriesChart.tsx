@@ -26,6 +26,7 @@
  * so there is nothing to hand-roll. Synced on x only: the charts share a time
  * axis and nothing else, and syncing y would drag unrelated scales around.
  */
+import { resolveColor } from "../lib/color";
 import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
@@ -103,7 +104,7 @@ function drawUnder(u: uPlot, a: ChartAnnotations | undefined) {
     if (!c) continue;
     const y0 = u.valToPos(c[1], "y", true);
     const y1 = u.valToPos(c[0], "y", true);
-    ctx.fillStyle = b.color;
+    ctx.fillStyle = resolveColor(b.color);
     ctx.fillRect(left, y0, width, y1 - y0);
   }
   for (const s of a.spans ?? []) {
@@ -111,7 +112,7 @@ function drawUnder(u: uPlot, a: ChartAnnotations | undefined) {
     if (!c) continue;
     const x0 = u.valToPos(c[0], "x", true);
     const x1 = u.valToPos(c[1], "x", true);
-    ctx.fillStyle = s.color;
+    ctx.fillStyle = resolveColor(s.color);
     ctx.fillRect(x0, top, x1 - x0, height);
   }
   ctx.restore();
@@ -130,7 +131,7 @@ function drawOver(u: uPlot, a: ChartAnnotations | undefined) {
   for (const l of a.hlines ?? []) {
     if (l.y < ymin || l.y > ymax) continue;
     const y = Math.round(u.valToPos(l.y, "y", true));
-    ctx.strokeStyle = l.color;
+    ctx.strokeStyle = resolveColor(l.color);
     ctx.setLineDash(l.dash ? [6 * devicePixelRatio, 4 * devicePixelRatio] : []);
     ctx.beginPath();
     ctx.moveTo(left, y);
@@ -141,13 +142,13 @@ function drawOver(u: uPlot, a: ChartAnnotations | undefined) {
   for (const m of a.markers ?? []) {
     if (!inXRange(m.x, xmin, xmax)) continue;
     const x = Math.round(u.valToPos(m.x, "x", true));
-    ctx.strokeStyle = m.color;
+    ctx.strokeStyle = resolveColor(m.color);
     ctx.beginPath();
     ctx.moveTo(x, top);
     ctx.lineTo(x, top + height);
     ctx.stroke();
     // A small flag at the top, so a marker on top of a line is still seen.
-    ctx.fillStyle = m.color;
+    ctx.fillStyle = resolveColor(m.color);
     ctx.beginPath();
     ctx.moveTo(x, top);
     ctx.lineTo(x + 6 * devicePixelRatio, top);
@@ -160,7 +161,6 @@ function drawOver(u: uPlot, a: ChartAnnotations | undefined) {
 /** Exported for tests: the options a chart is built with. */
 export function buildOptions(
   labels: string[],
-  dark: boolean,
   width: number,
   height: number,
   xRange: RefObject<[number, number] | undefined>,
@@ -168,8 +168,8 @@ export function buildOptions(
   annotations: RefObject<ChartAnnotations | undefined>,
   includesY: boolean,
 ): uPlot.Options {
-  const ink = dark ? "#a1a1aa" : "#52525b";
-  const grid = dark ? "#27272a" : "#e4e4e7";
+  const ink = resolveColor("var(--color-mute)");
+  const grid = resolveColor("var(--color-line)");
   const axis: uPlot.Axis = { stroke: ink, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 } };
   return {
     width,
@@ -193,7 +193,7 @@ export function buildOptions(
       {},
       ...labels.map((label, i) => ({
         label,
-        stroke: seriesColor(i, dark),
+        stroke: resolveColor(seriesColor(i)),
         width: 2,
         value: (_u: uPlot, v: number | null) => formatValue(v),
         // Markers only where the line cannot draw the value on its own. Always
@@ -273,7 +273,7 @@ export function TimeseriesChart({ data, labels, xRange, height, syncKey, annotat
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const opts = buildOptions(JSON.parse(seriesKey) as string[], dark, el.clientWidth || 600, height ?? FALLBACK_HEIGHT, xRangeRef, syncKey, annotationsRef, includesY);
+    const opts = buildOptions(JSON.parse(seriesKey) as string[], el.clientWidth || 600, height ?? FALLBACK_HEIGHT, xRangeRef, syncKey, annotationsRef, includesY);
     const plot = new uPlot(opts, dataRef.current as uPlot.AlignedData, el);
     plotRef.current = plot;
     // Once, now that there is a legend to measure; then on every resize.

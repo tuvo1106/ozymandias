@@ -17,21 +17,21 @@ const FIRST = ["http.method", "http.route", "http.status_code", "db.system", "qu
 function Detail({ span, offset }: { span: TraceSpan; offset: number }) {
   const meta = Object.entries(span.meta ?? {}).sort(([a], [b]) => (FIRST.indexOf(a) + 100) % 100 - (FIRST.indexOf(b) + 100) % 100 || a.localeCompare(b));
   return (
-    <aside aria-label="Span detail" className="rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-800">
+    <aside aria-label="Span detail" className="rounded-lg border border-line bg-panel p-3 text-sm">
       <h3 className="font-medium">
-        {span.name} <span className="text-zinc-500">· {span.service}</span>
+        {span.name} <span className="text-mute">· {span.service}</span>
       </h3>
       <p className="mt-1 break-all font-mono text-xs">{span.resource}</p>
       <dl className="mt-2 grid grid-cols-[8rem_1fr] gap-x-2 gap-y-1">
-        <dt className="text-zinc-500">duration</dt>
+        <dt className="text-mute">duration</dt>
         <dd>{formatDuration(span.duration)}</dd>
-        <dt className="text-zinc-500">starts at</dt>
+        <dt className="text-mute">starts at</dt>
         <dd>+{formatDuration(offset)}</dd>
-        <dt className="text-zinc-500">type</dt>
+        <dt className="text-mute">type</dt>
         <dd>{span.type}</dd>
         {meta.map(([k, v]) => (
           <div key={k} className="contents">
-            <dt className="text-zinc-500">{k}</dt>
+            <dt className="text-mute">{k}</dt>
             <dd className={k === "error.stack" ? "whitespace-pre-wrap break-all font-mono text-xs" : "break-all"}>{v}</dd>
           </div>
         ))}
@@ -39,7 +39,7 @@ function Detail({ span, offset }: { span: TraceSpan; offset: number }) {
           .filter(([k]) => !k.startsWith("_"))
           .map(([k, v]) => (
             <div key={k} className="contents">
-              <dt className="text-zinc-500">{k}</dt>
+              <dt className="text-mute">{k}</dt>
               <dd>{v}</dd>
             </div>
           ))}
@@ -97,20 +97,20 @@ export function TraceView() {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Link to="/apm/traces" className="text-sm text-violet-700 hover:underline dark:text-violet-300">
+        <Link to="/apm/traces" className="text-sm text-accent hover:underline">
           ← Traces
         </Link>
         <h1 className="font-mono text-lg">{traceId}</h1>
       </div>
-      {q.isPending && <p className="text-zinc-500">Loading trace…</p>}
+      {q.isPending && <p className="text-mute">Loading trace…</p>}
       {q.error && (
         <ErrorNote error={q.error as Error} />
       )}
       {q.data && layout && (
         <>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="text-sm text-dim">
             {formatDuration(q.data.duration)} · {q.data.span_count} spans · {q.data.services.join(", ")}
-            {q.data.errors > 0 && <span className="text-red-600 dark:text-red-400"> · {q.data.errors} errors</span>}
+            {q.data.errors > 0 && <span className="text-bad"> · {q.data.errors} errors</span>}
             {layout.missing > 0 && <span> · {layout.missing} missing parent(s): their process was not sampled or has not flushed</span>}
             {layout.clamped > 0 && <span> · {layout.clamped} span(s) clamped into their parent (clock skew)</span>}
           </p>
@@ -137,36 +137,36 @@ export function TraceView() {
             </span>
           </div>
           {tab === "logs" ? (
-            <section aria-label="Trace logs" className="rounded-lg border border-zinc-200 p-3 font-mono text-xs dark:border-zinc-800">
-              {logs.isPending && <p className="text-zinc-500">Loading logs…</p>}
+            <section aria-label="Trace logs" className="rounded-lg border border-line bg-panel p-3 font-mono text-xs">
+              {logs.isPending && <p className="text-mute">Loading logs…</p>}
               {logs.error && <ErrorNote error={logs.error as Error} />}
-              {logs.data?.logs.length === 0 && <p className="text-zinc-500">No logs carry this trace id.</p>}
+              {logs.data?.logs.length === 0 && <p className="text-mute">No logs carry this trace id.</p>}
               {logs.data?.logs.map((l, i) => (
                 <div key={i} className="flex gap-2 py-0.5">
-                  <span className="text-zinc-500">{new Date(l.ts).toISOString().slice(11, 23)}</span>
-                  <span className={l.status === "error" || l.status === "critical" ? "text-red-600 dark:text-red-400" : ""}>{l.status}</span>
+                  <span className="text-mute">{new Date(l.ts).toISOString().slice(11, 23)}</span>
+                  <span className={l.status === "error" || l.status === "critical" ? "text-bad" : ""}>{l.status}</span>
                   <span className="break-all">{l.message}</span>
                 </div>
               ))}
-              <Link to={`/logs?q=${encodeURIComponent(`trace_id:${traceId}`)}`} className="mt-2 inline-block text-violet-700 hover:underline dark:text-violet-300">
+              <Link to={`/logs?q=${encodeURIComponent(`trace_id:${traceId}`)}`} className="mt-2 inline-block text-accent hover:underline">
                 Open in Log Explorer
               </Link>
             </section>
           ) : mode === "flame" ? (
             <FlameCanvas layout={layout} view={view} onView={setView} selected={selected} onSelect={select} critical={critical} />
           ) : (
-            <ol aria-label="Waterfall" className="rounded-lg border border-zinc-200 text-xs dark:border-zinc-800">
+            <ol aria-label="Waterfall" className="rounded-lg border border-line bg-panel text-xs">
               {layout.rects.map((r) => {
                 const gap = layout.gaps.find((g) => g.jobId === r.id);
                 return (
-                  <li key={r.id} className={`flex items-center gap-2 px-2 py-0.5 ${r.id === selected ? "bg-violet-50 dark:bg-violet-500/10" : ""} ${critical && !r.critical ? "opacity-40" : ""}`}>
+                  <li key={r.id} className={`flex items-center gap-2 px-2 py-0.5 ${r.id === selected ? "bg-accent/10" : ""} ${critical && !r.critical ? "opacity-40" : ""}`}>
                     <button type="button" className="w-64 shrink-0 truncate text-left" style={{ paddingLeft: r.level * 12 }} onClick={() => select(r.id)}>
                       {r.span ? `${r.span.name} · ${r.span.resource}` : "missing parent"}
                     </button>
                     {/* A slot on every row, empty for a leaf: without it the rows with children push their bars right and the time axis stops lining up. */}
                     <span className="min-w-5 shrink-0 text-center">
                       {r.childCount > 0 && (
-                        <button type="button" aria-label={r.collapsed ? "Expand" : "Collapse"} className="text-zinc-500" onClick={() => toggle(r.id)}>
+                        <button type="button" aria-label={r.collapsed ? "Expand" : "Collapse"} className="text-mute" onClick={() => toggle(r.id)}>
                           {r.collapsed ? `+${r.hidden}` : "−"}
                         </button>
                       )}
@@ -176,12 +176,12 @@ export function TraceView() {
                         <div
                           title={`queue wait ${formatDuration(gap.waitUs)}`}
                           className="absolute top-1 h-2"
-                          style={{ left: `${gap.x * 100}%`, width: `${gap.w * 100}%`, backgroundImage: "repeating-linear-gradient(45deg, #a1a1aa 0 3px, transparent 3px 6px)" }}
+                          style={{ left: `${gap.x * 100}%`, width: `${gap.w * 100}%`, backgroundImage: "repeating-linear-gradient(45deg, var(--color-edge) 0 3px, transparent 3px 6px)" }}
                         />
                       )}
                       <div
                         className="absolute top-0 h-4 rounded-sm"
-                        style={{ left: `${r.x * 100}%`, width: `max(2px, ${r.w * 100}%)`, background: r.error ? "#dc2626" : serviceColor(r.span?.service ?? "?") }}
+                        style={{ left: `${r.x * 100}%`, width: `max(2px, ${r.w * 100}%)`, background: r.error ? "var(--color-bad)" : serviceColor(r.span?.service ?? "?") }}
                       />
                     </div>
                     <span className="w-16 shrink-0 text-right tabular-nums">{formatDuration(r.end - r.start)}</span>
@@ -191,7 +191,7 @@ export function TraceView() {
             </ol>
           )}
           {tab === "spans" && span && <Detail span={span} offset={span.start - layout.start} />}
-          {tab === "spans" && !span && <p className="text-sm text-zinc-500">Select a span for its tags, error and statement.</p>}
+          {tab === "spans" && !span && <p className="text-sm text-mute">Select a span for its tags, error and statement.</p>}
           <p className="sr-only">
             <Link to={traceLink(traceId)}>permalink</Link>
           </p>

@@ -12,20 +12,10 @@
  */
 import type { AlignedData } from "./chartData";
 import type { Band, ChartAnnotations, HLine, Marker } from "./annotations";
+import { tint } from "./color";
 import type { Backtest, BacktestEvent, Levels, MonitorEvent, Status } from "./monitorsApi";
+import { STATUS_COLOR } from "./status";
 
-/** A status's colour, for pills, bands and markers. */
-export const STATUS_COLOR: Record<Status, string> = {
-  OK: "#16a34a",
-  WARN: "#d97706",
-  ALERT: "#dc2626",
-  NO_DATA: "#71717a",
-};
-
-/** With alpha, for fills: `#rrggbb` + `aa`. */
-function fill(hex: string, alpha: number): string {
-  return hex + Math.round(alpha * 255).toString(16).padStart(2, "0");
-}
 
 /** Whether a breach is above the threshold (`>`, `>=`) rather than below. */
 export function breachesAbove(op: Levels["op"]): boolean {
@@ -42,11 +32,11 @@ export function breachesAbove(op: Levels["op"]): boolean {
 export function levelAnnotations(levels: Levels): Pick<ChartAnnotations, "bands" | "hlines" | "yInclude"> {
   const above = breachesAbove(levels.op);
   const edge = above ? Infinity : -Infinity;
-  const bands: Band[] = [{ from: levels.critical, to: edge, color: fill(STATUS_COLOR.ALERT, 0.12) }];
+  const bands: Band[] = [{ from: levels.critical, to: edge, color: tint(STATUS_COLOR.ALERT, 0.12) }];
   const hlines: HLine[] = [{ y: levels.critical, color: STATUS_COLOR.ALERT }];
   const yInclude = [levels.critical];
   if (levels.warning !== undefined) {
-    bands.push({ from: levels.warning, to: levels.critical, color: fill(STATUS_COLOR.WARN, 0.12) });
+    bands.push({ from: levels.warning, to: levels.critical, color: tint(STATUS_COLOR.WARN, 0.12) });
     hlines.push({ y: levels.warning, color: STATUS_COLOR.WARN });
     yInclude.push(levels.warning);
     if (levels.warning_recovery !== undefined && levels.warning_recovery !== levels.warning) {
@@ -96,5 +86,5 @@ export function backtestData(bt: Backtest): { data: AlignedData; labels: string[
 
 /** The evaluation window as a shaded span. */
 export function windowSpan(window: { from: number; to: number }): NonNullable<ChartAnnotations["spans"]>[number] {
-  return { from: window.from, to: window.to, color: "#7c3aed22" };
+  return { from: window.from, to: window.to, color: tint("var(--color-accent)", 0.13) };
 }

@@ -68,13 +68,13 @@ export function JsonPanel({ dashboard, onImport }: JsonPanelProps) {
           aria-label="Exported definition"
           value={exported}
           rows={10}
-          className="rounded-md border border-zinc-300 bg-zinc-50 px-2 py-1 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-950"
+          className="rounded-md border border-edge bg-page px-2 py-1 font-mono text-xs"
         />
       </section>
 
       <section className="flex flex-col gap-1">
         <h2 className="font-semibold">Import</h2>
-        <p className="text-xs text-zinc-500">Paste a definition, or choose a file. Nothing changes until you replace the draft.</p>
+        <p className="text-xs text-mute">Paste a definition, or choose a file. Nothing changes until you replace the draft.</p>
         <input
           type="file"
           accept="application/json,.json"
@@ -92,7 +92,7 @@ export function JsonPanel({ dashboard, onImport }: JsonPanelProps) {
           className="text-xs"
         />
         {fileError ? (
-          <p role="alert" className="text-xs text-red-700 dark:text-red-400">
+          <p role="alert" className="text-xs text-bad">
             Could not read that file: {fileError}
           </p>
         ) : null}
@@ -101,7 +101,7 @@ export function JsonPanel({ dashboard, onImport }: JsonPanelProps) {
           value={text}
           onChange={(e) => setText(e.target.value)}
           rows={8}
-          className="rounded-md border border-zinc-300 bg-white px-2 py-1 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-900"
+          className="rounded-md border border-edge bg-panel px-2 py-1 font-mono text-xs"
         />
         <ImportVerdict reading={reading} />
         <button
@@ -127,13 +127,13 @@ function ImportVerdict({ reading }: { reading: ReturnType<typeof readImport> }) 
       return null;
     case "notJson":
       return (
-        <p role="status" className="text-xs text-red-700 dark:text-red-400">
+        <p role="status" className="text-xs text-bad">
           Not JSON: {reading.message}
         </p>
       );
     case "notDashboard":
       return (
-        <div role="status" className="text-xs text-red-700 dark:text-red-400">
+        <div role="status" className="text-xs text-bad">
           <p>JSON, but not a dashboard definition:</p>
           <ul className="list-disc pl-5">
             {reading.problems.map((p) => (
@@ -144,7 +144,7 @@ function ImportVerdict({ reading }: { reading: ReturnType<typeof readImport> }) 
       );
     case "ok":
       return (
-        <p role="status" className="text-xs text-zinc-600 dark:text-zinc-300">
+        <p role="status" className="text-xs text-dim">
           {`"${reading.dashboard.title}", ${reading.dashboard.widgets.length} widget${reading.dashboard.widgets.length === 1 ? "" : "s"}.`}
           {reading.dropped.length
             ? ` Its ${reading.dropped.join(", ")} will be left out: those belong to the database a dashboard is stored in, not to the definition.`

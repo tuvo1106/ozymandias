@@ -216,12 +216,12 @@ export function TimeseriesWidget({
  * `satisfies` so a palette name added to [[FORMAT_COLORS]] must be drawn here.
  */
 const FORMAT_CLASSES = {
-  red: "text-red-600 dark:text-red-400",
-  yellow: "text-amber-600 dark:text-amber-400",
-  green: "text-emerald-600 dark:text-emerald-400",
-  blue: "text-sky-600 dark:text-sky-400",
-  grey: "text-zinc-500",
-  gray: "text-zinc-500",
+  red: "text-bad",
+  yellow: "text-warn",
+  green: "text-ok",
+  blue: "text-info",
+  grey: "text-mute",
+  gray: "text-mute",
 } satisfies Record<FormatColor, string>;
 
 /**
@@ -286,7 +286,7 @@ export function QueryValueWidget({
         first.query.reducer,
       )
     : null;
-  const color = formatClass(value, widget) ?? "text-zinc-900 dark:text-zinc-100";
+  const color = formatClass(value, widget) ?? "text-ink";
   return (
     <WidgetFrame
       title={widget.title}
@@ -300,7 +300,7 @@ export function QueryValueWidget({
           {formatWidgetValue(value, widget.precision)}
         </span>
         {lines.length > 1 ? (
-          <span className="mt-1 text-xs text-zinc-500">
+          <span className="mt-1 text-xs text-mute">
             of {lines.length} series
           </span>
         ) : null}
@@ -349,10 +349,10 @@ export function ToplistWidget({
           // React reuse the wrong row.
           <li
             key={row.key}
-            className="flex items-baseline justify-between gap-2 border-b border-zinc-100 py-1 last:border-0 dark:border-zinc-800"
+            className="flex items-baseline justify-between gap-2 border-b border-line py-1 last:border-0"
           >
             <span
-              className="truncate text-zinc-600 dark:text-zinc-300"
+              className="truncate text-dim"
               title={row.label}
             >
               {row.label}
@@ -408,7 +408,7 @@ export function TableWidget({
     >
       <div className="h-full overflow-auto">
         <table className="w-full text-left text-sm">
-          <thead className="text-xs text-zinc-500">
+          <thead className="text-xs text-mute">
             <tr>
               <th scope="col" className="py-1 pr-2 font-medium">
                 Group
@@ -428,11 +428,11 @@ export function TableWidget({
             {[...rows].map(([label, cells]) => (
               <tr
                 key={label}
-                className="border-t border-zinc-100 dark:border-zinc-800"
+                className="border-t border-line"
               >
                 <th
                   scope="row"
-                  className="max-w-0 truncate py-1 pr-2 font-normal text-zinc-600 dark:text-zinc-300"
+                  className="max-w-0 truncate py-1 pr-2 font-normal text-dim"
                   title={label}
                 >
                   {label}
@@ -463,7 +463,7 @@ export function TableWidget({
 export function NoteWidget({ widget }: WidgetProps) {
   return (
     <WidgetFrame title={widget.title}>
-      <div className="h-full overflow-auto whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">
+      <div className="h-full overflow-auto whitespace-pre-wrap text-sm text-dim">
         {widget.markdown}
       </div>
     </WidgetFrame>
