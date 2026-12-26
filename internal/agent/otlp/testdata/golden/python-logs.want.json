@@ -1,0 +1,47 @@
+[
+  {
+    "ts": 1798325979125,
+    "message": "order placed",
+    "status": "info",
+    "service": "py-shop",
+    "source": "otlp",
+    "host": "host-1",
+    "tags": [
+      "env:dev",
+      "team:shop",
+      "version:1.2.0"
+    ],
+    "attrs": {
+      "code.file.path": "/src/app.py",
+      "code.function.name": "\u003cmodule\u003e",
+      "code.line.number": 47,
+      "logger": "shop.orders",
+      "order_id": 42,
+      "total": 12.5
+    },
+    "trace_id": "58dae1af6f7472cca9bf31e17086b081",
+    "span_id": "1e58b34e827def54"
+  },
+  {
+    "ts": 1798325979125,
+    "message": "job failed",
+    "status": "error",
+    "service": "py-shop",
+    "source": "otlp",
+    "host": "host-1",
+    "tags": [
+      "env:dev",
+      "team:shop",
+      "version:1.2.0"
+    ],
+    "attrs": {
+      "code.file.path": "/src/app.py",
+      "code.function.name": "\u003cmodule\u003e",
+      "code.line.number": 61,
+      "error.message": "mailbox is full",
+      "error.stack": "Traceback (most recent call last):\n  File \"/src/app.py\", line 59, in \u003cmodule\u003e\n    raise ValueError(\"mailbox is full\")\nValueError: mailbox is full\n",
+      "error.type": "ValueError",
+      "logger": "shop.orders"
+    }
+  }
+]

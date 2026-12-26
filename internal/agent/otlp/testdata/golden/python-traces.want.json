@@ -1,0 +1,117 @@
+[
+  [
+    {
+      "trace_id": "58dae1af6f7472cca9bf31e17086b081",
+      "span_id": "ba8a5eb2abd2cda9",
+      "parent_id": "1e58b34e827def54",
+      "service": "py-shop",
+      "name": "postgres.query",
+      "resource": "INSERT INTO orders (item) VALUES (?)",
+      "type": "db",
+      "start": 1798325979125096,
+      "duration": 4,
+      "error": 0,
+      "meta": {
+        "db.name": "shop",
+        "db.system": "postgresql",
+        "env": "dev",
+        "span.kind": "client",
+        "telemetry.sdk.language": "python",
+        "version": "1.2.0"
+      }
+    },
+    {
+      "trace_id": "58dae1af6f7472cca9bf31e17086b081",
+      "span_id": "18a98d91623fb96c",
+      "parent_id": "1e58b34e827def54",
+      "service": "py-shop",
+      "name": "http.client",
+      "resource": "GET stock",
+      "type": "http",
+      "start": 1798325979125118,
+      "duration": 2,
+      "error": 0,
+      "meta": {
+        "env": "dev",
+        "http.method": "GET",
+        "http.status_code": "200",
+        "http.url": "http://stock/items/7",
+        "span.kind": "client",
+        "telemetry.sdk.language": "python",
+        "version": "1.2.0"
+      }
+    },
+    {
+      "trace_id": "58dae1af6f7472cca9bf31e17086b081",
+      "span_id": "355910742624979b",
+      "parent_id": "1e58b34e827def54",
+      "service": "py-shop",
+      "name": "celery.enqueue",
+      "resource": "send mail",
+      "type": "queue",
+      "start": 1798325979125142,
+      "duration": 1,
+      "error": 0,
+      "meta": {
+        "env": "dev",
+        "messaging.system": "celery",
+        "queue.name": "mail",
+        "retry": "true",
+        "span.kind": "producer",
+        "tags": "[\"a\",\"b\"]",
+        "telemetry.sdk.language": "python",
+        "version": "1.2.0"
+      }
+    },
+    {
+      "trace_id": "58dae1af6f7472cca9bf31e17086b081",
+      "span_id": "1e58b34e827def54",
+      "service": "py-shop",
+      "name": "http.request",
+      "resource": "POST /orders",
+      "type": "web",
+      "start": 1798325979124991,
+      "duration": 156,
+      "error": 0,
+      "meta": {
+        "env": "dev",
+        "http.method": "POST",
+        "http.route": "/orders",
+        "http.status_code": "201",
+        "http.url": "/orders",
+        "span.kind": "server",
+        "telemetry.sdk.language": "python",
+        "version": "1.2.0"
+      },
+      "metrics": {
+        "_top_level": 1
+      }
+    }
+  ],
+  [
+    {
+      "trace_id": "2a79817dbd46bdb956201d3123c0c1f5",
+      "span_id": "5566a46ce27c7035",
+      "service": "py-shop",
+      "name": "celery.job",
+      "resource": "process mail",
+      "type": "worker",
+      "start": 1798325979125157,
+      "duration": 653,
+      "error": 1,
+      "meta": {
+        "env": "dev",
+        "error.message": "mailbox is full",
+        "error.stack": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.12/site-packages/opentelemetry/trace/__init__.py\", line 589, in use_span\n    yield span\n  File \"/usr/local/lib/python3.12/site-packages/opentelemetry/sdk/trace/__init__.py\", line 1105, in start_as_current_span\n    yield span\n  File \"/src/app.py\", line 59, in \u003cmodule\u003e\n    raise ValueError(\"mailbox is full\")\nValueError: mailbox is full\n",
+        "error.type": "ValueError",
+        "messaging.system": "celery",
+        "span.kind": "consumer",
+        "telemetry.sdk.language": "python",
+        "version": "1.2.0"
+      },
+      "metrics": {
+        "_top_level": 1
+      }
+    }
+  ]
+]

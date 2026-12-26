@@ -15,7 +15,7 @@ PROJECT=ozysmoke-auth
 C=(docker compose -p "$PROJECT" -f deploy/docker-compose.yml)
 OZY_URL=http://localhost:9400
 
-for port in 9400 8126; do
+for port in 9400 8126 "${OZY_OTLP_PORT:-4318}"; do
   if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
     echo "smoke-auth: port $port is in use; stop the running stack first (make down keeps its data)" >&2
     exit 2

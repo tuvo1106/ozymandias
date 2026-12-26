@@ -53,6 +53,17 @@ type Statsd struct {
 	QueueSize int `yaml:"queue_size"`
 }
 
+// OTLP configures the OpenTelemetry receiver (OTLP/HTTP, traces and logs). It has
+// its own port because its /v1/traces is not the native one's.
+type OTLP struct {
+	// Enabled turns the receiver on. Off by default: a machine may already run
+	// an OpenTelemetry Collector on the port.
+	Enabled bool `yaml:"enabled"`
+	// Addr is the listen address. OpenTelemetry SDKs send to port 4318 unless told
+	// otherwise.
+	Addr string `yaml:"addr"`
+}
+
 // Traces configures the trace intake (POST /v1/traces on the agent's HTTP
 // port) and what it keeps (docs/plan/M5-tracing.md §3).
 type Traces struct {
@@ -420,6 +431,7 @@ var DefaultExcludeInterfaces = []string{`^(utun|awdl|llw|anpi|gif|stf)[0-9]+$`, 
 
 // Agent is the agent's configuration.
 type Agent struct {
+	OTLP       OTLP       `yaml:"otlp"`
 	HTTP       base.HTTP  `yaml:"http"`
 	Intake     Intake     `yaml:"intake"`
 	Statsd     Statsd     `yaml:"statsd"`
@@ -458,6 +470,7 @@ func Default() Agent {
 			Docker: DockerCollector{Enabled: true, Socket: dockerapi.DefaultSocket, MaxConcurrency: docker.DefaultMaxConcurrency, MaxContainerNames: docker.DefaultMaxContainerNames, Autodiscovery: true},
 		},
 		Traces:    Traces{Enabled: true, MaxTracesPerSecond: 50, ErrorTracesPerSecond: 10, RareTracesPerSecond: 5, MaxResourcesPerService: 500, MaxBodyBytes: 10 << 20},
+		OTLP:      OTLP{Addr: ":4318"},
 		Logs:      Logs{ScanInterval: 10 * time.Second, PollInterval: time.Second},
 		ConfdPath: "./deploy/agent.d",
 		Log:       base.Log{Level: "info", Format: "text"},
@@ -492,6 +505,14 @@ func (a *Agent) Validate() error {
 	}
 	if d := a.Forwarder.MaxDiskBytes; d != 0 && d < 16<<20 {
 		errs = append(errs, fmt.Errorf("forwarder.max_disk_bytes must be zero (the default) or at least 16 MiB, got %d: a segment is an eighth of it, and a payload must fit one", d))
+	}
+	if a.OTLP.Enabled {
+		if _, _, err := net.SplitHostPort(a.OTLP.Addr); err != nil {
+			errs = append(errs, fmt.Errorf("otlp.addr %q: %w", a.OTLP.Addr, err))
+		}
+		if !a.Traces.Enabled {
+			errs = append(errs, errors.New("otlp: the receiver needs traces.enabled"))
+		}
 	}
 	if t := a.Traces; t.Enabled && (t.MaxTracesPerSecond <= 0 || t.ErrorTracesPerSecond <= 0 || t.RareTracesPerSecond <= 0 || t.MaxResourcesPerService < 1 || t.MaxBodyBytes < 1) {
 		errs = append(errs, errors.New("traces: the per-second limits, max_resources_per_service and max_body_bytes must be positive"))

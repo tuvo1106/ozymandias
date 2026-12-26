@@ -40,7 +40,7 @@ OZY_HOSTNAME=$host ./bin/ozyd -config deploy/ozyd.yaml & pids+=($!)
 sock=${OZY_AGENT_COLLECTORS_DOCKER_SOCKET:-$(docker context inspect --format '{{.Endpoints.docker.Host}}' 2>/dev/null | sed -n 's|^unix://||p')}
 # env, because an assignment that comes out of an expansion is not an
 # assignment to the shell; env execs the agent, so $! is still its pid.
-env OZY_AGENT_HOSTNAME="$host" ${sock:+OZY_AGENT_COLLECTORS_DOCKER_SOCKET="$sock"} \
+env OZY_AGENT_HOSTNAME="$host" OZY_AGENT_OTLP_ENABLED="${OZY_AGENT_OTLP_ENABLED:-true}" ${sock:+OZY_AGENT_COLLECTORS_DOCKER_SOCKET="$sock"} \
   ./bin/agent -config deploy/agent.yaml & pids+=($!)
 # exec: the tracked pid is vite itself, not an npm wrapper that would
 # swallow the signal and leave vite running.

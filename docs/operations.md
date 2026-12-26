@@ -809,6 +809,28 @@ agent already considered delivered. Leave it off. Chunk layout: [docs/formats/lo
 | `truncated: true` | The scan budget ran out. Narrow the range or query, or raise `logs.scan_budget` |
 | The tail shows "skipped" | The browser could not keep up; narrow the query |
 
+## OpenTelemetry
+
+The agent takes traces and logs from any OpenTelemetry SDK, with no ozymandias code in the app. `make up` and `make dev` turn the
+receiver on; elsewhere set `otlp.enabled: true` in `agent.yaml`. Then give the app the usual variables:
+
+```sh
+OTEL_SERVICE_NAME=my-app
+OTEL_RESOURCE_ATTRIBUTES=deployment.environment=dev
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318   # from a container on the stack's network: http://agent:4318
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf           # some SDKs default to gRPC, which is not served
+OTEL_METRICS_EXPORTER=none                          # OTLP metrics are not taken yet; use statsd or OpenMetrics
+```
+
+- **Sampling:** leave the SDK's at "always on". The agent samples, after counting every request.
+- **Jobs in their own trace:** some queue instrumentations *link* the job to the request instead of continuing its trace. Links are not
+  shown. For Sidekiq, set the instrumentation's `propagation_style: :child`.
+- **Port taken:** an OpenTelemetry Collector uses 4318 too. For the compose stack set `OZY_OTLP_PORT`.
+- **Nothing arrives:** look at `ozy.agent.otlp.*` and `ozy.agent.traces.spans_rejected` on the agent's `/debug/vars`. The receiver has no
+  authentication, like the agent's other ports: do not expose it beyond the machine.
+
+What each field becomes is in [wire-protocol.md §G](wire-protocol.md).
+
 ## Monitors
 
 Monitors are defined through the UI or API (docs/api.md#monitors) or as files in

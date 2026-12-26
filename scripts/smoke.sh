@@ -6,6 +6,7 @@
 # Usage: make up && make smoke
 #   OZY_URL (default http://localhost:9400)
 #   AGENT_URL     (default http://localhost:8126)
+#   OTLP_URL      (default http://localhost:${OZY_OTLP_PORT:-4318})
 #   SMOKE_PROJECT (default COMPOSE_PROJECT_NAME, else ozymandias), the compose project under test
 #
 # Against a stack with auth on, set OZYMANDIAS_ADMIN_PASSWORD and OZYMANDIAS_API_KEY
@@ -16,6 +17,7 @@ cd "$(dirname "$0")/.."
 
 OZY_URL=${OZY_URL:-http://localhost:9400}
 AGENT_URL=${AGENT_URL:-http://localhost:8126}
+OTLP_URL=${OTLP_URL:-http://localhost:${OZY_OTLP_PORT:-4318}}
 COMPOSE=(docker compose -p "${SMOKE_PROJECT:-${COMPOSE_PROJECT_NAME:-ozymandias}}" -f deploy/docker-compose.yml)
 
 # With auth on, every curl below carries the credentials. `command curl` is one without them.
@@ -838,6 +840,37 @@ check "the service map has the edge"       body_has "$OZY_URL/api/v1/service-map
 wait_hits() { local i; for ((i = 0; i < 40; i++)); do body_has "$OZY_URL/api/v1/services?env=smoke&from=0&to=$(( $(now_s) * 1000 + 3600000 ))" "\"service\":\"$SVC_A\"" 2>/dev/null && return 0; sleep 1; done; return 1; }
 check "the service table has the RED row"  wait_hits
 check "the trace view deep link is served" body_has "$OZY_URL/traces/$TRACE_ID" '<div id="root">'
+
+# --- M8: OpenTelemetry ----------------------------------------------------------
+# A trace and a log in OTLP/JSON, as an OpenTelemetry SDK posts them, with no
+# ozymandias SDK involved. Protobuf is covered by captures in internal/agent/otlp.
+OTEL_TRACE=$(python3 -c 'import secrets; print(secrets.token_hex(16))')
+OTEL_SVC="otel-smoke-$(now_s)"
+otlp_body() { # <traces|logs>
+  python3 - "$1" "$OTEL_TRACE" "$OTEL_SVC" <<'PY'
+import json, sys, time
+signal, trace, service = sys.argv[1:]
+now = time.time_ns()
+text = lambda k, v: {"key": k, "value": {"stringValue": v}}
+resource = {"attributes": [text("service.name", service), text("deployment.environment", "smoke")]}
+if signal == "traces":
+    span = {"traceId": trace, "spanId": "00000000000000a1", "name": "GET /otel", "kind": 2, "startTimeUnixNano": str(now - 5_000_000),
+            "endTimeUnixNano": str(now), "attributes": [text("http.request.method", "GET"), text("http.route", "/otel")]}
+    print(json.dumps({"resourceSpans": [{"resource": resource, "scopeSpans": [{"spans": [span]}]}]}))
+else:
+    log = {"timeUnixNano": str(now), "severityNumber": 17, "body": {"stringValue": "otel smoke log"}, "traceId": trace, "spanId": "00000000000000a1"}
+    print(json.dumps({"resourceLogs": [{"resource": resource, "scopeLogs": [{"logRecords": [log]}]}]}))
+PY
+}
+otlp_post() { [[ $(curl -fsS --max-time 15 -H 'Content-Type: application/json' -d "$(otlp_body "$1")" "$OTLP_URL/v1/$1") == '{}' ]]; }
+wait_otel() { # <url> <text>
+  local i; for ((i = 0; i < 30; i++)); do body_has "$1" "$2" && return 0; sleep 1; done; echo "no $2 at $1 after 30s" >&2; return 1
+}
+check "the agent accepts an OpenTelemetry trace" otlp_post traces
+check "the agent accepts an OpenTelemetry log"  otlp_post logs
+check "the OpenTelemetry span is stored, mapped" wait_otel "$OZY_URL/api/v1/traces/$OTEL_TRACE" '"resource":"GET /otel"'
+check "the OpenTelemetry log carries its trace" wait_otel "$OZY_URL/api/v1/logs?q=trace_id:$OTEL_TRACE&from=$(( ($(now_s) - 600) * 1000 ))&to=$(( ($(now_s) + 600) * 1000 ))" 'otel smoke log'
+
 check "the agent reports its trace metrics" body_has "$AGENT_URL/debug/vars" 'ozy.agent.traces'
 
 # --- M6: monitors --------------------------------------------------------------

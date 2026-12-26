@@ -23,6 +23,20 @@ type logsRuntime struct {
 	poll   time.Duration
 }
 
+// newLogSink returns a sink that delivers logs to ozyd, for the tailers and the
+// OTLP receiver.
+func (a *Agent) newLogSink() *forwarder.LogSink {
+	return forwarder.NewLogSink(forwarder.LogSinkOptions{
+		URL:      strings.TrimSuffix(a.cfg.Intake.URL, "/"),
+		Timeout:  a.cfg.Forwarder.Timeout,
+		Hostname: a.hostname,
+		Version:  buildinfo.Version,
+		Key:      a.intakeKey(),
+		Registry: a.reg,
+		Logger:   a.log,
+	})
+}
+
 // setupLogs builds the tailers when logs.enabled. It reads nothing from disk
 // and opens no stream: that starts in Run.
 func (a *Agent) setupLogs(opts Options) error {
@@ -35,15 +49,7 @@ func (a *Agent) setupLogs(opts Options) error {
 		// Positions are lost, which is wasteful or lossy at the edges, not fatal.
 		a.log.Warn("logs: starting with an empty registry", "err", err)
 	}
-	sink := forwarder.NewLogSink(forwarder.LogSinkOptions{
-		URL:      strings.TrimSuffix(a.cfg.Intake.URL, "/"),
-		Timeout:  a.cfg.Forwarder.Timeout,
-		Hostname: a.hostname,
-		Version:  buildinfo.Version,
-		Key:      a.intakeKey(),
-		Registry: a.reg,
-		Logger:   a.log,
-	})
+	sink := a.newLogSink()
 	totals := &logpipeline.Totals{}
 	a.registerLogMetrics(totals)
 

@@ -1,0 +1,88 @@
+[
+  [
+    {
+      "trace_id": "5f2dcbb1e3cd97dfbd983402358370d7",
+      "span_id": "4dc1d18bbbd6d187",
+      "parent_id": "d4fd1f4f5375a0e0",
+      "service": "node-shop",
+      "name": "redis.command",
+      "resource": "GET",
+      "type": "cache",
+      "start": 1798325976241000,
+      "duration": 25,
+      "error": 0,
+      "meta": {
+        "db.system": "redis",
+        "env": "dev",
+        "span.kind": "client",
+        "version": "3.0.1"
+      }
+    },
+    {
+      "trace_id": "5f2dcbb1e3cd97dfbd983402358370d7",
+      "span_id": "9baf76dbae30c91c",
+      "parent_id": "d4fd1f4f5375a0e0",
+      "service": "node-shop",
+      "name": "internal",
+      "resource": "render",
+      "type": "custom",
+      "start": 1798325976241000,
+      "duration": 8,
+      "error": 0,
+      "meta": {
+        "env": "dev",
+        "span.kind": "internal",
+        "version": "3.0.1"
+      }
+    },
+    {
+      "trace_id": "5f2dcbb1e3cd97dfbd983402358370d7",
+      "span_id": "d4fd1f4f5375a0e0",
+      "service": "node-shop",
+      "name": "http.request",
+      "resource": "GET /items/:id",
+      "type": "web",
+      "start": 1798325976240000,
+      "duration": 634,
+      "error": 0,
+      "meta": {
+        "env": "dev",
+        "http.method": "GET",
+        "http.route": "/items/:id",
+        "http.status_code": "200",
+        "http.url": "/items/7",
+        "span.kind": "server",
+        "version": "3.0.1"
+      },
+      "metrics": {
+        "_top_level": 1
+      }
+    }
+  ],
+  [
+    {
+      "trace_id": "bd37cef59f678ce7c56ffbce4e925c29",
+      "span_id": "962f8747519e62d3",
+      "service": "node-shop",
+      "name": "bullmq.job",
+      "resource": "jobs process",
+      "type": "worker",
+      "start": 1798325976241000,
+      "duration": 268,
+      "error": 1,
+      "meta": {
+        "env": "dev",
+        "error.message": "bad payload",
+        "error.stack": "TypeError: bad payload\n    at file:///app/app.mjs:30:24\n    at AsyncLocalStorage.run (node:internal/async_local_storage/async_hooks:91:14)\n    at AsyncLocalStorageContextManager.with (/app/node_modules/@opentelemetry/context-async-hooks/build/src/AsyncLocalStorageContextManager.js:33:40)\n    at ContextAPI.with (/app/node_modules/@opentelemetry/api/build/src/api/context.js:60:46)\n    at Tracer.startActiveSpan (/app/node_modules/@opentelemetry/sdk-trace-base/build/src/Tracer.js:140:32)\n    at file:///app/app.mjs:29:8\n    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)\n    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)",
+        "error.type": "TypeError",
+        "messaging.system": "bullmq",
+        "queue.name": "jobs",
+        "span.kind": "consumer",
+        "version": "3.0.1"
+      },
+      "metrics": {
+        "_top_level": 1
+      }
+    }
+  ]
+]

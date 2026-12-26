@@ -187,3 +187,40 @@ func TestHandler_ConcurrentRequests(t *testing.T) {
 		t.Errorf("kept %d", len(s.kept))
 	}
 }
+
+// A sender that cannot be told a rate has it applied here, by trace id, so that
+// two batches of one trace get one answer.
+func TestAcceptUnsampled_AppliesTheHeadRate(t *testing.T) {
+	const n = 400
+	mk := func(service string, i int) []wire.Span {
+		return []wire.Span{{TraceID: fmt.Sprintf("%032x", (i+1)*7919), SpanID: "00000000000000aa", Service: service}}
+	}
+	h, o, _ := setup(Options{Env: "dev"})
+	var chunks [][]wire.Span
+	for i := range n {
+		chunks = append(chunks, mk("keep", i))
+	}
+	if got := h.AcceptUnsampled(chunks, 0, start); got != n || len(o.seen) != n {
+		t.Fatalf("accepted %d, counted %d", got, len(o.seen))
+	}
+	kept := 0
+	for i, sp := range o.seen {
+		want := 0.0
+		if wire.SampleKeep(sp.TraceID, 0.5) {
+			want = 1
+			kept++
+		}
+		if got := sp.Metrics[wire.MetricSamplingPriority]; got != want {
+			t.Fatalf("span %d: priority %v, want %v", i, got, want)
+		}
+	}
+	if kept < n/4 || kept > n*3/4 {
+		t.Errorf("%d of %d kept at a rate of 0.5", kept, n)
+	}
+	// No rate for the service yet: keep.
+	h, o, _ = setup(Options{Env: "dev"})
+	h.AcceptUnsampled([][]wire.Span{mk("new", 1)}, 0, start)
+	if o.seen[0].Metrics[wire.MetricSamplingPriority] != wire.PriorityAutoKeep {
+		t.Error("a service with no rate was sampled")
+	}
+}
