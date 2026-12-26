@@ -29,7 +29,7 @@ Take the template's policy inside functions, and keep the documentation standard
 | Keep the old standard | It had no limit and nothing enforced, and the history comments and essays are the result. |
 | Check every file | About 140 blocks fail today. Fixing them all in one change risks losing reasoning about locks and crash safety that was expensive to find. |
 | Check only added lines, not the whole block | A comment could grow past the limit one line at a time. |
-| `go/analysis` or an ESLint rule | Exact, but one per language. One text-based check covers Go, TypeScript, Python, shell and YAML, and gofmt's layout makes "inside a function" easy to tell. |
+| `go/analysis`, an ESLint rule and a Python one | Exact, but three checks to keep the same. One small scanner covers them all. Against Go's parser, the TypeScript compiler and Python's `ast` it finds every comment in this repository and places all but 7 of about 23,700 the same way. |
 
 ## Consequences
 
