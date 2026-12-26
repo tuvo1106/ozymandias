@@ -17,14 +17,14 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
 export function Layout() {
   return (
     <div className="flex min-h-screen bg-page text-sm text-ink">
-      <aside className="w-49 shrink-0 bg-nav p-2.5">
+      <aside className="w-49 shrink-0 bg-nav p-2.5 max-md:w-14 max-md:p-1.5">
         <div className="sticky top-2.5">
           <NavLink to="/" end className={`mb-3 flex items-center gap-2.5 rounded-md px-3 py-1.5 text-base font-semibold text-nav-ink ${focus}`}>
             <svg viewBox="0 0 32 32" aria-hidden className="h-5 w-5 shrink-0">
               <rect width="32" height="32" rx="7" className="fill-nav-on" />
               <path d="M8 22l5-7 4 4 7-10" fill="none" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="stroke-nav-ink" />
             </svg>
-            ozymandias
+            <span className="max-md:sr-only">ozymandias</span>
           </NavLink>
           <nav aria-label="Main" className="flex flex-col gap-0.5">
             {[HOME, ...NAV_ITEMS].map((item) => (
@@ -32,7 +32,7 @@ export function Layout() {
                 <svg viewBox="0 0 20 20" aria-hidden className="h-4.5 w-4.5 shrink-0">
                   <path d={item.icon} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
-                <span className="flex-1">{item.label}</span>
+                <span className="flex-1 max-md:sr-only">{item.label}</span>
                 {item.path === "/monitors" ? <MonitorsBadge /> : null}
               </NavLink>
             ))}

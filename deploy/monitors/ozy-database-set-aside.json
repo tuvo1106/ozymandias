@@ -1,0 +1,15 @@
+{
+  "uid": "ozy-database-set-aside",
+  "name": "ozymandias: a damaged trace or sketch database was set aside",
+  "type": "metric",
+  "query": "max(last_5m):max:ozy.store.quarantined{*} by {store} > 0",
+  "options": {
+    "evaluation_interval_s": 60,
+    "renotify_interval_m": 1440
+  },
+  "message": "{{if .IsRecovery}}No damaged {{.Group.store}} database is set aside any more.{{else}}ozyd found the {{.Group.store}} database damaged, set it aside and started an empty one: everything stored before that is missing from answers. See \"Recovering a damaged trace or sketch database\" in docs/operations.md.{{end}} @log",
+  "tags": [
+    "app:ozymandias",
+    "component:ozyd"
+  ]
+}

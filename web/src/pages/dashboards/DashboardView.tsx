@@ -21,6 +21,7 @@ import { firstMetric } from "../../lib/dashboard";
 import {
   collectRequests,
   sharedWarnings,
+  unsetVariableWarnings,
 } from "../../lib/dashboardQueries";
 import {
   parseViewState,
@@ -44,8 +45,10 @@ export interface DashboardViewProps {
    * filed under its own widget ids.
    */
   syncKey: string;
-  /** Rendered to the right of the title — a provisioned badge, an edit link. */
+  /** Rendered at the end of the header: an edit link, a copy link. */
   actions?: React.ReactNode;
+  /** Where the dashboard comes from; shown with its description. */
+  about?: string;
 }
 
 /** Draws a dashboard and the controls that scope it. */
@@ -53,6 +56,7 @@ export function DashboardView({
   dashboard,
   syncKey,
   actions,
+  about,
 }: DashboardViewProps) {
   const [params, setParams] = useSearchParams();
   const state = useMemo(() => parseViewState(params), [params]);
@@ -70,11 +74,11 @@ export function DashboardView({
     dashboard.template_vars,
     syncKey,
   );
-  const shared = useMemo(
-    () => sharedWarnings(dashboard.widgets, data.byWidget, data.sketches),
-    [dashboard.widgets, data.byWidget, data.sketches],
-  );
-  const hidden = useMemo(() => new Set(shared), [shared]);
+  const { shared, hidden } = useMemo(() => {
+    const quiet = new Set(unsetVariableWarnings(dashboard.template_vars));
+    const loud = sharedWarnings(dashboard.widgets, data.byWidget, data.sketches).filter((w) => !quiet.has(w));
+    return { shared: loud, hidden: new Set([...loud, ...quiet]) };
+  }, [dashboard.widgets, dashboard.template_vars, data.byWidget, data.sketches]);
 
   // The x-axis covers the window the *server evaluated*, not the one the data
   // happens to span — otherwise a series that stopped reporting an hour ago
@@ -93,25 +97,18 @@ export function DashboardView({
   const markers = useEventMarkers(xRange, state.events);
 
   return (
-    <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <h1 className="text-lg font-semibold">{dashboard.title}</h1>
-          {dashboard.description ? (
-            <p className="mt-1 max-w-3xl text-sm text-mute">
-              {dashboard.description}
-            </p>
-          ) : null}
-        </div>
+    <div className="flex flex-col gap-2">
+      <header className="flex flex-wrap items-center gap-2">
+        <h1 className="text-lg font-semibold">{dashboard.title}</h1>
+        <About text={dashboard.description} note={about} />
+        <DashboardControls
+          dashboard={dashboard}
+          state={state}
+          onChange={update}
+          eventsToggle
+        />
         {actions}
       </header>
-
-      <DashboardControls
-        dashboard={dashboard}
-        state={state}
-        onChange={update}
-        eventsToggle
-      />
 
       {/* A failed *request* is the only thing that blanks the page: a failed
           query is one widget's problem and is drawn inside it (ADR-0017). */}
@@ -157,6 +154,23 @@ export function DashboardView({
   );
 }
 
+/** The dashboard's description, behind a button: worth reading once, not on every visit. */
+function About({ text, note }: { text?: string; note?: string }) {
+  if (!text && !note) return null;
+  return (
+    <details className="relative">
+      <summary className="flex h-6 w-6 cursor-pointer list-none items-center justify-center rounded-full border border-edge text-xs text-mute hover:text-ink [&::-webkit-details-marker]:hidden">
+        <span aria-hidden>i</span>
+        <span className="sr-only">About this dashboard</span>
+      </summary>
+      <div className="absolute top-8 left-0 z-20 flex w-96 max-w-[70vw] flex-col gap-2 rounded-md border border-edge bg-panel p-3 text-dim shadow-lg">
+        {text ? <p>{text}</p> : null}
+        {note ? <p className="text-xs text-mute">{note}</p> : null}
+      </div>
+    </details>
+  );
+}
+
 /** Props for DashboardControls. */
 export interface DashboardControlsProps {
   dashboard: Dashboard;
@@ -183,7 +197,7 @@ export function DashboardControls({
   );
   const canRefresh = state.range.kind === "relative";
   return (
-      <div className="flex flex-wrap items-center gap-4 rounded-lg border border-line bg-panel p-3">
+    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 max-md:order-last max-md:basis-full">
       <VariableBar
         variables={dashboard.template_vars ?? []}
         state={state}
@@ -192,16 +206,17 @@ export function DashboardControls({
           update({ vars: { ...state.vars, [name]: value } })
         }
       />
+      <span className="flex-1 max-md:hidden" />
       <TimeRangePicker
         key={JSON.stringify(state.range)}
         range={state.range}
         onChange={(range: TimeRange) => update({ range })}
       />
       <label
-        className="flex items-center gap-2 text-sm"
+        className="flex h-7.5 items-center gap-1.5 px-1"
         title={
           canRefresh
-            ? undefined
+            ? `Auto-refresh every ${REFRESH_INTERVAL_MS / 1000}s`
             : "A fixed time window doesn't change, so there is nothing to refresh."
         }
       >
@@ -211,11 +226,12 @@ export function DashboardControls({
           disabled={!canRefresh}
           onChange={(e) => update({ live: e.target.checked })}
         />
-        Auto-refresh every {REFRESH_INTERVAL_MS / 1000}s
+        <span aria-hidden>Live</span>
+        <span className="sr-only">Auto-refresh every {REFRESH_INTERVAL_MS / 1000}s</span>
       </label>
       {eventsToggle ? (
         <label
-          className="flex items-center gap-2 text-sm"
+          className="flex h-7.5 items-center gap-1.5 px-1"
           title="A vertical line on every timeseries where any monitor changed status in this window, coloured by the status it entered."
         >
           <input

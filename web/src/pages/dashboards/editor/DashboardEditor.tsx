@@ -39,7 +39,7 @@ import {
   WIDGET_TYPES,
   withQueryWidget,
 } from "../../../lib/dashboardEditor";
-import { collectRequests, sharedWarnings } from "../../../lib/dashboardQueries";
+import { collectRequests, sharedWarnings, unsetVariableWarnings } from "../../../lib/dashboardQueries";
 import { problemsOf, saveFailure, type SaveState } from "../../../lib/dashboardSave";
 import { createDashboard, updateDashboard } from "../../../lib/dashboardsApi";
 import { parseViewState, withViewState, type DashboardViewState } from "../../../lib/dashboardState";
@@ -273,8 +273,11 @@ function Editor({ base, add, storedId: initialId, initialSave }: EditorProps) {
         .map((w) => w.id),
     );
   }, [draft.widgets, preview.widgets]);
-  const shared = useMemo(() => sharedWarnings(draft.widgets, data.byWidget, data.sketches), [draft.widgets, data.byWidget, data.sketches]);
-  const hidden = useMemo(() => new Set(shared), [shared]);
+  const { shared, hidden } = useMemo(() => {
+    const quiet = new Set(unsetVariableWarnings(preview.template_vars));
+    const loud = sharedWarnings(draft.widgets, data.byWidget, data.sketches).filter((w) => !quiet.has(w));
+    return { shared: loud, hidden: new Set([...loud, ...quiet]) };
+  }, [draft.widgets, preview.template_vars, data.byWidget, data.sketches]);
 
   const selected = panel.kind === "widget" ? draft.widgets.find((w) => w.id === panel.id) : undefined;
   // Saving again after a create whose answer could not be read would create
@@ -368,7 +371,9 @@ function Editor({ base, add, storedId: initialId, initialSave }: EditorProps) {
         </p>
       ) : null}
 
-      <DashboardControls dashboard={preview} state={state} onChange={update} />
+      <div className="flex">
+        <DashboardControls dashboard={preview} state={state} onChange={update} />
+      </div>
 
       <div className="flex flex-col gap-4 lg:flex-row">
         <div className="min-w-0 flex-1">

@@ -11,7 +11,7 @@ import { useDashboard, useServiceDashboards } from "../../lib/useDashboards";
 import { DashboardView } from "./DashboardView";
 
 const action =
-  "rounded-md border border-edge px-2 py-1 text-xs hover:bg-raised";
+  "rounded-md border border-edge bg-panel px-2.5 py-1 hover:bg-raised";
 
 function Loading() {
   return <p className="text-sm text-mute">Loading…</p>;
@@ -39,16 +39,12 @@ export function StoredDashboardPage() {
     <DashboardView
       dashboard={query.data}
       syncKey={`dashboard-${query.data.id}`}
+      about={query.data.provisioned ? "Provisioned from a file — edit the file, not this page" : undefined}
       actions={
         query.data.provisioned ? (
-          <span className="flex items-center gap-2">
-            <span className="rounded bg-raised px-2 py-1 text-xs text-mute">
-              Provisioned from a file — edit the file, not this page
-            </span>
-            <Link className={action} to={`/dashboards/new?copy=${query.data.id}`}>
-              Save a copy
-            </Link>
-          </span>
+          <Link className={action} to={`/dashboards/new?copy=${query.data.id}`}>
+            Save a copy
+          </Link>
         ) : (
           <Link className={action} to={`/dashboards/${query.data.id}/edit`}>
             Edit

@@ -13,12 +13,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   synthetic hour of metrics and logs it needs, and is useful for looking at the UI without an app.
 - **A comment policy and its check** (ADR-0068): `scripts/check-comments.py`, in pre-commit, `make comments-check` and CI, rejects history wording, TODOs without a link and
   comments over five lines inside a function, on the comment blocks a change touches.
+- **A damaged store that was set aside is now watched**: two tiles on the self dashboard and the monitors `ozy-database-set-aside` and
+  `ozy-blocks-set-aside`.
 
 ### Changed
 
 - **One colour scheme for the whole UI** (docs/plan/ui-remodel.md): every colour is a role with a light and a dark value, a status
   has the same colour on every page, and red is no longer a chart colour. A dark sidebar with icons replaces the old one,
   and Infrastructure, which was never built, leaves it.
+- **Dashboards are denser and easier to read**: legends show only what tells lines apart, with avg, max and last; axes use the
+  widget's unit and its `yaxis` limits, which were ignored; a tag value keeps its colour across charts; the header is one row; a selector set to
+  "All" no longer prints a warning on every widget. The shipped dashboards lose their notes (the text is behind the header's **i** button).
 
 ## [0.7.0] - 2026-12-26
 

@@ -66,8 +66,8 @@ files compute theirs and are exempt: the heatmap's ramp, and the hue per service
 
 ## 4. Widgets
 
-- **Legend**: only the tag values that differ (`/api/items`), with avg, max and now for each. The full query is in the
-  tooltip and to a screen reader. A small widget shows names only.
+- **Legend**: only the tag values that differ (`/api/items`), with avg, max and last for each. The full query is in the
+  tooltip. A small widget shows the last value only.
 - **Axes** use the metric's unit (`1.2 s`, `340 MB`) and round steps.
 - **Single value**: with a sparkline of the same query.
 - **An unset variable** is said once, by its filter reading "All". Warnings that concern one widget stay on that widget.

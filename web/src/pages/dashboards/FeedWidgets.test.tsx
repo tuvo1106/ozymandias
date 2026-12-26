@@ -60,7 +60,7 @@ describe("MonitorSummaryWidget", () => {
 
   it("says nothing is triggered when monitors match and none is in the statuses", async () => {
     show(triggered, { "GET /api/v1/monitors": list(monitor({ status: "OK", groups: { OK: 1 } })) });
-    expect(await screen.findByText("Nothing is alerting, warning, without data.")).toBeInTheDocument();
+    expect(await screen.findByText("Nothing is alerting, warning or without data.")).toBeInTheDocument();
   });
 
   it("says no monitor matches when the filter matches none at all", async () => {
@@ -83,10 +83,10 @@ describe("MonitorSummaryWidget", () => {
     show(triggered, {
       "GET /api/v1/monitors": () => (n++ === 0 ? { body: { monitors: [monitor({ status: "OK", groups: { OK: 1 } })] } } : { status: 500, body: { error: "db locked" } }),
     });
-    await screen.findByText("Nothing is alerting, warning, without data.");
+    await screen.findByText("Nothing is alerting, warning or without data.");
     await queryClient.refetchQueries();
     expect(await screen.findByText(/Could not refresh the monitors: .*db locked.*Showing the last answer/)).toBeInTheDocument();
-    expect(screen.getByText("Nothing is alerting, warning, without data.")).toBeInTheDocument();
+    expect(screen.getByText("Nothing is alerting, warning or without data.")).toBeInTheDocument();
   });
 
   it("shows the error, not an empty list, when the list cannot be fetched", async () => {

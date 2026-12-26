@@ -1,25 +1,14 @@
 {
   "uid": "self",
   "title": "ozymandias self",
-  "description": "Every stage of the pipeline watched from inside: throughput, queue lag, what the stores applied, what was refused, and disk by component.",
+  "description": "Every stage of the pipeline watched from inside: throughput, queue lag, what the stores applied, what was refused, and disk by component. ozymandias watching itself, stage by stage: what arrives, what waits in the queue, what the stores have taken, what was refused, and how much disk each part uses. Queue and consumer widgets are empty when ozyd runs pipeline.mode: direct (there is no queue then); everything else is always there. These series arrive through the same intake as an agent's, so if the whole dashboard is empty the pipeline is down, not the dashboard. The first four single numbers should be 0: a store or queue that stopped itself takes no writes until a restart, and something set aside was damaged and is missing from answers (docs/operations.md).",
   "widgets": [
-    {
-      "id": "intro",
-      "type": "note",
-      "layout": {
-        "x": 0,
-        "y": 0,
-        "w": 12,
-        "h": 2
-      },
-      "markdown": "ozymandias watching itself, stage by stage: what arrives, what waits in the queue, what the stores have taken, what was refused, and how much disk each part uses. Queue and consumer widgets are empty when ozyd runs `pipeline.mode: direct` (there is no queue then); everything else is always there. These series arrive through the same intake as an agent's, so if the whole dashboard is empty the pipeline is down, not the dashboard."
-    },
     {
       "id": "pts",
       "type": "timeseries",
       "layout": {
         "x": 0,
-        "y": 2,
+        "y": 0,
         "w": 4,
         "h": 3
       },
@@ -40,7 +29,7 @@
       "type": "timeseries",
       "layout": {
         "x": 4,
-        "y": 2,
+        "y": 0,
         "w": 4,
         "h": 3
       },
@@ -61,7 +50,7 @@
       "type": "timeseries",
       "layout": {
         "x": 8,
-        "y": 2,
+        "y": 0,
         "w": 4,
         "h": 3
       },
@@ -82,7 +71,7 @@
       "type": "timeseries",
       "layout": {
         "x": 0,
-        "y": 5,
+        "y": 3,
         "w": 4,
         "h": 3
       },
@@ -103,7 +92,7 @@
       "type": "timeseries",
       "layout": {
         "x": 4,
-        "y": 5,
+        "y": 3,
         "w": 4,
         "h": 3
       },
@@ -124,7 +113,7 @@
       "type": "timeseries",
       "layout": {
         "x": 8,
-        "y": 5,
+        "y": 3,
         "w": 4,
         "h": 3
       },
@@ -145,7 +134,7 @@
       "type": "timeseries",
       "layout": {
         "x": 0,
-        "y": 8,
+        "y": 6,
         "w": 4,
         "h": 3
       },
@@ -166,7 +155,7 @@
       "type": "timeseries",
       "layout": {
         "x": 4,
-        "y": 8,
+        "y": 6,
         "w": 4,
         "h": 3
       },
@@ -187,7 +176,7 @@
       "type": "timeseries",
       "layout": {
         "x": 8,
-        "y": 8,
+        "y": 6,
         "w": 4,
         "h": 3
       },
@@ -208,7 +197,7 @@
       "type": "timeseries",
       "layout": {
         "x": 0,
-        "y": 11,
+        "y": 9,
         "w": 4,
         "h": 3
       },
@@ -229,7 +218,7 @@
       "type": "timeseries",
       "layout": {
         "x": 4,
-        "y": 11,
+        "y": 9,
         "w": 4,
         "h": 3
       },
@@ -250,7 +239,7 @@
       "type": "timeseries",
       "layout": {
         "x": 8,
-        "y": 11,
+        "y": 9,
         "w": 4,
         "h": 3
       },
@@ -271,7 +260,7 @@
       "type": "timeseries",
       "layout": {
         "x": 0,
-        "y": 14,
+        "y": 12,
         "w": 8,
         "h": 4
       },
@@ -313,7 +302,7 @@
       "type": "timeseries",
       "layout": {
         "x": 8,
-        "y": 14,
+        "y": 12,
         "w": 4,
         "h": 4
       },
@@ -340,44 +329,108 @@
       "type": "query_value",
       "layout": {
         "x": 0,
-        "y": 18,
-        "w": 3,
+        "y": 16,
+        "w": 2,
         "h": 2
       },
-      "title": "Stores stopped (0 is good)",
+      "title": "Stores stopped",
       "queries": [
         {
           "q": "max:ozy.store.broken{*}",
           "reducer": "max"
         }
       ],
-      "precision": 0
+      "precision": 0,
+      "conditional_formats": [
+        {
+          "op": ">",
+          "value": 0,
+          "color": "red"
+        }
+      ]
     },
     {
       "id": "queues",
       "type": "query_value",
       "layout": {
-        "x": 3,
-        "y": 18,
-        "w": 3,
+        "x": 2,
+        "y": 16,
+        "w": 2,
         "h": 2
       },
-      "title": "Queues stopped (0 is good, queued mode)",
+      "title": "Queues stopped",
       "queries": [
         {
           "q": "max:ozy.queue.broken{*}",
           "reducer": "max"
         }
       ],
-      "precision": 0
+      "precision": 0,
+      "conditional_formats": [
+        {
+          "op": ">",
+          "value": 0,
+          "color": "red"
+        }
+      ]
+    },
+    {
+      "id": "databases-set-aside",
+      "type": "query_value",
+      "title": "Databases set aside",
+      "layout": {
+        "x": 4,
+        "y": 16,
+        "w": 2,
+        "h": 2
+      },
+      "queries": [
+        {
+          "q": "sum:ozy.store.quarantined{*}",
+          "reducer": "last"
+        }
+      ],
+      "precision": 0,
+      "conditional_formats": [
+        {
+          "op": ">",
+          "value": 0,
+          "color": "red"
+        }
+      ]
+    },
+    {
+      "id": "blocks-set-aside",
+      "type": "query_value",
+      "title": "Blocks set aside",
+      "layout": {
+        "x": 6,
+        "y": 16,
+        "w": 2,
+        "h": 2
+      },
+      "queries": [
+        {
+          "q": "sum:ozy.tsdb.blocks_quarantined{*}",
+          "reducer": "last"
+        }
+      ],
+      "precision": 0,
+      "conditional_formats": [
+        {
+          "op": ">",
+          "value": 0,
+          "color": "red"
+        }
+      ]
     },
     {
       "id": "series",
       "type": "query_value",
       "layout": {
-        "x": 6,
-        "y": 18,
-        "w": 3,
+        "x": 8,
+        "y": 16,
+        "w": 2,
         "h": 2
       },
       "title": "Series in the store",
@@ -393,9 +446,9 @@
       "id": "streams",
       "type": "query_value",
       "layout": {
-        "x": 9,
-        "y": 18,
-        "w": 3,
+        "x": 10,
+        "y": 16,
+        "w": 2,
         "h": 2
       },
       "title": "Log streams",
@@ -412,7 +465,7 @@
       "type": "timeseries",
       "layout": {
         "x": 0,
-        "y": 20,
+        "y": 18,
         "w": 6,
         "h": 3
       },
@@ -433,7 +486,7 @@
       "type": "timeseries",
       "layout": {
         "x": 6,
-        "y": 20,
+        "y": 18,
         "w": 6,
         "h": 3
       },

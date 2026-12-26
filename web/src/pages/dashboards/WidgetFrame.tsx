@@ -29,6 +29,8 @@ export interface WidgetFrameProps {
   error?: string;
   /** Messages from the server; render above the body. */
   warnings?: readonly string[];
+  /** Facts about the picture that are not a problem; drawn quietly beside the title. */
+  note?: string;
   /**
    * True when the widget answered and has nothing to draw. False while the
    * answer is still on its way — "No data" written before anything has arrived
@@ -51,6 +53,7 @@ export function WidgetFrame({
   title,
   error,
   warnings,
+  note,
   empty,
   unasked,
   children,
@@ -58,12 +61,15 @@ export function WidgetFrame({
   return (
     <section
       aria-label={title ?? "Widget"}
-      className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-line bg-panel p-3"
+      className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-line bg-panel px-3 py-2"
     >
       {title ? (
-        <h3 className="mb-2 shrink-0 truncate text-sm font-medium text-dim">
-          {title}
-        </h3>
+        <div className="mb-1.5 flex shrink-0 items-baseline justify-between gap-2">
+          <h3 className="truncate text-sm font-semibold" title={title}>
+            {title}
+          </h3>
+          {note ? <span className="shrink-0 text-xs text-mute">{note}</span> : null}
+        </div>
       ) : null}
       {warnings?.length ? (
         <ul className="mb-2 shrink-0 space-y-0.5 text-xs text-warn">

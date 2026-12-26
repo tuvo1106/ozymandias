@@ -120,7 +120,7 @@ describe("reducers", () => {
     const { container } = render(<ToplistWidget widget={w} results={[ok(0, [line({ r: "a" }, [1, 9])]), ok(1, [line({ r: "b" }, [1, 9])])]} />);
     const rows = [...container.querySelectorAll("ol > li")].map((li) => li.textContent);
     // max of [1,9] is 9; sum of [1,9] is 10 — not 9 and 9, and not 10 and 10.
-    expect(rows).toEqual(["x{r:b}10", "x{r:a}9"]);
+    expect(rows).toEqual(["b10", "a9"]);
   });
 
   // The first line belongs to the second query whenever the first errored.
@@ -164,7 +164,7 @@ describe("a precision toFixed would throw on", () => {
     const q = [{ q: "sum:x{*}", reducer: "last" as const }];
     const shown = (w: Widget) => {
       const { container, unmount } = render(<QueryValueWidget widget={w} results={results} />);
-      const text = container.querySelector(".text-4xl")?.textContent;
+      const text = container.querySelector(".tabular-nums")?.textContent;
       unmount();
       return text;
     };
@@ -256,7 +256,7 @@ describe("a reducer this build does not know", () => {
       ],
     });
     const { container } = render(<ToplistWidget widget={w} results={[ok(0, [line({ r: "a" }, [5])]), ok(1, [line({ r: "b" }, [1, 2])])]} />);
-    expect([...container.querySelectorAll("ol > li")].map((li) => li.textContent)).toEqual(["x{r:b}3"]);
+    expect([...container.querySelectorAll("ol > li")].map((li) => li.textContent)).toEqual(["b3"]);
     expect(screen.getByText(/cannot apply a "median" reducer/)).toBeInTheDocument();
   });
 });

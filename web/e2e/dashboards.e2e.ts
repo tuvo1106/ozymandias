@@ -25,8 +25,11 @@ async function problem(widget: Locator): Promise<string> {
   return widget.evaluate((el) => {
     const status = [...el.querySelectorAll('[role="status"], [role="alert"]')].map((s) => s.textContent?.trim()).join("; ");
     if (status) return status;
+    if (el.textContent?.includes("resolved to no filter")) return "a warning about a selector set to All";
     const canvas = el.querySelector("canvas");
     if (canvas) {
+      const share = canvas.getBoundingClientRect().height / el.getBoundingClientRect().height;
+      if (share < 0.5) return `the chart has ${Math.round(share * 100)}% of the widget's height`;
       // Axes and grid are grey. A line or a heatmap cell is not.
       const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
       for (let i = 0; i < data.length; i += 4) {
@@ -42,7 +45,7 @@ async function problem(widget: Locator): Promise<string> {
   });
 }
 
-for (const [uid, count] of [["home", 10], ["self", 21], ["service", 7], ["app-python", 14]] as const) {
+for (const [uid, count] of [["home", 9], ["self", 22], ["service", 6], ["app-python", 13]] as const) {
   test(`every widget of the ${uid} dashboard draws something`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));

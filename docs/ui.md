@@ -41,10 +41,7 @@ carry it.
 
 ## 2. Sections
 
-The sidebar lists every section from day one, including the ones later
-milestones build — a section whose milestone has not landed says so rather than
-404ing, so the shape of the finished product is visible early. Live today:
-**Metrics** and **Dashboards**.
+The sidebar lists the sections that exist. In a narrow window it shrinks to icons.
 
 ### Metrics Explorer (`/metrics/explorer`)
 
@@ -136,11 +133,20 @@ service on the server and draws the result; nothing is stored, which is why
 there is no id — a newly onboarded app has an overview before anyone writes
 JSON.
 
-Above the grid: one selector per template variable, one time picker, one
-auto-refresh toggle. All three are the whole page's, not a widget's — a
+In the header: one selector per template variable, one time picker, one
+auto-refresh toggle ("Live"). The **i** button holds the description and, for a provisioned dashboard, where it comes from. All three are the whole page's, not a widget's — a
 dashboard is a set of things looked at *together*, and a widget with its own
 time range is a question nobody asked. Auto-refresh is disabled for a fixed
 window, because a window that does not move has nothing to refresh.
+
+**A chart's legend** names each line by the tag values that tell the lines apart; the
+full query is its tooltip. A large chart lists avg, max and last per line, a small one the last value,
+and while you hover the last column shows the value under the cursor. Clicking a name hides the line.
+A tag value has one colour in every chart of the dashboard, except where two lines
+of one chart would then look alike. Red, amber and green are kept for statuses: a `status`,
+`status_class` or `level` tag, or a query whose `name` is one (`5xx`).
+
+In a window narrower than 768 px the widgets stack in one column.
 
 Charts on one dashboard **share a crosshair**: hovering any of them puts the
 cursor at the same instant on all of them, the heatmap included. Only the time
@@ -185,7 +191,7 @@ which one it is:
   queries, one of which has a typo, draws the line that answered and puts the
   message above it.
 - **warnings** — it answered, and something about the answer is worth knowing: a
-  variable that resolved to nothing, a series cap hit, a heatmap's error bar.
+  series cap hit, observations a log axis cannot show.
   Shown beside the data, never instead of it.
 - **No data** — it answered with no series at all. That is a legitimate picture
   of a service that is not reporting, and saying so is the difference between it
@@ -212,8 +218,10 @@ background auto-refresh does not dim: it is asking the same question again, and
 a page that blinked every ten seconds would be worse than one that said
 nothing.
 
-A warning that **every widget carries** — a template's `$env` resolving to no
-filter is the usual one — is said once above the grid instead of in each
+A selector set to **All** is not a warning, although the API reports it as one (`$env
+resolved to no filter`): the selector already says it.
+
+A warning that **every widget carries** is said once above the grid instead of in each
 widget. Only once every widget has answered: until then nobody knows it is
 shared, and a line that appeared and then moved back into the widgets would be
 the page changing its mind in front of you. A widget whose every query was

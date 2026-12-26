@@ -84,8 +84,8 @@ export function formatValue(v: number | null | undefined): string {
     const [div, suffix] = units.find(([d]) => abs >= d) as [number, string];
     return `${trim((v / div).toFixed(2))}${suffix}`;
   }
-  const decimals = abs >= 100 ? 1 : abs >= 1 ? 2 : 3;
-  return trim(v.toFixed(decimals));
+  const text = trim(v.toFixed(abs >= 100 ? 1 : abs >= 1 ? 2 : 3));
+  return abs >= 1000 ? text.replace(/^(-?\d+)(\d{3})(?!\d)/, "$1,$2") : text;
 }
 
 function trim(s: string): string {

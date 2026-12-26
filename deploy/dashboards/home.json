@@ -1,28 +1,17 @@
 {
   "uid": "home",
   "title": "Home",
-  "description": "Is anything wrong, and is data arriving? Every service's request rate, errors and p95 with its monitors' status, the monitors that are triggered, and ozymandias watching its own intake.",
+  "description": "Is anything wrong, and is data arriving? Every service's request rate, errors and p95 with its monitors' status, the monitors that are triggered, and ozymandias watching its own intake. Service cards come from the APM tables (every request, before trace sampling); a card's dot is the worst status, in that card's env, of the monitors tagged service:<name>, and is always now, whatever the window. Ingest health below is ozymandias watching itself through the same intake an agent's series take: if it is empty, the pipeline is down, not the dashboard.",
   "widgets": [
-    {
-      "id": "intro",
-      "type": "note",
-      "layout": {
-        "x": 0,
-        "y": 0,
-        "w": 12,
-        "h": 2
-      },
-      "markdown": "Service cards come from the APM tables (every request, before trace sampling); a card's dot is the worst status, in that card's env, of the monitors tagged service:<name>, and is always now, whatever the window. Ingest health below is ozymandias watching itself through the same intake an agent's series take: if it is empty, the pipeline is down, not the dashboard."
-    },
     {
       "id": "services",
       "type": "service_summary",
       "title": "Services",
       "layout": {
         "x": 0,
-        "y": 2,
+        "y": 0,
         "w": 12,
-        "h": 5
+        "h": 3
       },
       "limit": 12
     },
@@ -32,8 +21,8 @@
       "title": "Triggered monitors",
       "layout": {
         "x": 0,
-        "y": 7,
-        "w": 6,
+        "y": 3,
+        "w": 4,
         "h": 3
       },
       "monitor_filter": {
@@ -49,9 +38,9 @@
       "type": "timeseries",
       "title": "Points stored",
       "layout": {
-        "x": 6,
-        "y": 7,
-        "w": 6,
+        "x": 4,
+        "y": 3,
+        "w": 4,
         "h": 3
       },
       "queries": [
@@ -71,7 +60,7 @@
       "title": "Series refused",
       "layout": {
         "x": 0,
-        "y": 10,
+        "y": 6,
         "w": 6,
         "h": 3
       },
@@ -92,7 +81,7 @@
       "title": "Sketches stored",
       "layout": {
         "x": 6,
-        "y": 10,
+        "y": 6,
         "w": 6,
         "h": 3
       },
@@ -113,7 +102,7 @@
       "title": "Series in the store",
       "layout": {
         "x": 0,
-        "y": 13,
+        "y": 9,
         "w": 4,
         "h": 2
       },
@@ -131,7 +120,7 @@
       "title": "Series in the head",
       "layout": {
         "x": 4,
-        "y": 13,
+        "y": 9,
         "w": 4,
         "h": 2
       },
@@ -149,7 +138,7 @@
       "title": "Store on disk (bytes)",
       "layout": {
         "x": 8,
-        "y": 13,
+        "y": 9,
         "w": 4,
         "h": 2
       },
@@ -166,9 +155,9 @@
       "type": "toplist",
       "title": "Series sent, by agent",
       "layout": {
-        "x": 0,
-        "y": 15,
-        "w": 6,
+        "x": 8,
+        "y": 3,
+        "w": 4,
         "h": 3
       },
       "queries": [

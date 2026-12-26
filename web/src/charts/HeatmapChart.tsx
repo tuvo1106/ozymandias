@@ -23,12 +23,14 @@ import { resolveColor } from "../lib/color";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
-import { formatValue } from "../lib/chartData";
+import { formatUnit, timeTicks } from "../lib/legend";
 import { cellsFor, heatColor } from "../lib/heatmap";
 import type { SketchBucket } from "../lib/dashboardsApi";
 
 /** Props for HeatmapChart. */
 export interface HeatmapChartProps {
+  /** The y axis's unit, as a dashboard spells it. */
+  unit?: string;
   /** The buckets to draw, in time order; an absent bucket is a gap. */
   buckets: readonly SketchBucket[];
   /** Bucket width in seconds, as the response reported it. */
@@ -77,6 +79,7 @@ function buildOptions(
   height: number,
   ranges: React.RefObject<{ x: [number, number]; y: [number, number] }>,
   log: boolean,
+  unit: string | undefined,
   syncKey: string | undefined,
   state: React.RefObject<DrawState>,
 ): uPlot.Options {
@@ -92,7 +95,7 @@ function buildOptions(
       // has no position for zero, and a distribution's zero bin is real.
       y: { distr: log ? 3 : 1, range: () => ranges.current.y },
     },
-    axes: [axis, { ...axis, size: 60, values: (_u, splits) => splits.map((v) => formatValue(v)) }],
+    axes: [{ ...axis, size: 28, space: 68, values: (_u, splits, _i, _s, incr) => timeTicks(splits, incr) }, { ...axis, size: 60, values: (_u, splits) => splits.map((v) => (v === null ? "" : formatUnit(v, unit))) }],
     // One invisible series: uPlot needs one to own the y scale (see above).
     series: [{}, { show: false, scale: "y" }],
     legend: { show: false },
@@ -143,7 +146,7 @@ function buildOptions(
  * the number does not need a canvas — [[offAxisCount]] computes it from the
  * data, and the widget says it beside the chart.
  */
-export function HeatmapChart({ buckets, interval, xRange, yRange, log = false, height, syncKey }: HeatmapChartProps) {
+export function HeatmapChart({ buckets, interval, xRange, yRange, log = false, unit, height, syncKey }: HeatmapChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const plotRef = useRef<uPlot | null>(null);
   const rangesRef = useRef({ x: xRange, y: yRange });
@@ -158,7 +161,7 @@ export function HeatmapChart({ buckets, interval, xRange, yRange, log = false, h
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const opts = buildOptions(el.clientWidth || 600, height ?? FALLBACK_HEIGHT, rangesRef, log, syncKey, stateRef);
+    const opts = buildOptions(el.clientWidth || 600, height ?? FALLBACK_HEIGHT, rangesRef, log, unit, syncKey, stateRef);
     // Two x values so uPlot has an axis to draw; the y column is all nulls
     // because the cells are painted by the hook, not by a series.
     const plot = new uPlot(opts, [rangesRef.current.x, [null, null]] as uPlot.AlignedData, el);
@@ -180,7 +183,7 @@ export function HeatmapChart({ buckets, interval, xRange, yRange, log = false, h
       plot.destroy();
       plotRef.current = null;
     };
-  }, [dark, height, log, syncKey]);
+  }, [dark, height, log, unit, syncKey]);
 
   // A redraw rather than a rebuild: the scales read their ranges from the ref
   // above, so new data or a new window is a repaint of the same chart.
