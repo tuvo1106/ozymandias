@@ -87,7 +87,10 @@ PY
 ok "everything outside the damaged block is served, and nothing inside it"
 
 post drill.after "$((BASE + N))" 5 || fail "new points were refused"
-ok "new points are still accepted"
+# Read back, not only accepted: in queued mode a 202 says the queue has them, not the store.
+AFTER=$(seq "$N" $((N + 4)) | xargs)
+eventually 20 "new points were accepted and not stored: $(N=$((N + 5)) seconds drill.after)" '[[ $(N=$((N + 5)) seconds drill.after) = "$AFTER" ]]'
+ok "new points are still accepted and stored"
 
 # --- repaired, as the runbook says ---
 kill9_ozyd
