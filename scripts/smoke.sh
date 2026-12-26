@@ -6,7 +6,7 @@
 # Usage: make up && make smoke
 #   OZY_URL (default http://localhost:9400)
 #   AGENT_URL     (default http://localhost:8126)
-#   SMOKE_PROJECT (default ozymandias), the compose project under test
+#   SMOKE_PROJECT (default COMPOSE_PROJECT_NAME, else ozymandias), the compose project under test
 #
 # Against a stack with auth on, set OZYMANDIAS_ADMIN_PASSWORD and OZYMANDIAS_API_KEY
 # (the agent's key): every check then runs logged in, plus the auth checks.
@@ -16,7 +16,7 @@ cd "$(dirname "$0")/.."
 
 OZY_URL=${OZY_URL:-http://localhost:9400}
 AGENT_URL=${AGENT_URL:-http://localhost:8126}
-COMPOSE=(docker compose -p "${SMOKE_PROJECT:-ozymandias}" -f deploy/docker-compose.yml)
+COMPOSE=(docker compose -p "${SMOKE_PROJECT:-${COMPOSE_PROJECT_NAME:-ozymandias}}" -f deploy/docker-compose.yml)
 
 # With auth on, every curl below carries the credentials. `command curl` is one without them.
 if [[ -n ${OZYMANDIAS_ADMIN_PASSWORD:-} ]]; then
@@ -27,6 +27,8 @@ if [[ -n ${OZYMANDIAS_ADMIN_PASSWORD:-} ]]; then
 fi
 
 pass=0
+# A failure report is made to be pasted into a PR, so no credential may be in it.
+redact() { sed -E 's/(Bearer |X-Ozy-Key: )[^ "]+/\1<redacted>/g'; }
 check() { # <description> <command...>
   local desc=$1; shift
   # stderr is kept for the failure report: the wait_* helpers say there what
@@ -36,8 +38,8 @@ check() { # <description> <command...>
     echo "✓ $desc"; pass=$((pass + 1)); rm -f "$err"
   else
     echo "✗ $desc"
-    echo "  command: $*"
-    sed 's/^/  /' "$err"; rm -f "$err"
+    echo "  command: $*" | redact
+    sed 's/^/  /' "$err" | redact; rm -f "$err"
     echo "  --- recent logs ---"
     "${COMPOSE[@]}" logs --tail 20 2>&1 | sed 's/^/  /'
     exit 1
