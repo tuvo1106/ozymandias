@@ -186,6 +186,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **CI runs as parallel jobs** (ADR-0066), with the same checks as before. `ci` is still the one required check and passes only if every job did.
+  `make fuzz FUZZ_SHARD=1/2` runs half of the fuzz targets.
 - **Queued mode syncs each store once per consumer batch, before the offset commit** (ADR-0063). The metric, log, trace and sketch
   stores no longer fsync inside every `Append` there; the consumer applies its batch (up to 64 records), syncs, then commits.
   Sustained stored ingest in queued mode rises from about 19k to about 81k points/s and from 18k to 80k log lines/s on the machine
