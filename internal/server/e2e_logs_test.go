@@ -127,8 +127,12 @@ func TestEndToEnd_FileToSearchAndTail(t *testing.T) {
 		t.Fatalf("expected redaction markers: %s", all)
 	}
 
-	// The tail saw the error log, and only it.
+	// The tail saw the error log, and only it. Each attempt above moved the clock, so keep-alives may come first.
 	ev, _ := br.ReadString('\n')
+	for strings.HasPrefix(ev, ":") {
+		_, _ = br.ReadString('\n')
+		ev, _ = br.ReadString('\n')
+	}
 	data, _ := br.ReadString('\n')
 	if strings.TrimSpace(ev) != "event: log" || !strings.Contains(data, "db down") || strings.Contains(data, "signed in") {
 		t.Fatalf("tail got %q %q", ev, data)
