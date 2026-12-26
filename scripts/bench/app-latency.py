@@ -11,7 +11,7 @@ is nothing to find, so a difference for "on" means something only if it is large
 The copies take turns request by request, in a new random order each round, so whatever else the machine is doing falls on all of
 them alike. Each worker waits for its answer before it sends the next. The intervals are 95%, from a
 bootstrap over blocks of consecutive rounds, because slow requests come in bursts and are not independent.
-Set APP_TOKEN to send a bearer token.
+Any failed request fails the run. Set APP_TOKEN to send a bearer token.
 Standard library only.
 """
 
@@ -46,7 +46,7 @@ def worker(targets, paths, headers, warm_until, stop_at, out, errors, seed):
                 if r.status != 200:
                     raise OSError(f"{path}: HTTP {r.status}")
             except (OSError, http.client.HTTPException) as e:
-                errors.append(f"{name}: {e!r}")
+                errors.append((name, repr(e)))
                 conns[name].close()
                 break
             row[name] = (time.perf_counter() - t) * 1000
@@ -84,9 +84,10 @@ def main():
     for t in threads:
         t.join()
     if errors:
-        print(f"{len(errors)} requests failed, for example {errors[0]}")
-    if len(errors) >= 100:
-        raise SystemExit("stopped: too many failures to compare anything")
+        # A failed request has no latency to compare, and leaving it out would hide the worst stalls (a
+        # timeout is the slowest answer there is), so any failure fails the run.
+        counts = ", ".join(f"{n} {sum(e[0] == n for e in errors)}" for n, _ in targets)
+        raise SystemExit(f"{a.label or 'run'}: requests failed ({counts}), for example {errors[0][0]}: {errors[0][1]}")
     if len(rounds) < 1000:
         raise SystemExit(f"only {len(rounds)} complete rounds: too few for a p99")
     rounds.sort(key=lambda r: r[0])

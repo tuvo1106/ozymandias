@@ -11,6 +11,8 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../chaos/lib.sh"
 : "${APP_BACKEND:?}" "${DATABASE_URL:?}" "${REDIS_URL:?}"
 export DATABASE_URL REDIS_URL JWT_ACCESS_TTL_SECONDS=7200
+# SDK settings from the caller's shell would turn it on in the "off" copies, and hide its cost.
+for v in $(compgen -v OZY_); do unset "$v"; done
 
 go build -tags faultinject -o "$WORK/ozyd-fault" ./cmd/ozyd || fail "could not build ozyd with the fault hook"
 OZYD_BIN=$WORK/ozyd-fault
@@ -35,8 +37,9 @@ measure() {
 }
 
 start_all
-app "$P"
-app $((P + 1))
+# Empty, not only unset: the app may also read the setting from a .env file.
+app "$P" OZY_AGENT_HOST=
+app $((P + 1)) OZY_AGENT_HOST=
 app $((P + 2)) OZY_AGENT_HOST=127.0.0.1 OZY_STATSD_PORT="$AGENT_UDP_PORT" OZY_TRACE_PORT="$AGENT_HTTP_PORT"
 n=3 EXTRA=""
 for v in ${LAT_VARIANTS:-}; do
