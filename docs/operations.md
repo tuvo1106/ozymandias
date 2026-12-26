@@ -403,7 +403,8 @@ $ ozyd restore -config deploy/ozyd.yaml /var/backups/ozymandias/nightly   # offl
   volume (links then fall back to copies) or copy the directory away.
 - Monitor `ozy.backup.last_success_timestamp` (unix seconds, 0 means none since start) and `ozy.backup.runs{result}`.
 - Not supported: `metric_store: naive` (the backup says so and fails), and a restore onto a running ozyd.
-  Not yet measured: backup time and size against data size, and a backup taken during a crash.
+  A backup of 214 MB took 0.8 s, hard-linked on the same volume (`scripts/bench/footprint.sh`); to another volume it is a copy, at that
+  volume's speed. Not measured: larger stores, and a backup taken during a crash.
 
 ## Failure runbook and the chaos drills
 
@@ -417,6 +418,7 @@ data dir. What an operator sees, and does, for each:
 | ozyd was killed (`kill -9`, OOM, power) | `/readyz` 200 after restart; `ozy.consumer.*` counters moving | Everything answered `202` is in the queue or the stores. Restart; replay and the consumers do the rest. A request that got no answer may or may not have landed: senders retry, and the stores absorb a repeat (`kill9.sh`). |
 | ozyd is down, agents are up | agent: `ozy.agent.forwarder.spool_bytes`, `…spool_payloads` | Agent memory stays bounded; payloads spill to `forwarder.buffer_path` and drain in order after ozyd returns, about 20 s after, once the retry backoff expires. Set `buffer_path`: without it only the memory queue (64 MiB) holds data (`ozyd-down.sh`). |
 | the agent is down | app: nothing; `agent` `/healthz` | The app's statsd sends do not fail or block. Log files are caught up from the saved offsets on restart, with none repeated; metrics sent while it was down are lost (UDP) (`agent-down.sh`). |
+| the agent died while ozyd was down | after the restart: `ozy.agent.forwarder.spool_payloads` | What had reached `forwarder.buffer_path` is found again and delivered once. What was in memory is lost: the open 10 s bucket and the memory queue (up to `forwarder.max_queue_bytes`) (`agent-crash.sh`). |
 | UDP flood at the agent | `ozy.agent.statsd.packets_dropped`, `loadgen -scenario statsd-flood` | The agent stays up; loss is counted (queue drops) or invisible (kernel drops: raise `statsd.read_buffer` and the OS limit); traces and logs, which do not use the UDP socket, keep flowing (`udp-flood.sh`). |
 | `ozy.tsdb.ooo_rejected` or `ozy.intake.series_rejected` rising | the sender's clock (`date`, NTP) | A point more than 10 minutes ahead is refused at intake; one older than the series' newest is refused by the store. Neither corrupts anything, including across a restart. Fix the clock (`clock-jump.sh`). |
 | `ozy.queue.lag_*` growing with `ozy.consumer.sync_errors` rising or `consumer: store failed` / `store sync failed` in `ozyd.log` (queued mode) | `/readyz`: it names the store whose log stopped (`tsdb`, `logstore`). The sync counter can stay 0 if the TSDB's own periodic sync hit the failure first | A store's fsync failed. The WALs are fail-stop: the store refuses writes until restart, so the topic backs up behind it and intake answers 429 when it fills. Fix the disk, restart: the uncommitted batch is redelivered from the queue and stored again (ADR-0063). |
@@ -429,6 +431,32 @@ data dir. What an operator sees, and does, for each:
 
 Not drilled: the apps' latency with ozymandias down (it needs the private app repos). Damage to the trace and sketch stores (Pebble) is
 neither quarantined nor drilled. See ADR-0061.
+
+### Capacity planning
+
+What ozyd takes in and what it keeps, from measurements on one laptop (`docs/benchmarks.md`). Use them for the order of magnitude, then read your
+own `ozy.store.*` and `ozy.queue.*` metrics.
+
+**Rate.** Queued mode stored 82 000 points, 92 000 log lines or 75 000 spans a second on macOS, and 350 000, 334 000 or 169 000 in a Linux VM, one signal at a
+time with no queries running. Plan for a fraction of that. For scale: 10 000 series flushed every 10 s are 1 000 points/s.
+
+**Disk.** Retention times the daily volume of each signal:
+
+| Signal | Cost | Example |
+|---|---|---|
+| Metrics, in blocks | 0.4 bytes a point (constant), 4.6 (a gauge that wobbles), 7.3 (unrelated values, the worst case), plus about 4% for the index | 10 000 series at 10 s are 86 M points a day: 35, 410 or 660 MB a day |
+| Metrics, not yet in a block | about 16 bytes a point in the WAL | the same series: about 58 MB an hour, for the hours the head holds |
+| Logs | raw size / 6.4, plus 11% for the filters | 1 GB a day raw is about 175 MB a day |
+| Distributions | 200-400 bytes per series and interval | 100 series at 10 s: 170-350 MB a day |
+| Spans | about 175 bytes, with the load generator's small spans; more with more tags | 1 M kept spans a day: 175 MB a day or more |
+| Queue | up to `pipeline.queue.max_bytes` per topic (2 GiB, four topics) if the stores stop | normally one 32 MiB segment a topic |
+
+**Agent disk.** `forwarder.max_disk_bytes` caps each of the three buffers (series, sketches, spans) on its own, so **provision three times the setting**. An outage
+is ridden out for as long as the busiest buffer lasts: the cap divided by the compressed bytes a second of that signal. Logs need none of it: their files are
+the buffer.
+
+**What runs out first** is usually series: each distinct tag combination costs memory while it is active, so set `storage.max_series_per_metric` and the
+per-key series limits before raising anything else.
 
 ## Securing ozyd
 
