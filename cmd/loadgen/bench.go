@@ -217,7 +217,9 @@ func statsdLatency(out io.Writer, addr, ozyd string, n int, gap, limit time.Dura
 	}
 	defer conn.Close()
 	run := time.Now().UnixNano()
-	from := time.Now().Add(-time.Minute).Unix()
+	// A counter is stamped with the start of its bucket, up to a flush interval before the packet
+	// was sent, and limit is longer than that.
+	from := time.Now().Add(-limit - time.Minute).Unix()
 	var mu sync.Mutex
 	sent := map[string]time.Time{}
 	sendErr := make(chan error, 1)
