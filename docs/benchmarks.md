@@ -329,6 +329,9 @@ what an unbounded queue does when it takes the process down with it.
 
 ## M7: intake, direct vs queued
 
+**Current numbers: "[After both changes, on macOS and Linux](#after-both-changes-on-macos-and-linux)" below.** The sections before it are how the design got
+there, each measured on the code of its day.
+
 `make build && scripts/bench/intake.sh` (`BENCH_N=300 BENCH_DURATION=30s`), run on one machine back to back, each mode on a fresh
 data directory over loopback with auth off. 8 concurrent senders, 100 items per request, timestamps three days back and strictly
 increasing per series. Recorded on 2026-11-16 (local time) at commit `b6294ca` plus the harness, on the machine above. **One run per cell: run-to-run spread was not
@@ -372,8 +375,8 @@ the stored rate shows the front door peaks where the backlog is longest. 1 ms an
 against 20.2k is inside the noise and the lone-request latency is the same), so the default stands because nothing here argues for
 changing it, not because it won. A Linux server on NVMe fsyncs faster and would shift the latency column down; that is not measured.
 
-**Not measured.** The plan's "statsd packet → queryable" (this is HTTP intake → queryable; the agent's flush interval would add to both
-columns equally), spans (only series and logs), Linux, and run-to-run variance. What limits the stored rate is answered below.
+**Not measured then, and measured since** (last section): statsd packet to queryable, spans, Linux, run-to-run variance. What limits the stored
+rate is answered below.
 
 ### What bounds the stored rate: one fsync per `Append`
 
@@ -467,3 +470,49 @@ Small concurrent senders gain the most (before: one fsync per append whatever th
 share the next). Large batches gain least, because each already amortized its own fsync and its own cost is the encode and the copy. Not
 measured: Linux, a quiet machine, the log store (the same change, no benchmark of its own), and mixed readers and writers.
 
+### After both changes, on macOS and Linux
+
+`BENCH_REPEAT=3 BENCH_DURATION=15s BENCH_N=300 scripts/bench/intake.sh` and `scripts/bench/statsd-latency.sh direct|queued`, recorded 2026-12-25 at commit
+`0e19113` plus the load generator's new scenarios. 8 senders, 100 items per request. Three rounds, every other one with queued first; each cell is the
+**median, with the lowest and highest round in brackets**. The machine did not sleep during either run (checked in the power log).
+
+- **macOS**: the machine above, on battery, Colima stopped. An fsync is about 4 ms (`F_FULLFSYNC`).
+- **Linux**: a container in the Colima VM on the same machine (6 CPUs, 8 GB, ext4), with an idle four-node kind cluster beside it. An `fdatasync` is
+  0.2 ms at the median and 2.6 ms at p99 (`fio`, 4 KB writes). Whether the VM's disk flushes all the way to the SSD was not checked, so
+  **read these as "what a cheap fsync does", not as a Linux server's numbers**.
+
+Stored per second (acknowledged items over run + drain):
+
+| | macOS direct | macOS queued | Linux direct | Linux queued |
+|---|---|---|---|---|
+| Series points | 75 700 (73 500-79 400) | 82 400 (81 700-88 400) | 727 500 (605 600-758 100) | 349 700 (308 500-355 100) |
+| Log lines | 58 400 (56 200-59 400) | 92 300 (88 000-94 600) | 503 100 (498 200-505 100) | 333 700 (306 600-358 000) |
+| Spans | 72 700 (72 200-78 700) | 74 600 (69 800-75 300) | 276 300 (218 600-280 100) | 168 700 (162 400-170 700) |
+
+Latency in ms, p50 / p99, each the median of the three rounds:
+
+| | macOS direct | macOS queued | Linux direct | Linux queued |
+|---|---|---|---|---|
+| Lone point, request to 202 | 3.8 / 4.8 | 13.4 / 17.5 | 0.25 / 0.44 | 1.4 / 3.7 |
+| Lone point, request to queryable | 4.0 / 5.0 | 18.0 / 23.5 | 0.31 / 0.51 | 1.5 / 4.4 |
+| Statsd packet to queryable (one run of 200 packets) | 5 002 / 9 947 | 5 003 / 9 972 | 5 252 / 10 161 | 5 253 / 10 163 |
+
+What it says:
+
+- **Direct mode roughly tripled on macOS** (series 22 100 before ADR-0065, logs 19 800). Queued is ahead of it now only for logs, by about 60%; for series
+  the gap is about 9% and for spans the rounds overlap.
+- **With a cheap fsync the order reverses**: direct stores about twice what queued does for series, and 1.5-1.6 times for logs and spans. Queued writes
+  and decodes every record twice, and what it saves, fsyncs, costs little here. That fits; it was not profiled.
+  Queued is the default for what it guarantees (ADR-0061), and on this evidence that is the only reason: it is not the faster mode.
+- **Queued spans build a backlog on Linux**: 5-13 s to drain after a 15 s run. The trace consumer is the slowest of the four. Everywhere else the
+  queues were empty within 1.5 s of the end.
+- **From an app's `increment()` to a chart takes about 5 s, at worst about 11**, in either mode. Nearly all of it is the agent: a packet waits for the end of the
+  10 s bucket it fell in, and then up to 1 s more, because the agent looks for a finished bucket once a second. That last part is fixed when the agent
+  starts and stays for its lifetime, so **each cell above includes one agent's own offset**: the 250 ms between macOS and Linux here is that, not
+  the platform (an earlier macOS run read 5 600 / 10 600). What ozyd adds is the lone-point row, a few ms. A faster chart needs a shorter
+  `aggregator.flush_interval`, not a faster ozyd; expect up to the interval plus 1 s. (A new agent holds what arrives before its first
+  whole interval for one more, so the first points after a restart can take up to about 21 s.)
+- **Between sessions the spread is larger than between rounds.** An earlier macOS session, on a nearly empty battery, gave direct series 70 600; an earlier
+  Linux one 317 000-437 000. Compare columns within one table only.
+
+Not measured: a real Linux server, sketches, mixed signals, and queries during ingest.
