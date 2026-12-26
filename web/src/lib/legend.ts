@@ -26,7 +26,7 @@ function tellingKeys(lines: readonly LegendLine[]): string[] {
 /**
  * A short name per line; empty for a lone line without tags or a name, where
  * there is nothing to tell apart. If two short names come out equal, every line
- * gets its full label: a legend with two identical entries identifies neither.
+ * without a name of its own gets its full label: a legend with two identical entries identifies neither.
  */
 export function shortNames(lines: readonly LegendLine[]): string[] {
   const keys = tellingKeys(lines);
@@ -39,7 +39,7 @@ export function shortNames(lines: readonly LegendLine[]): string[] {
     if (metrics > 1) return tags ? `${l.metric} ${tags}` : l.metric;
     return tags || (lines.length === 1 ? "" : seriesLabel(l));
   });
-  return new Set(names).size === names.length ? names : lines.map(seriesLabel);
+  return new Set(names).size === names.length ? names : lines.map((l) => l.name ?? seriesLabel(l));
 }
 
 const STATUS_KEYS = new Set(["status", "status_class", "level"]);
@@ -152,6 +152,44 @@ export function formatUnit(v: number | null | undefined, unit?: string): string 
     default:
       return unit?.endsWith("/s") ? `${formatValue(v)}/s` : formatValue(v);
   }
+}
+
+/** The size a whole axis is written in: what to divide by, and the suffix. */
+function axisScale(max: number, step: number, unit?: string): [number, string] {
+  switch (unit) {
+    case "ms":
+      return max >= 1000 ? [1000, " s"] : [1, " ms"];
+    case "s":
+    case "seconds":
+      if (max < 1) return [1e-3, " ms"];
+      return max >= 7200 && step % 900 === 0 ? [3600, " h"] : [1, " s"];
+    case "bytes": {
+      const found = BYTES.find(([size]) => max >= size);
+      return found ? [found[0], ` ${found[1]}`] : [1, " B"];
+    }
+    default: {
+      const suffix = unit === "%" ? "%" : unit?.endsWith("/s") ? "/s" : "";
+      const found = max >= 10_000 ? ([[1e12, "T"], [1e9, "G"], [1e6, "M"], [1e3, "k"]] as const).find(([size]) => max >= size) : undefined;
+      return found ? [found[0], found[1] + suffix] : [1, suffix];
+    }
+  }
+}
+
+/**
+ * Labels for a linear y axis. One scale for all of it, and as many decimals as
+ * the step between ticks needs: formatted one by one, 1000 and 1002 ms would
+ * both read "1 s".
+ */
+export function axisLabels(splits: readonly number[], unit?: string): string[] {
+  const step = splits.length > 1 ? Math.abs(splits[1]! - splits[0]!) : Math.abs(splits[0] ?? 1) || 1;
+  const [div, suffix] = axisScale(Math.max(...splits.map(Math.abs), 0), step, unit);
+  const scaled = step / div;
+  let decimals = Math.max(0, Math.floor(-Math.log10(scaled)));
+  while (decimals < 12 && Math.abs(Number(scaled.toFixed(decimals)) / scaled - 1) > 1e-6) decimals++;
+  return splits.map((v) => {
+    const n = Number((v / div).toFixed(decimals));
+    return `${(n || 0).toLocaleString("en-US", { maximumFractionDigits: decimals })}${suffix}`;
+  });
 }
 
 /**

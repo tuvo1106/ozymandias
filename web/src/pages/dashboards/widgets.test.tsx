@@ -283,3 +283,9 @@ describe("a widget type this build does not know", () => {
     expect(within(screen.getByRole("region", { name: "Known" })).getByTestId("chart")).toBeInTheDocument();
   });
 });
+
+it("labels a toplist's only row even when nothing tells it apart", () => {
+  const q = [{ q: "sum:x{*}", reducer: "last" as const }];
+  const { container } = render(<ToplistWidget widget={widget({ type: "toplist", queries: q })} results={[ok(0, [line({}, [3])])]} />);
+  expect(container.querySelector("ol > li")?.textContent).toBe("x{*}3");
+});

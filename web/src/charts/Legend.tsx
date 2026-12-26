@@ -20,21 +20,33 @@ export interface LegendProps {
   onToggle: (index: number) => void;
 }
 
-/** Identifies a line of a chart. The label alone does not: two queries may return the same one. */
-export const lineId = (label: string, index: number) => `${index}:${label}`;
+/**
+ * An id per line that survives a refresh: its label, and which one of that
+ * label it is, since two queries may return the same one. Not its position,
+ * which changes when another line appears.
+ */
+export function lineIds(labels: readonly string[]): string[] {
+  const seen = new Map<string, number>();
+  return labels.map((label) => {
+    const n = seen.get(label) ?? 0;
+    seen.set(label, n + 1);
+    return `${n}:${label}`;
+  });
+}
 
 /** The names, colours and values of a chart's lines. Clicking one hides or shows it. */
 export function Legend({ data, labels, names, colors, unit, layout, cursor, hidden, onToggle }: LegendProps) {
   const stats = useMemo(() => labels.map((_, i) => lineStats(data[i + 1] ?? [])), [data, labels]);
+  const ids = useMemo(() => lineIds(labels), [labels]);
   const at = cursor === null ? undefined : data[0][cursor];
   const current = (i: number) => formatUnit(at === undefined ? stats[i]!.last : (data[i + 1]?.[cursor!] ?? null), unit);
   const entry = (i: number) => (
     <button
       type="button"
       title={labels[i]}
-      aria-pressed={!hidden.has(lineId(labels[i]!, i))}
+      aria-pressed={!hidden.has(ids[i]!)}
       onClick={() => onToggle(i)}
-      className={`flex max-w-full min-w-0 items-center gap-2 text-left ${hidden.has(lineId(labels[i]!, i)) ? "text-mute line-through" : ""}`}
+      className={`flex max-w-full min-w-0 items-center gap-2 text-left ${hidden.has(ids[i]!) ? "text-mute line-through" : ""}`}
     >
       <span aria-hidden className="h-0.75 w-2.5 shrink-0 rounded-sm" style={{ background: colors[i] }} />
       <span className="truncate">{names[i] || "all"}</span>
@@ -57,8 +69,8 @@ export function Legend({ data, labels, names, colors, unit, layout, cursor, hidd
   if (layout === "inline") {
     return (
       <ul aria-label="Legend" className="mt-1.5 flex max-h-[30%] shrink-0 flex-wrap gap-x-4 gap-y-0.5 overflow-auto text-xs text-dim">
-        {labels.map((label, i) => (
-          <li key={lineId(label, i)} className="flex max-w-full min-w-0 gap-1.5">
+        {labels.map((_, i) => (
+          <li key={ids[i]} className="flex max-w-full min-w-0 gap-1.5">
             {entry(i)}
             <span className="shrink-0 text-ink tabular-nums">{current(i)}</span>
           </li>
@@ -82,8 +94,8 @@ export function Legend({ data, labels, names, colors, unit, layout, cursor, hidd
           </tr>
         </thead>
         <tbody>
-          {labels.map((label, i) => (
-            <tr key={lineId(label, i)}>
+          {labels.map((_, i) => (
+            <tr key={ids[i]}>
               <th scope="row" className="border-t border-line py-0.5 text-left font-normal">{entry(i)}</th>
               <td className={num}>{formatUnit(stats[i]!.avg, unit)}</td>
               <td className={num}>{formatUnit(stats[i]!.max, unit)}</td>

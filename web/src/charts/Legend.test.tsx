@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { Legend, lineId, type LegendProps } from "./Legend";
+import { Legend, lineIds, type LegendProps } from "./Legend";
 
 const props: LegendProps = {
   data: [[0, 60, 120], [1, 2, 3], [10, null, 30]],
@@ -32,7 +32,7 @@ describe("Legend", () => {
   it("toggles a line and shows which are off, in both layouts", () => {
     const onToggle = vi.fn();
     for (const layout of ["table", "inline"] as const) {
-      const { unmount } = render(<Legend {...props} layout={layout} hidden={new Set([lineId("m{r:b}", 1)])} onToggle={onToggle} />);
+      const { unmount } = render(<Legend {...props} layout={layout} hidden={new Set([lineIds(props.labels)[1]!])} onToggle={onToggle} />);
       expect(screen.getByRole("button", { name: "a" })).toHaveAttribute("aria-pressed", "true");
       expect(screen.getByRole("button", { name: "b" })).toHaveAttribute("aria-pressed", "false");
       fireEvent.click(screen.getByRole("button", { name: "b" }));
@@ -45,5 +45,10 @@ describe("Legend", () => {
     render(<Legend {...props} data={[[0, 60], [1, 3]]} labels={["m{*}"]} names={[""]} layout="inline" />);
     expect(screen.getAllByRole("definition").map((d) => d.textContent)).toEqual(["2 ms", "3 ms", "3 ms"]);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("identifies a line the same way when another one appears before it", () => {
+    expect(lineIds(["a", "b", "c"])[2]).toBe(lineIds(["a", "c"])[1]);
+    expect(new Set(lineIds(["a", "a", "b"])).size).toBe(3);
   });
 });

@@ -385,7 +385,7 @@ export function ToplistWidget({
               className="truncate text-dim"
               title={row.label}
             >
-              {row.name}
+              {row.name || row.label}
             </span>
             <span className="shrink-0 tabular-nums">
               {formatWidgetValue(row.value, widget.precision)}

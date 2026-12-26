@@ -1,4 +1,4 @@
-import { assignColors, formatUnit, lineColors, lineStats, shortNames, timeTicks, type LegendLine } from "./legend";
+import { assignColors, axisLabels, formatUnit, lineColors, lineStats, shortNames, timeTicks, type LegendLine } from "./legend";
 import { OVERFLOW_COLOR, seriesColor } from "./chartData";
 
 const by = (key: string, ...values: string[]): LegendLine[] => values.map((v) => ({ metric: "m", tags: { env: "dev", [key]: v } }));
@@ -33,6 +33,11 @@ describe("shortNames", () => {
     expect(shortNames(same)).toEqual(["m{r:a}", "m{r:a}"]);
     const collide: LegendLine[] = [{ metric: "m", tags: { a: "1" } }, { metric: "m", tags: { b: "1" } }];
     expect(shortNames(collide)).toEqual(["m{a:1}", "m{b:1}"]);
+  });
+
+  it("keeps the author's names when other lines collide", () => {
+    const lines: LegendLine[] = [{ metric: "l", tags: {}, name: "limit" }, ...["a", "a"].map((h) => ({ metric: "m", tags: { host: h } }))];
+    expect(shortNames(lines)).toEqual(["limit", "m{host:a}", "m{host:a}"]);
   });
 
   it("shows an empty tag value as something", () => {
@@ -112,5 +117,31 @@ describe("timeTicks", () => {
     expect(timeTicks([at(13, 5, 7)], 300)[0]).not.toMatch(/07/);
     expect(timeTicks([at(13, 5, 7)], 1)[0]).toMatch(/07/);
     expect(timeTicks([at(13)], 86_400)[0]).toMatch(/26/);
+  });
+});
+
+describe("axisLabels", () => {
+  it.each([
+    [[1000, 1002, 1004], "ms", ["1 s", "1.002 s", "1.004 s"]],
+    [[0, 250, 500, 750, 1000], "ms", ["0 s", "0.25 s", "0.5 s", "0.75 s", "1 s"]],
+    [[0, 50, 100], "ms", ["0 ms", "50 ms", "100 ms"]],
+    [[7200, 7300], "s", ["7,200 s", "7,300 s"]],
+    [[0, 3600, 7200], "seconds", ["0 h", "1 h", "2 h"]],
+    [[0, 0.2, 0.4], "s", ["0 ms", "200 ms", "400 ms"]],
+    [[0, 5e5, 1e6], "bytes", ["0 MB", "0.5 MB", "1 MB"]],
+    [[12_000, 12_002], undefined, ["12k", "12.002k"]],
+    [[0, 0.1, 0.2, 0.30000000000000004], "%", ["0%", "0.1%", "0.2%", "0.3%"]],
+    [[-20, 0, 20], "req/s", ["-20/s", "0/s", "20/s"]],
+    [[0], "ms", ["0 ms"]],
+    [[], "ms", []],
+  ])("%j in %s is %j", (splits, unit, want) => expect(axisLabels(splits, unit)).toEqual(want));
+
+  it("never repeats a label, whatever the unit and size", () => {
+    for (const unit of ["ms", "s", "bytes", "%", "req/s", undefined])
+      for (const base of [0, 1, 999, 1000, 7200, 86_400, 1e6, 5e9])
+        for (const step of [0.001, 0.25, 2, 50, 1000, 2.5e6]) {
+          const labels = axisLabels([0, 1, 2, 3, 4].map((i) => base + i * step), unit);
+          expect(new Set(labels).size, `${base} + ${step} ${unit}: ${labels}`).toBe(5);
+        }
   });
 });

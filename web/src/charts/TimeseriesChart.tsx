@@ -32,8 +32,8 @@ import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { clipBand, inXRange, yRangeIncluding, type ChartAnnotations } from "../lib/annotations";
 import { hasIsolatedValues, seriesColor, type AlignedData } from "../lib/chartData";
-import { formatUnit, timeTicks } from "../lib/legend";
-import { Legend, lineId } from "./Legend";
+import { axisLabels, timeTicks } from "../lib/legend";
+import { Legend, lineIds } from "./Legend";
 
 /** Fixed ends of a y axis; a missing one follows the data. */
 export interface YPin {
@@ -219,14 +219,14 @@ export function buildOptions(
       draw: [(u) => drawOver(u, annotations.current)],
       setCursor: [(u) => onCursor?.(u.cursor.idx ?? null)],
     },
-    axes: [{ ...axis, size: 28, space: 68, values: (_u, splits, _i, _s, incr) => timeTicks(splits, incr) }, { ...axis, size: 60, space: (u) => (u.height > 200 ? 40 : 24), values: (_u, splits) => splits.map((v) => formatUnit(v, style.unit)) }],
+    axes: [{ ...axis, size: 28, space: 68, values: (_u, splits, _i, _s, incr) => timeTicks(splits, incr) }, { ...axis, size: 60, space: (u) => (u.height > 200 ? 40 : 24), values: (_u, splits) => axisLabels(splits, style.unit) }],
     series: [
       {},
-      ...labels.map((label, i) => ({
-        label,
+      ...lineIds(labels).map((id, i) => ({
+        label: labels[i],
         stroke: resolveColor(style.colors[i] ?? seriesColor(i)),
         width: 1.6,
-        show: !style.hidden?.has(lineId(label, i)),
+        show: !style.hidden?.has(id),
         // Markers only where the line cannot draw the value on its own. Always
         // showing them clutters a dense chart; never showing them makes a
         // series of isolated samples look like no data at all.
@@ -262,7 +262,7 @@ function fit(plot: uPlot, el: HTMLElement, explicit: number | undefined) {
 export function pinnedRange(min: number | null, max: number | null, pin: YPin): [number, number] {
   const lo = pin.min ?? min ?? 0;
   const hi = pin.max ?? max ?? lo;
-  if (hi <= lo) return [lo, lo + 1];
+  if (hi <= lo) return pin.max !== undefined && pin.min === undefined ? [hi - 1, hi] : [lo, lo + 1];
   const [niceLo, niceHi] = uPlot.rangeNum(lo, hi, 0.1, true) as [number, number];
   const low = pin.min ?? niceLo;
   const high = pin.max ?? niceHi;
@@ -338,7 +338,7 @@ export function TimeseriesChart({ data, labels, names, colors, unit, yPin, legen
   }, [annotations, yKey]);
 
   const toggle = (i: number) => {
-    const id = lineId(labels[i]!, i);
+    const id = lineIds(labels)[i]!;
     const show = hidden.has(id);
     const next = new Set(hidden);
     if (show) next.delete(id);

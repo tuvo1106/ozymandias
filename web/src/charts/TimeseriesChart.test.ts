@@ -32,4 +32,9 @@ describe("pinnedRange", () => {
       expect(hi).toBeGreaterThan(0);
     }
   });
+
+  it("keeps a pinned top when the data is flat at it or above it", () => {
+    expect(pinnedRange(100, 100, { max: 100 })).toEqual([99, 100]);
+    expect(pinnedRange(150, 150, { max: 100 })).toEqual([99, 100]);
+  });
 });

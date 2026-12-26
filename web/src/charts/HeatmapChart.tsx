@@ -23,7 +23,7 @@ import { resolveColor } from "../lib/color";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
-import { formatUnit, timeTicks } from "../lib/legend";
+import { axisLabels, formatUnit, timeTicks } from "../lib/legend";
 import { cellsFor, heatColor } from "../lib/heatmap";
 import type { SketchBucket } from "../lib/dashboardsApi";
 
@@ -95,7 +95,7 @@ function buildOptions(
       // has no position for zero, and a distribution's zero bin is real.
       y: { distr: log ? 3 : 1, range: () => ranges.current.y },
     },
-    axes: [{ ...axis, size: 28, space: 68, values: (_u, splits, _i, _s, incr) => timeTicks(splits, incr) }, { ...axis, size: 60, values: (_u, splits) => splits.map((v) => (v === null ? "" : formatUnit(v, unit))) }],
+    axes: [{ ...axis, size: 28, space: 68, values: (_u, splits, _i, _s, incr) => timeTicks(splits, incr) }, { ...axis, size: 60, values: (_u, splits) => (log ? splits.map((v) => (v === null ? "" : formatUnit(v, unit))) : axisLabels(splits, unit)) }],
     // One invisible series: uPlot needs one to own the y scale (see above).
     series: [{}, { show: false, scale: "y" }],
     legend: { show: false },
