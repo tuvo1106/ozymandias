@@ -150,6 +150,7 @@ Do them in order; each ends with something visible in a real app.
 | M8 | [Open it up](docs/plan/extensibility.md#7-milestone-m8--open-it-up) | M | OTLP receiver; app-ruby traced end to end (Rails → Sidekiq) by stock OpenTelemetry Ruby (not yet onboarded, ADR-0037); example apps onboard with zero ozymandias changes |
 
 Each completed milestone cuts a release: M1 → `v0.1.0` … M8 → `v0.8.0`.
+The first one actually tagged is `v0.7.0`; it covers M0 to M7.
 
 Stretch (unspecced): browser RUM SDK · continuous profiler ·
 anomaly monitors · synthetic checks · agent as a k8s DaemonSet for app-python's

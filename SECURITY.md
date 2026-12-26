@@ -31,4 +31,4 @@ Out of scope, because they are known and documented rather than accidental:
 
 ## Supported versions
 
-Only `main`. There are no releases.
+Only `main` and the latest release. Fixes go to `main` and into the next release; older ones are not patched.
