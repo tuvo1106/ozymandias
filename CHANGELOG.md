@@ -9,6 +9,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **M7 acceptance check**: `scripts/chaos/agent-crash.sh` (an agent killed during an outage delivers what reached its disk buffer), a test that direct and queued
+  mode store the same data, redelivery tests for sketches and traces, a fuzz test for the key header, `scripts/bench/footprint.sh`, and a
+  capacity planning section in `docs/operations.md`.
 - **`scripts/chaos/corrupt-block.sh`** (M7): the damaged-block drill. A real ozyd starts without a damaged block, says so, serves the rest, and serves everything
   again after the runbook's repair; a damaged chunk fails the query. In `make chaos` and the nightly. Also a golden test for the agent's disk buffer format.
 - **Benchmarks for spans and the statsd path** (M7 L12): `loadgen -signal spans`, `loadgen -scenario statsd-latency`, `scripts/bench/statsd-latency.sh`, and

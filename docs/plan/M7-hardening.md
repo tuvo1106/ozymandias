@@ -89,6 +89,7 @@ dropping log lines (files are their own buffer) — statsd and traces are shed.
 | Drill | Expected |
 |---|---|
 | `kill -9` ozyd during sustained ingest, restart | zero acknowledged-data loss; agent buffers and drains; no duplicates visible in queries |
+| the agent killed during an outage (added at the acceptance check) | what reached its disk buffer is delivered after the restart, once; only what was in memory is lost |
 | ozyd down 15 min | agent memory bounded, disk buffer grows then drains in priority order; app latency unaffected |
 | agent down | apps unaffected (UDP drops silently; tracer drops + counts); log lines caught up from file offsets on restart |
 | fill the data disk (small tmpfs volume) | intake 429/503s, no corruption, no panic; recovers after space is freed |
@@ -142,9 +143,14 @@ shed order, single-admin auth; `docs/notes/M7.md` with each drill's evidence.
 
 ## 9. Acceptance criteria
 
-- [ ] Every drill in §6 passes and is scripted.
-- [ ] Queued mode: `kill -9` loop (50×) shows zero acknowledged loss and no visible duplicates.
+- [ ] Every drill in §6 passes and is scripted. *Ten of the eleven rows are: eight on Linux at full size in the nightly (run 51778416229, 2026-12-25), and
+  `corrupt-block.sh` and `agent-crash.sh`, added since, on macOS so far. Open: the apps' test suites (the last row), and damage to the Pebble stores,
+  which ozyd neither quarantines nor drills.*
+- [x] Queued mode: `kill -9` loop (50×) shows zero acknowledged loss and no visible duplicates. *`kill9.sh`, same nightly: 50 kills, every acknowledged
+  log and point stored, none twice. Known exception, accepted by the owner on 2026-12-25: a crash between a log block's seal and the next commit stores those
+  lines twice.*
 - [ ] With ozymandias in any failure state, app-node and app-python p99 request latency is unchanged (< 1 ms added; measured with and without the SDK enabled).
-- [ ] Auth on: unauthenticated intake and UI are rejected; agent + apps work with keys.
+- [ ] Auth on: unauthenticated intake and UI are rejected; agent + apps work with keys. *`make smoke-auth` (155 checks, 2026-12-25) shows all but the
+  apps, which have not been run against it.*
 - [x] End-to-end latency and max-throughput numbers recorded for both modes.
-- [ ] Tests and docs deliverables complete; `docs/notes/M7.md` has evidence.
+- [x] Tests and docs deliverables complete; `docs/notes/M7.md` has evidence ("The acceptance check").
