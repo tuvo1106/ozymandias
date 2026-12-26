@@ -7,6 +7,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-26
+
+The first tagged release. It covers milestones M0 to M7; the earlier ones were not tagged on their own.
+
 ### Added
 
 - **A damaged trace or sketch database no longer stops ozyd or hangs its writes** (M7, ADR-0067): it is set aside whole at startup and an empty one takes over. Damage met by a
@@ -68,11 +72,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   at `/api/v1/keys` and are shown once, stored hashed. Per-key limits (requests/s, bytes/s, spans/s,
   log bytes/day) answer `429` with `Retry-After`, counted in `ozy.intake.rejected{reason}`. The agent
   sends `OZYMANDIAS_API_KEY` (`intake.key_env`) and keeps data a `401` refused. Off by default.
-  ADR-0059. Not yet: per-key series limits and the tag allow/deny list.
-- **Queued intake** (M7). `pipeline.mode: queued` makes `/v1/series`, `/v1/sketches`, `/v1/logs`
+  ADR-0059.
+- **Queued intake** (M7). `pipeline.mode: queued`, the default, makes `/v1/series`, `/v1/sketches`, `/v1/logs`
   and `/v1/traces` answer `202` once the request is durable in a per-signal queue; one consumer per
-  store applies it and commits afterwards, so a crash redelivers rather than loses. The default stays
-  `direct`. In queued mode `202` means *durable*, not *queryable*, and what a store later refuses is
+  store applies it and commits afterwards, so a crash redelivers rather than loses.
+  In queued mode `202` means *durable*, not *queryable*, and what a store later refuses is
   counted (`ozy.consumer.*`) rather than answered. A full topic answers `429` with `Retry-After: 5`.
   New self-metrics: `ozy.queue.{lag_records,lag_seconds,bytes,broken}` per topic and
   `ozy.consumer.*`. ADR-0056; DESIGN.md §17.
@@ -195,125 +199,6 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   password and query redacted.
 - **Go runtime metrics for the agent**: `ozy.runtime.goroutines`,
   `ozy.runtime.heap_bytes`, `ozy.runtime.gc_runs`.
-
-### Changed
-
-- **The Python SDK queues finished traces as bytes, not as objects.** Queued spans made the host app's garbage collector run full collections more often, which added 1-2 ms to its
-  p99 under concurrent load; now 0.2-0.8 ms (`docs/notes/M7.md`). An app gets this with its next SDK update.
-- **CI runs as parallel jobs** (ADR-0066), with the same checks as before. `ci` is still the one required check and passes only if every job did.
-  `make fuzz FUZZ_SHARD=1/2` runs half of the fuzz targets.
-- **Queued mode syncs each store once per consumer batch, before the offset commit** (ADR-0063). The metric, log, trace and sketch
-  stores no longer fsync inside every `Append` there; the consumer applies its batch (up to 64 records), syncs, then commits.
-  Sustained stored ingest in queued mode rises from about 19k to about 81k points/s and from 18k to 80k log lines/s on the machine
-  in docs/benchmarks.md, and the post-burst backlog goes from 42-50 s to 0-6 s. Nothing leaves the queue before it is on disk, as
-  before; direct mode is unchanged. `storage.wal_sync_on_append` keeps its meaning (off is still a bounded window). New metrics
-  `ozy.consumer.syncs` and `ozy.consumer.sync_errors`.
-- **`pipeline.mode` now defaults to `queued`.** A `202` from intake means the data is durable in the queue,
-  not that it is queryable yet. Set `pipeline.mode: direct` (or `OZY_PIPELINE_MODE=direct`) for the old behaviour.
-  `make smoke`, `make e2e` and the server's end-to-end suite all pass queued (ADR-0061).
-- The queue's default group-commit window is 1 ms, not 5 ms: measured on Linux it was faster at
-  every concurrency above one producer (ADR-0056).
-- **The dashboards API answers `created_at` and `updated_at` in UTC.** They were rendered in the
-  server's local zone, so the same row read differently on a server in another zone. No change on a
-  server already running in UTC, which a container is.
-- **A restarted agent no longer has points refused** (ADR-0029). The new
-  agent wrote the bucket its predecessor's final flush had just written,
-  and ozyd refused the second point; with short-lived containers exiting,
-  that happened on every restart. An agent now stamps nothing before the
-  first whole bucket after it started (earlier samples are counted there,
-  up to one interval late), and its final flush leaves out buckets that
-  have not begun. Those hold what an agent stopped within its first
-  interval received, and samples from a client clock running fast: both
-  are now lost at shutdown.
-- **One machine is one `host` value** (ADR-0025). ozyd has a `hostname`
-  setting (`OZY_HOSTNAME`) for the tag on its own metrics, and `make up`,
-  `make dev` and `make smoke` give ozyd and the agent the same name from
-  `scripts/hostname.sh`: an exported `OZY_HOSTNAME`, else on macOS the
-  LocalHostName. It used to be the OS hostname: in compose, a container id
-  that changed on every `make up` (24 values after a day, found by the Metric
-  Summary page); natively on macOS, `name.local` where the agent said `name`;
-  and `hostname -s` itself changes with the network (`Tus-MacBook-Pro` on one,
-  `Mac` on another). A configured hostname that cannot be a tag now fails
-  startup; it used to become an empty tag that got every self-metric refused.
-  So does one with surrounding whitespace or a trailing `:`, which made a tag
-  that was not the name (`mac ` beside the agent's `mac`).
-  Values recorded before this change stay until retention drops them.
-
-- **`git push` no longer runs `make ci`; GitHub Actions is the full gate**
-  (ADR-0024). The pre-push hook ran the whole gate on every push, a duplicate
-  of the required `ci` check every merge already waits for, and held all ten
-  cores for about 140 s. pre-commit is unchanged. Run `make ci` by hand before
-  opening a PR: on macOS it now runs at background priority (`taskpolicy -c
-  background`, the efficiency cores), about 207 s and cool;
-  `CI_PRIORITY=full make ci` is the old fast, hot run.
-- **`conditional_formats` is refused outside `query_value` and `table`.** A
-  timeseries, toplist or heatmap accepted them and drew nothing; the rule in
-  docs/dashboards.md ("a field that belongs to another type is an error") now
-  holds for them too. What that does to a definition that already has one:
-  an ordinary stored dashboard still loads (a stored row is served without
-  being re-validated), but saving it again needs the field removed — the
-  editor lists it for removal. A **template**, though, is re-validated every
-  time it is instantiated, so a stored template carrying one stops producing
-  service dashboards (it is listed in `unreadable` and logged), and a
-  provisioning file carrying one fails to provision. Remove the field from the
-  file or the row.
-- **The M1 query parameters are translated, not reimplemented.**
-  `metric`/`filter`/`by`/`agg` are now written out as a metricql query and run
-  through the one evaluator; `internal/query/simple` is gone. The response's
-  `query` field shows the translation, which is how somebody migrating finds
-  out what to type. Three behaviours moved with it. A bare `k` filter term
-  ("has the tag `k` with no value") has no spelling in the query language, so
-  it is widened to `k:*` and a warning says so. The 366-day cap on `to - from`
-  is replaced by the evaluator's 30-second wall-clock budget, which bounds the
-  same thing without guessing how much data a day holds. The bucket cap is
-  1500, down from 10,000 — already more points than a chart draws. And one
-  limit is new: a query node selects at most 1000 series, where M1 would
-  happily aggregate a hundred thousand into one line. A bare query on a
-  high-cardinality metric that used to draw a chart now asks for a narrower
-  filter or a `by`.
-  Every piece of a structured request is now validated against the parser's own
-  rules before it is interpolated, because that path builds a program out of
-  strings the caller sent: an `agg` of `x{*}} + sum:other{*`, or a tag value
-  containing a brace, is refused rather than run.
-- **The project is now `ozymandias`, and the repo is public** (ADR-0012). The
-  working name it carried while the repo was private was a pun on a commercial
-  product — not a name to publish under. Everything typed uses the short token
-  `ozy`: binaries
-  `ozyd` and `agent`, env prefixes `OZY_` and `OZY_AGENT_`, self-metrics `ozy.*`,
-  wire headers `X-Ozy-*`, SDK packages `ozy`, config at `/etc/ozy`, data at
-  `./data/ozyd`. **Breaking for every existing deployment:** re-create the config
-  from `deploy/ozyd.yaml` and `deploy/agent.yaml`.
-- **Block magic is now `OZCH`/`OZIX`.** Blocks written by earlier builds cannot
-  be read; there is no migration, by choice.
-- **The wire dialect is described as "extended StatsD"** rather than by the
-  vendor name for the same grammar. The protocol is unchanged and the
-  compatibility captures from `datadogpy` and `hot-shots` still pass.
-- **The workflows' actions are current again, and stay that way.** Five had
-  fallen far enough behind that GitHub was force-running them on a newer Node
-  than they declared: checkout v4→v7, setup-go v5→v7, setup-node v4→v7,
-  setup-uv v5→v10, golangci-lint-action v8→v9. A grouped monthly Dependabot
-  config now watches them, so the next drift arrives as one pull request
-  rather than as a warning nobody is reading. `ubuntu-latest` is kept on
-  purpose through the Ubuntu 26 migration; the reasoning is in the workflow.
-- **CI no longer lets the runner image choose a toolchain.** Go and Node were
-  already pinned by `go.mod` and `web/.nvmrc`; uv, the Python interpreter and
-  golangci-lint were not, so the SDK's 90% coverage gate could move to a
-  different interpreter with no commit to this repo and surface as a red
-  required check on an unrelated pull request. They are now
-  `sdk/python/.tool-versions`, `sdk/python/.python-version` and
-  `.golangci-lint-version`. `make lint` and `make sdk-check` warn — they do not
-  fail — when the local binary differs from the one CI uses, so the pre-push
-  gate and CI can no longer disagree silently.
-- **GitHub Actions runs `make ci` on every pull request** (ADR-0013, supersedes
-  ADR-0010) now that public-repo minutes are free — including `make sdk-check`,
-  which the metered workflow used to skip, so both SDKs' 90% gates are enforced
-  remotely too. The git hooks remain the fast gate.
-- **The SDKs stay vendored** (ADR-0014, supersedes ADR-0007) — now because they
-  are pre-1.0, not because the repo is private. Git install is documented for
-  Python; a first publish would use PyPI `ozy` and npm `@tuvo1106/ozy`.
-
-### Added
-
 - **The Metric Summary page** (`/metrics/summary`): every metric by series
   count, highest first, and for one metric the tag keys that make its series,
   most values first. Backed by `GET /api/v1/metrics/cardinality` and
@@ -479,8 +364,6 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   write, so `updated_at` keeps meaning what it says across restarts.
 - **A first `Home` dashboard** (`deploy/dashboards/home.json`), baked into the
   image: ingest rate, refusals, store and head size, per-agent throughput.
-  Per-service health cards arrive in M6 when there are monitors to colour them
-  by.
 - **A template variable's name is now case-insensitive end to end.** The lexer
   lower-cases a `$name` as it reads one, exactly as it does a tag key, and the
   query API lower-cases both the `var.<name>` parameters and a JSON `vars`
@@ -536,15 +419,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   A template variable bound to several values of one key is a *choice*, like
   the `IN` list it stands in for — a dashboard's multi-select means either
   host, not both at once.
-  Not yet wired to the HTTP API: `/api/v1/query` still serves M1's structured
-  query until the endpoint moves over.
 
 - **metricql, the query language** (`internal/query/metricql`, specified in
   [docs/query-language.md](docs/query-language.md)): a lexer, a
   recursive-descent parser, and a printer that turns an AST back into one
-  canonical spelling. This is the parsing half of M3 §1; the evaluator that
-  runs an AST lands next, and until then M1's structured query is still what
-  `/api/v1/query` serves.
+  canonical spelling.
   The language is not lexically uniform — `route:/api/items` and `a / b` use
   the same byte for different jobs, and a tag key may contain `-` and `/` —
   so the lexer is pull-based and takes its mode from the parser rather than
@@ -613,6 +492,197 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   a value just above 1.0 into exactly -1.0. It needs the XOR of two consecutive
   values to land in [2^31, 2^32), which neither the property test nor the
   fuzzer had hit.
+- `SECURITY.md` and `CODE_OF_CONDUCT.md`.
+
+- **Samples are append-only** (ADR-0011). A sample at or before a series' newest timestamp is
+  rejected and reported in `AppendResult.Rejected` instead of overwriting it; an exact repeat
+  of the newest sample stays a no-op, so at-least-once agent retries are still safe. The naive
+  SQLite store previously did last-write-wins and now matches, because the M2 TSDB stores
+  samples in append-only Gorilla chunks and physically cannot overwrite one.
+- **The real TSDB (M2).** Gorilla-compressed chunks, a segmented write-ahead log, an
+  inverted index, an in-memory head, immutable on-disk blocks and leveled compaction, tied
+  together by `internal/tsdb/db` behind the existing `MetricStore` interface. It is now the
+  default metric store; `storage.metric_store: naive` selects the M1 SQLite store, which is
+  kept as the differential-test oracle and as an escape hatch.
+- `storage.*` configuration: block range, retention, disk cap, cardinality limit and WAL
+  sync policy, each with a `OZY_STORAGE_*` override (see `docs/operations.md`).
+- `ozy.tsdb.*` self-metrics: rejected samples, head size, block count and disk usage.
+- `ozy.tsdb.wal_syncs`: write-ahead log flushes since startup. Monotonic, so its
+  *rate* is the signal — a flat stretch means acknowledged samples are staying in
+  the page cache longer than `wal_sync_interval`.
+- A 50-iteration crash loop (real `SIGKILL`s of a child process), a 72-hour fake-clock
+  lifecycle test, a concurrency stress test, format goldens and fuzz targets for the chunk
+  and WAL decoders. Between those and three rounds of code review they found nine ways an
+  acknowledged sample could be lost, two ways disk could leak, one way a metadata query
+  could kill the process and one way shutdown could panic; all are fixed, and none ever
+  shipped. See `docs/notes/M2.md`.
+- `wal.Repair`, run before the log is opened for writing: a torn tail is now removed rather
+  than left for the next append to queue up behind.
+
+- **Metrics, end to end (M1).** An extended StatsD counter sent from an app is aggregated by the
+  agent, forwarded to `ozyd`, stored, and queried back through the UI.
+- `pkg/wire`: the shared name/tag rules and the `/v1/series` payload, with goldens both SDKs
+  and the Go code load, so the three implementations cannot drift.
+- Agent statsd server: a zero-allocation extended StatsD parser (45 ns/line), multiple UDP readers
+  feeding workers through a bounded queue that drops and counts rather than growing.
+- Agent aggregator: sharded contexts, 10s buckets, sample-rate scaling, counter zero-fill with
+  expiry, gauge last-write-wins, histogram reservoir with `.avg`/`.min`/`.max`/`.median`/
+  `.95percentile`/`.count`, and late samples folded into the oldest open bucket.
+- Agent forwarder: payloads split at 5000 series / 2 MiB, gzipped, retried with full-jitter
+  backoff honouring `Retry-After`, buffered in a 16 MiB drop-oldest queue, with a final
+  delivery attempt on SIGTERM.
+- `ozyd` intake `POST /v1/series` with per-series rejection, a metadata DB that pins a
+  metric's first-seen type, and the `MetricStore` interface with a naive SQLite implementation.
+- Query API `GET /api/v1/query` plus `/metrics`, `/tags` and `/tags/values`, with bucketing,
+  grouping and cross-series aggregation; empty buckets serialize as `null`.
+- Metrics Explorer UI at `/metrics/explorer`: autocomplete, filter chips, group-by, aggregator,
+  time range, auto-refresh and a uPlot chart, with the query state in the URL.
+- Zero-dependency SDKs: `sdk/python` (Python ≥ 3.12) and `sdk/node` (Node ≥ 22, ESM + CJS),
+  identical in shape, each wrapped so they cannot throw into the host app.
+- Both binaries report their own `ozy.*` metrics through the pipeline, tagged `host:`.
+- `cmd/loadgen` (`statsd-flood`) and `examples/cron-script.sh` — a metric from a shell script
+  with `nc`, no SDK.
+- extended StatsD compatibility goldens captured from datadogpy and hot-shots, with
+  `scripts/capture-statsd-compat.sh` to refresh them.
+- Docs: DESIGN.md §9 metric write path (with diagram) and §10 aggregation model,
+  `docs/benchmarks.md`, the agent config reference and a metric-not-arriving checklist in
+  `docs/operations.md`, and M1 learning notes.
+
+- Go module `github.com/tuvo1106/ozymandias`, Makefile entry points, golangci-lint v2 config,
+  pre-commit hooks for Go formatting and lint, and CI with the coverage, docs-drift,
+  no-app-coupling and fuzz gates from `docs/plan/testing.md` and `documentation.md`.
+- `ozyd` and `agent` binaries: `/healthz`, `/debug/vars` self-metrics, graceful shutdown
+  on SIGTERM, and a `healthcheck` subcommand for distroless images.
+- Layered config (defaults < file < `conf.d` fragments < env) with strict unknown-key
+  checking; commented reference files `deploy/ozyd.yaml` and `deploy/agent.yaml`
+  (ADR-0009).
+- Test support: fake clock, `Eventually`, goroutine-leak checker.
+- Web UI shell (Vite, React, TypeScript, Tailwind) embedded in `ozyd`: sidebar with every
+  planned section and its milestone, server status on the home page, SPA routing with
+  immutable asset caching.
+- Docker image (distroless, non-root, ~28 MB, UI embedded) and compose stack; `make up` waits
+  until both services are healthy.
+- `make smoke`: 14 end-to-end checks against the running stack, including clean exit on SIGTERM.
+- `make dev`: both binaries natively plus the Vite dev server, stopped together.
+- Docs: DESIGN.md (as built), docs/operations.md, ADRs 0002–0008 and 0010, M0 learning notes.
+
+### Changed
+
+- **The Python SDK queues finished traces as bytes, not as objects.** Queued spans made the host app's garbage collector run full collections more often, which added 1-2 ms to its
+  p99 under concurrent load; now 0.2-0.8 ms (`docs/notes/M7.md`). An app gets this with its next SDK update.
+- **CI runs as parallel jobs** (ADR-0066), with the same checks as before. `ci` is still the one required check and passes only if every job did.
+  `make fuzz FUZZ_SHARD=1/2` runs half of the fuzz targets.
+- **Queued mode syncs each store once per consumer batch, before the offset commit** (ADR-0063). The metric, log, trace and sketch
+  stores no longer fsync inside every `Append` there; the consumer applies its batch (up to 64 records), syncs, then commits.
+  Sustained stored ingest in queued mode rises from about 19k to about 81k points/s and from 18k to 80k log lines/s on the machine
+  in docs/benchmarks.md, and the post-burst backlog goes from 42-50 s to 0-6 s. Nothing leaves the queue before it is on disk, as
+  before; direct mode is unchanged. `storage.wal_sync_on_append` keeps its meaning (off is still a bounded window). New metrics
+  `ozy.consumer.syncs` and `ozy.consumer.sync_errors`.
+- **`pipeline.mode` now defaults to `queued`.** A `202` from intake means the data is durable in the queue,
+  not that it is queryable yet. Set `pipeline.mode: direct` (or `OZY_PIPELINE_MODE=direct`) for the old behaviour.
+  `make smoke`, `make e2e` and the server's end-to-end suite all pass queued (ADR-0061).
+- The queue's default group-commit window is 1 ms, not 5 ms: measured on Linux it was faster at
+  every concurrency above one producer (ADR-0056).
+- **The dashboards API answers `created_at` and `updated_at` in UTC.** They were rendered in the
+  server's local zone, so the same row read differently on a server in another zone. No change on a
+  server already running in UTC, which a container is.
+- **A restarted agent no longer has points refused** (ADR-0029). The new
+  agent wrote the bucket its predecessor's final flush had just written,
+  and ozyd refused the second point; with short-lived containers exiting,
+  that happened on every restart. An agent now stamps nothing before the
+  first whole bucket after it started (earlier samples are counted there,
+  up to one interval late), and its final flush leaves out buckets that
+  have not begun. Those hold what an agent stopped within its first
+  interval received, and samples from a client clock running fast: both
+  are now lost at shutdown.
+- **One machine is one `host` value** (ADR-0025). ozyd has a `hostname`
+  setting (`OZY_HOSTNAME`) for the tag on its own metrics, and `make up`,
+  `make dev` and `make smoke` give ozyd and the agent the same name from
+  `scripts/hostname.sh`: an exported `OZY_HOSTNAME`, else on macOS the
+  LocalHostName. It used to be the OS hostname: in compose, a container id
+  that changed on every `make up` (24 values after a day, found by the Metric
+  Summary page); natively on macOS, `name.local` where the agent said `name`;
+  and `hostname -s` itself changes with the network (`Tus-MacBook-Pro` on one,
+  `Mac` on another). A configured hostname that cannot be a tag now fails
+  startup; it used to become an empty tag that got every self-metric refused.
+  So does one with surrounding whitespace or a trailing `:`, which made a tag
+  that was not the name (`mac ` beside the agent's `mac`).
+  Values recorded before this change stay until retention drops them.
+
+- **`git push` no longer runs `make ci`; GitHub Actions is the full gate**
+  (ADR-0024). The pre-push hook ran the whole gate on every push, a duplicate
+  of the required `ci` check every merge already waits for, and held all ten
+  cores for about 140 s. pre-commit is unchanged. Run `make ci` by hand before
+  opening a PR: on macOS it now runs at background priority (`taskpolicy -c
+  background`, the efficiency cores), about 207 s and cool;
+  `CI_PRIORITY=full make ci` is the old fast, hot run.
+- **`conditional_formats` is refused outside `query_value` and `table`.** A
+  timeseries, toplist or heatmap accepted them and drew nothing; the rule in
+  docs/dashboards.md ("a field that belongs to another type is an error") now
+  holds for them too. What that does to a definition that already has one:
+  an ordinary stored dashboard still loads (a stored row is served without
+  being re-validated), but saving it again needs the field removed — the
+  editor lists it for removal. A **template**, though, is re-validated every
+  time it is instantiated, so a stored template carrying one stops producing
+  service dashboards (it is listed in `unreadable` and logged), and a
+  provisioning file carrying one fails to provision. Remove the field from the
+  file or the row.
+- **The M1 query parameters are translated, not reimplemented.**
+  `metric`/`filter`/`by`/`agg` are now written out as a metricql query and run
+  through the one evaluator; `internal/query/simple` is gone. The response's
+  `query` field shows the translation, which is how somebody migrating finds
+  out what to type. Three behaviours moved with it. A bare `k` filter term
+  ("has the tag `k` with no value") has no spelling in the query language, so
+  it is widened to `k:*` and a warning says so. A query's time range has no cap of its own; the
+  evaluator's 30-second wall-clock budget bounds the work without guessing how much data a day holds. The bucket cap is
+  1500, down from 10,000 — already more points than a chart draws. And one
+  limit is new: a query node selects at most 1000 series, where M1 would
+  happily aggregate a hundred thousand into one line. A bare query on a
+  high-cardinality metric that used to draw a chart now asks for a narrower
+  filter or a `by`.
+  Every piece of a structured request is now validated against the parser's own
+  rules before it is interpolated, because that path builds a program out of
+  strings the caller sent: an `agg` of `x{*}} + sum:other{*`, or a tag value
+  containing a brace, is refused rather than run.
+- **The project is now `ozymandias`, and the repo is public** (ADR-0012). The
+  working name it carried while the repo was private was a pun on a commercial
+  product — not a name to publish under. Everything typed uses the short token
+  `ozy`: binaries
+  `ozyd` and `agent`, env prefixes `OZY_` and `OZY_AGENT_`, self-metrics `ozy.*`,
+  wire headers `X-Ozy-*`, SDK packages `ozy`, config at `/etc/ozy`, data at
+  `./data/ozyd`. **Breaking for every existing deployment:** re-create the config
+  from `deploy/ozyd.yaml` and `deploy/agent.yaml`.
+- **Block magic is now `OZCH`/`OZIX`.** Blocks written by earlier builds cannot
+  be read; there is no migration, by choice.
+- **The wire dialect is described as "extended StatsD"** rather than by the
+  vendor name for the same grammar. The protocol is unchanged and the
+  compatibility captures from `datadogpy` and `hot-shots` still pass.
+- **The workflows' actions are current again, and stay that way.** Five had
+  fallen far enough behind that GitHub was force-running them on a newer Node
+  than they declared: checkout v4→v7, setup-go v5→v7, setup-node v4→v7,
+  setup-uv v5→v10, golangci-lint-action v8→v9. A grouped monthly Dependabot
+  config now watches them, so the next drift arrives as one pull request
+  rather than as a warning nobody is reading. `ubuntu-latest` is kept on
+  purpose through the Ubuntu 26 migration; the reasoning is in the workflow.
+- **CI no longer lets the runner image choose a toolchain.** Go and Node were
+  already pinned by `go.mod` and `web/.nvmrc`; uv, the Python interpreter and
+  golangci-lint were not, so the SDK's 90% coverage gate could move to a
+  different interpreter with no commit to this repo and surface as a red
+  required check on an unrelated pull request. They are now
+  `sdk/python/.tool-versions`, `sdk/python/.python-version` and
+  `.golangci-lint-version`. `make lint` and `make sdk-check` warn — they do not
+  fail — when the local binary differs from the one CI uses, so the pre-push
+  gate and CI can no longer disagree silently.
+- **GitHub Actions runs `make ci` on every pull request** (ADR-0013, supersedes
+  ADR-0010) now that public-repo minutes are free — including `make sdk-check`,
+  which the metered workflow used to skip, so both SDKs' 90% gates are enforced
+  remotely too. The git hooks remain the fast gate.
+- **The SDKs stay vendored** (ADR-0014, supersedes ADR-0007) — now because they
+  are pre-1.0, not because the repo is private. Git install is documented for
+  Python; a first publish would use PyPI `ozy` and npm `@tuvo1106/ozy`.
+- The git hooks are the CI (ADR-0010). pre-commit runs lint, race tests with coverage gates,
+  docs and coupling checks, and the web typecheck, lint and related tests for whatever is
+  staged; pre-push runs the full `make ci`. The GitHub Actions workflow is manual-only.
 
 ### Fixed
 
@@ -771,9 +841,6 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   slipping past the 10,000-bucket cap and reaching a `make([]float64, n)` that
   panicked outright. `from` and `to` are now required to be unix seconds in
   `[0, 253402300799]`, which is what the bucket arithmetic actually assumes.
-- **A query's range is capped at 366 days.** The bucket cap bounds the answer,
-  not the work: `?from=0&to=now&interval=200000` is a legal 8,951 buckets and
-  asked the store to read 55 years of samples.
 - **One StatsD line can no longer poison an agent's whole flush.** A sample
   rate is used as its reciprocal, so `x:1|c|@1e-320` passed the `(0,1]` check
   and scaled a single increment to `+Inf` — which never leaves the bucket, and
@@ -862,95 +929,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `wal_sync_on_append: false` the window an acknowledged sample spends in the
   page cache was therefore not `wal_sync_interval` — as `Options.SyncInterval`
   and `deploy/ozyd.yaml` both say — but the length of the longest pass.
-
-### Added
-
-- `SECURITY.md` and `CODE_OF_CONDUCT.md`.
-
-- **Samples are append-only** (ADR-0011). A sample at or before a series' newest timestamp is
-  rejected and reported in `AppendResult.Rejected` instead of overwriting it; an exact repeat
-  of the newest sample stays a no-op, so at-least-once agent retries are still safe. The naive
-  SQLite store previously did last-write-wins and now matches, because the M2 TSDB stores
-  samples in append-only Gorilla chunks and physically cannot overwrite one.
-
-### Added
-
-- **The real TSDB (M2).** Gorilla-compressed chunks, a segmented write-ahead log, an
-  inverted index, an in-memory head, immutable on-disk blocks and leveled compaction, tied
-  together by `internal/tsdb/db` behind the existing `MetricStore` interface. It is now the
-  default metric store; `storage.metric_store: naive` selects the M1 SQLite store, which is
-  kept as the differential-test oracle and as an escape hatch.
-- `storage.*` configuration: block range, retention, disk cap, cardinality limit and WAL
-  sync policy, each with a `OZY_STORAGE_*` override (see `docs/operations.md`).
-- `ozy.tsdb.*` self-metrics: rejected samples, head size, block count and disk usage.
-- `ozy.tsdb.wal_syncs`: write-ahead log flushes since startup. Monotonic, so its
-  *rate* is the signal — a flat stretch means acknowledged samples are staying in
-  the page cache longer than `wal_sync_interval`.
-- A 50-iteration crash loop (real `SIGKILL`s of a child process), a 72-hour fake-clock
-  lifecycle test, a concurrency stress test, format goldens and fuzz targets for the chunk
-  and WAL decoders. Between those and three rounds of code review they found nine ways an
-  acknowledged sample could be lost, two ways disk could leak, one way a metadata query
-  could kill the process and one way shutdown could panic; all are fixed, and none ever
-  shipped. See `docs/notes/M2.md`.
-- `wal.Repair`, run before the log is opened for writing: a torn tail is now removed rather
-  than left for the next append to queue up behind.
-
-- **Metrics, end to end (M1).** An extended StatsD counter sent from an app is aggregated by the
-  agent, forwarded to `ozyd`, stored, and queried back through the UI.
-- `pkg/wire`: the shared name/tag rules and the `/v1/series` payload, with goldens both SDKs
-  and the Go code load, so the three implementations cannot drift.
-- Agent statsd server: a zero-allocation extended StatsD parser (45 ns/line), multiple UDP readers
-  feeding workers through a bounded queue that drops and counts rather than growing.
-- Agent aggregator: sharded contexts, 10s buckets, sample-rate scaling, counter zero-fill with
-  expiry, gauge last-write-wins, histogram reservoir with `.avg`/`.min`/`.max`/`.median`/
-  `.95percentile`/`.count`, and late samples folded into the oldest open bucket.
-- Agent forwarder: payloads split at 5000 series / 2 MiB, gzipped, retried with full-jitter
-  backoff honouring `Retry-After`, buffered in a 16 MiB drop-oldest queue, with a final
-  delivery attempt on SIGTERM.
-- `ozyd` intake `POST /v1/series` with per-series rejection, a metadata DB that pins a
-  metric's first-seen type, and the `MetricStore` interface with a naive SQLite implementation.
-- Query API `GET /api/v1/query` plus `/metrics`, `/tags` and `/tags/values`, with bucketing,
-  grouping and cross-series aggregation; empty buckets serialize as `null`.
-- Metrics Explorer UI at `/metrics/explorer`: autocomplete, filter chips, group-by, aggregator,
-  time range, auto-refresh and a uPlot chart, with the query state in the URL.
-- Zero-dependency SDKs: `sdk/python` (Python ≥ 3.12) and `sdk/node` (Node ≥ 22, ESM + CJS),
-  identical in shape, each wrapped so they cannot throw into the host app.
-- Both binaries report their own `ozy.*` metrics through the pipeline, tagged `host:`.
-- `cmd/loadgen` (`statsd-flood`) and `examples/cron-script.sh` — a metric from a shell script
-  with `nc`, no SDK.
-- extended StatsD compatibility goldens captured from datadogpy and hot-shots, with
-  `scripts/capture-statsd-compat.sh` to refresh them.
-- Docs: DESIGN.md §9 metric write path (with diagram) and §10 aggregation model,
-  `docs/benchmarks.md`, the agent config reference and a metric-not-arriving checklist in
-  `docs/operations.md`, and M1 learning notes.
-
-- Go module `github.com/tuvo1106/ozymandias`, Makefile entry points, golangci-lint v2 config,
-  pre-commit hooks for Go formatting and lint, and CI with the coverage, docs-drift,
-  no-app-coupling and fuzz gates from `docs/plan/testing.md` and `documentation.md`.
-- `ozyd` and `agent` binaries: `/healthz`, `/debug/vars` self-metrics, graceful shutdown
-  on SIGTERM, and a `healthcheck` subcommand for distroless images.
-- Layered config (defaults < file < `conf.d` fragments < env) with strict unknown-key
-  checking; commented reference files `deploy/ozyd.yaml` and `deploy/agent.yaml`
-  (ADR-0009).
-- Test support: fake clock, `Eventually`, goroutine-leak checker.
-- Web UI shell (Vite, React, TypeScript, Tailwind) embedded in `ozyd`: sidebar with every
-  planned section and its milestone, server status on the home page, SPA routing with
-  immutable asset caching.
-- Docker image (distroless, non-root, ~28 MB, UI embedded) and compose stack; `make up` waits
-  until both services are healthy.
-- `make smoke`: 14 end-to-end checks against the running stack, including clean exit on SIGTERM.
-- `make dev`: both binaries natively plus the Vite dev server, stopped together.
-- Docs: DESIGN.md (as built), docs/operations.md, ADRs 0002–0008 and 0010, M0 learning notes.
-
-### Changed
-
-- The git hooks are the CI (ADR-0010). pre-commit runs lint, race tests with coverage gates,
-  docs and coupling checks, and the web typecheck, lint and related tests for whatever is
-  staged; pre-push runs the full `make ci`. The GitHub Actions workflow is manual-only.
-
-### Fixed
-
 - Config: a YAML file holding only comments loads as empty instead of failing with `EOF`.
 - Config: a null value (e.g. `tags:` with every item commented out) merges as absent, so a
   later fragment's list still appends.
 - `testutil.FakeClock`: `Stop` and `Reset` discard an unread fire, matching Go 1.23+ timers.
+
+[Unreleased]: https://github.com/tuvo1106/ozymandias/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/tuvo1106/ozymandias/releases/tag/v0.7.0

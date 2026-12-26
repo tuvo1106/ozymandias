@@ -7,11 +7,11 @@ milestones land — a Next.js app on the Node SDK, a FastAPI service on the Pyth
 Rails API with no SDK at all (Prometheus scrape, stdout logs, stock OpenTelemetry), covering
 the three adoption styles.
 
-**Status: M2 part one (the TSDB).** Metrics flow end to end — an app sends extended StatsD over
-UDP, the agent aggregates into 10s buckets and forwards them batched and gzipped, and the
-Metrics Explorer graphs them — and `ozyd` now stores them in a storage engine written from
-scratch: a write-ahead log, Gorilla-compressed chunks, an inverted index, immutable blocks and
-leveled compaction. Sketches and percentiles are next, then logs, traces and monitors. The
+**Status: v0.7.0, milestones M0 to M7 done.** Metrics, percentiles, logs and traces flow end to end, from an app
+through the agent into storage (the metric and log engines are written here, traces and percentiles sit on Pebble), and
+out through dashboards, a metrics explorer, log search, a trace view and monitors that alert by webhook, Discord or email. A durable queue between intake and storage, API keys, online
+backups and scripted failure drills came with M7. M8, the last milestone, adds an OpenTelemetry receiver. It is a
+learning project and pre-1.0: APIs and on-disk formats may still change. The
 design as built is in [DESIGN.md](DESIGN.md), and the plan in [PLAN.md](PLAN.md).
 
 ```bash
@@ -59,8 +59,8 @@ pre-commit hook is the fast one — every commit runs the checks for what's
 staged — and GitHub Actions runs the checks `make ci` runs, plus a web
 production build, on every pull request from a clean checkout, as a required
 check, and again on main after each merge. Run `make ci` by hand before
-opening a pull request; on macOS it keeps to the efficiency cores. `make smoke`, the crash loop and `fuzz-long`
-stay manual, once per milestone.
+opening a pull request; on macOS it keeps to the efficiency cores. The failure drills run at
+full size every night. `make smoke` and `fuzz-long` stay manual, once per milestone.
 
 ## Docs
 
