@@ -1,10 +1,4 @@
-/**
- * The product's navigation, and which milestone brings each section to life.
- * The shell renders every section from day one so the finished shape of the
- * UI is visible early (docs/plan/ui.md §2); sections whose milestone hasn't
- * landed (`live: false`) render a "coming in M<n>" page instead of their
- * content.
- */
+/** The product's navigation: the sections of the sidebar. */
 
 /** One top-level section of the UI. */
 export interface NavItem {
@@ -12,12 +6,10 @@ export interface NavItem {
   label: string;
   /** Route path; every path under it belongs to this section. */
   path: string;
-  /** Milestone that implements the section, e.g. "M3". */
-  milestone: string;
+  /** The icon, as the `d` of one path stroked on a 20 by 20 grid. */
+  icon: string;
   /** One sentence on what the section will do. */
   description: string;
-  /** Whether the section is built; false renders a "coming soon" page. */
-  live: boolean;
 }
 
 /** Sidebar sections, in display order. */
@@ -25,44 +17,32 @@ export const NAV_ITEMS: readonly NavItem[] = [
   {
     label: "Metrics",
     path: "/metrics",
-    milestone: "M1",
+    icon: "M3 15l4-6 4 3 6-8",
     description: "Explore any metric: pick a name, filter by tags, group, and chart it over time.",
-    live: true,
   },
   {
     label: "Dashboards",
     path: "/dashboards",
-    milestone: "M3",
+    icon: "M3 3h6v8H3zM11 3h6v4h-6zM11 9h6v8h-6zM3 13h6v4H3z",
     description: "Saved grids of widgets, provisioned from git, with template variables and a shared crosshair.",
-    live: true,
-  },
-  {
-    label: "Infrastructure",
-    path: "/infrastructure",
-    milestone: "M3",
-    description: "Hosts and containers, sized by memory and coloured by CPU, grouped by compose project.",
-    live: false,
   },
   {
     label: "Logs",
     path: "/logs",
-    milestone: "M4",
+    icon: "M3 5h14M3 10h14M3 15h9",
     description: "Search, facet and live-tail logs from every app and container.",
-    live: true,
   },
   {
     label: "APM",
     path: "/apm",
-    milestone: "M5",
+    icon: "M3 4h9M6 10h9M9 16h8",
     description: "Services, traces, flame graphs and the service map — with logs one click from any span.",
-    live: true,
   },
   {
     label: "Monitors",
     path: "/monitors",
-    milestone: "M6",
+    icon: "M10 3a5 5 0 0 1 5 5v4l2 3H3l2-3V8a5 5 0 0 1 5-5zM8 17h4",
     description: "Alert on any query, with hysteresis, no-data detection and notifications.",
-    live: true,
   },
 ];
 

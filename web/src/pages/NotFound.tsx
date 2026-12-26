@@ -4,9 +4,9 @@ import { Link } from "react-router";
 export function NotFound() {
   return (
     <div>
-      <h1 className="text-2xl font-semibold">Page not found</h1>
+      <h1 className="text-lg font-semibold">Page not found</h1>
       <p className="mt-2">
-        <Link to="/" className="text-violet-600 underline dark:text-violet-400">
+        <Link to="/" className="text-accent underline">
           Back to the overview
         </Link>
       </p>

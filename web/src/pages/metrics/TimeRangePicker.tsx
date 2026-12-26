@@ -53,7 +53,7 @@ export function TimeRangePicker({ range, onChange, now = Date.now }: TimeRangePi
             setEditing(true);
           }
         }}
-        className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+        className="rounded-md border border-edge bg-panel px-2 py-1 text-sm"
       >
         {RANGE_PRESETS.map((p) => (
           <option key={p} value={p}>
@@ -75,7 +75,7 @@ export function TimeRangePicker({ range, onChange, now = Date.now }: TimeRangePi
             aria-label="From"
             value={fromText}
             onChange={(e) => setFromText(e.target.value)}
-            className="rounded-md border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
+            className="rounded-md border border-edge bg-panel px-2 py-1"
           />
           <span>to</span>
           <input
@@ -83,16 +83,16 @@ export function TimeRangePicker({ range, onChange, now = Date.now }: TimeRangePi
             aria-label="To"
             value={toText}
             onChange={(e) => setToText(e.target.value)}
-            className="rounded-md border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
+            className="rounded-md border border-edge bg-panel px-2 py-1"
           />
           <button
             type="submit"
             disabled={!valid}
-            className="rounded-md bg-violet-600 px-2 py-1 text-white disabled:bg-zinc-300 dark:disabled:bg-zinc-700"
+            className="rounded-md bg-accent px-2 py-1 text-on-accent disabled:opacity-50"
           >
             Apply
           </button>
-          {!valid && <span className="text-red-600 dark:text-red-400">From must be before To.</span>}
+          {!valid && <span className="text-bad">From must be before To.</span>}
         </form>
       )}
     </div>

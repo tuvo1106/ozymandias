@@ -50,7 +50,7 @@ export function EnumSelect<T extends string>({
   const required = absent === undefined;
   return (
     <div className={`flex flex-col gap-0.5 text-sm ${className}`}>
-      <label htmlFor={id} className="text-xs text-zinc-500">
+      <label htmlFor={id} className="text-xs text-mute">
         {label}
       </label>
       <select
@@ -62,7 +62,7 @@ export function EnumSelect<T extends string>({
           if (v === UNKNOWN) return; // re-selecting what is already there
           onChange(v === ABSENT ? undefined : (v as T));
         }}
-        className="rounded-md border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
+        className="rounded-md border border-edge bg-panel px-2 py-1"
       >
         {absent ? (
           <option value={ABSENT}>{absent.label}</option>
@@ -81,11 +81,11 @@ export function EnumSelect<T extends string>({
         ))}
       </select>
       {reading.kind === "unknown" ? (
-        <p role="note" className="text-xs text-amber-700 dark:text-amber-500">
+        <p role="note" className="text-xs text-warn">
           {`This build does not know "${reading.raw}". It is kept as it is until you choose something else.`}
         </p>
       ) : required && reading.kind === "absent" ? (
-        <p role="note" className="text-xs text-amber-700 dark:text-amber-500">
+        <p role="note" className="text-xs text-warn">
           Required, and not chosen for you.
         </p>
       ) : null}

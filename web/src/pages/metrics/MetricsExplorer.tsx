@@ -93,17 +93,17 @@ export function MetricsExplorer() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Metrics Explorer</h1>
+      <h1 className="text-lg font-semibold">Metrics Explorer</h1>
       <MetricsTabs />
 
-      <section aria-label="Query" className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+      <section aria-label="Query" className="flex flex-col gap-3 rounded-lg border border-line bg-panel p-4">
         <QueryEditor label="Query" value={draft} onChange={setDraft} variables={[]} onSubmit={run} />
         <div className="flex flex-wrap items-center gap-4">
           <button
             type="button"
             onClick={run}
             disabled={!canRun}
-            className="rounded-md bg-violet-600 px-3 py-1 text-sm font-medium text-white hover:bg-violet-700 disabled:opacity-40"
+            className="rounded-md bg-accent px-3 py-1 text-sm font-medium text-on-accent hover:bg-accent/85 disabled:opacity-40"
           >
             Run
           </button>
@@ -111,18 +111,18 @@ export function MetricsExplorer() {
             <button
               type="button"
               onClick={clear}
-              className="rounded-md border border-zinc-300 px-3 py-1 text-sm hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
+              className="rounded-md border border-edge px-3 py-1 text-sm hover:bg-raised"
             >
               Clear
             </button>
           ) : null}
           {edited && canRun && state.q !== "" ? (
-            <span role="status" className="text-xs text-amber-700 dark:text-amber-400">
+            <span role="status" className="text-xs text-warn">
               Edited, not run: the chart is still the query in the URL.
             </span>
           ) : null}
           {!canRun && state.q !== "" ? (
-            <span role="status" className="text-xs text-zinc-500">
+            <span role="status" className="text-xs text-mute">
               The box is empty; the chart is still the query in the URL. Clear removes it.
             </span>
           ) : null}
@@ -143,7 +143,7 @@ export function MetricsExplorer() {
         <SaveToDashboard q={state.q} edited={edited && canRun} />
       </section>
 
-      <section aria-label="Chart" className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+      <section aria-label="Chart" className="flex flex-col gap-3 rounded-lg border border-line bg-panel p-4">
         {state.q === "" && state.legacy !== "" ? (
           <LegacyArea legacy={state.legacy} translation={legacy} />
         ) : (
@@ -172,14 +172,14 @@ interface ChartAreaProps {
  */
 function ChartArea({ q, query }: ChartAreaProps) {
   if (!q) {
-    return <p className="text-zinc-500">Write a query and run it (Ctrl+Enter) to chart it.</p>;
+    return <p className="text-mute">Write a query and run it (Ctrl+Enter) to chart it.</p>;
   }
   const answer = query.data;
   const current = answer?.asked === q ? answer : undefined;
   if (query.error && !current) return <Failure error={query.error} />;
   if (!answer) {
     return (
-      <p role="status" className="text-zinc-500">
+      <p role="status" className="text-mute">
         Running…
       </p>
     );
@@ -187,7 +187,7 @@ function ChartArea({ q, query }: ChartAreaProps) {
   if (!current) {
     return (
       <>
-        <p role="status" className="text-xs text-zinc-500">
+        <p role="status" className="text-xs text-mute">
           Running… the chart below is the previous query's answer, <code className="font-mono">{answer.asked}</code>.
         </p>
         <div className="opacity-40">
@@ -202,13 +202,13 @@ function ChartArea({ q, query }: ChartAreaProps) {
         // TanStack keeps the last answer when a refresh fails, and that
         // answer is still true of its own window — so it stays, with the
         // time it was true at, rather than the page blanking or pretending.
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="text-sm text-bad">
           The last refresh failed ({query.error.message}). Showing the answer from{" "}
           {new Date(query.dataUpdatedAt).toLocaleTimeString()}.
         </p>
       ) : null}
       {query.isPlaceholderData ? (
-        <p role="status" className="text-xs text-zinc-500">
+        <p role="status" className="text-xs text-mute">
           Updating for the new time range…
         </p>
       ) : null}
@@ -234,12 +234,12 @@ function LegacyArea({ legacy, translation }: { legacy: string; translation: Retu
     return <Failure error={translation.error} what={<>this link's M1 parameters, {params}</>} retry="Reload the page to ask again." />;
   if (translation.data && !translation.data.query)
     return (
-      <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+      <p role="alert" className="text-sm text-bad">
         ozyd answered this link's M1 parameters, {params}, without saying what query they mean, so there is nothing to put in the box.
       </p>
     );
   return (
-    <p role="status" className="text-zinc-500">
+    <p role="status" className="text-mute">
       Asking ozyd what this link's M1 parameters, {params}, mean as a query…
     </p>
   );
@@ -259,13 +259,13 @@ function Failure({
   // else — 503 out of time, 500, no answer at all — might not.
   const refused = error instanceof ApiError && error.status === 400;
   return (
-    <div role="alert" className="text-sm text-red-700 dark:text-red-400">
+    <div role="alert" className="text-sm text-bad">
       <p className="font-medium">
         {refused ? "ozyd refused " : "ozyd did not answer "}
         {what}:
       </p>
       <p className="whitespace-pre-wrap font-mono text-xs">{error.message}</p>
-      {refused ? null : <p className="mt-1 text-xs text-zinc-500">{retry}</p>}
+      {refused ? null : <p className="mt-1 text-xs text-mute">{retry}</p>}
     </div>
   );
 }
@@ -275,7 +275,7 @@ function Answer({ answer }: { answer: ExplorerAnswer }) {
   return (
     <div className="flex flex-col gap-2">
       {result.warnings.length ? (
-        <ul aria-label="Warnings" className="list-disc pl-5 text-xs text-amber-700 dark:text-amber-400">
+        <ul aria-label="Warnings" className="list-disc pl-5 text-xs text-warn">
           {result.warnings.map((w, i) => (
             // Indexed: nothing promises two warnings differ.
             <li key={`${i}-${w}`}>{w}</li>
@@ -283,10 +283,10 @@ function Answer({ answer }: { answer: ExplorerAnswer }) {
         </ul>
       ) : null}
       {result.series.length === 0 ? (
-        <p className="text-zinc-500">No data for this query in the selected time range.</p>
+        <p className="text-mute">No data for this query in the selected time range.</p>
       ) : (
         <>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-mute">
             {result.series.length} series · {result.interval}s buckets
             {result.query !== answer.asked ? (
               <>
@@ -326,7 +326,7 @@ const LEGEND_REDUCERS = ["last", "avg", "min", "max"] as const satisfies readonl
 function Legend({ result }: { result: QueryResult }) {
   return (
     <table aria-label="Series" className="w-full text-left text-xs tabular-nums">
-      <thead className="text-zinc-500">
+      <thead className="text-mute">
         <tr>
           <th className="py-1 font-medium">Series</th>
           {LEGEND_REDUCERS.map((r) => (
@@ -341,7 +341,7 @@ function Legend({ result }: { result: QueryResult }) {
           const label = seriesLabel(s);
           const values = s.points.map((p) => p[1]);
           return (
-            <tr key={`${label}-${i}`} className="border-t border-zinc-100 dark:border-zinc-800">
+            <tr key={`${label}-${i}`} className="border-t border-line">
               <td className="py-1 font-mono">{label}</td>
               {LEGEND_REDUCERS.map((r) => (
                 <td key={r} className="py-1 text-right">

@@ -239,8 +239,8 @@ describe("a reducer this build does not know", () => {
       />,
     );
     const cell = (group: string) => within(screen.getByRole("row", { name: new RegExp(group) })).getByRole("cell");
-    expect(cell("hot").className).toMatch(/text-red-600/);
-    expect(cell("warm").className).toMatch(/text-amber-600/);
+    expect(cell("hot").className).toMatch(/text-bad/);
+    expect(cell("warm").className).toMatch(/text-warn/);
     // A colour this build does not have draws the value plainly, not not at all.
     expect(cell("odd")).toHaveTextContent("0.5");
     expect(cell("odd").className).not.toMatch(/text-(red|amber|emerald|sky)/);

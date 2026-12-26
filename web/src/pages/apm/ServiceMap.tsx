@@ -1,3 +1,4 @@
+import { edgeColor } from "../../lib/apmView";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { Link } from "react-router";
@@ -65,10 +66,10 @@ export function ServiceMap() {
         </button>
       </ApmHeader>
       {q.error && <ErrorNote error={q.error as Error} />}
-      {q.data && q.data.nodes.length === 0 && <p className="p-6 text-center text-zinc-500">No services have sent traces in this window.</p>}
+      {q.data && q.data.nodes.length === 0 && <p className="p-6 text-center text-mute">No services have sent traces in this window.</p>}
       {q.data && g && q.data.nodes.length > 0 && (
         <>
-          <svg role="img" aria-label="Service map" width={g.width} height={g.height} className="max-w-full overflow-visible rounded-lg border border-zinc-200 dark:border-zinc-800">
+          <svg role="img" aria-label="Service map" width={g.width} height={g.height} className="max-w-full overflow-visible rounded-lg border border-line bg-panel">
             {q.data.edges.map((e) => {
               const a = g.pos.get(e.parent);
               const b = g.pos.get(e.child);
@@ -83,7 +84,7 @@ export function ServiceMap() {
                     x2={b.x}
                     y2={b.y + NODE_H / 2}
                     strokeWidth={1 + (e.calls / g.max) * 7}
-                    stroke={share > 0 ? `rgb(${Math.round(120 + 100 * share)},${Math.round(113 - 80 * share)},${Math.round(133 - 90 * share)})` : "#a1a1aa"}
+                    stroke={edgeColor(share)}
                     opacity={0.8}
                   />
                 </g>
@@ -93,7 +94,7 @@ export function ServiceMap() {
               const p = g.pos.get(n.service)!;
               return (
                 <g key={n.service}>
-                  <rect x={p.x} y={p.y} width={NODE_W} height={NODE_H} rx={6} className="fill-white stroke-zinc-400 dark:fill-zinc-900" />
+                  <rect x={p.x} y={p.y} width={NODE_W} height={NODE_H} rx={6} className="fill-panel stroke-mute" />
                   <text x={p.x + NODE_W / 2} y={p.y + 22} textAnchor="middle" className="fill-current text-xs">
                     {n.service.length > 20 ? `${n.service.slice(0, 19)}…` : n.service}
                   </text>
@@ -104,7 +105,7 @@ export function ServiceMap() {
           <ul className="flex flex-wrap gap-3 text-sm">
             {q.data.nodes.map((n) => (
               <li key={n.service}>
-                <Link to={{ pathname: `/apm/services/${encodeURIComponent(n.service)}`, search: scopeSearch(state) }} className="text-violet-700 hover:underline dark:text-violet-300">
+                <Link to={{ pathname: `/apm/services/${encodeURIComponent(n.service)}`, search: scopeSearch(state) }} className="text-accent hover:underline">
                   {n.service}
                 </Link>
               </li>

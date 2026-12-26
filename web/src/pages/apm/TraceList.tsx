@@ -34,7 +34,7 @@ export function TraceList({ traces, onNearEnd, height = 360, empty = "No traces 
     if (nearEnd) onNearEnd();
   }, [nearEnd, traces.length, onNearEnd]);
 
-  if (traces.length === 0) return <p className="p-6 text-center text-zinc-500">{empty}</p>;
+  if (traces.length === 0) return <p className="p-6 text-center text-mute">{empty}</p>;
   return (
     <div role="list" aria-label="Traces" className="overflow-y-auto overflow-x-hidden text-sm" style={{ height }} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}>
       <div style={{ height: traces.length * TRACE_ROW_HEIGHT, position: "relative" }}>
@@ -42,21 +42,21 @@ export function TraceList({ traces, onNearEnd, height = 360, empty = "No traces 
           <div
             key={`${t.trace_id}/${t.span_id}/${t.start}`}
             role="listitem"
-            className="absolute inset-x-0 border-b border-zinc-100 hover:bg-zinc-50 dark:border-zinc-900 dark:hover:bg-zinc-900"
+            className="absolute inset-x-0 border-b border-line hover:bg-raised"
             style={{ top: (start + i) * TRACE_ROW_HEIGHT, height: TRACE_ROW_HEIGHT }}
           >
             <Link to={traceLink(t.trace_id)} className="flex h-full items-center gap-3 whitespace-nowrap px-2">
               <span
                 aria-hidden
-                className={`h-4 w-1 shrink-0 rounded ${t.error ? "bg-red-500" : t.trace_error ? "bg-amber-500" : "bg-emerald-500"}`}
+                className={`h-4 w-1 shrink-0 rounded ${t.error ? "bg-bad" : t.trace_error ? "bg-warn" : "bg-ok"}`}
               />
               <span className="sr-only">{t.error ? "failed" : t.trace_error ? "a span in this trace failed" : "ok"}</span>
-              <span className="w-32 shrink-0 font-mono text-xs text-zinc-500">{formatTs(t.start / 1000)}</span>
+              <span className="w-32 shrink-0 font-mono text-xs text-mute">{formatTs(t.start / 1000)}</span>
               <span className="w-28 shrink-0 truncate">{t.service}</span>
               <span className="min-w-0 flex-1 truncate" title={`${t.name} ${t.resource}`}>
                 {t.resource || t.name}
               </span>
-              {t.status_code ? <span className="w-10 shrink-0 text-xs text-zinc-500">{t.status_code}</span> : null}
+              {t.status_code ? <span className="w-10 shrink-0 text-xs text-mute">{t.status_code}</span> : null}
               <span className="w-20 shrink-0 text-right tabular-nums">{fmtMs(t.duration / 1000)}</span>
             </Link>
           </div>

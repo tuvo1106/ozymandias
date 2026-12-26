@@ -4,7 +4,7 @@ import { DEFAULT_APM_STATE, parseApmState, serializeApmState, type ApmState } fr
 import { TimeRangePicker } from "../metrics/TimeRangePicker";
 
 /** Shared button style of the APM pages (the Log Explorer's, so the sections look like one product). */
-export const BTN = "rounded-md border border-zinc-300 px-2 py-1 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800";
+export const BTN = "rounded-md border border-edge px-2 py-1 text-sm hover:bg-raised";
 
 /**
  * The APM view state, read from and written to the URL. `update` merges a
@@ -29,7 +29,7 @@ export function scopeSearch(state: ApmState): string {
 }
 
 const tab = ({ isActive }: { isActive: boolean }) =>
-  `rounded-md px-3 py-1 text-sm ${isActive ? "bg-violet-100 font-medium text-violet-900 dark:bg-violet-500/15 dark:text-violet-200" : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"}`;
+  `rounded-md px-3 py-1 text-sm ${isActive ? "bg-accent/10 font-medium text-ink" : "text-dim hover:bg-raised"}`;
 
 /** Props for ApmHeader. */
 export interface ApmHeaderProps {
@@ -49,7 +49,7 @@ export function ApmHeader({ title, state, update, children }: ApmHeaderProps) {
   const search = scopeSearch(state);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <h1 className="mr-2 text-xl font-semibold">{title}</h1>
+      <h1 className="mr-2 text-lg font-semibold">{title}</h1>
       <nav aria-label="APM" className="flex gap-1">
         <NavLink to={{ pathname: "/apm", search }} end className={tab}>
           Services
@@ -62,14 +62,14 @@ export function ApmHeader({ title, state, update, children }: ApmHeaderProps) {
         </NavLink>
       </nav>
       <span className="ml-auto flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-1 text-sm text-zinc-500">
+        <label className="flex items-center gap-1 text-sm text-mute">
           Env
           <input
             key={state.env}
             defaultValue={state.env}
             placeholder="all"
             aria-label="Environment"
-            className="w-24 rounded-md border border-zinc-300 bg-transparent px-2 py-1 text-zinc-900 dark:border-zinc-700 dark:text-zinc-100"
+            className="w-24 rounded-md border border-edge bg-transparent px-2 py-1 text-ink"
             onKeyDown={(e) => e.key === "Enter" && update({ env: e.currentTarget.value.trim() })}
             onBlur={(e) => e.currentTarget.value.trim() !== state.env && update({ env: e.currentTarget.value.trim() })}
           />
@@ -84,7 +84,7 @@ export function ApmHeader({ title, state, update, children }: ApmHeaderProps) {
 /** An error banner in the pages' shared style. */
 export function ErrorNote({ error }: { error: Error }) {
   return (
-    <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+    <p role="alert" className="rounded-md bg-bad/10 p-3 text-sm text-bad">
       {error.message}
     </p>
   );

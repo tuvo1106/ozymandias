@@ -19,6 +19,7 @@
  * ref, anything uPlot cannot change in place is part of the effect's key, and
  * a ResizeObserver keeps the canvas as wide as its container.
  */
+import { resolveColor } from "../lib/color";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
@@ -72,7 +73,6 @@ interface DrawState {
 }
 
 function buildOptions(
-  dark: boolean,
   width: number,
   height: number,
   ranges: React.RefObject<{ x: [number, number]; y: [number, number] }>,
@@ -80,8 +80,8 @@ function buildOptions(
   syncKey: string | undefined,
   state: React.RefObject<DrawState>,
 ): uPlot.Options {
-  const ink = dark ? "#a1a1aa" : "#52525b";
-  const grid = dark ? "#27272a" : "#e4e4e7";
+  const ink = resolveColor("var(--color-mute)");
+  const grid = resolveColor("var(--color-line)");
   const axis: uPlot.Axis = { stroke: ink, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 } };
   return {
     width,
@@ -158,7 +158,7 @@ export function HeatmapChart({ buckets, interval, xRange, yRange, log = false, h
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const opts = buildOptions(dark, el.clientWidth || 600, height ?? FALLBACK_HEIGHT, rangesRef, log, syncKey, stateRef);
+    const opts = buildOptions(el.clientWidth || 600, height ?? FALLBACK_HEIGHT, rangesRef, log, syncKey, stateRef);
     // Two x values so uPlot has an axis to draw; the y column is all nulls
     // because the cells are painted by the hook, not by a series.
     const plot = new uPlot(opts, [rangesRef.current.x, [null, null]] as uPlot.AlignedData, el);

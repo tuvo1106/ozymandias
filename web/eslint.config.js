@@ -7,6 +7,9 @@ import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+const PALETTE = "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
+const COLOUR = `/(^|[\\s:-])(${PALETTE})-[0-9]{2,3}\\b|-(white|black)\\b|#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\\b|\\b(rgb|hsl)a?\\(/`;
+
 export default tseslint.config(
   { ignores: ["node_modules", "coverage", "../internal/api/ui/dist"] },
   js.configs.recommended,
@@ -25,6 +28,14 @@ export default tseslint.config(
           contexts: ["TSInterfaceDeclaration", "TSTypeAliasDeclaration"],
         },
       ],
+    },
+  },
+  {
+    // Colours live in src/index.css. heatmap.ts and flame.ts compute theirs: a ramp and a hue per service.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/lib/heatmap.ts", "src/lib/flame.ts", "**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-syntax": ["error", ...["Literal[value=", "TemplateElement[value.raw="].map((node) => ({ selector: `${node}${COLOUR}]`, message: "Name a role from src/index.css (text-mute, var(--color-bad)), not a colour." }))],
     },
   },
   {

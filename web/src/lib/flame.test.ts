@@ -242,6 +242,10 @@ describe("hitTest and formatting", () => {
   it("gives a service one stable colour, different in dark mode", () => {
     expect(serviceColor("web")).toBe(serviceColor("web"));
     expect(serviceColor("web")).not.toBe(serviceColor("worker"));
-    expect(serviceColor("web", true)).not.toBe(serviceColor("web"));
+    for (let i = 0; i < 500; i++) {
+      const hue = Number(/^hsl\((\d+) /.exec(serviceColor(`svc-${i}`))![1]);
+      expect(hue).toBeGreaterThanOrEqual(30);
+      expect(hue).toBeLessThan(330);
+    }
   });
 });

@@ -383,10 +383,17 @@ export function formatDuration(us: number | null | undefined): string {
   return `${(us / 1_000_000).toFixed(2)}s`;
 }
 
-/** A stable colour per service: the hash picks the hue, so a service is the same colour on every page. */
-export function serviceColor(service: string, dark = false): string {
+/** Opacity of a span off the critical path. Its label is drawn at full opacity in `ink`. */
+export const DIM_ALPHA = 0.35;
+
+/**
+ * A stable colour per service: the hash picks the hue, so a service is the
+ * same colour on every page and in both themes. Hues near red are left out,
+ * since red marks an error. Light enough for `--color-on-service` text.
+ */
+export function serviceColor(service: string): string {
   let h = 2166136261;
   for (let i = 0; i < service.length; i++) h = Math.imul(h ^ service.charCodeAt(i), 16777619);
-  const hue = (h >>> 0) % 360;
-  return `hsl(${hue} ${dark ? 55 : 60}% ${dark ? 45 : 55}%)`;
+  const hue = 30 + ((h >>> 0) % 300);
+  return `hsl(${hue} 60% 68%)`;
 }

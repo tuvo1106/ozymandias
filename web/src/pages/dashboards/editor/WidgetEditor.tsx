@@ -57,7 +57,7 @@ export function WidgetEditor({ widget, dashboard, dispatch, onClose }: WidgetEdi
     <aside aria-label={`Edit ${widget.title ?? widget.id}`} className="flex flex-col gap-3 text-sm">
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-semibold">
-          Widget <code className="font-mono text-xs text-zinc-500">{widget.id}</code>
+          Widget <code className="font-mono text-xs text-mute">{widget.id}</code>
         </h2>
         <div className="flex gap-1">
           <button type="button" className={button} onClick={() => dispatch({ type: "duplicateWidget", id: widget.id })}>
@@ -65,7 +65,7 @@ export function WidgetEditor({ widget, dashboard, dispatch, onClose }: WidgetEdi
           </button>
           <button
             type="button"
-            className={`${button} text-red-700 dark:text-red-400`}
+            className={`${button} text-bad`}
             onClick={() => {
               dispatch({ type: "removeWidget", id: widget.id });
               onClose();
@@ -88,7 +88,7 @@ export function WidgetEditor({ widget, dashboard, dispatch, onClose }: WidgetEdi
       />
       <TextField label="Title" value={widget.title} onChange={(title) => set({ title })} />
       {problem ? (
-        <p role="note" className="text-xs text-red-700 dark:text-red-400">
+        <p role="note" className="text-xs text-bad">
           Layout {problem}; drag it back onto the grid.
         </p>
       ) : null}
@@ -97,10 +97,10 @@ export function WidgetEditor({ widget, dashboard, dispatch, onClose }: WidgetEdi
         <TypedFields widget={widget} rules={rules} dashboard={dashboard} dispatch={dispatch} set={set} />
       ) : (
         <Section title="Fields">
-          <p role="note" className="text-xs text-amber-700 dark:text-amber-500">
+          <p role="note" className="text-xs text-warn">
             {`This build does not know what a "${widget.type}" widget uses, so it cannot offer its fields. They are kept exactly as they are; choose a known type to edit them here, or edit the JSON.`}
           </p>
-          <pre className="max-h-48 overflow-auto rounded bg-zinc-50 p-2 font-mono text-xs dark:bg-zinc-950">
+          <pre className="max-h-48 overflow-auto rounded bg-page p-2 font-mono text-xs">
             {JSON.stringify(widget, null, 2)}
           </pre>
         </Section>
@@ -108,7 +108,7 @@ export function WidgetEditor({ widget, dashboard, dispatch, onClose }: WidgetEdi
 
       {unused.length ? (
         <Section title="Not used by this type">
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-mute">
             Kept from before, and refused on save until removed — the server does not ignore a field that belongs to another type.
           </p>
           <ul className="flex flex-col gap-1">
@@ -127,7 +127,7 @@ export function WidgetEditor({ widget, dashboard, dispatch, onClose }: WidgetEdi
       ) : null}
 
       {extra.length ? (
-        <p role="note" className="text-xs text-zinc-500">
+        <p role="note" className="text-xs text-mute">
           Also carries {extra.map((k) => `"${k}"`).join(", ")}, which this build does not read. Kept as-is.
         </p>
       ) : null}
@@ -157,7 +157,7 @@ function TypedFields({
       {rules.queries !== "none" ? (
         <Section title={rules.queries === "one" ? "Query" : "Queries"}>
           {rules.queries === "one" && queries.length > 1 ? (
-            <p role="note" className="text-xs text-red-700 dark:text-red-400">
+            <p role="note" className="text-xs text-bad">
               A heatmap draws one distribution; remove all but one query, or use a widget each.
             </p>
           ) : null}
@@ -184,16 +184,16 @@ function TypedFields({
       {rules.markdown ? (
         <Section title="Text">
           <label className="flex flex-col gap-0.5">
-            <span className="text-xs text-zinc-500">Markdown (shown as plain text)</span>
+            <span className="text-xs text-mute">Markdown (shown as plain text)</span>
             <textarea
               value={widget.markdown ?? ""}
               rows={6}
               onChange={(e) => set({ markdown: e.target.value })}
-              className="rounded-md border border-zinc-300 bg-white px-2 py-1 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-900"
+              className="rounded-md border border-edge bg-panel px-2 py-1 font-mono text-xs"
             />
           </label>
           {(widget.markdown ?? "").trim() === "" ? (
-            <p role="note" className="text-xs text-amber-700 dark:text-amber-500">
+            <p role="note" className="text-xs text-warn">
               A note needs text; an empty one is refused on save.
             </p>
           ) : null}
@@ -231,17 +231,17 @@ function TypedFields({
             />
           </div>
           {widget.yaxis?.min !== undefined && widget.yaxis?.max !== undefined && widget.yaxis.min >= widget.yaxis.max ? (
-            <p role="note" className="text-xs text-red-700 dark:text-red-400">
+            <p role="note" className="text-xs text-bad">
               Min must be below max.
             </p>
           ) : null}
           {widget.yaxis?.scale === "log" && widget.yaxis.min !== undefined && widget.yaxis.min <= 0 ? (
-            <p role="note" className="text-xs text-red-700 dark:text-red-400">
+            <p role="note" className="text-xs text-bad">
               A log axis cannot start at or below zero.
             </p>
           ) : null}
           {widget.type === "heatmap" && widget.yaxis?.scale !== "log" ? (
-            <p className="text-xs text-zinc-500">A heatmap&apos;s bins are geometric; a log scale is usually what you want.</p>
+            <p className="text-xs text-mute">A heatmap&apos;s bins are geometric; a log scale is usually what you want.</p>
           ) : null}
         </Section>
       ) : null}
@@ -311,14 +311,14 @@ function QueryFields({
   const agg = leadingAggregator(query.q);
   const extra = unknownKeys(query, "query");
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-zinc-200 p-2 dark:border-zinc-800">
+    <div className="flex flex-col gap-2 rounded-md border border-line bg-panel p-2">
       <QueryEditor label={`Query ${index + 1}`} value={query.q} onChange={(q) => set({ q })} variables={variables} />
       {rules.dist === "required" && agg !== undefined && agg !== "dist" ? (
-        <p role="note" className="text-xs text-amber-700 dark:text-amber-500">
+        <p role="note" className="text-xs text-warn">
           A heatmap draws a distribution: its query needs the dist aggregator, not {agg}.
         </p>
       ) : rules.dist === "refused" && agg === "dist" ? (
-        <p role="note" className="text-xs text-amber-700 dark:text-amber-500">
+        <p role="note" className="text-xs text-warn">
           dist: answers a distribution, which only a heatmap draws; use a percentile (p50…p99) here.
         </p>
       ) : null}
@@ -345,7 +345,7 @@ function QueryFields({
         ) : null}
       </div>
       {extra.length ? (
-        <p role="note" className="text-xs text-zinc-500">
+        <p role="note" className="text-xs text-mute">
           Also carries {extra.map((k) => `"${k}"`).join(", ")}, which this build does not read. Kept as-is.
         </p>
       ) : null}
@@ -366,7 +366,7 @@ function Formats({ widget, dispatch }: { widget: Widget; dispatch: Dispatch<Edit
   const formats = widget.conditional_formats ?? [];
   return (
     <Section title="Conditional formats">
-      <p className="text-xs text-zinc-500">In order; the first that matches colours the value.</p>
+      <p className="text-xs text-mute">In order; the first that matches colours the value.</p>
       {formats.map((f, i) => {
         const set = (patch: Partial<ConditionalFormat>) =>
           dispatch({ type: "setFormat", id: widget.id, index: i, patch });
@@ -389,7 +389,7 @@ function Formats({ widget, dispatch }: { widget: Widget; dispatch: Dispatch<Edit
               ×
             </button>
             {typeof f.value !== "number" ? (
-              <p role="note" className="col-span-4 text-xs text-red-700 dark:text-red-400">
+              <p role="note" className="col-span-4 text-xs text-bad">
                 Needs a number to compare against — saved without one, the server compares against 0.
               </p>
             ) : null}

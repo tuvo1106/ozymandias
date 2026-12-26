@@ -12,17 +12,17 @@ export const STATUS_ORDER = ["debug", "info", "warn", "error", "critical"] as co
 export function statusColor(status: string): string {
   switch (status) {
     case "critical":
-      return "bg-fuchsia-600";
+      return "bg-critical";
     case "error":
-      return "bg-red-500";
+      return "bg-bad";
     case "warn":
-      return "bg-amber-500";
+      return "bg-warn";
     case "info":
-      return "bg-sky-500";
+      return "bg-info";
     case "debug":
-      return "bg-zinc-400";
+      return "bg-nodata";
     default:
-      return "bg-zinc-500";
+      return "bg-nodata/50";
   }
 }
 

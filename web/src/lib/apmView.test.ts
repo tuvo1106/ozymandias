@@ -96,8 +96,8 @@ describe("scatterLayout", () => {
 
 describe("edgeColor", () => {
   it("fades grey to red and saturates", () => {
-    expect(edgeColor(0)).toBe("rgb(113 113 122)");
-    expect(edgeColor(0.2)).toBe("rgb(220 38 38)");
+    expect(edgeColor(0)).toContain("--color-bad) 0%");
+    expect(edgeColor(0.2)).toContain("--color-bad) 100%");
     expect(edgeColor(5)).toBe(edgeColor(0.2));
     expect(edgeColor(-1)).toBe(edgeColor(0));
   });

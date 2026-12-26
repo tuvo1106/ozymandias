@@ -9,18 +9,18 @@ import { TraceList } from "./TraceList";
 
 const PAGE = 100;
 
-const FIELD = "rounded-md border border-zinc-300 bg-transparent px-2 py-1 text-sm dark:border-zinc-700";
+const FIELD = "rounded-md border border-edge bg-transparent px-2 py-1 text-sm";
 
 /** One text/number filter that applies on Enter or blur, so typing does not fire a search per key. */
 function Filter({ label, value, onCommit, width = "w-32", placeholder }: { label: string; value: string; onCommit: (v: string) => void; width?: string; placeholder?: string }) {
   return (
-    <label className="flex flex-col gap-0.5 text-xs text-zinc-500">
+    <label className="flex flex-col gap-0.5 text-xs text-mute">
       {label}
       <input
         key={value}
         defaultValue={value}
         placeholder={placeholder}
-        className={`${FIELD} ${width} text-zinc-900 dark:text-zinc-100`}
+        className={`${FIELD} ${width} text-ink`}
         onKeyDown={(e) => e.key === "Enter" && onCommit(e.currentTarget.value.trim())}
         onBlur={(e) => e.currentTarget.value.trim() !== value && onCommit(e.currentTarget.value.trim())}
       />
@@ -76,12 +76,12 @@ export function TraceSearch() {
       </div>
       {q.error && <ErrorNote error={q.error} />}
       {q.isPending && !q.error ? (
-        <p className="p-6 text-center text-zinc-500">Searching…</p>
+        <p className="p-6 text-center text-mute">Searching…</p>
       ) : q.data ? (
         <>
           <DurationScatter traces={traces} window={win} />
           <TraceList traces={traces} onNearEnd={onNearEnd} empty="No traces match. Only traces the sampler kept are searchable." />
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-mute">
             {traces.length} traces{hasNextPage ? "+" : ""} · {examined.toLocaleString("en-US")} index entries examined
             {hasNextPage && (
               <button type="button" className="ml-2 underline" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>

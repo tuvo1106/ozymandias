@@ -74,27 +74,27 @@ export function MetricSummary() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Metric Summary</h1>
+      <h1 className="text-lg font-semibold">Metric Summary</h1>
       <MetricsTabs />
-      <p className="max-w-3xl text-sm text-zinc-500">
+      <p className="max-w-3xl text-sm text-mute">
         Every metric by how many series it has — each distinct set of tags is one series, and each costs storage and
         query time. Counts are of what the store holds, until retention drops it, not of the last hour.
       </p>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <section aria-label="Metrics" className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+        <section aria-label="Metrics" className="flex flex-col gap-2 rounded-lg border border-line bg-panel p-4">
           <label className="flex items-center gap-2 text-sm">
-            <span className="text-zinc-500">Metrics starting with</span>
+            <span className="text-mute">Metrics starting with</span>
             <input
               type="search"
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder="http."
-              className="flex-1 rounded-md border border-zinc-300 bg-white px-2 py-1 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-900"
+              className="flex-1 rounded-md border border-edge bg-panel px-2 py-1 font-mono text-xs"
             />
           </label>
           <MetricList prefix={prefix} query={list} selected={metric} onSelect={(m) => set({ metric: m })} />
         </section>
-        <section aria-label="Tag keys" className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+        <section aria-label="Tag keys" className="flex flex-col gap-2 rounded-lg border border-line bg-panel p-4">
           <TagPanel metric={metric} />
         </section>
       </div>
@@ -121,33 +121,33 @@ function MetricList({ prefix, query, selected, onSelect }: MetricListProps) {
   // "shows the failure, not the previous list" test pins that.
   if (query.error && !answer)
     return (
-      <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+      <p role="alert" className="text-sm text-bad">
         Could not count the series: {query.error.message}
       </p>
     );
-  if (!answer) return <p role="status" className="text-sm text-zinc-500">Counting series…</p>;
+  if (!answer) return <p role="status" className="text-sm text-mute">Counting series…</p>;
   const stale = answer.asked !== prefix;
   const { list } = answer;
   return (
     <>
       {stale ? (
-        <p role="status" className="text-xs text-zinc-500">
+        <p role="status" className="text-xs text-mute">
           Counting for “{prefix}”… the list below is for {answer.asked ? `“${answer.asked}”` : "every metric"}.
         </p>
       ) : null}
       {list.total === 0 ? (
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-mute">
           {answer.asked ? `No metric starts with “${answer.asked}”.` : "This ozyd holds no metrics yet."}
         </p>
       ) : (
         <div className={stale ? "opacity-40" : undefined}>
           {list.truncated ? (
-            <p className="mb-1 text-xs text-zinc-500">
+            <p className="mb-1 text-xs text-mute">
               The {list.metrics.length} highest of {list.total}. Narrow the prefix to see the rest.
             </p>
           ) : null}
           <table aria-label="Series per metric" className="w-full text-left text-sm tabular-nums">
-            <thead className="text-xs text-zinc-500">
+            <thead className="text-xs text-mute">
               <tr>
                 <th className="py-1 font-medium">Metric</th>
                 <th className="py-1 font-medium">Type</th>
@@ -159,14 +159,14 @@ function MetricList({ prefix, query, selected, onSelect }: MetricListProps) {
                 <tr
                   key={m.name}
                   aria-selected={m.name === selected}
-                  className="border-t border-zinc-100 aria-selected:bg-violet-50 dark:border-zinc-800 dark:aria-selected:bg-violet-950"
+                  className="border-t border-line aria-selected:bg-accent/10"
                 >
                   <td className="py-1">
                     <button type="button" onClick={() => onSelect(m.name)} className="font-mono text-xs hover:underline">
                       {m.name}
                     </button>
                   </td>
-                  <td className="py-1 text-xs text-zinc-500">{m.type ?? "not recorded"}</td>
+                  <td className="py-1 text-xs text-mute">{m.type ?? "not recorded"}</td>
                   <td className="py-1 text-right">{m.series.toLocaleString()}</td>
                 </tr>
               ))}
@@ -191,13 +191,13 @@ function TagPanel({ metric }: { metric: string }) {
     enabled: metric !== "",
     retry: false,
   });
-  if (!metric) return <p className="text-sm text-zinc-500">Choose a metric to see which tag keys make its series.</p>;
+  if (!metric) return <p className="text-sm text-mute">Choose a metric to see which tag keys make its series.</p>;
   const heading = <h2 className="font-mono text-sm font-semibold">{metric}</h2>;
   if (query.error)
     return (
       <>
         {heading}
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="text-sm text-bad">
           Could not count its tag keys: {query.error.message}
         </p>
       </>
@@ -206,7 +206,7 @@ function TagPanel({ metric }: { metric: string }) {
     return (
       <>
         {heading}
-        <p role="status" className="text-sm text-zinc-500">
+        <p role="status" className="text-sm text-mute">
           Counting its tag keys…
         </p>
       </>
@@ -216,7 +216,7 @@ function TagPanel({ metric }: { metric: string }) {
     return (
       <>
         {heading}
-        <p className="text-sm text-zinc-500">This ozyd holds no series of {metric}.</p>
+        <p className="text-sm text-mute">This ozyd holds no series of {metric}.</p>
       </>
     );
   const explore = `/metrics/explorer?${new URLSearchParams({ q: `avg:${metric}{*}` })}`;
@@ -228,14 +228,14 @@ function TagPanel({ metric }: { metric: string }) {
           Chart it
         </Link>
       </div>
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-mute">
         {t.series.toLocaleString()} series · {t.type ?? "type not recorded"}
       </p>
       {t.keys.length === 0 ? (
-        <p className="text-sm text-zinc-500">Its series carry no tags: it is one series per metric name, which is as low as it goes.</p>
+        <p className="text-sm text-mute">Its series carry no tags: it is one series per metric name, which is as low as it goes.</p>
       ) : (
         <table aria-label="Series per tag key" className="w-full text-left text-sm tabular-nums">
-          <thead className="text-xs text-zinc-500">
+          <thead className="text-xs text-mute">
             <tr>
               <th className="py-1 font-medium">Tag key</th>
               <th className="py-1 text-right font-medium">Values</th>
@@ -244,10 +244,10 @@ function TagPanel({ metric }: { metric: string }) {
           </thead>
           <tbody>
             {t.keys.map((k) => (
-              <tr key={k.key} className="border-t border-zinc-100 dark:border-zinc-800">
+              <tr key={k.key} className="border-t border-line">
                 <td className="py-1 font-mono text-xs">{k.key}</td>
                 <td className="py-1 text-right">{k.values.toLocaleString()}</td>
-                <td className="py-1 text-right text-zinc-500">
+                <td className="py-1 text-right text-mute">
                   {k.series === t.series ? "all" : `${k.series.toLocaleString()} of ${t.series.toLocaleString()}`}
                 </td>
               </tr>

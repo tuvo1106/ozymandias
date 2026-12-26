@@ -54,7 +54,7 @@ export function RedTable({ rows, mode, state, service }: RedTableProps) {
   );
   return (
     <table className="w-full text-sm">
-      <thead className="border-b border-zinc-200 text-zinc-500 dark:border-zinc-800">
+      <thead className="border-b border-line text-mute">
         <tr>
           {head("name", mode === "service" ? "Service" : "Resource")}
           {COLUMNS.map((c) => head(c.key, c.label, c.right))}
@@ -71,21 +71,21 @@ export function RedTable({ rows, mode, state, service }: RedTableProps) {
               ? { pathname: `/apm/services/${encodeURIComponent(r.service)}`, search: scopeSearch(state) }
               : traceSearchLink(state, { service: service ?? r.service, resource: r.resource });
           return (
-            <tr key={`${r.service}|${r.env ?? ""}|${r.name}|${r.resource ?? ""}`} className="border-b border-zinc-100 hover:bg-zinc-50 dark:border-zinc-900 dark:hover:bg-zinc-900">
+            <tr key={`${r.service}|${r.env ?? ""}|${r.name}|${r.resource ?? ""}`} className="border-b border-line hover:bg-raised">
               <td className="px-2 py-1">
-                <Link to={to} className="font-medium text-violet-700 hover:underline dark:text-violet-300">
+                <Link to={to} className="font-medium text-accent hover:underline">
                   {label}
                 </Link>{" "}
-                <span className="text-xs text-zinc-500">
+                <span className="text-xs text-mute">
                   {r.name}
                   {r.env ? ` · ${r.env}` : ""}
                 </span>
               </td>
               <td className="px-2 py-1 text-right tabular-nums">{fmtCount(r.requests)}</td>
               <td className="px-2 py-1 text-right tabular-nums">{fmtRate(r.requests_per_second)}</td>
-              <td className={`px-2 py-1 text-right tabular-nums ${r.errors > 0 ? "text-red-600 dark:text-red-400" : ""}`}>
+              <td className={`px-2 py-1 text-right tabular-nums ${r.errors > 0 ? "text-bad" : ""}`}>
                 {fmtPct(r.error_pct)}
-                <span className="ml-1 text-xs text-zinc-500">({fmtCount(r.errors)})</span>
+                <span className="ml-1 text-xs text-mute">({fmtCount(r.errors)})</span>
               </td>
               <td className="px-2 py-1 text-right tabular-nums">{fmtMs(r.p50_ms)}</td>
               <td className="px-2 py-1 text-right tabular-nums">{fmtMs(r.p95_ms)}</td>

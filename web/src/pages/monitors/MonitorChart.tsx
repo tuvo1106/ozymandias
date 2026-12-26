@@ -41,7 +41,7 @@ export function MonitorChart({
   );
   if (labels.length === 0) {
     return (
-      <p className="rounded-md border border-dashed border-zinc-300 p-4 text-sm text-zinc-500 dark:border-zinc-700">
+      <p className="rounded-md border border-dashed border-edge p-4 text-sm text-mute">
         No group had a value over this range, so there is no line to draw.
       </p>
     );
@@ -50,7 +50,7 @@ export function MonitorChart({
     <div>
       <TimeseriesChart data={data} labels={labels} xRange={xRange} height={height} annotations={annotations} />
       {backtest.series_omitted > 0 ? (
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-mute">
           {backtest.series_omitted} more group(s) not drawn
           {backtest.events_omitted > 0 ? "." : "; their transitions are in the list."}
         </p>

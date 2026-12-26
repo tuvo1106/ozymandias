@@ -35,17 +35,17 @@ export function DashboardSettings({ dashboard, dispatch }: DashboardSettingsProp
       <h2 className="font-semibold">Dashboard</h2>
       <TextField label="Title" value={dashboard.title} onChange={(title) => dispatch({ type: "setMeta", patch: { title: title ?? "" } })} />
       {dashboard.title.trim() === "" ? (
-        <p role="note" className="text-xs text-amber-700 dark:text-amber-500">
+        <p role="note" className="text-xs text-warn">
           A title is required.
         </p>
       ) : null}
       <label className="flex flex-col gap-0.5">
-        <span className="text-xs text-zinc-500">Description</span>
+        <span className="text-xs text-mute">Description</span>
         <textarea
           rows={2}
           value={dashboard.description ?? ""}
           onChange={(e) => dispatch({ type: "setMeta", patch: { description: e.target.value || undefined } })}
-          className="rounded-md border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
+          className="rounded-md border border-edge bg-panel px-2 py-1"
         />
       </label>
       <TextField
@@ -54,13 +54,13 @@ export function DashboardSettings({ dashboard, dispatch }: DashboardSettingsProp
         onChange={(uid) => dispatch({ type: "setMeta", patch: { uid } })}
       />
       {dashboard.template ? (
-        <p role="note" className="text-xs text-zinc-500">
+        <p role="note" className="text-xs text-mute">
           This is a template: it is shown once per service, never as itself, and needs a <code>service</code> variable.
         </p>
       ) : null}
 
       <Section title="Template variables">
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-mute">
           Queries write <code>$name</code>; the selector offers values of <em>tag</em>. A blank default, or <code>*</code>, is every value.
         </p>
         {vars.map((v, i) => (
@@ -81,7 +81,7 @@ export function DashboardSettings({ dashboard, dispatch }: DashboardSettingsProp
       </Section>
 
       {extra.length ? (
-        <p role="note" className="text-xs text-zinc-500">
+        <p role="note" className="text-xs text-mute">
           Also carries {extra.map((k) => `"${k}"`).join(", ")}, which this build does not read. Kept as-is.
         </p>
       ) : null}

@@ -88,12 +88,12 @@ export function LogExplorer() {
 
   const suggestions = useMemo(() => completions(draft, facetQ.data?.facets ?? {}), [draft, facetQ.data]);
   const error = logsQ.error ?? histQ.error;
-  const btn = "rounded-md border border-zinc-300 px-2 py-1 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800";
+  const btn = "rounded-md border border-edge px-2 py-1 text-sm hover:bg-raised";
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-xl font-semibold">Logs</h1>
+        <h1 className="text-lg font-semibold">Logs</h1>
         <Autocomplete
           label="Log query"
           className="min-w-[20rem] flex-1"
@@ -109,7 +109,7 @@ export function LogExplorer() {
         <TimeRangePicker key={JSON.stringify(state.range)} range={state.range} onChange={(range) => update({ range })} />
         <button
           type="button"
-          className={`${btn} ${state.tail ? "border-emerald-500 text-emerald-600" : ""}`}
+          className={`${btn} ${state.tail ? "border-ok text-ok" : ""}`}
           aria-pressed={state.tail}
           onClick={() => update({ tail: !state.tail })}
         >
@@ -128,7 +128,7 @@ export function LogExplorer() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-zinc-500">Columns:</span>
+        <span className="text-mute">Columns:</span>
         {state.cols.map((c) => (
           <button key={c} type="button" className={btn} onClick={() => toggleCol(c)} aria-label={`Remove column ${c}`}>
             {c} ✕
@@ -147,7 +147,7 @@ export function LogExplorer() {
             value={colDraft}
             onChange={(e) => setColDraft(e.target.value)}
             placeholder="+ attribute"
-            className="w-28 rounded-md border border-zinc-300 bg-transparent px-2 py-1 dark:border-zinc-700"
+            className="w-28 rounded-md border border-edge bg-transparent px-2 py-1"
           />
         </form>
         <span className="ml-auto flex items-center gap-2">
@@ -158,7 +158,7 @@ export function LogExplorer() {
               const v = views.find((x) => x.name === e.target.value);
               if (v) setParams(new URLSearchParams(v.search));
             }}
-            className="rounded-md border border-zinc-300 bg-transparent px-2 py-1 dark:border-zinc-700"
+            className="rounded-md border border-edge bg-transparent px-2 py-1"
           >
             <option value="">Saved views…</option>
             {views.map((v) => (
@@ -194,12 +194,12 @@ export function LogExplorer() {
       </div>
 
       {error && (
-        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+        <p role="alert" className="rounded-md bg-bad/10 p-3 text-sm text-bad">
           {error.message}
         </p>
       )}
       {tail.dropped > 0 && state.tail && (
-        <p role="status" className="rounded-md bg-amber-50 p-2 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+        <p role="status" className="rounded-md bg-warn/10 p-2 text-sm text-warn">
           The tail could not keep up: {tail.dropped} logs were skipped. Narrow the query to see them all.
         </p>
       )}
@@ -213,7 +213,7 @@ export function LogExplorer() {
         <Facets data={facetQ.data} onPick={pick} />
         <div className="min-w-0">
           {logsQ.isPending && !error ? (
-            <p className="p-6 text-center text-zinc-500">Searching…</p>
+            <p className="p-6 text-center text-mute">Searching…</p>
           ) : (
             <LogList
               logs={logs}
@@ -223,7 +223,7 @@ export function LogExplorer() {
               onNearEnd={onNearEnd}
             />
           )}
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 text-xs text-mute">
             {logs.length} logs{hasNext ? "+" : ""}
             {truncated && " — the scan budget ran out; this is the newest part of the range, not all of it"}
             {truncated && hasNext && !state.tail && (

@@ -27,7 +27,7 @@ export const MAX_DOTS = 2000;
 export function DurationScatter({ traces, window: win }: DurationScatterProps) {
   const navigate = useNavigate();
   if (traces.length === 0) {
-    return <div className="flex h-24 items-center justify-center text-sm text-zinc-500">No traces to plot</div>;
+    return <div className="flex h-24 items-center justify-center text-sm text-mute">No traces to plot</div>;
   }
   const shown = traces.length > MAX_DOTS ? traces.slice(0, MAX_DOTS) : traces;
   const s = scatterLayout(shown, win);
@@ -35,19 +35,19 @@ export function DurationScatter({ traces, window: win }: DurationScatterProps) {
   const ih = H - PAD.t - PAD.b;
   return (
     <svg role="img" aria-label={`Scatter of ${shown.length} traces by time and duration`} viewBox={`0 0 ${W} ${H}`} className="w-full">
-      <text x={PAD.l - 4} y={PAD.t + 8} textAnchor="end" className="fill-zinc-500 text-[10px]">
+      <text x={PAD.l - 4} y={PAD.t + 8} textAnchor="end" className="fill-mute text-[10px]">
         {formatDuration(s.maxUs)}
       </text>
-      <text x={PAD.l - 4} y={PAD.t + ih} textAnchor="end" className="fill-zinc-500 text-[10px]">
+      <text x={PAD.l - 4} y={PAD.t + ih} textAnchor="end" className="fill-mute text-[10px]">
         {formatDuration(s.minUs)}
       </text>
-      <text x={PAD.l} y={H - 4} className="fill-zinc-500 text-[10px]">
+      <text x={PAD.l} y={H - 4} className="fill-mute text-[10px]">
         {new Date(win.from).toLocaleTimeString()}
       </text>
-      <text x={W - PAD.r} y={H - 4} textAnchor="end" className="fill-zinc-500 text-[10px]">
+      <text x={W - PAD.r} y={H - 4} textAnchor="end" className="fill-mute text-[10px]">
         {new Date(win.to).toLocaleTimeString()}
       </text>
-      <line x1={PAD.l} x2={W - PAD.r} y1={PAD.t + ih} y2={PAD.t + ih} className="stroke-zinc-300 dark:stroke-zinc-700" />
+      <line x1={PAD.l} x2={W - PAD.r} y1={PAD.t + ih} y2={PAD.t + ih} className="stroke-edge" />
       {s.points.map((p, i) => (
         <circle
           key={`${p.traceId}/${i}`}
@@ -57,7 +57,7 @@ export function DurationScatter({ traces, window: win }: DurationScatterProps) {
           cx={PAD.l + p.x * iw}
           cy={PAD.t + 4 + p.y * (ih - 8)}
           r={3}
-          className={`cursor-pointer ${p.error ? "fill-red-500" : "fill-violet-500"} opacity-70 hover:opacity-100`}
+          className={`cursor-pointer ${p.error ? "fill-bad" : "fill-series-1"} opacity-70 hover:opacity-100`}
           onClick={() => navigate(traceLink(p.traceId))}
           onKeyDown={(e) => e.key === "Enter" && navigate(traceLink(p.traceId))}
         >

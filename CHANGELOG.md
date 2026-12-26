@@ -14,6 +14,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A comment policy and its check** (ADR-0068): `scripts/check-comments.py`, in pre-commit, `make comments-check` and CI, rejects history wording, TODOs without a link and
   comments over five lines inside a function, on the comment blocks a change touches.
 
+### Changed
+
+- **One colour scheme for the whole UI** (docs/plan/ui-remodel.md): every colour is a role with a light and a dark value, a status
+  has the same colour on every page, and red is no longer a chart colour. A dark sidebar with icons replaces the old one,
+  and Infrastructure, which was never built, leaves it.
+
 ## [0.7.0] - 2026-12-26
 
 The first tagged release. It covers milestones M0 to M7; the earlier ones were not tagged on their own.

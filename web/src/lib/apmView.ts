@@ -167,8 +167,7 @@ const FULL_RED = 0.2;
 /** Grey to red by error rate; a tint rather than a threshold, so a trickle of errors is visible but not alarming. */
 export function edgeColor(errorRate: number): string {
   const t = Math.min(1, Math.max(0, errorRate / FULL_RED));
-  const mix = (a: number, b: number) => Math.round(a + (b - a) * t);
-  return `rgb(${mix(113, 220)} ${mix(113, 38)} ${mix(122, 38)})`;
+  return `color-mix(in srgb, var(--color-bad) ${Math.round(t * 100)}%, var(--color-mute))`;
 }
 
 /**

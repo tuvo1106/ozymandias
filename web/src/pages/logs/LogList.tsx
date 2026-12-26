@@ -31,7 +31,7 @@ export function LogList({ logs, columns, selected, onSelect, onNearEnd, height =
     if (nearEnd) onNearEnd();
   }, [nearEnd, logs.length, onNearEnd]);
 
-  if (logs.length === 0) return <p className="p-6 text-center text-zinc-500">No logs match.</p>;
+  if (logs.length === 0) return <p className="p-6 text-center text-mute">No logs match.</p>;
   return (
     <div
       ref={ref}
@@ -51,14 +51,14 @@ export function LogList({ logs, columns, selected, onSelect, onNearEnd, height =
               role="listitem"
               aria-selected={selected === key}
               onClick={() => onSelect(l)}
-              className={`absolute inset-x-0 flex cursor-pointer items-center gap-2 whitespace-nowrap px-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 ${selected === key ? "bg-sky-50 dark:bg-sky-950" : ""}`}
+              className={`absolute inset-x-0 flex cursor-pointer items-center gap-2 whitespace-nowrap px-2 hover:bg-raised ${selected === key ? "bg-info/10" : ""}`}
               style={{ top: (start + i) * ROW_HEIGHT, height: ROW_HEIGHT }}
             >
               <span aria-hidden className={`h-4 w-1 shrink-0 rounded ${statusColor(l.status)}`} title={l.status} />
-              <span className="w-[8.5rem] shrink-0 text-zinc-500">{formatTs(l.ts)}</span>
-              <span className="w-24 shrink-0 truncate text-zinc-600 dark:text-zinc-400">{l.service}</span>
+              <span className="w-[8.5rem] shrink-0 text-mute">{formatTs(l.ts)}</span>
+              <span className="w-24 shrink-0 truncate text-dim">{l.service}</span>
               {columns.map((c) => (
-                <span key={c} className="w-24 shrink-0 truncate text-zinc-600 dark:text-zinc-400" title={`${c}: ${attrText(l, c)}`}>
+                <span key={c} className="w-24 shrink-0 truncate text-dim" title={`${c}: ${attrText(l, c)}`}>
                   {attrText(l, c)}
                 </span>
               ))}

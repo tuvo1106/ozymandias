@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { clipBand } from "./annotations";
-import { backtestData, breachesAbove, levelAnnotations, STATUS_COLOR, transitionMarkers } from "./monitorChart";
+import { backtestData, breachesAbove, levelAnnotations, transitionMarkers } from "./monitorChart";
+import { STATUS_COLOR } from "./status";
 import type { Backtest } from "./monitorsApi";
 
 describe("levelAnnotations", () => {

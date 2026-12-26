@@ -34,12 +34,12 @@ function VariableSelect({ variable, metric, value, onChange }: VariableSelectPro
   const options = [...new Set([...values, ...(value ? [value] : [])])].sort();
   return (
     <label className="flex items-center gap-1.5 text-sm">
-      <span className="text-zinc-500">${variable.name}</span>
+      <span className="text-mute">${variable.name}</span>
       <select
         aria-label={`${variable.name} (${variable.tag})`}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+        className="rounded-md border border-edge bg-panel px-2 py-1 text-sm"
       >
         <option value="">All</option>
         {options.map((v) => (

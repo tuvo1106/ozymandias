@@ -159,7 +159,7 @@ export function DashboardGrid({
             key={widget.id}
             style={gridArea(widget.layout)}
             className={`min-h-0 min-w-0 ${edit ? "relative" : ""} ${
-              edit?.selected === widget.id ? "rounded-lg ring-2 ring-violet-500" : ""
+              edit?.selected === widget.id ? "rounded-lg ring-2 ring-accent" : ""
             } ${edit?.stale.has(widget.id) ? "opacity-60" : ""}`}
             onClickCapture={edit ? () => edit.onSelect(widget.id) : undefined}
           >
@@ -246,7 +246,7 @@ function EditHandles({
     const [dx, dy] = step as [number, number];
     edit.onLayout(widget.id, mode === "move" ? moveBy(widget.layout, dx, dy) : resizeBy(widget.layout, dx, dy), true);
   };
-  const handle = "absolute z-10 touch-none rounded bg-violet-500/80 text-white hover:bg-violet-600";
+  const handle = "absolute z-10 touch-none rounded bg-accent/80 text-on-accent hover:bg-accent/85";
   return (
     <>
       <button
@@ -274,7 +274,7 @@ function EditHandles({
       {edit.stale.has(widget.id) ? (
         // Bottom-left: the move bar is centred at the top, and on a narrow
         // widget a badge up there covered it.
-        <span role="status" className="absolute bottom-1 left-1 z-10 rounded bg-zinc-800/80 px-1 text-[10px] text-white">
+        <span role="status" className="absolute bottom-1 left-1 z-10 rounded bg-ink/80 px-1 text-[10px] text-page">
           Updating preview…
         </span>
       ) : null}

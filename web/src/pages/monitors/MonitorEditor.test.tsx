@@ -5,7 +5,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { routes } from "../../app/routes";
 import type { ChartAnnotations } from "../../lib/annotations";
-import { STATUS_COLOR } from "../../lib/monitorChart";
+import { STATUS_COLOR } from "../../lib/status";
 import { VALIDATE_DEBOUNCE_MS } from "./MonitorEditor";
 import { backtestAnswer, fakeServer, monitor, validAnswer, type Reply } from "./testServer";
 

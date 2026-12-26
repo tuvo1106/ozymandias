@@ -93,24 +93,21 @@ function trim(s: string): string {
   return t === "-0" ? "0" : t;
 }
 
+/** How many series have a colour of their own. */
+const SERIES_COLORS = 7;
+
+/** Colour for the series past the palette. */
+export const OVERFLOW_COLOR = "var(--color-series-rest)";
+
 /**
- * Categorical series colours, in fixed order, stepped separately for light
- * and dark surfaces (the dataviz reference palette; validated for colour-
- * vision deficiency on adjacent pairs). Colours are assigned by position and
- * never cycled: a ninth colour would repeat one and make two series
- * indistinguishable, so series past the eighth all share a neutral grey and
- * rely on the legend for identity.
+ * The line colour for the i-th series (0-based), as a CSS variable.
+ *
+ * The palette is in index.css, in a fixed order checked for colour-vision
+ * deficiency on neighbouring pairs, with a value per theme. It has no red:
+ * red means something is wrong. Colours are never cycled, because a repeated
+ * one makes two series indistinguishable; the rest share a neutral grey and
+ * rely on the legend.
  */
-const PALETTE = {
-  light: ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#4a3aa7", "#e34948"],
-  dark: ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#e66767"],
-} as const;
-
-/** Colour for the series overflow past the palette. */
-export const OVERFLOW_COLOR = { light: "#a1a1aa", dark: "#71717a" } as const;
-
-/** Returns the line colour for the i-th series (0-based) in a theme. */
-export function seriesColor(i: number, dark: boolean): string {
-  const theme = dark ? "dark" : "light";
-  return PALETTE[theme][i] ?? OVERFLOW_COLOR[theme];
+export function seriesColor(i: number): string {
+  return i < SERIES_COLORS ? `var(--color-series-${i + 1})` : OVERFLOW_COLOR;
 }

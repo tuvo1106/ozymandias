@@ -15,8 +15,8 @@ const noop = () => {};
 function Stat({ label, value, tone }: { label: string; value: string; tone?: "bad" }) {
   return (
     <div>
-      <dt className="text-xs text-zinc-500">{label}</dt>
-      <dd className={`text-lg font-semibold tabular-nums ${tone === "bad" ? "text-red-600 dark:text-red-400" : ""}`}>{value}</dd>
+      <dt className="text-xs text-mute">{label}</dt>
+      <dd className={`text-lg font-semibold tabular-nums ${tone === "bad" ? "text-bad" : ""}`}>{value}</dd>
     </div>
   );
 }
@@ -24,8 +24,8 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "ba
 /** One card per entry-span kind: kinds are not merged because their latencies are different operations. */
 function KindCard({ row }: { row: RedRow }) {
   return (
-    <section aria-label={`${row.name} summary`} className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
-      <h3 className="mb-2 text-sm font-medium text-zinc-600 dark:text-zinc-400">
+    <section aria-label={`${row.name} summary`} className="rounded-lg border border-line bg-panel p-3">
+      <h3 className="mb-2 text-sm font-medium text-dim">
         {row.name}
         {row.env ? ` · ${row.env}` : ""}
       </h3>
@@ -83,16 +83,16 @@ export function ServicePage() {
         </button>
       </ApmHeader>
       <p className="text-sm">
-        <Link to={{ pathname: "/apm", search: scopeSearch(state) }} className="text-violet-700 hover:underline dark:text-violet-300">
+        <Link to={{ pathname: "/apm", search: scopeSearch(state) }} className="text-accent hover:underline">
           ← All services
         </Link>
       </p>
       {error && <ErrorNote error={error} />}
 
       {kinds.isPending && !error ? (
-        <p className="p-4 text-zinc-500">Loading…</p>
+        <p className="p-4 text-mute">Loading…</p>
       ) : kinds.data && mine.length === 0 ? (
-        <p className="p-4 text-center text-zinc-500">No requests for “{service}” in this window.</p>
+        <p className="p-4 text-center text-mute">No requests for “{service}” in this window.</p>
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
           {mine.map((r) => (
@@ -104,9 +104,9 @@ export function ServicePage() {
       <section aria-label="Resources">
         <h2 className="mb-1 font-semibold">Resources</h2>
         {resources.isPending && !resources.error ? (
-          <p className="p-4 text-zinc-500">Loading resources…</p>
+          <p className="p-4 text-mute">Loading resources…</p>
         ) : resources.data && resources.data.services.length === 0 ? (
-          <p className="p-4 text-zinc-500">No resources recorded.</p>
+          <p className="p-4 text-mute">No resources recorded.</p>
         ) : resources.data ? (
           <RedTable rows={resources.data.services} mode="resource" state={state} service={service} />
         ) : null}
@@ -115,18 +115,18 @@ export function ServicePage() {
       <section aria-label="Recent error traces">
         <div className="mb-1 flex items-baseline justify-between">
           <h2 className="font-semibold">Recent error traces</h2>
-          <Link to={traceSearchLink(state, { service, error: true })} className="text-sm text-violet-700 hover:underline dark:text-violet-300">
+          <Link to={traceSearchLink(state, { service, error: true })} className="text-sm text-accent hover:underline">
             Search all
           </Link>
         </div>
         {errors.isPending ? (
-          <p className="p-4 text-zinc-500">Loading traces…</p>
+          <p className="p-4 text-mute">Loading traces…</p>
         ) : errors.error ? (
           <ErrorNote error={errors.error} />
         ) : (
           <TraceList traces={errors.data?.traces ?? []} onNearEnd={noop} height={Math.min(280, Math.max(1, errors.data?.traces.length ?? 1) * 28)} empty="No failed traces were kept in this window." />
         )}
-        <p className="mt-1 text-xs text-zinc-500">Only traces the sampler kept are listed; the error rate above counts every request.</p>
+        <p className="mt-1 text-xs text-mute">Only traces the sampler kept are listed; the error rate above counts every request.</p>
       </section>
     </div>
   );

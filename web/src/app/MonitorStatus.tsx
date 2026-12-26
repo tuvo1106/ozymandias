@@ -27,7 +27,7 @@ export function MonitorsBadge() {
     <span
       aria-label={`${n} triggered`}
       title={parts.join(", ")}
-      className="rounded-full bg-red-600 px-1.5 text-xs font-medium text-white"
+      className="rounded-full bg-bad px-1.5 text-xs font-medium text-panel"
     >
       {n}
     </span>
@@ -42,7 +42,7 @@ export function StallBanner() {
     ? "the scheduler cannot read its monitors from the database and is retrying"
     : `no monitor has completed an evaluation for ${formatUptime(s.data.last_eval_age_seconds)}`;
   return (
-    <div role="alert" className="border-b border-red-300 bg-red-50 px-8 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
+    <div role="alert" className="border-b border-bad/40 bg-bad/10 px-4 py-2 text-sm text-bad">
       Monitoring is down: {why}. Nothing will alert until it recovers; ozyd&apos;s log says why.
     </div>
   );

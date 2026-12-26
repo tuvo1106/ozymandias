@@ -48,7 +48,7 @@ function LoginForm({ onDone }: { onDone: () => void }) {
 
   return (
     <main className="mx-auto mt-24 max-w-sm p-4">
-      <h1 className="text-xl font-semibold">Log in to ozymandias</h1>
+      <h1 className="text-lg font-semibold">Log in to ozymandias</h1>
       <form onSubmit={(e) => void submit(e)} className="mt-4 flex flex-col gap-3">
         <label className="flex flex-col gap-1 text-sm">
           Admin password
@@ -58,18 +58,18 @@ function LoginForm({ onDone }: { onDone: () => void }) {
             autoFocus
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="rounded border border-zinc-300 bg-transparent px-2 py-1 dark:border-zinc-700"
+            className="rounded border border-edge bg-transparent px-2 py-1"
           />
         </label>
         {error && (
-          <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          <p role="alert" className="text-sm text-bad">
             {error}
           </p>
         )}
         <button
           type="submit"
           disabled={busy || password === ""}
-          className="rounded bg-violet-600 px-3 py-1.5 text-white disabled:opacity-50"
+          className="rounded bg-accent px-3 py-1.5 text-on-accent disabled:opacity-50"
         >
           Log in
         </button>

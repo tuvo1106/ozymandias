@@ -9,11 +9,11 @@ function renderAt(path: string) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("app shell", () => {
-  it("shows every section in the sidebar with its milestone", () => {
+  it("shows every section in the sidebar", () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
     renderAt("/");
     const nav = screen.getByRole("navigation", { name: "Main" });
-    for (const label of ["Metrics", "Dashboards", "Infrastructure", "Logs", "APM", "Monitors"]) {
+    for (const label of ["Metrics", "Dashboards", "Logs", "APM", "Monitors"]) {
       expect(nav).toHaveTextContent(label);
     }
     expect(screen.getByText("Checking ozyd…")).toBeInTheDocument();
@@ -34,12 +34,6 @@ describe("app shell", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
     renderAt("/");
     expect(await screen.findByRole("alert")).toHaveTextContent("ozyd is unreachable");
-  });
-
-  it("renders a placeholder naming the milestone for unbuilt sections, deep links included", () => {
-    renderAt("/infrastructure/hosts");
-    expect(screen.getByRole("heading", { name: "Infrastructure" })).toBeInTheDocument();
-    expect(screen.getByText("Coming in M3")).toBeInTheDocument();
   });
 
   it("renders not-found for unknown pages inside a live section", () => {

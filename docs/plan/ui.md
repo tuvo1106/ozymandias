@@ -1,5 +1,7 @@
 # Web UI and dashboards — the end state
 
+> How it looks (colour, density, legends) is specified in [ui-remodel.md](ui-remodel.md).
+
 The UI is built incrementally (each milestone spec lists its pages); this doc
 describes the finished product so the pieces are designed to fit together from
 the start.

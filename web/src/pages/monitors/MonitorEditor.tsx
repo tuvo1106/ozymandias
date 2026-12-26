@@ -55,16 +55,16 @@ function EditLoader({ id }: { id: number }) {
   const [seed, setSeed] = useState<StoredMonitor | null>(null);
   if (seed === null && m.isFetchedAfterMount && m.data && !m.error) setSeed(m.data);
   if (seed) return <MonitorEditor initial={formOf(seed)} id={id} provisioned={seed.provisioned} />;
-  if (!m.isFetchedAfterMount) return <p className="text-sm text-zinc-500">Loading…</p>;
+  if (!m.isFetchedAfterMount) return <p className="text-sm text-mute">Loading…</p>;
   return <ErrorText>Could not read the monitor: {m.error?.message ?? "no answer"}</ErrorText>;
 }
 
 function Field({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-0.5 text-sm">
-      <span className="text-xs text-zinc-500">{label}</span>
+      <span className="text-xs text-mute">{label}</span>
       {children}
-      {hint ? <span className="text-xs text-zinc-500">{hint}</span> : null}
+      {hint ? <span className="text-xs text-mute">{hint}</span> : null}
     </label>
   );
 }
@@ -119,8 +119,8 @@ export function MonitorEditor({ initial, id, provisioned = false }: { initial: M
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-semibold">{form.name || "Untitled monitor"}</h1>
-          <p className="text-xs text-zinc-500">
+          <h1 className="text-lg font-semibold">{form.name || "Untitled monitor"}</h1>
+          <p className="text-xs text-mute">
             {id === undefined ? "New monitor, not saved yet" : `Editing monitor #${id}`}
             {dirty ? " · unsaved changes" : ""}
           </p>
@@ -139,7 +139,7 @@ export function MonitorEditor({ initial, id, provisioned = false }: { initial: M
       </header>
 
       {provisioned ? (
-        <p className="rounded-md border border-zinc-200 p-3 text-sm dark:border-zinc-800">
+        <p className="rounded-md border border-line bg-panel p-3 text-sm">
           This monitor is provisioned from a file, so it is read-only here: change the file. The preview below still shows
           what an edit would do.
         </p>
@@ -205,7 +205,7 @@ export function MonitorEditor({ initial, id, provisioned = false }: { initial: M
         </div>
 
         <div className="flex flex-col gap-3">
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-mute">
             The critical threshold is the number at the end of the query. Leave a box empty for its default.
           </p>
           <div className="grid grid-cols-2 gap-2">
@@ -269,14 +269,14 @@ function Preview({
   const problems = !read.ok ? read.errors : validation?.valid === false ? validation.errors : [];
   const valid = read.ok && validation?.valid === true ? validation : undefined;
   return (
-    <section aria-label="Preview" className="flex flex-col gap-3 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+    <section aria-label="Preview" className="flex flex-col gap-3 rounded-md border border-line bg-panel p-3">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold">Preview: the last day</h2>
-        <span className="text-xs text-zinc-500">{validating || backtestLoading ? "checking…" : ""}</span>
+        <span className="text-xs text-mute">{validating || backtestLoading ? "checking…" : ""}</span>
       </div>
       {validateError ? <ErrorText>{validateError}</ErrorText> : null}
       {problems.length > 0 ? (
-        <ul aria-label="Problems" className="list-disc pl-5 text-sm text-red-700 dark:text-red-400">
+        <ul aria-label="Problems" className="list-disc pl-5 text-sm text-bad">
           {problems.map((p) => (
             <li key={p}>{p}</li>
           ))}
@@ -284,7 +284,7 @@ function Preview({
       ) : null}
       {valid ? (
         <>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-mute">
             Reads as <code>{valid.query}</code>
             {valid.mentions.length ? <> · notifies {valid.mentions.map((m) => `@${m}`).join(", ")}</> : <> · notifies nobody (no @mention)</>}
           </p>
@@ -314,7 +314,7 @@ function BacktestSummary({ backtest }: { backtest: Backtest }) {
       </p>
       {transitions.length > 0 ? (
         <details>
-          <summary className="cursor-pointer text-xs text-zinc-500">Transitions</summary>
+          <summary className="cursor-pointer text-xs text-mute">Transitions</summary>
           <ul aria-label="Backtest transitions" className="text-xs">
             {transitions.map((e) => (
               <li key={`${e.ts}-${e.group}`}>
@@ -332,7 +332,7 @@ function BacktestSummary({ backtest }: { backtest: Backtest }) {
 function DryRun({ groups }: { groups: NonNullable<Extract<Validation, { valid: true }>["groups"]> }) {
   return (
     <details>
-      <summary className="cursor-pointer text-xs text-zinc-500">Now: {groups.length} group(s)</summary>
+      <summary className="cursor-pointer text-xs text-mute">Now: {groups.length} group(s)</summary>
       <table className="text-xs">
         <tbody>
           {groups.map((g) => (

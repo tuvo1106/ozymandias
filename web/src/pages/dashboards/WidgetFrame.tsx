@@ -58,15 +58,15 @@ export function WidgetFrame({
   return (
     <section
       aria-label={title ?? "Widget"}
-      className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900"
+      className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-line bg-panel p-3"
     >
       {title ? (
-        <h3 className="mb-2 shrink-0 truncate text-sm font-medium text-zinc-600 dark:text-zinc-300">
+        <h3 className="mb-2 shrink-0 truncate text-sm font-medium text-dim">
           {title}
         </h3>
       ) : null}
       {warnings?.length ? (
-        <ul className="mb-2 shrink-0 space-y-0.5 text-xs text-amber-700 dark:text-amber-500">
+        <ul className="mb-2 shrink-0 space-y-0.5 text-xs text-warn">
           {warnings.map((w) => (
             <li key={w}>{w}</li>
           ))}
@@ -75,7 +75,7 @@ export function WidgetFrame({
       {error ? (
         <p
           role="status"
-          className="mb-2 shrink-0 text-xs text-red-700 dark:text-red-400"
+          className="mb-2 shrink-0 text-xs text-bad"
         >
           {error}
         </p>
@@ -85,12 +85,12 @@ export function WidgetFrame({
             the error has already said so, and "No data" under it reads as a
             second, separate problem. */}
         {unasked ? (
-          <p role="status" className="text-xs text-zinc-500">
+          <p role="status" className="text-xs text-mute">
             No query yet
           </p>
         ) : empty ? (
           error ? null : (
-            <p role="status" className="text-xs text-zinc-500">
+            <p role="status" className="text-xs text-mute">
               No data
             </p>
           )

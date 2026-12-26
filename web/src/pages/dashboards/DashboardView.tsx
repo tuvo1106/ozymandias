@@ -96,9 +96,9 @@ export function DashboardView({
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-semibold">{dashboard.title}</h1>
+          <h1 className="text-lg font-semibold">{dashboard.title}</h1>
           {dashboard.description ? (
-            <p className="mt-1 max-w-3xl text-sm text-zinc-500">
+            <p className="mt-1 max-w-3xl text-sm text-mute">
               {dashboard.description}
             </p>
           ) : null}
@@ -118,14 +118,14 @@ export function DashboardView({
       {data.error ? (
         <p
           role="alert"
-          className="rounded-md border border-red-200 p-3 text-sm text-red-700 dark:border-red-900 dark:text-red-400"
+          className="rounded-md border border-bad/40 p-3 text-sm text-bad"
         >
           {data.error.message}
         </p>
       ) : null}
 
       {dashboard.widgets.length === 0 ? (
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-mute">
           This dashboard has no widgets yet.
         </p>
       ) : (
@@ -183,7 +183,7 @@ export function DashboardControls({
   );
   const canRefresh = state.range.kind === "relative";
   return (
-      <div className="flex flex-wrap items-center gap-4 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+      <div className="flex flex-wrap items-center gap-4 rounded-lg border border-line bg-panel p-3">
       <VariableBar
         variables={dashboard.template_vars ?? []}
         state={state}
@@ -240,7 +240,7 @@ export function SharedWarnings({ warnings }: { warnings: readonly string[] }) {
   return (
     <ul
       aria-label="Warnings on every widget"
-      className="mb-3 space-y-0.5 rounded-md border border-amber-200 px-3 py-2 text-xs text-amber-700 dark:border-amber-900 dark:text-amber-500"
+      className="mb-3 space-y-0.5 rounded-md border border-warn/40 px-3 py-2 text-xs text-warn"
     >
       {warnings.map((w) => (
         <li key={w}>Every widget: {w}</li>
