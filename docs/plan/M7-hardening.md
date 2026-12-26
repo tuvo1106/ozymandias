@@ -124,8 +124,8 @@ dropping log lines (files are their own buffer) — statsd and traces are shed.
   agent down, disk full on tmpfs — on every push).
 - **L12** end-to-end latency (statsd packet → queryable) p50/p99 in direct vs
   queued mode; max sustained ingest per signal; fsync group-commit sweep.
-  Measured for HTTP intake (not the agent's statsd leg), series and logs, in
-  `docs/benchmarks.md` (`scripts/bench/`); spans and Linux are not.
+  Measured in `docs/benchmarks.md` (`scripts/bench/`): both modes, series, logs
+  and spans, the statsd leg, on macOS and in a Linux VM. Sketches are not.
   The first measurement found the stores behind the queue 18-23% under direct (one
   fsync per record); ADR-0063 syncs once per consumer batch and queued now stores
   about 4x what direct does.
@@ -146,5 +146,5 @@ shed order, single-admin auth; `docs/notes/M7.md` with each drill's evidence.
 - [ ] Queued mode: `kill -9` loop (50×) shows zero acknowledged loss and no visible duplicates.
 - [ ] With ozymandias in any failure state, app-node and app-python p99 request latency is unchanged (< 1 ms added; measured with and without the SDK enabled).
 - [ ] Auth on: unauthenticated intake and UI are rejected; agent + apps work with keys.
-- [ ] End-to-end latency and max-throughput numbers recorded for both modes.
+- [x] End-to-end latency and max-throughput numbers recorded for both modes.
 - [ ] Tests and docs deliverables complete; `docs/notes/M7.md` has evidence.

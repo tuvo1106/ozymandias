@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"net"
 	"net/http"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -104,10 +106,12 @@ func intakeLatency(out io.Writer, ozyd string, n int) error {
 
 // intakeThroughput sends as fast as `workers` concurrent senders can for the duration and
 // reports what ozyd acknowledged per second. signal is "series" (each request carries
-// `batch` series of one point) or "logs" (a request carries `batch` log lines).
+// `batch` series of one point), "logs" (a request carries `batch` log lines) or "spans"
+// (`batch` spans, in traces of ten).
 func intakeThroughput(out io.Writer, ozyd, signal string, workers, batch int, d time.Duration) error {
-	if signal != "series" && signal != "logs" {
-		return fmt.Errorf("signal %q: want series or logs", signal)
+	unit, ok := map[string]string{"series": "points", "logs": "logs", "spans": "spans"}[signal]
+	if !ok {
+		return fmt.Errorf("signal %q: want series, logs or spans", signal)
 	}
 	client := &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{MaxIdleConnsPerHost: workers}}
 	base := time.Now().Add(-benchAge).Unix()
@@ -127,7 +131,8 @@ func intakeThroughput(out io.Writer, ozyd, signal string, workers, batch int, d 
 			for round := int64(0); time.Now().Before(end); round++ {
 				var sb strings.Builder
 				path := "/v1/series"
-				if signal == "series" {
+				switch signal {
+				case "series":
 					sb.WriteString(`{"series":[`)
 					for i := 0; i < batch; i++ {
 						if i > 0 {
@@ -135,7 +140,25 @@ func intakeThroughput(out io.Writer, ozyd, signal string, workers, batch int, d 
 						}
 						fmt.Fprintf(&sb, `{"metric":"bench.tp","type":"gauge","interval":0,"tags":["w:%d","s:%d","run:%d"],"points":[[%d,1]]}`, w, i, run, base+round)
 					}
-				} else {
+				case "spans":
+					path = "/v1/traces"
+					// Not three days back like the others: spans need no increasing timestamps, and
+					// a minute old is what a tracer sends.
+					start := time.Now().Add(-time.Minute).UnixMicro()
+					sb.WriteString(`{"env":"bench","host":"bench","spans":[`)
+					for i := 0; i < batch; i++ {
+						if i > 0 {
+							sb.WriteByte(',')
+						}
+						// The trace id is the run, the sender and a count, so no span is ever a resend.
+						parent := "null"
+						if i%10 > 0 {
+							parent = fmt.Sprintf(`"%016x"`, i-i%10+1)
+						}
+						fmt.Fprintf(&sb, `{"trace_id":"%016x%04x%012x","span_id":"%016x","parent_id":%s,"service":"bench-%d","name":"bench.op","resource":"op %d","type":"custom","start":%d,"duration":1000,"error":0}`,
+							run, w, round*int64(batch)+int64(i/10), i+1, parent, w, i%10, start+int64(i))
+					}
+				default:
 					path = "/v1/logs"
 					sb.WriteString(`{"logs":[`)
 					for i := 0; i < batch; i++ {
@@ -169,10 +192,96 @@ func intakeThroughput(out io.Writer, ozyd, signal string, workers, batch int, d 
 	secs := time.Since(began).Seconds()
 	fmt.Fprintf(out, "throughput, %s, %d workers, %d per request, %.2fs\n", signal, workers, batch, secs)
 	fmt.Fprintf(out, "  %.0f requests/s, %.0f %s/s acknowledged (%d requests refused or failed)\n",
-		float64(requests.Load())/secs, float64(items.Load())/secs, map[string]string{"series": "points", "logs": "logs"}[signal], failed.Load())
+		float64(requests.Load())/secs, float64(items.Load())/secs, unit, failed.Load())
 	fmt.Fprintf(out, "  request latency in ms: p50 %.2f  p95 %.2f  p99 %.2f  max %.2f\n", p50, p95, p99, mx)
 	if e, ok := firstErr.Load().(string); ok {
 		fmt.Fprintf(out, "  first failure: %s\n", e)
 	}
+	return nil
+}
+
+// statsdLatency measures the whole path of a metric: a counter leaves an application as a
+// statsd packet, waits in the agent for the flush, is posted, stored, and shows up in a query.
+// It sends n packets, gap apart, each a series of its own, and times each from its send to the
+// first query that returns it.
+//
+// Most of what it reports is the agent's flush interval: a packet waits for the end of the
+// bucket it fell in, anywhere from nothing to the whole interval, and then up to a second more
+// for the agent's once-a-second check. So the packets must span several intervals, or the result
+// is where in one interval the run happened to start; and limit, the wait after the last one,
+// must be longer than an interval, or a healthy agent's packets are reported lost.
+func statsdLatency(out io.Writer, addr, ozyd string, n int, gap, limit time.Duration) error {
+	conn, err := net.Dial("udp", addr)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	run := time.Now().UnixNano()
+	// A counter is stamped with the start of its bucket, up to a flush interval before the packet
+	// was sent, and limit is longer than that.
+	from := time.Now().Add(-limit - time.Minute).Unix()
+	var mu sync.Mutex
+	sent := map[string]time.Time{}
+	sendErr := make(chan error, 1)
+	go func() {
+		for i := 0; i < n; i++ {
+			id := strconv.Itoa(i)
+			mu.Lock()
+			sent[id] = time.Now()
+			mu.Unlock()
+			if _, err := fmt.Fprintf(conn, "bench.statsd:1|c|#run:%d,probe:%s", run, id); err != nil {
+				sendErr <- fmt.Errorf("packet %d: %w", i, err)
+				return
+			}
+			time.Sleep(gap)
+		}
+	}()
+	took := map[string]time.Duration{}
+	deadline := time.Now().Add(time.Duration(n)*gap + limit)
+	for len(took) < n {
+		select {
+		case err := <-sendErr:
+			return err
+		default:
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("%d of %d packets were not queryable %s after the last was sent", n-len(took), n, limit)
+		}
+		var res struct {
+			Series []struct {
+				Tags   map[string]string `json:"tags"`
+				Points [][]*float64      `json:"points"`
+			} `json:"series"`
+		}
+		q := url.Values{"metric": {"bench.statsd"}, "agg": {"sum"}, "by": {"probe"}, "filter": {"run:" + fmt.Sprint(run)},
+			"from": {fmt.Sprint(from)}, "to": {fmt.Sprint(time.Now().Add(time.Minute).Unix())}, "interval": {"10"}}
+		if err := getJSON(ozyd+"/api/v1/query?"+q.Encode(), &res); err != nil {
+			return err
+		}
+		now := time.Now()
+		mu.Lock()
+		for _, s := range res.Series {
+			id := s.Tags["probe"]
+			at, ok := sent[id]
+			if _, done := took[id]; !ok || done {
+				continue
+			}
+			for _, p := range s.Points {
+				if len(p) == 2 && p[1] != nil && *p[1] > 0 {
+					took[id] = now.Sub(at)
+					break
+				}
+			}
+		}
+		mu.Unlock()
+		time.Sleep(20 * time.Millisecond)
+	}
+	all := make([]time.Duration, 0, n)
+	for _, d := range took {
+		all = append(all, d)
+	}
+	p50, p95, p99, mx := percentiles(all)
+	fmt.Fprintf(out, "statsd packet to queryable over %d packets %s apart, in ms\n", n, gap)
+	fmt.Fprintf(out, "  %-22s p50 %7.0f  p95 %7.0f  p99 %7.0f  max %7.0f\n", "queryable", p50, p95, p99, mx)
 	return nil
 }
