@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
@@ -43,7 +44,9 @@ func TestSpan_NameResourceAndType(t *testing.T) {
 		name, resource, typ_ string
 	}{
 		{kindServer, []attr{s("http.request.method", "get"), s("http.route", "/a/:id")}, "http.request", "GET /a/:id", "web"},
-		{kindServer, []attr{s("http.method", "GET"), s("http.target", "/a/7")}, "http.request", "op", "web"},
+		{kindServer, []attr{s("http.method", "GET"), s("http.target", "/a/7?x=1")}, "http.request", "GET /a/:id", "web"},
+		{kindServer, []attr{s("http.method", "GET"), s("http.url", "http://h/a/7")}, "http.request", "GET /a/:id", "web"},
+		{kindServer, []attr{s("http.method", "GET")}, "http.request", "op", "web"},
 		{kindServer, []attr{s("http.method", "\x00EVIL"), s("http.route", "/a")}, "http.request", "OTHER /a", "web"},
 		{kindServer, []attr{s("rpc.system", "grpc")}, "rpc.server", "op", "web"},
 		{kindServer, nil, "server.request", "op", "web"},
@@ -183,8 +186,15 @@ func TestSpan_ManyAttributesDoNotPushOutOurOwn(t *testing.T) {
 	for i := range 300 {
 		attrs = append(attrs, attr{fmt.Sprintf("a%03d", i), "v"}, attr{fmt.Sprintf("A%03d", i), int64(i)})
 	}
-	s := aSpan(kindServer, append(attrs, attr{"http.method", "GET"})...)
+	s := aSpan(kindServer, append(attrs, attr{"http.method", "GET"}, attr{"http.status_code", int64(500)})...)
+	s.failed, s.statusMessage = true, "broke"
+	s.events = []event{{"exception", []attr{{"exception.type", "E"}, {"exception.stacktrace", "at x"}}}}
 	got := mapOne(t, s, attr{"service.version", "9"}, attr{"deployment.environment", "prod"})
+	for k, want := range map[string]string{"http.status_code": "500", "error.message": "broke", "error.type": "E", "error.stack": "at x", "span.kind": "server"} {
+		if got.Meta[k] != want {
+			t.Errorf("%s = %q, want %q", k, got.Meta[k], want)
+		}
+	}
 	if got.Meta["env"] != "prod" || got.Meta["version"] != "9" || !got.TopLevel() {
 		t.Errorf("lost: env %q version %q entry %v", got.Meta["env"], got.Meta["version"], got.TopLevel())
 	}
@@ -267,5 +277,66 @@ func fuzzBody(t *testing.T, m mapper, body []byte, isJSON bool) {
 				}
 			}
 		}
+	}
+}
+
+// Redaction by key has to see the keys: once an object is text, a quote or a
+// nested list inside a secret ends the match early.
+func TestSecretsInsideStructuredValues(t *testing.T) {
+	secret := func() map[string]any {
+		return map[string]any{
+			"password": "ab\"SECRET", "customerPhone": "SECRET", "token": []any{"SECRET", "SECRET"},
+			"deep": []any{map[string]any{"api_key": int64(1), "note": "token=SECRET"}},
+		}
+	}
+	m := newMapper(t)
+	logs, _ := m.logs(batch[logRecord]{nil, []logRecord{{body: secret(), attrs: []attr{{"payload", secret()}}}}}, "h", nil, now)
+	s := aSpan(kindInternal, attr{"payload", secret()})
+	s.failed, s.statusMessage = true, "password=SECRET"
+	for name, got := range map[string]string{"log": fmt.Sprintf("%+v", logs[0]), "span": fmt.Sprintf("%+v", mapOne(t, s))} {
+		if strings.Contains(got, "SECRET") || !strings.Contains(got, "customerPhone") {
+			t.Errorf("%s: %s", name, got)
+		}
+	}
+}
+
+func TestTokenCountsAreNotSecrets(t *testing.T) {
+	got := mapOne(t, aSpan(kindClient, attr{"gen_ai.usage.input_tokens", int64(12)}, attr{"tokens", "abc"}, attr{"access_token", int64(5)}))
+	if got.Metrics["gen_ai.usage.input_tokens"] != 12 {
+		t.Errorf("the count is gone: %+v", got)
+	}
+	if got.Meta["tokens"] != "[REDACTED]" || got.Meta["access_token"] != "[REDACTED]" {
+		t.Errorf("a secret stayed: %+v", got)
+	}
+}
+
+func TestURLCredentialsGoAndTheHostStays(t *testing.T) {
+	got := mapOne(t, aSpan(kindClient, attr{"http.method", "GET"}, attr{"http.url", "https://user:pw@api.example.com/x?token=a"}))
+	if got.Resource != "GET api.example.com" || got.Meta["http.url"] != "https://api.example.com/x" {
+		t.Errorf("%q %q", got.Resource, got.Meta["http.url"])
+	}
+}
+
+// What a request says once is copied onto each of its records.
+func TestSharedValuesAreShort(t *testing.T) {
+	long := strings.Repeat("é", 30_000)
+	resource := []attr{{"host.name", long}, {"container.id", long}, {"deployment.environment", long}, {"service.version", long}}
+	size := func(v any) int { return len(fmt.Sprintf("%+v", v)) }
+	if got := mapOne(t, aSpan(0), resource...); size(got) > 2000 || !utf8.ValidString(got.Meta["env"]) {
+		t.Errorf("a span of %d bytes", size(got))
+	}
+	m := newMapper(t)
+	logs, _ := m.logs(batch[logRecord]{resource, []logRecord{{body: "x", logger: long}}}, "h", nil, now)
+	if len(logs) != 1 || size(logs[0]) > 2000 {
+		t.Errorf("a log of %d bytes", size(logs))
+	}
+}
+
+// ozyd would refuse a part holding a message this long, and with it the others.
+func TestLog_ALongMessageIsCutNotLost(t *testing.T) {
+	m := newMapper(t)
+	logs, _ := m.logs(batch[logRecord]{nil, []logRecord{{body: strings.Repeat("x", 6<<20)}}}, "h", nil, now)
+	if len(logs) != 1 || len(logs[0].Message) != wire.MaxMessageBytes || logs[0].Attrs["_truncated"] != true {
+		t.Errorf("%d logs, attrs %v", len(logs), logs[0].Attrs)
 	}
 }

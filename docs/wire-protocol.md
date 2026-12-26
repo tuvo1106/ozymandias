@@ -403,7 +403,7 @@ none while ozyd is briefly away, and may repeat some.
 
 | Span | `name` | `resource` | `type` |
 |---|---|---|---|
-| server with an HTTP method | `http.request` | method and `http.route`, else the span's name | `web` |
+| server with an HTTP method | `http.request` | method and `http.route`, else method and normalized path, else the span's name | `web` |
 | server, RPC / other | `rpc.server` / `server.request` | span name | `web` |
 | any with `db.system`, Redis, Valkey or Memcached | `<system>.command` | the command only | `cache` |
 | any with `db.system`, other | `postgres.query`, `mysql.query`, …, else `db.query` | statement, else span name | `db` |
@@ -419,11 +419,14 @@ none while ozyd is briefly away, and may repeat some.
   Known ones take the names of §B (`http.url`, `queue.name`, `job.id`, …). A URL loses its credentials, query and fragment.
 - `_top_level` is set by the agent: on a root, on a span whose `flags` say its parent is remote, and, when the sender does not say, on a server
   or consumer span whose parent is not in the same request.
-- **Head sampling is done by the agent**, with the rate of `rate_by_service`, by trace id.
+- **Head sampling is done by the agent**, with the rate of `rate_by_service`, by trace id. Each service has its own rate, so a trace through a quiet and a
+  busy service can be kept without the busy one's spans. The reverse does not happen: what the busiest service keeps, the others keep too.
 
 **Logs.** `time_unix_nano`, else `observed_time_unix_nano`, else now → `ts`. Severity 1–8 → `debug`, 9–12 → `info`, 13–16 → `warn`, 17–20 →
 `error`, 21–24 → `critical`; without a number, the text; without either, `info`. Body → `message` (an object as JSON). Attributes → `attrs`, with
 `exception.*` renamed as for spans and the scope's name as `logger`. `source` is `otlp`.
+
+Values sent once per request and copied onto each record (`env`, `version`, the kept resource attributes, the scope's name) are cut to 200 bytes.
 
 **Redaction.** The default log rules (docs/operations.md, "Logs") apply to every span attribute, resource and log. They catch secrets by key and by shape,
 not a literal inside SQL: leave the SDK's own statement obfuscation on.

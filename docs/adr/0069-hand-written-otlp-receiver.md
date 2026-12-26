@@ -31,6 +31,7 @@ entry spans, and logs have no queue in the agent.
 
 ## Consequences
 
+- Rates differ by service, and these senders do not pass on a decision, so a sampled trace through a quiet and a busy service can lack the busy one's spans. One rate for all would make a quiet service lose traces because of a busy one it never calls.
 - An SDK's batches split a trace. The head decision agrees across them, but the error and rare samplers see one batch at a time, so a trace they rescue can be missing the spans sent in another batch.
 - Until ozyd returns, undelivered logs live in the sender's memory, bounded by its own settings.
 - A new OTLP field we want needs its number added by hand; the schema test fails if it is wrong.

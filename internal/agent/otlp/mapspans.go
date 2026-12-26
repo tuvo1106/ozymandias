@@ -28,6 +28,39 @@ var resourceKeep = map[string]bool{
 // mapper turns decoded records into wire types. It holds no state per request.
 type mapper struct{ redact *logpipeline.Redactor }
 
+// clean redacts a value. A list or an object must be cleaned before it is made
+// into text: the rules that go by key need the keys.
+func (m *mapper) clean(v any) any {
+	a := attributes{"": v}
+	m.cleanAll(a)
+	return a[""]
+}
+
+// cleanAll redacts a record's attributes in place. A number under a key ending in
+// "tokens" is how many there were, not one of them, and is left alone.
+func (m *mapper) cleanAll(a attributes) {
+	counts := map[string]any{}
+	for k, v := range a {
+		switch v.(type) {
+		case int64, float64:
+			if strings.HasSuffix(strings.ToLower(k), "tokens") {
+				counts[k] = v
+			}
+		}
+	}
+	m.redact.Attrs(a)
+	maps.Copy(a, counts)
+}
+
+// shared cuts a value that is sent once and copied onto every record of a request,
+// where its length would be multiplied by their number.
+func shared(s string) string {
+	if len(s) <= wire.MaxLabelLen {
+		return s
+	}
+	return strings.ToValidUTF8(s[:wire.MaxLabelLen], "")
+}
+
 // attributes is one record's attributes by key. The last of a repeated key wins.
 type attributes map[string]any
 
@@ -73,8 +106,8 @@ func readResource(in []attr) process {
 	a := newAttributes(in)
 	p := process{
 		service: a.take("service.name"),
-		env:     a.take("deployment.environment.name", "deployment.environment"),
-		version: a.take("service.version"),
+		env:     shared(a.take("deployment.environment.name", "deployment.environment")),
+		version: shared(a.take("service.version")),
 		kept:    map[string]string{},
 	}
 	if p.service == "" {
@@ -82,7 +115,7 @@ func readResource(in []attr) process {
 	}
 	for k, v := range a {
 		if resourceKeep[k] {
-			p.kept[k] = asText(v)
+			p.kept[k] = shared(asText(v))
 		}
 	}
 	return p
@@ -145,6 +178,14 @@ func parent(s *span) string {
 
 func (m *mapper) span(s *span, p process, entry bool) wire.Span {
 	a := newAttributes(s.attrs)
+	// Before redaction, which reads "password@host" in a URL as an email address and
+	// takes the host with it.
+	for _, k := range []string{"url.full", "http.url"} {
+		if raw, ok := a[k].(string); ok {
+			a[k], _ = cleanURL(raw)
+		}
+	}
+	m.cleanAll(a)
 	sp := wire.Span{
 		TraceID: s.traceID, SpanID: s.spanID, ParentID: parent(s), Service: p.service,
 		Start: int64(s.start / 1000), Duration: int64(s.end/1000) - int64(s.start/1000),
@@ -161,7 +202,8 @@ func (m *mapper) span(s *span, p process, entry bool) wire.Span {
 	m.operation(&sp, s, a, set)
 	if s.failed {
 		sp.Error = 1
-		set("error.message", s.statusMessage)
+		message, _ := m.redact.String(s.statusMessage)
+		set("error.message", message)
 	}
 	set("error.type", a.take("error.type"))
 	for _, e := range s.events {
@@ -169,48 +211,16 @@ func (m *mapper) span(s *span, p process, entry bool) wire.Span {
 			continue
 		}
 		ex := newAttributes(e.attrs)
+		m.cleanAll(ex)
 		set("error.type", ex.take("exception.type"))
 		set("error.message", ex.take("exception.message"))
 		set("error.stack", ex.take("exception.stacktrace"))
 	}
-	for k, v := range a {
-		switch v := v.(type) {
-		case int64:
-			if exact(v) {
-				sp.Metrics[k] = float64(v)
-				continue
-			}
-			sp.Meta[k] = strconv.FormatInt(v, 10)
-		case float64:
-			sp.Metrics[k] = v
-		default:
-			set(k, asText(v))
-		}
-	}
-	// The markers are the agent's to set: a sender's own _top_level would double
-	// count its requests.
-	for _, k := range []string{wire.MetricSamplingPriority, wire.MetricTopLevel, wire.MetricMeasured} {
-		delete(sp.Metrics, k)
-	}
-	for k, v := range sp.Meta {
-		if m.redact.SensitiveKey(k) {
-			sp.Meta[k] = logpipeline.Redacted
-		} else {
-			sp.Meta[k], _ = m.redact.String(v)
-		}
-	}
-	for k := range sp.Metrics {
-		if m.redact.SensitiveKey(k) {
-			delete(sp.Metrics, k)
-			sp.Meta[k] = logpipeline.Redacted
-		}
-	}
-	sp.Resource, _ = m.redact.String(sp.Resource)
-	trim(sp.Meta, wire.MaxMetaEntries-ownKeys)
-	trim(sp.Metrics, wire.MaxMetricEntries-2)
+	m.leftovers(&sp, a)
 	if entry {
 		sp.Metrics[wire.MetricTopLevel] = 1
 	}
+	sp.Resource, _ = m.redact.String(sp.Resource)
 	for k, v := range p.kept {
 		set(k, v)
 	}
@@ -219,12 +229,45 @@ func (m *mapper) span(s *span, p process, entry bool) wire.Span {
 	return sp
 }
 
-// ownKeys is more than the number of attributes the agent adds to a span.
-const ownKeys = 12
+// resourceFields is the most that resource attributes add to a span's meta.
+const resourceFields = 8
+
+// leftovers adds the attributes that no field above took: numbers to the metrics,
+// the rest to meta. The sender's surplus is dropped here, because the wire limit
+// cuts in key order and would take the agent's own fields as readily.
+func (m *mapper) leftovers(sp *wire.Span, a attributes) {
+	meta := map[string]string{}
+	for k, v := range a {
+		if _, taken := sp.Meta[k]; taken {
+			continue
+		}
+		switch v := v.(type) {
+		case int64:
+			if !exact(v) {
+				meta[k] = strconv.FormatInt(v, 10)
+				continue
+			}
+			sp.Metrics[k] = float64(v)
+		case float64:
+			sp.Metrics[k] = v
+		default:
+			if text := asText(v); text != "" {
+				meta[k] = text
+			}
+		}
+	}
+	// The markers are the agent's to set: a sender's own _top_level would double
+	// count its requests.
+	for _, k := range []string{wire.MetricSamplingPriority, wire.MetricTopLevel, wire.MetricMeasured} {
+		delete(sp.Metrics, k)
+	}
+	trim(sp.Metrics, wire.MaxMetricEntries-2)
+	trim(meta, wire.MaxMetaEntries-len(sp.Meta)-resourceFields)
+	maps.Copy(sp.Meta, meta)
+}
 
 // trim removes entries past max, in key order so that it is the same ones every
-// time. It runs before the agent's own attributes are added, because the wire
-// limit cuts in key order too and must not cut env.
+// time.
 func trim[V any](m map[string]V, max int) {
 	if len(m) <= max {
 		return
@@ -269,8 +312,14 @@ func (m *mapper) operation(sp *wire.Span, s *span, a attributes, set func(k, v s
 	switch {
 	case s.kind == kindServer && method != "":
 		sp.Name, sp.Type = "http.request", wire.SpanTypeWeb
-		if route != "" {
+		switch {
+		case route != "":
 			sp.Resource = method + " " + route
+		case address != "":
+			// Not the span's name: some senders put the path in it, ids and all.
+			if u, err := url.Parse(address); err == nil {
+				sp.Resource = method + " " + wire.NormalizePath(u.Path)
+			}
 		}
 	case s.kind == kindServer && rpc:
 		sp.Name, sp.Type = "rpc.server", wire.SpanTypeWeb

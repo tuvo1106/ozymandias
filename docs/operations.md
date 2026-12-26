@@ -822,7 +822,8 @@ OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf           # some SDKs default to gRPC,
 OTEL_METRICS_EXPORTER=none                          # OTLP metrics are not taken yet; use statsd or OpenMetrics
 ```
 
-- **Sampling:** leave the SDK's at "always on". The agent samples, after counting every request.
+- **Sampling:** leave the SDK's at "always on". The agent samples, after counting every request. Above `max_traces_per_second` a trace
+  can lack the spans of its busiest service.
 - **Jobs in their own trace:** some queue instrumentations *link* the job to the request instead of continuing its trace. Links are not
   shown. For Sidekiq, set the instrumentation's `propagation_style: :child`.
 - **Port taken:** an OpenTelemetry Collector uses 4318 too. For the compose stack set `OZY_OTLP_PORT`.

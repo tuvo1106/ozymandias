@@ -35,13 +35,14 @@ func (m *mapper) logs(b batch[logRecord], host string, tags []string, now time.T
 			refused = append(refused, err.Error())
 			continue
 		}
+		wire.TruncateMessage(&l)
 		out = append(out, l)
 	}
 	return out, refused
 }
 
 func (m *mapper) log(r *logRecord, now time.Time) wire.Log {
-	l := wire.Log{Ts: int64(r.time / 1e6), Status: logStatus(r.severity, r.severityText), Message: asText(r.body)}
+	l := wire.Log{Ts: int64(r.time / 1e6), Status: logStatus(r.severity, r.severityText), Message: asText(m.clean(r.body))}
 	if r.time == 0 {
 		l.Ts = int64(r.observed / 1e6)
 	}
@@ -58,6 +59,7 @@ func (m *mapper) log(r *logRecord, now time.Time) wire.Log {
 		l.SpanID = r.spanID
 	}
 	a := newAttributes(r.attrs)
+	m.cleanAll(a)
 	for from, to := range map[string]string{
 		"exception.type": "error.type", "exception.message": "error.message", "exception.stacktrace": "error.stack",
 	} {
@@ -66,10 +68,9 @@ func (m *mapper) log(r *logRecord, now time.Time) wire.Log {
 		}
 	}
 	if _, ok := a["logger"]; !ok && r.logger != "" {
-		a["logger"] = r.logger
+		a["logger"] = shared(r.logger)
 	}
 	l.Message, _ = m.redact.String(l.Message)
-	m.redact.Attrs(a)
 	if len(a) > 0 {
 		l.Attrs = a
 	}
