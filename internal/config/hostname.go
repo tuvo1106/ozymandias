@@ -14,9 +14,8 @@ import (
 // tag.
 //
 // A name the wire cannot carry as a tag ("a,b", or one past the length
-// limit) is an error rather than an empty tag. An empty tag used to be the
-// result, and the intake then rejected every self-metric series every
-// interval with nothing but a warning in the log.
+// limit) is an error rather than an empty tag: the intake rejects every
+// self-metric series that carries one, with nothing but a warning in the log.
 func ResolveHostname(configured string, lookup func() (string, error)) (name, tag string, err error) {
 	name = configured
 	if name == "" {

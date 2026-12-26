@@ -7,11 +7,10 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// The connection string pgx is given. A review read the socket form,
-// "[/var/run/postgresql]:5432", as one that never connects; pgx parses it
-// back to the socket directory, and pgconn dials a unix socket for a host
-// starting with "/". This pins that, and that a password with URL syntax
-// in it stays a password.
+// The connection string pgx is given. The socket form, "[/var/run/postgresql]:5432", looks
+// like one that never connects, but pgx parses it back to the socket directory, and pgconn
+// dials a unix socket for a host starting with "/". This pins that, and that a password with
+// URL syntax in it stays a password.
 func TestConnString(t *testing.T) {
 	tcp, err := pgx.ParseConfig(connString(Config{Host: "db", Port: 6543, DBName: "app", SSLMode: "disable", User: "u", Password: "p@ss/w:rd"}))
 	if err != nil {

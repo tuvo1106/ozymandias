@@ -52,14 +52,11 @@ func appendOne(h *Head, r tsdb.SeriesRef, t int64, v float64) error {
 	return nil
 }
 
-// TestHead_SelectReportsACorruptChunkInsteadOfAShortRead is the regression
-// test for a silent data loss with two durable copies. samplesIn used to stop
-// at a chunk that failed to decode and return the samples it had, which the
-// caller cannot tell from a series that is genuinely that short — and the
-// caller is the block cut, which writes a block from exactly this snapshot
-// and then truncates the head and the write-ahead log to match. One decode
-// error dropped that chunk and every later chunk of the series from the
-// block and from both copies of the log.
+// TestHead_SelectReportsACorruptChunkInsteadOfAShortRead guards against a silent
+// data loss with two durable copies. The caller cannot tell a chunk that failed to
+// decode from a series that is genuinely that short — and the caller is the block
+// cut, which writes a block from exactly this snapshot and then truncates the head
+// and the write-ahead log to match.
 func TestHead_SelectReportsACorruptChunkInsteadOfAShortRead(t *testing.T) {
 	h := New(Options{BlockRange: 1000})
 	r := ref("m", "env:prod")
@@ -770,10 +767,9 @@ func TestHead_ASeriesRecordIsWrittenUntilItLands(t *testing.T) {
 	}
 }
 
-// A new series whose only sample is out of bounds must not be created. It
-// used to be: the series was indexed before its sample was checked, and left
-// empty — listed by the metadata queries, counted by the Metric Summary and
-// against the per-metric limit, and invisible to every query.
+// A new series whose only sample is out of bounds must not be created: left
+// empty, it would be listed by the metadata queries, counted by the Metric
+// Summary and against the per-metric limit, and invisible to every query.
 func TestHead_OutOfBoundsSampleCreatesNoSeries(t *testing.T) {
 	h := New(Options{BlockRange: 1_000_000, MaxSeriesPerMetric: 2})
 	if err := appendOne(h, ref("m", "id:kept"), 6000, 1); err != nil {

@@ -20,8 +20,8 @@ func TestResolveHostname(t *testing.T) {
 		{"empty uses the OS", "", os("0a1b2c", nil), "0a1b2c", "host:0a1b2c"},
 		{"OS lookup fails", "", os("", errors.New("no")), "", ""},
 		{"OS gives nothing", "", os("", nil), "", ""},
-		// The empty tag this used to produce made the intake drop every
-		// self-metric series, every interval, with only a warning.
+		// With an empty tag the intake would drop every self-metric series,
+		// every interval, with only a warning.
 		{"a comma cannot be a tag", "mac,mini", nil, "", ""},
 		{"too long for a tag", strings.Repeat("h", 200), nil, "", ""},
 		{"a bad OS name is refused too", "", os("a,b", nil), "", ""},

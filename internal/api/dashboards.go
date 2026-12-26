@@ -144,86 +144,52 @@ var reservedFields = []string{"id", "provisioned", "created_at", "updated_at"}
 // response is one flat object.
 //
 // Hand-written rather than an embedded struct, because the definition is spliced
-// as bytes rather than decoded and re-encoded. What that buys is narrower than an
-// earlier version of this comment claimed, so, precisely: the author's key
-// *order* survives, which a map would sort, and so does every number exactly as
-// written, which a map would turn into a float64 — 12345678901234567890 comes
-// back itself rather than as 1.2345678901234567e+19. What does *not* survive is
-// whitespace and HTML escaping: encoding/json runs a custom MarshalJSON's bytes
-// through compact and escapes <, > and & inside strings, so a pretty-printed
-// definition is served minified with "a <b>" as "a \u003cb\u003e" whatever this
-// method does. The *stored* bytes are untouched either way — the compaction
-// belongs to the response, not to the database.
+// as bytes rather than decoded and re-encoded. What that buys is narrow: the
+// author's key *order* survives, which a map would sort, and so does every number
+// exactly as written, which a map would turn into a float64 — 12345678901234567890
+// comes back itself rather than as 1.2345678901234567e+19. What does *not* survive
+// is whitespace and HTML escaping: encoding/json runs a custom MarshalJSON's bytes
+// through compact and escapes <, > and & inside strings. The *stored* bytes are
+// untouched either way.
 //
-// # The metadata cannot be overridden, and the result is checked
+// # The metadata cannot be overridden
 //
-// Both of those are scars. Splicing bytes means reasoning about bytes, and this
-// function got that wrong three times:
+// Splicing means reasoning about bytes, and three things about them are easy to
+// get wrong:
 //
-//   - It assumed the definition's last byte was '}'. A definition read from a
-//     file ends with a newline, so every provisioned dashboard served malformed
-//     JSON — behind an HTTP 200, because the encoder had already written the
-//     status line. Every test passed, since every fixture was a single-line
-//     string.
-//   - It used len(def) > 2 to mean "has fields". `{ }` and `{\n}` have none, so
-//     the merge emitted a trailing comma.
-//   - It wrote the metadata *first*, with a comment claiming that this stopped a
-//     definition containing an "id" from overwriting the database's. That is
-//     backwards: given two keys of one name, the parsers we have keep the last,
-//     so metadata-first meant the definition won. The defence was imaginary.
+//   - The definition's last byte need not be '}'. One read from a file ends with
+//     a newline.
+//   - len(def) > 2 does not mean "has fields". `{ }` and `{\n}` have none, and
+//     merging them as if they did leaves a trailing comma.
+//   - The order of the two halves does not protect the metadata. Parsers happen
+//     to keep the last of two duplicate keys, but JSON does not promise it, and
+//     encoding/json/v2 rejects duplicates outright.
 //
-// The first two are fixed by trimming and by testing the trimmed body. The third
-// took two attempts. Ordering — the definition first, the metadata last — is not
-// a fix on its own, because "the last duplicate key wins" is what parsers happen
-// to do and not something JSON promises: Go's own encoding/json/v2 rejects
-// duplicate object names outright, so for such a client the row would be a parse
-// error rather than a win for the database. A response whose meaning depends on
-// whose parser reads it is not an answer. So a definition carrying one of the
-// four [reservedFields] is *refused* here, and the ordering stays behind it as a
-// second line of defence.
+// So the body is trimmed before it is tested, and a definition carrying one of the
+// four [reservedFields] is *refused*. The metadata still goes last, as a second
+// line of defence.
 //
 // Refused rather than served with those keys stripped, which would keep the
-// dashboard renderable: stripping means locating and cutting a member out of raw
-// bytes, and the list above is this function's record at byte surgery. Such a row
-// cannot be created through the API or by provisioning — dashboard.Parse refuses
-// unknown fields on both paths — so it is a hand-edited database, and the useful
-// answer to one is which row and why. It costs a decode of the definition on the
-// way out, into map[string]json.RawMessage so that only the top level is
-// interpreted and nothing is re-encoded. That is the price of the guarantee being
-// a guarantee.
+// dashboard renderable: stripping means cutting a member out of raw bytes. Such a
+// row cannot be created through the API or by provisioning — dashboard.Parse
+// refuses unknown fields on both paths — so it is a hand-edited database, and the
+// useful answer to one is which row and why. It costs a decode of the definition
+// on the way out, into map[string]json.RawMessage so that only the top level is
+// interpreted and nothing is re-encoded.
 //
 // # What catches a malformed definition
 //
-// The decode above, now, and the encoder afterwards. There used to be a third
-// thing: the merged bytes were re-checked with json.Valid, under a comment that
-// admitted encoding/json validates a custom MarshalJSON's output anyway — it runs
-// the bytes through compact and reports a MarshalerError — and then claimed that
-// removing the line left every test in the package passing. That was false; a
-// test asserted the error came from *this* method, and it failed without it.
-// Checking fixed the sentence, and the line is unreachable now regardless: a
-// definition that is not a valid object is rejected by reservedField, and a valid
-// object's members followed by the metadata's members are a valid object. An
-// unreachable guard defended by an untrue sentence is the imaginary defence in
-// the third bullet above wearing a different hat, so it is gone.
-//
-// A splicing bug introduced *below* this comment would therefore be caught where
-// the last one was: by the encoder, at the caller, as a 500 rather than an empty
-// 200 — and the error names the dashboard, which reaches an operator only because
-// the handlers marshal through writeJSONErr and log the id. A review caught that
-// being claimed while writeJSON dropped the message on the floor.
-//
-// The guarantee lives in the tests either way.
+// The decode above, and the encoder afterwards, which validates what a custom
+// MarshalJSON returns. The caller then answers a 500 rather than an empty 200, and
+// the error names the dashboard; it reaches the log only because the handlers
+// marshal through writeJSONErr.
 func (s storedDashboard) MarshalJSON() ([]byte, error) {
 	head, err := json.Marshal(dashboardMetadata{s.ID, s.Provisioned, s.CreatedAt.UTC(), s.UpdatedAt.UTC()})
 	if err != nil {
 		return nil, err
 	}
-	// Trimmed before anything indexes into it. A definition read from a file
-	// ends with a newline, and an earlier version of this code assumed the
-	// last byte was '}' — which produced malformed JSON for every provisioned
-	// dashboard and valid JSON for every test fixture, because the fixtures
-	// were single-line strings. Hence the explicit guard below rather than
-	// trust.
+	// Trimmed before anything indexes into it: a definition read from a file ends with a
+	// newline, so its last byte need not be '}'.
 	def := bytes.TrimSpace(s.Definition)
 	if len(def) == 0 {
 		def = []byte("{}")
@@ -362,7 +328,7 @@ func (d *Dashboards) writeDashboard(w http.ResponseWriter, code int, row meta.Da
 // logUnreadable reports a row whose definition could not be encoded: once per
 // row, and again only if the reason changes.
 //
-// Not on every request, which is what it used to be. The list endpoint is what a
+// Not on every request: the list endpoint is what a
 // dashboard picker polls, and a hand-edited row stays broken until somebody fixes
 // the database — so an Error record per poll is an unbounded stream of identical
 // lines, burying everything else in the log for a condition that is not going to

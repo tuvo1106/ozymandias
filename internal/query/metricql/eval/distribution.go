@@ -54,14 +54,9 @@ func (b Bin) MarshalJSON() ([]byte, error) {
 			out = append(out, ',')
 		}
 		if math.IsNaN(v) || math.IsInf(v, 0) {
-			// A null bound means "past what a float64 can say", and it is
-			// reachable: γ^k overflows above index ≈35490 at the default
-			// accuracy, and a bin index is only bounded by ±2^31 — sketch.Add
-			// clamps to that, and the wire format accepts anything inside it, so
-			// a client POSTing a large index produces one. The previous version
-			// of this comment called it unreachable, which was wrong twice over:
-			// it is reachable, and [Bin.UnmarshalJSON] then refused the bin this
-			// method had just emitted.
+			// A null bound means "past what a float64 can say", and it is reachable: γ^k
+			// overflows above index ≈35490 at the default accuracy, and the wire format
+			// accepts any index within ±2^31. [Bin.UnmarshalJSON] accepts the null.
 			out = append(out, "null"...)
 			continue
 		}
@@ -243,9 +238,8 @@ func (e *Evaluator) Distribution(ctx context.Context, req Request) (Distribution
 		}
 		for i, sk := range sg.buckets {
 			// A bucket with no observations is an empty bucket, whatever the
-			// reason it exists: the store keeps count-0 sketches, and one of
-			// them here used to make the whole response a 500 because an empty
-			// sketch's min is +Inf and encoding/json refuses that. There is
+			// reason it exists. The store keeps count-0 sketches, whose min is +Inf,
+			// and encoding/json refuses that for the whole response. There is
 			// nothing to draw either way — see [DistSeries.Buckets].
 			if sk == nil || sk.Count() == 0 {
 				continue

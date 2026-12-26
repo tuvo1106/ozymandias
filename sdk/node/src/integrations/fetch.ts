@@ -145,8 +145,8 @@ function makeWrapper(inner: FetchFn, m: { active: boolean }): FetchFn {
 
 /**
  * Wraps `globalThis.fetch` once. Calling it again (also from another copy of
- * the package) updates the allow-list and re-activates a previously
- * `unpatch`ed wrapper instead of stacking another layer.
+ * the package) updates the allow-list and re-activates a wrapper that was
+ * `unpatch`ed instead of stacking another layer.
  *
  * @param opts - which hosts get propagation headers.
  */

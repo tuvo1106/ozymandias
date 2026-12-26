@@ -196,8 +196,8 @@ func TestEval_PercentileGapsAndEmptySeries(t *testing.T) {
 	}
 
 	// The count series exists in the window but its sketches do not, which is
-	// the transient the intake's write order creates and the shape retention
-	// used to create. It must draw nothing rather than a line of nulls.
+	// the transient the intake's write order creates. It must draw nothing rather
+	// than a line of nulls.
 	e.Sketches = &memSketches{}
 	res = run(t, e, "p95:lat{*}", 0, 59, 10)
 	if len(res.Series) != 0 {

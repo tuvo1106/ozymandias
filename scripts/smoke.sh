@@ -595,12 +595,10 @@ check "an instance can be saved as a dashboard" test -n "$copied"
 # Deleted again: a smoke run should not leave rows behind for the next one.
 curl -fsS --max-time 5 -o /dev/null -X DELETE "$OZY_URL/api/v1/dashboards/$copied"
 
-# The durability claim, end to end. The SIGTERM cycle near the top of this
-# script happened before any of this data existed, so repeating a query after
-# it proved nothing — which is what this check used to do. Kill ozyd
-# *now*, with these samples in the head and durable only in the write-ahead
-# log, and ask again on the other side. This is the only end-to-end exercise
-# of replay there is, and replay is where every serious bug in M2 was.
+# The durability claim, end to end. The SIGTERM cycle near the top of this script
+# happened before any of this data existed, so it proves nothing about it. Kill ozyd
+# *now*, with these samples in the head and durable only in the write-ahead log, and
+# ask again on the other side. This is the only end-to-end exercise of replay.
 cid=$("${COMPOSE[@]}" ps -q ozyd)
 docker kill -s TERM "$cid" >/dev/null
 docker wait "$cid" >/dev/null

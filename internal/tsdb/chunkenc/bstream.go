@@ -40,16 +40,9 @@ func (b *bstream) writeBits(u uint64, nbits int) {
 		u <<= 64 - uint(nbits) // left-align, so the next shift picks the top bit
 	}
 	for nbits >= 8 && b.count == 0 {
-		// Whole aligned byte: skip the per-bit loop entirely. This is the case
-		// that makes writing a raw float64 cheap.
-		//
-		// The condition is count == 0, "the last byte is full, so the next bit
-		// starts a new one". It used to read count == 8, which never holds
-		// here: count is the *free* bits in the last byte, and writeBit sets
-		// it to 8 and decrements it in the same breath, so on entry it is
-		// always in [0,7]. The fast path was dead and every bit went the slow
-		// way, including the 64-bit raw float this exists for. The output is
-		// identical either way, which is why the golden chunk does not move.
+		// Whole aligned byte: skip the per-bit loop entirely, which is what makes writing a raw
+		// float64 cheap. count is the *free* bits in the last byte, and writeBit sets it to 8 and
+		// decrements it in the same breath, so here it is always in [0,7]: aligned is 0, never 8.
 		b.stream = append(b.stream, byte(u>>56))
 		u <<= 8
 		nbits -= 8

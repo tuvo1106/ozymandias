@@ -79,9 +79,8 @@ func TestChunkReader_AnOffsetCannotWrapIntoTheFile(t *testing.T) {
 	}
 }
 
-// FuzzChunkReader. chunks.dat was the only on-disk decoder in the TSDB with no
-// fuzz target — chunkenc, wal and index.dat all have one — which is why the
-// overflow above survived three review rounds.
+// FuzzChunkReader feeds the chunks.dat decoder damaged records, as the fuzz targets of
+// chunkenc, wal and index.dat do for theirs.
 //
 // The record is fed as an arbitrary body and read with the length the index
 // would have recorded for it, plus a few lengths that disagree with it: the

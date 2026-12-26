@@ -27,14 +27,11 @@ export type MetricType = "c" | "g" | "h" | "d" | "ms" | "s";
  * a signed exponent of at least two digits. Integral values carry no decimal
  * point (`1`, not `1.0`) and `-0` prints as `0`.
  *
- * `String(value)` is *not* that form, which is what this used to be. Its
- * thresholds are different — plain digits up to `1e21` and down to `1e-7`,
- * and an unpadded exponent — so `1e16` came out as `10000000000000000` here
- * and `1e+16` from the Python SDK, and `1e-7` here against `1e-07` there.
- * Every one of those parses back to the same float64, so nothing was ever
- * corrupted; what was untrue is the promise the two SDKs make each other,
- * that the same call produces the same bytes. The shared goldens compare
- * bytes, so the promise has to hold to be testable at all.
+ * `String(value)` is *not* that form. Its thresholds are different — plain
+ * digits up to `1e21` and down to `1e-7`, and an unpadded exponent — so `1e16`
+ * would be `10000000000000000` here and `1e+16` from the Python SDK. Both parse
+ * back to the same float64, but the two SDKs promise the same bytes for the same
+ * call, and the shared goldens compare bytes.
  *
  * `toExponential()` with no argument is the shortest round-tripping digits
  * (ECMA-262: "as many digits as necessary to uniquely specify the Number"),

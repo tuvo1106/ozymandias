@@ -506,7 +506,7 @@ func inPadding(b []byte, pos int) bool {
 	return true
 }
 
-// A recycled log ends in the whole chunks of the log it used to be.
+// A recycled log ends in whole chunks of the log whose file it reuses.
 func TestDamagedInside_IgnoresTheOldEndOfARecycledLog(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "db")
 	fill(t, dir)
@@ -518,7 +518,7 @@ func TestDamagedInside_IgnoresTheOldEndOfARecycledLog(t *testing.T) {
 		t.Error("a healthy log is called damaged")
 	}
 	stale := bytes.Clone(b)
-	stale[0] ^= 0xff // where the new log, number 7, ends in the file that used to be log 6
+	stale[0] ^= 0xff // where the new log, number 7, ends in the reused file of log 6
 	if _, bad := damagedInside(stale, true, 7); bad {
 		t.Error("chunks of another log were taken for this one's")
 	}

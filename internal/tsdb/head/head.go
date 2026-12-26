@@ -202,23 +202,10 @@ func (h *Head) commit(refs []tsdb.SeriesRef, samples []Sample) (stored []bool, r
 		return nil, []Rejection{{Index: -1,
 			Err: fmt.Errorf("head: %d refs for %d samples", len(refs), len(samples))}}, false
 	}
-	// Resolving, logging and applying are one critical section: the commit.
-	//
-	// They have to be, and each boundary was a bug before it was a comment.
-	// Logging and applying together is what makes WAL order *be* apply order —
-	// otherwise two appends racing on one series are logged in one order and
-	// applied in the other, and replay reconstructs data the head never had.
-	// Resolving inside it too is what makes the series pointer trustworthy:
-	// [Head.Truncate] forgets series that a block has taken over, and a
-	// resolution from before it ran hands this loop a series that has been
-	// removed from every index, so the samples would be stored where no query
-	// can reach them.
-	//
-	// What this costs is that appends to the head are serial. The fsync is not
-	// in this section any more (ADR-0065), so what is serial is a log write and
-	// a memory update, and concurrent appenders share the fsync that follows.
-	// The 256 stripes still earn their place on the read path and by spreading
-	// the map, just not by letting two appends commit at once.
+	// Resolving, logging and applying are one critical section. Logged and applied apart, two
+	// appends racing on one series could replay in another order than they were applied.
+	// Resolved outside, a series could be one that [Head.Truncate] has just removed from every
+	// index. So appends are serial, but not their fsync (ADR-0065).
 	h.logMu.Lock()
 	defer h.logMu.Unlock()
 
@@ -744,12 +731,9 @@ func (ms *memSeries) samplesIn(from, to int64) ([]tsdb.Sample, error) {
 			out = append(out, tsdb.Sample{T: t, V: v})
 		}
 		if err := it.Err(); err != nil {
-			// A corrupt in-memory chunk is a bug, not bad input — but the
-			// caller cannot tell a short read from a short series, and the
-			// block cut that reads this then truncates the head and the log
-			// to match. Stopping at the bad chunk used to drop it and every
-			// later chunk of this series from the block and from both durable
-			// copies, quietly. Refuse the read instead.
+			// A corrupt in-memory chunk is a bug, not bad input. Refuse the read: the caller cannot
+			// tell a short read from a short series, and the block cut that reads this then truncates
+			// the head and the log to match, which would drop the rest from every copy.
 			return nil, fmt.Errorf("decoding chunk [%d, %d]: %w", c.minT, c.maxT, err)
 		}
 	}

@@ -67,12 +67,10 @@ func TestVariables(t *testing.T) {
 
 // A variable's name folds, like a tag key's.
 //
-// This is the bug a review found in the first version of this file: Variables
-// lower-cased while the lexer did not, so a dashboard declaring `env` and
-// querying `$Env` validated and then failed to render on every widget with
-// "$Env is not bound". Nothing between the validator and the browser was
-// positioned to notice, which is what made it worth a rule rather than a
-// comment.
+// If only one of the validator and the lexer folded it, a dashboard declaring
+// `env` and querying `$Env` would validate and then fail to render on every
+// widget with "$Env is not bound", and nothing between the validator and the
+// browser is positioned to notice.
 func TestParse_AVariableNameIsLowerCased(t *testing.T) {
 	for _, written := range []string{"$env", "$Env", "$ENV", "$eNv"} {
 		expr, err := Parse("sum:x{" + written + "}")

@@ -899,7 +899,7 @@ func TestDB_CompactionSurvivesASourceThatWillNotDelete(t *testing.T) {
 }
 
 // TestDB_SyncsContinueWhileMaintenanceIsBusy pins why group-commit has a
-// goroutine of its own. The two used to share one select, so no fsync happened
+// goroutine of its own. Sharing one select with maintenance would mean no fsync
 // for the whole of a cut, a compaction that rewrites three blocks and a
 // retention sweep — and with SyncOnAppend off, the window an acknowledged
 // sample spends in the page cache is documented as wal_sync_interval, not

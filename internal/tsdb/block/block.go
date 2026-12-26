@@ -221,7 +221,7 @@ func ListQuarantined(parent string) ([]string, error) {
 //
 // A directory with files in it and no meta.json is a block that lost its meta. Nothing else explains one
 // here: a crashed write is a ".tmp" directory, and a crashed deletion is tombstoned and is finished by
-// [CleanCondemned] before this runs. [CleanTmp] used to delete such a directory; it is quarantined.
+// [CleanCondemned] before this runs. It is quarantined, and [CleanTmp] leaves it alone.
 func OpenAll(parent string, now time.Time) (blocks []*Block, quarantined []Quarantined, err error) {
 	entries, err := os.ReadDir(parent)
 	if err != nil {

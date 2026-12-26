@@ -409,15 +409,9 @@ func (d *Dashboards) serviceDashboards(w http.ResponseWriter, r *http.Request) {
 	for _, t := range disc.templates {
 		inst, err := t.def.Instantiate(name)
 		if err != nil {
-			// Ours, not the caller's: discover returns only templates that
-			// validated, and only names it filtered, which between them exclude
-			// everything Instantiate refuses. See its comment — including the
-			// blank service name that used to get through.
-			//
-			// Not through d.fail, which reads the ErrInvalid these wrap as "the
-			// caller sent a bad definition" and answers 400 with the message.
-			// The caller sent a URL; a 400 would tell them to fix something that
-			// is not theirs, and the message names a database row.
+			// Ours, not the caller's: discover returns only templates and names that Instantiate
+			// accepts. So not through d.fail, which would answer 400 and tell the caller to fix
+			// something that is not theirs.
 			d.Logger.Error("a template validated and then would not instantiate",
 				"id", t.row.ID, "uid", t.row.UID, "service", name, "err", err)
 			writeError(w, http.StatusInternalServerError,

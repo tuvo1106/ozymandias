@@ -91,10 +91,10 @@ func Replay(h *Head, dir string) (Stats, error) {
 // It returns the series rather than nothing because the caller has to know
 // which one this log id refers to: the same key can appear under several ids,
 // and every one of them has to resolve to the single series the head keeps for
-// that key. Bailing out on the second record — as this used to — left that id
-// unresolvable and silently dropped every sample logged against it, which is
-// the ordinary fate of any series that goes quiet long enough to be cut into a
-// block and then reports again.
+// that key. Bailing out on the second record would leave that id unresolvable
+// and silently drop every sample logged against it, which is the ordinary fate
+// of any series that goes quiet long enough to be cut into a block and then
+// reports again.
 func (h *Head) restoreSeries(id uint64, ref tsdb.SeriesRef) *memSeries {
 	key := ref.Key()
 	sh := h.shardFor(key)

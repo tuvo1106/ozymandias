@@ -346,10 +346,8 @@ func (p *parser) newFamily(name string) *family {
 // sum and count differ (`_gsum`, `_gcount`). The OpenMetrics spec says so
 // ("The MetricPoint's Bucket Values Sample MetricNames MUST have the suffix
 // '_bucket'", GaugeHistogram), and its example and prometheus_client write
-// it. There is no `_gbucket`: an earlier version of this parser expected
-// one, so a real exporter's buckets became an untyped family of their own.
-// It is not accepted as an alternative either, since nothing writes it and
-// a family that matched two spellings would be one more thing to be wrong.
+// it. `_gbucket` is not accepted as an alternative: nothing writes it, and a
+// family that matched two spellings would be one more thing to be wrong.
 var suffixes = []struct {
 	t   Type
 	sfx []string
