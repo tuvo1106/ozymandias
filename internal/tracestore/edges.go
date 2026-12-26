@@ -114,7 +114,7 @@ func (s *Store) parentService(trace []byte, parentID string) (string, bool) {
 		return "", false
 	}
 	v, closer, err := s.db.Get(spanKey(trace, span))
-	if err != nil {
+	if s.db.Note(err) != nil {
 		return "", false
 	}
 	defer closer.Close()

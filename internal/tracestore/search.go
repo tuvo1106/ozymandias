@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"github.com/cockroachdb/pebble"
+
+	"github.com/tuvo1106/ozymandias/internal/pebbledir"
 )
 
 // Search limits.
@@ -96,6 +98,10 @@ func (s *Store) Search(ctx context.Context, f Filter, fromUs, toUs int64, limit 
 	if s.closed.Load() {
 		return nil, errors.New("tracestore: closed")
 	}
+	return pebbledir.Do(s.db, func() (*SearchResult, error) { return s.search(ctx, f, fromUs, toUs, limit, cursor) })
+}
+
+func (s *Store) search(ctx context.Context, f Filter, fromUs, toUs int64, limit int, cursor string) (*SearchResult, error) {
 	if limit <= 0 {
 		limit = DefaultLimit
 	}
@@ -141,7 +147,7 @@ func (s *Store) Search(ctx context.Context, f Filter, fromUs, toUs int64, limit 
 			}
 		}
 		it, err := s.db.NewIter(&pebble.IterOptions{LowerBound: lo, UpperBound: hi})
-		if err != nil {
+		if s.db.Note(err) != nil {
 			return nil, err
 		}
 		src := &source{it: it, pair: p, prefixLen: len(prefix)}
@@ -151,7 +157,7 @@ func (s *Store) Search(ctx context.Context, f Filter, fromUs, toUs int64, limit 
 		}
 		if src.valid {
 			*h = append(*h, src)
-		} else if err := it.Close(); err != nil {
+		} else if err := s.db.Note(it.Close()); err != nil {
 			return nil, err
 		}
 	}
@@ -188,7 +194,7 @@ func (s *Store) Search(ctx context.Context, f Filter, fromUs, toUs int64, limit 
 		if src.valid {
 			heap.Fix(h, 0)
 		} else {
-			if err := src.it.Close(); err != nil {
+			if err := s.db.Note(src.it.Close()); err != nil {
 				return nil, err
 			}
 			heap.Pop(h)
@@ -230,7 +236,7 @@ func (s *Store) summaryFor(src *source, kind byte) (Summary, bool, error) {
 		if errors.Is(err, pebble.ErrNotFound) {
 			return Summary{}, false, nil // swept between the index read and this one
 		}
-		if err != nil {
+		if s.db.Note(err) != nil {
 			return Summary{}, false, err
 		}
 		raw = slices.Clone(v)
@@ -280,6 +286,10 @@ func (s *Store) ServiceEdges(ctx context.Context, env string, fromUs, toUs int64
 	if s.closed.Load() {
 		return nil, errors.New("tracestore: closed")
 	}
+	return pebbledir.Do(s.db, func() ([]Edge, error) { return s.serviceEdges(ctx, env, fromUs, toUs) })
+}
+
+func (s *Store) serviceEdges(ctx context.Context, env string, fromUs, toUs int64) ([]Edge, error) {
 	lo := binary.BigEndian.AppendUint32([]byte{prefixEdge}, hourOf(max(fromUs, 0)))
 	hi := binary.BigEndian.AppendUint32([]byte{prefixEdge}, hourOf(max(toUs, 0))+1)
 	it, err := s.db.NewIter(&pebble.IterOptions{LowerBound: lo, UpperBound: hi})
@@ -310,7 +320,7 @@ func (s *Store) ServiceEdges(ctx context.Context, env string, fromUs, toUs int64
 		x.Errors += v.errors
 		x.DurationSumUs += v.durSum
 	}
-	if err := errors.Join(it.Error(), it.Close()); err != nil {
+	if err := s.db.Note(errors.Join(it.Error(), it.Close())); err != nil {
 		return nil, err
 	}
 	out := make([]Edge, 0, len(sums))

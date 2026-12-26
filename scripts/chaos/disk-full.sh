@@ -45,6 +45,9 @@ BEFORE=$(grep -c " a " "$ACKS" || true)
 
 # Fill whatever is left, leaving the ozyd running. dd stops at ENOSPC, which is the point.
 dd if=/dev/zero of="$MNT/ballast" bs=64k 2>/dev/null || true
+# Traces too: their store is a Pebble database, whose answer to a failed write is to end the process.
+TRACES=""
+for i in $(seq 1 20); do ! post_trace "$i" 2>/dev/null || TRACES="$TRACES $i"; done
 ok "the volume is full ($(df -k "$MNT" | awk 'NR==2 {print $4}') KB free)"
 
 "$BIN/loadgen" -scenario ack-ingest -ozyd "$OZYD_URL" -acks "$ACKS" -rate 50 -duration 8s >"$WORK/full.txt" 2>&1 || true
@@ -69,4 +72,7 @@ AFTER=$(grep -c " a " "$ACKS" || true)
 ok "intake accepts again after space was freed"
 eventually 60 "the queues never drained (lag_records > 0)" queues_drained
 "$BIN/loadgen" -scenario verify -ozyd "$OZYD_URL" -acks "$ACKS" -settle 60s || fail "acknowledged data was lost or duplicated across the full disk"
-ok "everything acknowledged, before, and after, is stored, none twice"
+for i in $TRACES; do
+  eventually 20 "trace $i was acknowledged on the full disk and is not stored: $(spans "$i") spans" '[[ $(spans "$i") = 400 ]]'
+done
+ok "everything acknowledged, before, and after, is stored, none twice (and $(wc -w <<<"$TRACES" | xargs) of 20 traces acknowledged while full)"

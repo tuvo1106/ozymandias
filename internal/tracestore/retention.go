@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/cockroachdb/pebble"
+
+	"github.com/tuvo1106/ozymandias/internal/pebbledir"
 )
 
 // sweepBatch is how many traces one write-locked deletion handles. Small, so
@@ -44,12 +46,21 @@ func (s *Store) Sweep(ctx context.Context) (int, error) {
 		}
 	}
 	// Edges are keyed by hour first, so they go with one range delete.
-	s.sweepMu.Lock()
-	defer s.sweepMu.Unlock()
-	return total, s.db.DeleteRange([]byte{prefixEdge}, binary.BigEndian.AppendUint32([]byte{prefixEdge}, cutoff), s.writeOpts())
+	return total, s.db.Write(func() error {
+		s.sweepMu.Lock()
+		defer s.sweepMu.Unlock()
+		return s.db.DeleteRange([]byte{prefixEdge}, binary.BigEndian.AppendUint32([]byte{prefixEdge}, cutoff), s.writeOpts())
+	})
 }
 
 func (s *Store) sweepSome(ctx context.Context, cutoff uint32) (int, error) {
+	if err := s.db.Broken(); err != nil {
+		return 0, err
+	}
+	return pebbledir.Do(s.db, func() (int, error) { return s.sweepBatch(ctx, cutoff) })
+}
+
+func (s *Store) sweepBatch(ctx context.Context, cutoff uint32) (int, error) {
 	s.sweepMu.Lock()
 	defer s.sweepMu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -63,14 +74,14 @@ func (s *Store) sweepSome(ctx context.Context, cutoff uint32) (int, error) {
 	for ok := it.First(); ok && len(seen) < sweepBatch; ok = it.Next() {
 		seen = append(seen, append([]byte(nil), it.Key()...))
 	}
-	if err := errors.Join(it.Error(), it.Close()); err != nil {
+	if err := s.db.Note(errors.Join(it.Error(), it.Close())); err != nil {
 		return 0, err
 	}
 	if len(seen) == 0 {
 		return 0, nil
 	}
 	b := s.db.NewBatch()
-	defer func() { _ = b.Close() }()
+	defer func() { _ = s.db.CloseBatch(b) }()
 	for _, k := range seen {
 		trace := k[5:]
 		prefix := tracePrefix(trace)
@@ -89,13 +100,13 @@ func (s *Store) sweepSome(ctx context.Context, cutoff uint32) (int, error) {
 			_ = b.Delete(errorKey(env, sp.Service, sp.Start, trace, span), nil)
 			_ = b.Delete(resourceKey(env, sp.Service, truncate(sp.Resource, summaryResource), sp.Start, trace, span), nil)
 		}
-		if err := errors.Join(sit.Error(), sit.Close()); err != nil {
+		if err := s.db.Note(errors.Join(sit.Error(), sit.Close())); err != nil {
 			return 0, err
 		}
 		_ = b.DeleteRange(prefix, successor(prefix), nil)
 		_ = b.Delete(k, nil)
 	}
-	if err := b.Commit(s.writeOpts()); err != nil {
+	if err := s.db.Write(func() error { return b.Commit(s.writeOpts()) }); err != nil {
 		return 0, err
 	}
 	return len(seen), nil

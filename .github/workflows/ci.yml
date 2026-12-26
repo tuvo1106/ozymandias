@@ -167,6 +167,8 @@ jobs:
       # kill -9 and restart, the agent dying, and a full disk (a tmpfs, so it needs the
       # runner's sudo). The other drills, and every drill at acceptance size, run nightly.
       - run: make build && CHAOS_NO_SKIP=1 CHAOS_DRILLS="kill9 agent-down disk-full" scripts/chaos/all.sh
+      # Direct mode too: there a request writes to the trace store itself, so a full disk reaches Pebble (ADR-0067).
+      - run: CHAOS_MODE=direct CHAOS_NO_SKIP=1 CHAOS_DRILLS="disk-full corrupt-pebble" scripts/chaos/all.sh
 
   # The required check. always(): a job skipped because one it needs failed counts
   # as passing for a required check, so this has to run, and look, whatever

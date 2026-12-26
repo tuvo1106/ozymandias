@@ -100,7 +100,7 @@ func TestReadyz_TheBrokenGaugesExistFromStartup(t *testing.T) {
 			}
 		}
 	}
-	for _, want := range []string{"store:tsdb", "store:logstore"} {
+	for _, want := range []string{"store:tsdb", "store:logstore", "store:sketchstore", "store:tracestore"} {
 		if v, ok := seen[want]; !ok || v != 0 {
 			t.Errorf("ozy.store.broken{%s} = %v (present %v), want 0 from startup", want, v, ok)
 		}
