@@ -32,7 +32,10 @@ ok "ozyd and agent up, then ozyd killed"
 # The marker goes first and the filler after it pushes it out of the 4 KB memory queue, oldest first.
 send crash.marker 1000 10
 sleep 2
-for i in 1 2 3 4; do send crash.filler 2000 400; sleep 1.2; done
+# A round is more than the memory queue holds, so each pushes the one before it to disk: at the
+# kill, rounds 1 to 3 must be there. The 4th usually is too, but nothing guarantees it. 2.2 s: a 1 s bucket, and the
+# up to 1 s the agent takes to notice that it has ended.
+for i in 1 2 3 4; do send "crash.round$i" 2000 400; sleep 2.2; done
 eventually 20 "nothing was spooled: the disk buffer was never exercised" '[[ $(spooled) -ge 3 ]]'
 BEFORE=$(spooled)
 kill -KILL "$AGENT_PID"; wait "$AGENT_PID" 2>/dev/null || true; AGENT_PID=""
@@ -48,8 +51,13 @@ wait_ready "$OZYD_URL/readyz" 30 || fail "ozyd did not come back"
 eventually 90 "the buffer never drained" '[[ $(spooled) = 0 ]]'
 eventually 30 "the spooled data was not all stored: $(stored_sum crash.marker) of 1000" '[[ $(stored_sum crash.marker) -ge 1000 ]]'
 eventually 30 "ozyd's queues never drained" queues_drained
-MARKER=$(stored_sum crash.marker) FILLER=$(stored_sum crash.filler)
+MARKER=$(stored_sum crash.marker)
 [[ $MARKER -eq 1000 ]] || fail "1000 markers were sent and $MARKER are stored: duplicates"
-[[ $FILLER -gt 0 && $FILLER -le 8000 ]] || fail "8000 fillers were sent and $FILLER are stored"
-ok "everything that had reached the disk is stored, none twice (1000 of 1000 markers)"
-echo "  of the 8000 sent last, $FILLER are stored; the rest was still in the agent's memory"
+for i in 1 2 3; do
+  N=$(stored_sum "crash.round$i")
+  [[ $N -eq 2000 ]] || fail "round $i was on disk at the kill: 2000 were sent and $N are stored"
+done
+LAST=$(stored_sum crash.round4)
+[[ $LAST -le 2000 ]] || fail "2000 were sent in round 4 and $LAST are stored: duplicates"
+ok "everything that had reached the disk is stored, none twice (the marker and rounds 1 to 3)"
+echo "  round 4, which may still have been in memory: $LAST of 2000"

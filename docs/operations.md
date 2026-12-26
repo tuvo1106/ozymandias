@@ -444,14 +444,16 @@ time with no queries running. Plan for a fraction of that. For scale: 10 000 ser
 
 | Signal | Cost | Example |
 |---|---|---|
-| Metrics, in blocks | 0.4 bytes a point (constant) to 4.9 (a gauge that moves every time) | 10 000 series at 10 s are 86 M points a day: 35-420 MB a day |
+| Metrics, in blocks | 0.4 bytes a point (constant), 4.6 (a gauge that wobbles), 7.3 (unrelated values, the worst case), plus about 4% for the index | 10 000 series at 10 s are 86 M points a day: 35, 410 or 660 MB a day |
 | Metrics, not yet in a block | about 16 bytes a point in the WAL | the same series: about 58 MB an hour, for the hours the head holds |
 | Logs | raw size / 6.4, plus 11% for the filters | 1 GB a day raw is about 175 MB a day |
 | Distributions | 200-400 bytes per series and interval | 100 series at 10 s: 170-350 MB a day |
 | Spans | about 175 bytes, with the load generator's small spans; more with more tags | 1 M kept spans a day: 175 MB a day or more |
 | Queue | up to `pipeline.queue.max_bytes` per topic (2 GiB, four topics) if the stores stop | normally one 32 MiB segment a topic |
 
-**Agent disk.** `forwarder.max_disk_bytes` divided by what the agent sends a second is how long an outage it can ride out.
+**Agent disk.** `forwarder.max_disk_bytes` caps each of the three buffers (series, sketches, spans) on its own, so **provision three times the setting**. An outage
+is ridden out for as long as the busiest buffer lasts: the cap divided by the compressed bytes a second of that signal. Logs need none of it: their files are
+the buffer.
 
 **What runs out first** is usually series: each distinct tag combination costs memory while it is active, so set `storage.max_series_per_metric` and the
 per-key series limits before raising anything else.
