@@ -38,7 +38,8 @@ reader can't learn the mechanism from the repo, the milestone is not done.
   `exported` rule in golangci-lint). Comments explain reasoning, invariants,
   concurrency contract (who may call, from which goroutine, what is locked)
   and error semantics — not a restatement of the signature.
-- Bit-level and lock-ordering code gets inline `// why:` comments.
+- Bit-level and lock-ordering code gets short inline *why* comments, at most five
+  lines; longer reasoning goes in the doc comment or an ADR (ADR-0068).
 - Runnable `Example…` functions (they are tests too) for the main entry points:
   `chunkenc`, `wal`, `sketch`, `metricql.Parse`, `tsdb.Open/Append/Select`.
 
@@ -84,6 +85,8 @@ CHANGELOG.
 - `ruff` D-rules; eslint jsdoc rule.
 - Markdown link checker over `*.md`; Mermaid files parse (`mmdc --dry-run` or
   equivalent).
+- `scripts/check-comments.py`: the comment rules of ADR-0068, on the blocks a
+  change touches.
 - `scripts/check-docs.sh`: every metric name emitted in code appears in
   `docs/metrics-catalog.md`; every `/api/v1` route registered in
   `internal/api` appears in `docs/api.md`; every config struct field appears

@@ -73,6 +73,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # comments-check diffs against the first parent
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -92,6 +94,8 @@ jobs:
           args: --build-tags faultinject ./internal/tsdb/wal/...
       - run: scripts/check-no-app-coupling.sh
       - run: make docs-check
+      # The first parent is main for a pull request's merge commit, and the previous main for a push.
+      - run: make comments-check COMMENTS_BASE=HEAD^1
       # The server end-to-end suite once more with intake in front of the queue.
       - run: make test-queued
 

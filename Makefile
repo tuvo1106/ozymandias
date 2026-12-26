@@ -89,6 +89,12 @@ lint: ## golangci-lint + no-app-coupling check
 docs-check: ## Documentation drift checks
 	scripts/check-docs.sh
 
+COMMENTS_BASE ?= $(shell git merge-base origin/main HEAD)
+.PHONY: comments-check
+comments-check: ## Comment rules on what differs from main (ADR-0068)
+	scripts/check-comments-test.py
+	scripts/check-comments.py $(COMMENTS_BASE)
+
 .PHONY: fuzz
 fuzz: ## Every fuzz target for FUZZTIME (default 30s); FUZZ_SHARD=1/2 runs half of them
 	FUZZTIME=$(FUZZTIME) FUZZ_SHARD=$(FUZZ_SHARD) scripts/run-fuzz.sh
@@ -119,7 +125,7 @@ ci: ## The full gate by hand, at background priority (Actions runs it on every P
 	$(CI_NICE) $(MAKE) ci-gate
 
 .PHONY: ci-gate
-ci-gate: lint test test-queued docs-check web-check sdk-check
+ci-gate: lint test test-queued docs-check comments-check web-check sdk-check
 	$(MAKE) fuzz FUZZTIME=$(CI_FUZZTIME)
 
 # --- run ---------------------------------------------------------------------
