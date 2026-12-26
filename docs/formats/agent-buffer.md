@@ -104,4 +104,4 @@ payloads go to the disk behind them.
 
 Format changes are breaking: a different `type`, or a changed `data` prefix, would
 be read as damage and skipped, so the buffer must be emptied (or deleted) across
-such a change.
+such a change. `TestSpool_Golden` holds a buffer written by this version and fails on any such change.

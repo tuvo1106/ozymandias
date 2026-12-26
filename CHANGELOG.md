@@ -9,6 +9,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`scripts/chaos/corrupt-block.sh`** (M7): the damaged-block drill. A real ozyd starts without a damaged block, says so, serves the rest, and serves everything
+  again after the runbook's repair; a damaged chunk fails the query. In `make chaos` and the nightly. Also a golden test for the agent's disk buffer format.
 - **Benchmarks for spans and the statsd path** (M7 L12): `loadgen -signal spans`, `loadgen -scenario statsd-latency`, `scripts/bench/statsd-latency.sh`, and
   `BENCH_REPEAT` for the run-to-run spread. Results for both pipeline modes on macOS and Linux in `docs/benchmarks.md`. Measurement only.
 - **Direct-mode appenders share the WAL fsync** (M7, ADR-0065). `WAL.Sync` is a group commit: concurrent callers share one fsync, and the head and the log store
