@@ -9,8 +9,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- **`scripts/bench/app-latency.py`** (M7): what the SDK adds to an app's request latency, against a control copy; `scripts/demo/app-python-latency.sh` and `app-python-auth.sh` run
-  app-python through each failure state and with auth on.
+- **`scripts/bench/app-latency.py`** (M7): what the SDK adds to an app's request latency, against a control copy; `scripts/demo/app-python-latency.sh`, `app-python-auth.sh`,
+  `app-node-latency.sh` and `app-node-auth.sh` run those two apps through each failure state and with auth on.
+- **`scripts/bench/hung-scraper.py`** (M7): whether scrapers that hang slow down the app they scrape.
 - **M7 acceptance check**: `scripts/chaos/agent-crash.sh` (an agent killed during an outage delivers what reached its disk buffer), a test that direct and queued
   mode store the same data, redelivery tests for sketches and traces, a fuzz test for the key header, `scripts/bench/footprint.sh`, and a
   capacity planning section in `docs/operations.md`.
