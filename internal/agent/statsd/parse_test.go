@@ -159,9 +159,9 @@ type sdkInit struct {
 }
 
 // TestAppendCanonicalFloat pins §A's number form at the thresholds, which is
-// where the three implementations used to disagree: strconv's 'g' reaches for
-// an exponent at 1e6, JavaScript's String() not until 1e21, and Python's repr
-// at 1e16 — the one this form follows.
+// where the languages' own formats differ: strconv's 'g' reaches for an exponent
+// at 1e6, JavaScript's String() not until 1e21, and Python's repr at 1e16 — the
+// one this form follows.
 func TestAppendCanonicalFloat(t *testing.T) {
 	for _, tc := range []struct {
 		v    float64

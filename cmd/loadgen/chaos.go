@@ -118,9 +118,8 @@ func post(c *http.Client, url, body string) bool { return postWhy(c, url, body) 
 // postWhy is post with the reason it was not an acknowledgement: a transport error, a status
 // other than 202, or a 202 that rejected items, each with what the server said.
 //
-// A 202 whose body says something was rejected is not a promise about that something: the
-// first version of the chaos drills sent a type ozyd refuses, got 202s and "verified" nothing
-// was lost because it believed 2428 acks that were refusals.
+// A 202 whose body says something was rejected is not a promise about that something. Counting
+// it as one lets a drill "verify" that nothing was lost from data that was refused.
 func postWhy(c *http.Client, url, body string) error {
 	resp, err := c.Post(url, "application/json", strings.NewReader(body)) //nolint:gosec,noctx // operator-supplied URL; a CLI run
 	if err != nil {
@@ -308,7 +307,7 @@ func storedLogs(ozyd string, from, to int64) (stored map[int]int, dup []int, err
 
 // queryWindow is the most seconds one storedPoints query covers: one bucket each at interval 1,
 // under the API's limit of 1500 buckets. A drill that acknowledges faster runs over more seconds
-// (the first version of this oracle asked for the whole range at once and failed at 1541).
+// than one query may ask for.
 const queryWindow = 1000
 
 // storedPoints is how many chaos points are stored: the sum of a gauge that is 1

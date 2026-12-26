@@ -95,8 +95,8 @@ func TestReadAcks_RefusesAMalformedLine(t *testing.T) {
 	}
 }
 
-// A 202 whose body says something was rejected is not a promise: the first version of
-// the drill counted it as one and "verified" a store holding nothing.
+// A 202 whose body says something was rejected is not a promise: counting it as one would
+// "verify" a store holding nothing.
 func TestPost_OnlyACleanAcceptanceIsAnAck(t *testing.T) {
 	for _, c := range []struct {
 		code int

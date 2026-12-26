@@ -615,7 +615,7 @@ func jsonBlocks(md string) []string {
 }
 
 // A dashboard that declares `env` and queries `$Env` must either be refused or
-// work. It used to be neither: it validated here and then failed to render.
+// work: validating here and then failing to render is neither.
 func TestValidate_AVariableIsMatchedCaseInsensitively(t *testing.T) {
 	for _, tc := range []struct{ declared, used string }{
 		{"env", "$env"},

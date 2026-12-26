@@ -65,16 +65,10 @@ func TestEndToEnd_DistributionToPercentile(t *testing.T) {
 	}
 	defer conn.Close()
 
-	// Two routes with different shapes, so a p95 that ignored the grouping
-	// or averaged the routes together would be visibly wrong. Values are
-	// spread over three orders of magnitude, which is the case a fixed-width
-	// histogram cannot serve and this one must.
-	//
-	// Sent in two flushes, and queried at an interval that spans both, so
-	// the query has to *merge* two agent buckets rather than answer from one.
-	// The first version of this test sent everything in one bucket and passed
-	// with merging disabled entirely — green because it was too small to
-	// reach the case, which is M2's own lesson.
+	// Two routes with different shapes, over three orders of magnitude, so that a p95 that
+	// ignored the grouping or averaged the routes would be visibly wrong. Sent in two
+	// flushes and queried at an interval that spans both, so the query has to *merge* two
+	// agent buckets: in one bucket this would pass with merging disabled.
 	sent := map[string][]float64{}
 	send := func(batch int) {
 		t.Helper()
@@ -135,27 +129,10 @@ func TestEndToEnd_DistributionToPercentile(t *testing.T) {
 	const countsURL = "/api/v1/query?metric=http.request.duration.count&agg=sum&by=route" +
 		"&from=1790000000&to=1790000019&interval=20"
 
-	// Wait on the sketches themselves, and on nothing else.
-	//
-	// Two weaker signals both look right and are not. A p95 that arrived
-	// from only the first flush is a plausible number, so waiting for the
-	// percentile to be non-null proves nothing. And `.count` — which this
-	// test used to wait on — becomes visible *before* the sketch it was
-	// derived from: the intake writes the scalars first on purpose, so that
-	// the append-only store rules on which buckets exist (ADR-0015), and a
-	// sketch is written only for the buckets it accepted. Between those two
-	// writes a count is queryable and its sketch is not.
-	//
-	// That window is nanoseconds on a fast machine and wide enough to lose
-	// on a loaded CI runner, where this failed with a p95 of 1408.37 — which
-	// is exactly the right answer for the first flush alone. The store is
-	// the only thing that can answer "is every observation I am about to
-	// assert on actually here".
-	//
-	// The wait also insists on *two* buckets, which is the only way this test
-	// can tell that it is exercising the merge at all. 600 observations in one
-	// bucket would total the same, answer the same p95, and prove nothing —
-	// the hole an earlier version of this test fell into.
+	// Wait on the sketches themselves. A non-null p95 may come from the first flush alone,
+	// and `.count` is visible *before* its sketch, because the intake writes the scalars
+	// first (ADR-0015). Two buckets, because 600 observations in one would answer the same
+	// p95 without any merge.
 	sketchesFor := func(route string) sketchState {
 		ref := tsdb.NewSeriesRef("http.request.duration",
 			[]string{"host:box", "route:" + route, "service:checkout"})

@@ -31,41 +31,20 @@ import (
 //
 // # Why this does a fixed amount of work
 //
-// It used to fill until `walBytes(dir) >= 40 MiB`, against the default 32 MiB
-// segment size, with the maintenance loop truncating the log underneath it the
-// whole time. The log therefore shrank while the loop tried to grow it, and
-// how much got written was decided by how fast the machine was: ~3 million
-// samples in 6s here, ~10.6 million in 151s on a CI runner. Worse, on a slow
-// enough runner the truncator can keep up with the appender indefinitely, and
-// the loop stops terminating at all — the test hangs rather than fails.
+// Lowering WALSegmentSize reaches the premise — several rolled segments behind a
+// head that still holds their samples — in a bounded, known number of appends.
+// Filling until the log reaches some size would not be bounded: maintenance
+// truncates it meanwhile, and on a slow machine can keep up indefinitely. The
+// assertions below check the premise was actually reached.
 //
-// Lowering WALSegmentSize reaches the same premise — several rolled segments
-// behind a head that still holds their samples — for a bounded, known number
-// of appends. The assertions below check the premise was actually reached
-// rather than assuming it.
+// # Why it counts before the close as well as after
 //
-// # What the full scale caught
-//
-// The same assertion used to fail intermittently on CI and never locally,
-// losing samples in round numbers (issue #3). The difference turned out not to
-// be the hardware but the pace: CI ran this about twelve times slower than a
-// laptop, and `-race` slows a laptop into the same regime. `make soak` runs it
-// with the race detector for exactly that reason, and it reproduced on the
-// first attempt and every attempt after.
-//
-// What it was is nothing to do with restarts. [DB.Select] read the blocks
-// before the head, so a block cut landing inside a query published its block
-// after the block snapshot and truncated the head before the head read — and
-// the range it moved appeared in neither. The count was short while the
-// process was still up; the restart was a bystander.
+// That splits "lost while running" from "lost across the restart", which have no
+// causes in common: reading the blocks before the head would lose samples to a
+// block cut with no restart involved (issue #3, docs/notes/M2.md).
 // TestDB_AQueryNeverFallsIntoTheGapBetweenTheHeadAndANewBlock covers that
-// directly and in two seconds. This stays as the end-to-end check, because it
-// is what found it: nothing smaller had a block cut and a long query
-// overlapping by accident.
-//
-// The `liveCount` assertion below is the part that pointed at it. Counting
-// before the close as well as after splits "lost while running" from "lost
-// across the restart", and those have no causes in common.
+// directly. `make soak` runs this one with the race detector, because the overlap
+// needs a slow machine.
 func TestDB_LogTruncationKeepsWhatIsStillOnlyInTheHead(t *testing.T) {
 	nSeries, segmentSize, totalTs := 10, int64(256<<10), int64(90_000)
 	const blockRange = 30 * time.Second
@@ -593,10 +572,9 @@ func TestDB_MetadataQueriesAreSafeDuringABlockCut(t *testing.T) {
 }
 
 func TestDB_CloseIsSafeFromSeveralGoroutinesAtOnce(t *testing.T) {
-	// SIGTERM handling and a failed startup path can both reach Close, and the
-	// check-then-act this used to do let two goroutines both decide to close
-	// the same channel — the second one panics and takes the process with it
-	// during shutdown, which is the worst time to lose the final log sync.
+	// SIGTERM handling and a failed startup path can both reach Close. If two goroutines both
+	// decided to close the same channel, the second would panic during shutdown, which is the
+	// worst time to lose the final log sync.
 	dir := t.TempDir()
 	db, err := Open(Options{Dir: dir, BlockRange: time.Hour, Retention: -1})
 	if err != nil {

@@ -419,8 +419,7 @@ func TestStatusFor_DoesNotReadCancellationAsTheClientLeaving(t *testing.T) {
 }
 
 // Both spellings of the window must mean the same thing, including the epoch:
-// on POST, `"from": 0` used to be indistinguishable from an absent field and
-// silently became `to - 3600`.
+// on POST, `"from": 0` is not an absent field, which would mean `to - 3600`.
 func TestQuery_TheEpochIsAWindowNotAnAbsentField(t *testing.T) {
 	h, _ := metricsAPI(t)
 	code, out := post(t, h, "/api/v1/query",

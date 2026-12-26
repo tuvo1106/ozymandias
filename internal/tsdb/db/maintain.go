@@ -253,10 +253,10 @@ func (db *DB) CutBlock() error {
 // just written, everything at or above it is still only in the head and in
 // this log.
 //
-// Deleting a segment outright because it is older than the one being written
-// is what this used to do, and it was wrong: segments roll at 32 MiB while the
-// head holds up to 1.5 block ranges, so on any real write rate the head's
-// oldest samples are several segments back. See [head.KeepForCheckpoint].
+// A segment cannot be deleted just because it is older than the one being
+// written: segments roll at 32 MiB while the head holds up to 1.5 block ranges,
+// so on any real write rate the head's oldest samples are several segments back.
+// See [head.KeepForCheckpoint].
 func (db *DB) truncateLog() error {
 	return wal.Truncate(filepath.Join(db.dir, walDirName), db.wal.Segment(),
 		head.KeepForCheckpoint(db.head.MinValidTime()))

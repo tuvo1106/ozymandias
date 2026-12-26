@@ -846,8 +846,7 @@ func (s *logSink) attr(i int, key string) any {
 }
 
 // The response deliberately says nothing about which row is broken, so the log
-// is the only place the id can appear. A review caught this being claimed and
-// not done: writeJSON discarded the error, so the id reached nobody.
+// is the only place the id can appear.
 func TestDashboards_AnUnencodableRowIsLoggedWithItsID(t *testing.T) {
 	db, err := meta.Open(filepath.Join(t.TempDir(), "meta.db"))
 	if err != nil {

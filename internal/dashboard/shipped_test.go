@@ -68,9 +68,7 @@ func TestShippedDashboards(t *testing.T) {
 			}
 			// The description is inherited verbatim, so a template whose
 			// description explains templating tells the reader of an *instance*
-			// that they are looking at a template — on the URL it points them
-			// to. The shipped template said exactly that until a review caught
-			// it, which is why this is a test and not a note.
+			// that they are looking at a template — on the URL it points them to.
 			for _, word := range []string{"template", "instantiat", "/dashboards/service/"} {
 				if strings.Contains(strings.ToLower(inst.Description), word) {
 					t.Errorf("its description mentions %q, and an instance inherits it verbatim: %q",

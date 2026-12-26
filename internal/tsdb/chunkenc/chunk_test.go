@@ -143,13 +143,9 @@ func TestChunk_RejectsOutOfOrderAndDuplicateTimestamps(t *testing.T) {
 			}
 		})
 	}
-	// Same rule from the third sample on, where the delta-of-delta path runs
-	// — and both halves of it. Only the "earlier" case used to be here, which
-	// left `t <= a.t` on that path tested in one direction: mutation testing
-	// turned it into `t < a.t`, so the encoder accepted a *duplicate*
-	// timestamp from the third sample on, and the whole suite stayed green.
-	// The table above covers both cases for the first two samples; this is
-	// the same table, for the path that encodes differently.
+	// Same rule from the third sample on, where the delta-of-delta path runs, and both halves of
+	// it: with only the "earlier" case, `t < a.t` there would pass for `t <= a.t` and the encoder
+	// would accept a duplicate timestamp.
 	for _, tc := range []struct {
 		name  string
 		third int64
@@ -332,9 +328,9 @@ func TestChunk_ResumingDoesNotWriteIntoTheCallersBytes(t *testing.T) {
 func TestChunk_AnEmptyBorrowedChunkIsCopiedBeforeTheFirstWrite(t *testing.T) {
 	// The empty case of TestChunk_ResumingDoesNotWriteIntoTheCallersBytes,
 	// which is not the same code path: there is nothing to resume, so the
-	// appender used to be handed back immediately, still pointing at the
-	// caller's array. A block's chunk reader hands FromBytes a slice whose
-	// spare capacity holds the record's trailing checksum.
+	// appender could be handed back still pointing at the caller's array. A
+	// block's chunk reader hands FromBytes a slice whose spare capacity holds
+	// the record's trailing checksum.
 	header := []byte{0, 0}
 	owner := make([]byte, len(header), len(header)+8)
 	copy(owner, header)

@@ -300,8 +300,7 @@ func Restore(src, dataDir string) (m Manifest, err error) {
 			return m, err
 		}
 		// What was written, not what was verified a moment ago: a source that changed
-		// between Verify and the copy must not be restored on the strength of a hash
-		// of what it used to be.
+		// between Verify and the copy must not be restored on the strength of its old hash.
 		sum, _, herr := hashFile(to)
 		if herr != nil {
 			err = fmt.Errorf("backup: %s: reading back what was restored: %w", f.Path, herr)

@@ -290,9 +290,7 @@ func (s *slowStore) Select(ctx context.Context, sel tsdb.Selector, from, to int6
 // %q escaping is what makes it impossible, so the cases below are the pairs that
 // *would* collide without it — a metric name containing the separator the key
 // uses between fields, and one tag value containing the comma the key uses
-// between values. The first version of this test used values crafted the other
-// way round, so it passed with the quoting removed; mutation caught that, which
-// is the only reason this comment is accurate.
+// between values.
 func TestSelectionKey_CannotCollide(t *testing.T) {
 	g := grid{first: 0, interval: 10, n: 6}
 	seen := map[string]string{}
@@ -417,8 +415,7 @@ func BenchmarkBatch_Separate(b *testing.B) {
 
 // The "share of total" pattern: one selector, two groupings, in one expression.
 // It is why [Evaluator.Eval] passes a cache too, and the pair of benchmarks is
-// the evidence for that — a review asked whether the cache earned its retention
-// on the single-query path, and arguing about it would have been guessing.
+// the evidence that the cache earns its retention on the single-query path.
 func ratioQuery(b *testing.B) (*Evaluator, Request) {
 	b.Helper()
 	e, _ := dashboard(1000)

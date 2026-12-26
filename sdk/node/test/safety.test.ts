@@ -76,9 +76,8 @@ describe("safety", () => {
     });
 
     it("an explicit empty agentHost opts out, even when the environment sets one", async () => {
-      // How an app on an instrumented host turns metrics off for itself. The
-      // argument used to fall through to the environment, so this silently
-      // *enabled* the SDK and put the metric on the wire.
+      // How an app on an instrumented host turns metrics off for itself. Falling
+      // through to the environment would silently *enable* the SDK.
       process.env.OZY_AGENT_HOST = "127.0.0.1";
       process.env.OZY_STATSD_PORT = String(agent.port);
       init({ agentHost: "", service: "optout" });
@@ -172,7 +171,7 @@ describe("safety", () => {
       // The CJS build ships to untyped callers. Number(null) and Number([])
       // are both 0 and Number("5") is 5, so coercion turns a caller's mistake
       // into a metric that reads plausibly and is wrong. The Python SDK
-      // refuses all three; these are the cases where the two used to differ.
+      // refuses all three.
       init({ agentHost: "127.0.0.1", statsdPort: agent.port });
       for (const bad of [null, undefined, [], "5", {}, NaN, Infinity]) {
         expect(() => statsd.gauge("queue.depth", bad as unknown as number)).not.toThrow();

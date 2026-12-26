@@ -103,9 +103,9 @@ type Storage struct {
 	// Retention deletes blocks whose newest sample is older than this.
 	// Negative keeps everything. Zero is rejected rather than given a
 	// meaning: max_bytes two fields down uses zero for "no cap", so zero here
-	// reads as "off" — and it used to reach db.Options as an unset field and
-	// come back as the 15-day default, quietly deleting data from a config
-	// that looked like it had turned deletion off.
+	// reads as "off". Taken as unset instead, it would become the 15-day
+	// default and quietly delete data from a config that looks like it had
+	// turned deletion off.
 	Retention time.Duration `yaml:"retention"`
 	// MaxBytes caps total size on disk, deleting the oldest blocks when
 	// exceeded. Zero means no cap. It is a backstop against a full disk, not a

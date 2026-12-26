@@ -282,8 +282,8 @@ func TestWriter_AHalfWrittenBlockIsNeverVisible(t *testing.T) {
 func TestWriter_ABlockThatLostItsMetaIsQuarantinedNotDeleted(t *testing.T) {
 	// Not a crashed write: those are ".tmp" until the rename that publishes them, and a crashed
 	// deletion is tombstoned and finished by CleanCondemned. A directory that is not .tmp, has
-	// files in it and no meta.json is a block that lost its meta, which is damage. It used to be
-	// deleted here; it is set aside, with its files as they were.
+	// files in it and no meta.json is a block that lost its meta, which is damage: it is set
+	// aside, with its files as they were.
 	parent, _, _ := writeFixture(t, 2)
 	broken := filepath.Join(parent, "01JXXXXXXXXXXXXXXXXXXXXXXX")
 	if err := os.MkdirAll(broken, 0o755); err != nil {

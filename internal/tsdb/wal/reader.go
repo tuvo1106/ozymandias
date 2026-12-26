@@ -220,13 +220,12 @@ func (r *Reader) readRecord() (bool, bool) {
 // missing data it already acknowledged, and that must be reported rather than
 // skipped.
 //
-// Being in the last file is not on its own enough, which is what this used to
-// check. A crash can only tear the record being appended, so the damage it
-// leaves is within one record of the end of the file; damage further back has
-// whole records written *after* it, which a sequential append cannot produce.
-// Treating that as a torn tail discarded everything after it — a bad checksum
-// at offset 0 of a 32 MiB segment threw the segment away with no error and no
-// log line, and Repair's TruncateTail then made it permanent.
+// Being in the last file is not on its own enough. A crash can only tear the
+// record being appended, so the damage it leaves is within one record of the end
+// of the file; damage further back has whole records written *after* it, which a
+// sequential append cannot produce. Treating that as a torn tail would discard
+// everything after it with no error, and Repair's TruncateTail would then make
+// it permanent.
 func (r *Reader) torn(cause error, damageEnds int64) bool {
 	if r.last && !r.strict && r.endsAt(damageEnds) {
 		return true // stop replay, no error

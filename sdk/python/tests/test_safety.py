@@ -345,8 +345,8 @@ class TestFailuresStayInsideTheSdk:
     def test_the_flusher_thread_does_not_keep_a_discarded_client_alive(
         self, agent: FakeAgent
     ) -> None:
-        # The thread used to be started on a bound method, which is a strong
-        # reference for as long as the thread runs — i.e. forever.
+        # A thread started on a bound method holds a strong reference for as long as it
+        # runs — i.e. forever.
         import gc
         import weakref
 

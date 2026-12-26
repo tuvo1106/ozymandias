@@ -496,8 +496,8 @@ describe("traceRequests with Express", () => {
   });
 
   it("runs a throwing plain handler once, on every pass-through path", async () => {
-    // `next()` used to be called inside the setup `try`, so a handler that threw synchronously
-    // landed in the `catch` and was run a second time (on a Connect-style chain that does not
+    // `next()` is called outside the setup `try`. Inside it, a handler that throws synchronously
+    // would land in the `catch` and run a second time (on a Connect-style chain that does not
     // catch its own errors, which a bare node:http handler is).
     const cases: Array<[string, () => void, TraceRequestsOptions, string]> = [
       ["integration unpatched", () => unpatchIntegrations(["http"]), {}, "/a"],

@@ -19,8 +19,7 @@ describe("formatNumber", () => {
     [0.1 + 0.2, "0.30000000000000004"],
     [-0, "0"],
     // The canonical form (wire-protocol §A) switches to an exponent outside
-    // [1e-4, 1e16), which is *not* where String() switches — these are the
-    // cases where this SDK used to disagree with the Python one.
+    // [1e-4, 1e16), which is *not* where String() switches.
     [1e15, "1000000000000000"],
     [1e16, "1e+16"],
     [1e20, "1e+20"],
@@ -162,9 +161,8 @@ describe("config", () => {
 
 describe("tags given as a bare string", () => {
   // The CJS build ships to untyped callers, and `{ tags: "env:dev" }` is the
-  // shape they reach for. It used to throw `.map is not a function` inside
-  // the client, where the wrapper swallowed it — the metric vanished and only
-  // `errors` moved.
+  // shape they reach for. A `.map is not a function` thrown inside the client
+  // would be swallowed by the wrapper: the metric vanishes and only `errors` moves.
   it("is treated as one tag rather than losing the metric", () => {
     const line = formatLine("app.requests", "1", "c", 1, "env:dev" as unknown as string[], ["service:svc"]);
     expect(line).toBe("app.requests:1|c|#env:dev,service:svc");

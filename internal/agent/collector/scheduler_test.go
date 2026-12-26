@@ -631,8 +631,8 @@ func TestScheduler_ASecondRunDoesNotStopTheFirst(t *testing.T) {
 }
 
 // Which collectors' tags are renamed on a clash is the scheduler's call, by
-// what the collector is, not by whether it has keep tags. Round 7 inferred
-// "built-in" from an empty Keep, and a lone unnamed check has one too.
+// what the collector is, not by whether it has keep tags: an empty Keep does
+// not mean "built-in", since a lone unnamed check has one too.
 func TestScheduler_OnlyAChecksClashingTagsAreExported(t *testing.T) {
 	emits := func(tag string) func(context.Context, Emit) error {
 		return func(_ context.Context, emit Emit) error {

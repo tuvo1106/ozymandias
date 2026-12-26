@@ -457,9 +457,8 @@ func TestQueryBatch_AQueryThisServerCannotAnswerIs503InItsOwnResult(t *testing.T
 
 // A `.rollup(method, seconds)` sets the grid of the query it is written on
 // (ADR-0016), so two queries in one batch can be evaluated on different bucket
-// widths. The endpoint reported a single interval for the whole batch, which
-// meant the response stated a width some of its own results did not have and
-// gave no way to find the real one — a review caught it, and this is the case.
+// widths. One interval for the whole batch would state a width some of its own
+// results do not have, and give no way to find the real one.
 //
 // Such a query shares no work with its neighbours, which is a reason not to
 // write one, not a reason for the answer to be wrong.
@@ -532,9 +531,8 @@ func TestQueryBatch_ABadWindowIsOneRequestLevelError(t *testing.T) {
 //
 // The two halves are tested apart from HTTP because the case that distinguishes
 // them — the client disconnecting after the last query answered — is a race that
-// cannot be provoked through the handler. The first version of this check tested
-// the request context alone and would have thrown away a complete batch; the
-// first version of *this test* accepted either answer, which pinned nothing.
+// cannot be provoked through the handler. Testing the request context alone would
+// throw away a complete batch, so the case where the two disagree must be exact.
 func TestAbandoned(t *testing.T) {
 	ok := eval.Outcome{}
 	cancelled := eval.Outcome{Err: fmt.Errorf("selecting: %w", context.Canceled)}

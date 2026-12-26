@@ -302,13 +302,11 @@ func TestMetrics_AnUnparseableQueryIsAnError(t *testing.T) {
 // limit, still valid UTF-8, and still naming the service as far as the limit
 // allows.
 //
-// A sweep rather than a property test, and that is a correction: the first
-// version of this drew titles from rapid and passed with the rune-boundary walk
-// removed *and* with the service name dropped entirely, because rapid biases
-// toward small values — over 100 runs its longest title was 45 bytes against a
-// 200-byte limit, so the truncation branch never ran. The region where anything
-// is cut is small enough to enumerate, so it is enumerated. Four rune widths,
-// because the bug this guards is byte arithmetic on a string measured in runes.
+// A sweep rather than a property test: rapid biases toward small values, and
+// over 100 runs its longest title was 45 bytes against a 200-byte limit, so the
+// truncation branch never ran. The region where anything is cut is small enough
+// to enumerate. Four rune widths, because the bug this guards is byte arithmetic
+// on a string measured in runes.
 func TestInstanceTitle_StaysWithinTheLimitAndKeepsTheName(t *testing.T) {
 	for _, pad := range []rune{'a', 'é', 'ᚠ', '😀'} {
 		w := utf8.RuneLen(pad)
@@ -347,8 +345,7 @@ func TestInstanceTitle_StaysWithinTheLimitAndKeepsTheName(t *testing.T) {
 // The description is inherited verbatim, which is a decision: it says what the
 // dashboard shows and that is the same for every instance. The consequence is
 // that a template's description is read by somebody looking at one service, so
-// it must not talk about templating — a rule the shipped template broke until a
-// review caught it, and which only a test keeps true.
+// it must not talk about templating.
 func TestInstantiate_TheDescriptionIsInheritedAndIsAboutTheContent(t *testing.T) {
 	d := template()
 	d.Description = "what this shows"
