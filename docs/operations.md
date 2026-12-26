@@ -626,7 +626,7 @@ unless you are deliberately exercising the cut path.
 | `ozy.tsdb.series_limit_rejected` | A metric hit `max_series_per_metric`. Almost always a tag carrying an unbounded value |
 | `ozy.tsdb.head.series` / `.head.chunks` | The in-memory window. Grows until a block is cut, then drops |
 | `ozy.tsdb.blocks` | Open blocks. Should fall when compaction runs |
-| `ozy.tsdb.blocks_quarantined` | Damaged blocks set aside as `<ULID>.corrupt-<unix>`. **Not zero means a time range is missing from answers**: alert on it (see *Recovering from a corrupt block*) |
+| `ozy.tsdb.blocks_quarantined` | Damaged blocks set aside as `<ULID>.corrupt-<unix>`. **Not zero means a time range is missing from answers**: the shipped monitor `ozy-blocks-set-aside` alerts on it (see *Recovering from a corrupt block*) |
 | `ozy.tsdb.corrupt_reads` | Reads that found a damaged chunk (a failed query each). Opening does not see these |
 | `ozy.tsdb.disk_bytes` | Total on disk, including the log |
 
@@ -687,7 +687,7 @@ no action.
 
 Traces (`traces/`) and distributions (`sketches/`) are Pebble databases. One that is damaged is set aside **whole**, as
 `traces.corrupt-<unix>` next to it, and ozyd starts with an empty one (ADR-0067). Metric points and logs are not affected. **The history in it is not
-served, and the API does not say so**: alert on `ozy.store.quarantined`.
+served, and the API does not say so**: the shipped monitor `ozy-database-set-aside` alerts on `ozy.store.quarantined`.
 
 Find the cause first (the disk). Then either give it up:
 

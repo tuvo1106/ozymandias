@@ -1,7 +1,7 @@
 {
   "uid": "app-python",
   "title": "app-python",
-  "description": "A FastAPI + arq app whose submissions are judged in short-lived Docker sandboxes: the API's RED metrics, the job queue, the judge, and the containers it all runs in.",
+  "description": "A FastAPI + arq app whose submissions are judged in short-lived Docker sandboxes: the API's RED metrics, the job queue, the judge, and the containers it all runs in. Pick the app's service and its Docker Compose project above: this dashboard names no app, so it works for any FastAPI + arq service. App metrics come from the Python SDK (http.request.*, arq.*, judge.*, submission.*); container metrics come from the agent's Docker collector, with no app code. A quiet chart means no traffic, not necessarily a fault: submit a solution and the queue, judge and exit charts all move.",
   "template_vars": [
     {
       "name": "service",
@@ -26,23 +26,12 @@
   ],
   "widgets": [
     {
-      "id": "intro",
-      "type": "note",
-      "layout": {
-        "x": 0,
-        "y": 0,
-        "w": 12,
-        "h": 1
-      },
-      "markdown": "Pick the app's service and its Docker Compose project above: this dashboard names no app, so it works for any FastAPI + arq service. App metrics come from the Python SDK (http.request.*, arq.*, judge.*, submission.*); container metrics come from the agent's Docker collector, with no app code. A quiet chart means no traffic, not necessarily a fault: submit a solution and the queue, judge and exit charts all move."
-    },
-    {
       "id": "throughput",
       "type": "timeseries",
       "title": "Requests per second, by route",
       "layout": {
         "x": 0,
-        "y": 1,
+        "y": 0,
         "w": 8,
         "h": 5
       },
@@ -63,14 +52,15 @@
       "title": "5xx rate (no line means no 5xx)",
       "layout": {
         "x": 8,
-        "y": 1,
+        "y": 0,
         "w": 4,
         "h": 5
       },
       "queries": [
         {
           "q": "sum:http.request.count{$service,$env,status:5*}.as_rate() / sum:http.request.count{$service,$env}.as_rate() * 100",
-          "display": "bars"
+          "display": "bars",
+          "name": "5xx"
         }
       ],
       "yaxis": {
@@ -84,7 +74,7 @@
       "title": "p95 latency, by route",
       "layout": {
         "x": 0,
-        "y": 6,
+        "y": 5,
         "w": 8,
         "h": 5
       },
@@ -105,7 +95,7 @@
       "title": "Requests in the window",
       "layout": {
         "x": 8,
-        "y": 6,
+        "y": 5,
         "w": 4,
         "h": 5
       },
@@ -123,7 +113,7 @@
       "title": "Queue depth (waiting + running)",
       "layout": {
         "x": 0,
-        "y": 11,
+        "y": 10,
         "w": 6,
         "h": 4
       },
@@ -144,7 +134,7 @@
       "title": "Jobs finished, by function",
       "layout": {
         "x": 6,
-        "y": 11,
+        "y": 10,
         "w": 6,
         "h": 4
       },
@@ -165,7 +155,7 @@
       "title": "Judge run p50, by language",
       "layout": {
         "x": 0,
-        "y": 15,
+        "y": 14,
         "w": 4,
         "h": 4
       },
@@ -186,7 +176,7 @@
       "title": "Judge run p95, by language",
       "layout": {
         "x": 4,
-        "y": 15,
+        "y": 14,
         "w": 4,
         "h": 4
       },
@@ -207,7 +197,7 @@
       "title": "Verdicts in the window",
       "layout": {
         "x": 8,
-        "y": 15,
+        "y": 14,
         "w": 4,
         "h": 4
       },
@@ -225,7 +215,7 @@
       "title": "Container CPU (% of one core)",
       "layout": {
         "x": 0,
-        "y": 19,
+        "y": 18,
         "w": 6,
         "h": 5
       },
@@ -246,7 +236,7 @@
       "title": "Container memory",
       "layout": {
         "x": 6,
-        "y": 19,
+        "y": 18,
         "w": 6,
         "h": 5
       },
@@ -267,7 +257,7 @@
       "title": "Sandbox exits, by exit code",
       "layout": {
         "x": 0,
-        "y": 24,
+        "y": 23,
         "w": 8,
         "h": 4
       },
@@ -288,7 +278,7 @@
       "title": "Oldest unfinished job, by queue",
       "layout": {
         "x": 8,
-        "y": 24,
+        "y": 23,
         "w": 4,
         "h": 4
       },

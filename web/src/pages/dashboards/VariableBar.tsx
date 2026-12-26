@@ -33,13 +33,13 @@ function VariableSelect({ variable, metric, value, onChange }: VariableSelectPro
   // every service.
   const options = [...new Set([...values, ...(value ? [value] : [])])].sort();
   return (
-    <label className="flex items-center gap-1.5 text-sm">
-      <span className="text-mute">${variable.name}</span>
+    <label className="flex h-7.5 items-center rounded-md border border-edge bg-panel pl-2.5 focus-within:border-accent">
+      <span className="text-mute">{variable.name}</span>
       <select
         aria-label={`${variable.name} (${variable.tag})`}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="rounded-md border border-edge bg-panel px-2 py-1 text-sm"
+        className="max-w-48 bg-transparent px-1.5 outline-none"
       >
         <option value="">All</option>
         {options.map((v) => (
@@ -65,7 +65,7 @@ export interface VariableBarProps {
 export function VariableBar({ variables, state, metric, onChange }: VariableBarProps) {
   if (variables.length === 0) return null;
   return (
-    <div aria-label="Template variables" className="flex flex-wrap items-center gap-3">
+    <div aria-label="Template variables" className="flex flex-wrap items-center gap-2">
       {variables.map((variable) => (
         <VariableSelect
           key={variable.name}

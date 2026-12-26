@@ -15,7 +15,7 @@
  * a warning above it. Each chart measures the box it was given instead.
  */
 import type { Marker } from "../../lib/annotations";
-import { useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import {
   gridArea,
   gridRows,
@@ -26,6 +26,7 @@ import {
 import { cellDelta, moveBy, resizeBy } from "../../lib/gridLayout";
 import type { BatchResult } from "../../lib/dashboardsApi";
 import type { SketchState } from "../../lib/useDashboards";
+import { assignColors } from "../../lib/legend";
 import { widgetResults, widgetSketch, type Answer } from "../../lib/dashboardQueries";
 import type { TimeRange } from "../../lib/timeRange";
 import { AlertValueWidget, MonitorSummaryWidget, ServiceSummaryWidget } from "./FeedWidgets";
@@ -37,6 +38,7 @@ import {
   TableWidget,
   TimeseriesWidget,
   ToplistWidget,
+  linesOf,
   type WidgetProps,
 } from "./widgets";
 
@@ -83,8 +85,8 @@ export interface GridEditing {
   stale: ReadonlySet<string>;
 }
 
-/** The gap between cells, matching the grid's `gap-3`. */
-const GAP = 12;
+/** The gap between cells, matching the grid's `gap-2`. */
+const GAP = 8;
 
 /**
  * A widget this build does not know how to draw.
@@ -142,11 +144,20 @@ export function DashboardGrid({
 }: DashboardGridProps) {
   const ordered = widgetsInReadingOrder(widgets);
   const gridRef = useRef<HTMLDivElement>(null);
+  const colorMap = useMemo(
+    () =>
+      assignColors(
+        widgetsInReadingOrder(widgets)
+          .filter((w) => w.type === "timeseries")
+          .map((w) => linesOf(w, widgetResults(w, byWidget))),
+      ),
+    [widgets, byWidget],
+  );
   return (
     <div
       ref={gridRef}
       data-testid="dashboard-grid"
-      className="grid gap-3"
+      className="grid gap-2 max-md:flex max-md:flex-col"
       style={{
         gridTemplateColumns: "repeat(12, minmax(0, 1fr))",
         gridTemplateRows: `repeat(${Math.max(gridRows(widgets), 1)}, ${ROW_HEIGHT}px)`,
@@ -157,8 +168,8 @@ export function DashboardGrid({
         return (
           <div
             key={widget.id}
-            style={gridArea(widget.layout)}
-            className={`min-h-0 min-w-0 ${edit ? "relative" : ""} ${
+            style={{ ...gridArea(widget.layout), ["--h" as string]: `${widget.layout.h * (ROW_HEIGHT + GAP) - GAP}px` }}
+            className={`min-h-0 min-w-0 max-md:h-(--h) max-md:shrink-0 ${edit ? "relative" : ""} ${
               edit?.selected === widget.id ? "rounded-lg ring-2 ring-accent" : ""
             } ${edit?.stale.has(widget.id) ? "opacity-60" : ""}`}
             onClickCapture={edit ? () => edit.onSelect(widget.id) : undefined}
@@ -173,6 +184,7 @@ export function DashboardGrid({
               sketch={widgetSketch(widget, sketches)}
               hiddenWarnings={hiddenWarnings}
               markers={markers}
+              colorMap={colorMap}
             />
           </div>
         );

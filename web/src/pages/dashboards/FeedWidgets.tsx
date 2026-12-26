@@ -53,6 +53,11 @@ function staleWarning(what: string, error: unknown, hasData: boolean): string[] 
   return error && hasData ? [`Could not refresh ${what}: ${errorText(error)}. Showing the last answer.`] : [];
 }
 
+/** "a", "a or b", "a, b or c". */
+function orList(words: readonly string[]): string {
+  return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} or ${words.at(-1)}`;
+}
+
 /** Monitors matching the widget's filter, worst first. */
 export function MonitorSummaryWidget({ widget, range }: WidgetProps) {
   const filter = widget.monitor_filter;
@@ -65,7 +70,7 @@ export function MonitorSummaryWidget({ widget, range }: WidgetProps) {
     // Two different answers: nothing matches the tag and name at all, or
     // things match and none is in the statuses asked for.
     const msg = list.data.some((m) => matchesFilter(m, filter))
-      ? `Nothing is ${statuses.map(statusWord).join(", ")}.`
+      ? `Nothing is ${orList(statuses.map(statusWord))}.`
       : "No monitor matches this widget's filter.";
     return (
       <WidgetFrame title={widget.title} warnings={[...staleWarning("the monitors", list.error, true), ...nowWarning(range)]}>

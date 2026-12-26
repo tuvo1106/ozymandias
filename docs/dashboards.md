@@ -222,7 +222,9 @@ table can put one query per column.
 
 timeseries and heatmap only. `min`/`max` are optional and may be `0` — that is
 the common case ("start the axis at zero so a 2% wobble looks like 2%"). `min`
-must be below `max`. `unit` is a label, not a conversion. `scale` is `linear`
+must be below `max`. `unit` labels the axis and the legend. It never
+changes the data, but `ms`, `s` and `bytes` are written in the size that reads best (`1.2 s`, `340 MB`), and a unit ending in
+`/s` is written `/s`. Any other unit is not drawn: say it in the title. `scale` is `linear`
 (default) or `log`, and a `log` axis may not start at or below zero: a chart
 whose axis silently clips its data is worse than one that refuses to be
 configured.

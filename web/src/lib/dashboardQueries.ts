@@ -237,3 +237,14 @@ export function sharedWarnings<
   const [first, ...rest] = answered as [Set<string>, ...Set<string>[]];
   return [...first].filter((w) => rest.every((s) => s.has(w)));
 }
+
+/**
+ * The server's sentence for a variable bound to nothing, for each variable of
+ * a dashboard. On a dashboard that is the "All" its own selector shows, so
+ * the page leaves it out; elsewhere it is worth saying.
+ */
+export function unsetVariableWarnings(vars: readonly { name: string }[] | undefined): string[] {
+  return (vars ?? [])
+    .flatMap((v) => [v.name, v.name.toLowerCase()])
+    .map((name) => `$${name} resolved to no filter, so every value of it is included`);
+}

@@ -59,8 +59,6 @@ export function HeatmapWidget({
     (w) => !hiddenWarnings?.has(w),
   );
   const alpha = relativeAccuracy(buckets);
-  if (alpha > 0)
-    notes.push(`Bands are accurate to ±${(alpha * 100).toFixed(1)}%`);
   if (others > 0) {
     notes.push(
       `Showing ${groupLabel(series?.tags)} only — ${plural(others, "other group", "other groups")} matched. Two distributions drawn over each other are unreadable; use one widget each.`,
@@ -93,6 +91,7 @@ export function HeatmapWidget({
       title={widget.title}
       error={sketch?.error}
       warnings={notes}
+      note={drawable && alpha > 0 ? `bands ±${(alpha * 100).toFixed(1)}%` : undefined}
       empty={answered && !drawable && !sketch?.error}
       unasked={unasked(widget)}
     >
@@ -103,6 +102,7 @@ export function HeatmapWidget({
           xRange={xRange}
           yRange={[range.lo, range.hi]}
           log={log}
+          unit={widget.yaxis?.unit}
           syncKey={syncKey}
         />
       ) : null}

@@ -256,7 +256,7 @@ describe("a stored dashboard", () => {
   it("says how accurate the bands are, because a sketch is not exact", async () => {
     mockApi();
     renderAt("/dashboards/2");
-    expect(await screen.findByText("Bands are accurate to ±1.0%")).toBeInTheDocument();
+    expect(await screen.findByText("bands ±1.0%")).toBeInTheDocument();
   });
 
   it("draws one heatmap's failure without blanking the widgets beside it", async () => {

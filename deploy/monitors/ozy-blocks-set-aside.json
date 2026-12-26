@@ -1,0 +1,15 @@
+{
+  "uid": "ozy-blocks-set-aside",
+  "name": "ozymandias: damaged metric blocks were set aside",
+  "type": "metric",
+  "query": "max(last_5m):max:ozy.tsdb.blocks_quarantined{*} by {store} > 0",
+  "options": {
+    "evaluation_interval_s": 60,
+    "renotify_interval_m": 1440
+  },
+  "message": "{{if .IsRecovery}}No damaged {{.Group.store}} block is set aside any more.{{else}}ozyd set aside {{printf \"%.0f\" .Value}} damaged {{.Group.store}} blocks: the time ranges they covered are missing from answers. See docs/operations.md for how to recover them.{{end}} @log",
+  "tags": [
+    "app:ozymandias",
+    "component:ozyd"
+  ]
+}

@@ -15,8 +15,8 @@
  *   change rebuilds the chart;
  * - a ResizeObserver keeps the canvas as wide as its container.
  *
- * The legend is uPlot's own "live" legend, which shows each series' value
- * under the cursor as you hover. Nulls in the data are drawn as gaps.
+ * The legend is ours (Legend.tsx) and shows the values under the cursor as you
+ * hover, else each line's last. Nulls in the data are drawn as gaps.
  *
  * `syncKey` is how a dashboard gets one crosshair across a dozen charts:
  * uPlot's own `cursor.sync` puts every chart sharing a key in one group and
@@ -27,18 +27,44 @@
  * axis and nothing else, and syncing y would drag unrelated scales around.
  */
 import { resolveColor } from "../lib/color";
-import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { clipBand, inXRange, yRangeIncluding, type ChartAnnotations } from "../lib/annotations";
-import { formatValue, hasIsolatedValues, seriesColor, type AlignedData } from "../lib/chartData";
+import { hasIsolatedValues, seriesColor, type AlignedData } from "../lib/chartData";
+import { axisLabels, timeTicks } from "../lib/legend";
+import { Legend, lineIds } from "./Legend";
+
+/** Fixed ends of a y axis; a missing one follows the data. */
+export interface YPin {
+  min?: number;
+  max?: number;
+}
+
+/** What the lines and the axis look like. */
+export interface ChartStyle {
+  colors: readonly string[];
+  unit?: string;
+  yPin?: YPin;
+  hidden?: ReadonlySet<string>;
+}
 
 /** Props for TimeseriesChart. */
 export interface TimeseriesChartProps {
   /** Aligned columns: x in unix seconds, then one y array per label. */
   data: AlignedData;
-  /** Series labels, in the same order as `data`'s y arrays. */
+  /** Full series labels, in the same order as `data`'s y arrays. */
   labels: string[];
+  /** What the legend shows for each line; the full label by default. */
+  names?: readonly string[];
+  /** A colour per line; by position by default. */
+  colors?: readonly string[];
+  /** The y axis's unit, as a dashboard spells it. */
+  unit?: string;
+  /** Pins an end of the y axis. */
+  yPin?: YPin;
+  /** See Legend. */
+  legend?: "table" | "inline";
   /**
    * The x extent in unix seconds, normally the query window. Without it
    * the axis would shrink to the first and last point, hiding the fact that
@@ -66,9 +92,6 @@ export interface TimeseriesChartProps {
 
 /** Shortest canvas worth drawing on; below this an axis has no room for a tick. */
 const MIN_HEIGHT = 40;
-
-/** The most of a chart's box the legend may take before it scrolls. */
-const MAX_LEGEND_SHARE = 0.4;
 
 /** Canvas height when the container cannot say, e.g. before the first layout. */
 const FALLBACK_HEIGHT = 320;
@@ -161,13 +184,16 @@ function drawOver(u: uPlot, a: ChartAnnotations | undefined) {
 /** Exported for tests: the options a chart is built with. */
 export function buildOptions(
   labels: string[],
+  style: ChartStyle,
   width: number,
   height: number,
   xRange: RefObject<[number, number] | undefined>,
   syncKey: string | undefined,
   annotations: RefObject<ChartAnnotations | undefined>,
   includesY: boolean,
+  onCursor?: (index: number | null) => void,
 ): uPlot.Options {
+  const pin = style.yPin;
   const ink = resolveColor("var(--color-mute)");
   const grid = resolveColor("var(--color-line)");
   const axis: uPlot.Axis = { stroke: ink, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 } };
@@ -182,20 +208,25 @@ export function buildOptions(
       // Only for a chart that asks to include values; every other chart
       // keeps uPlot's own auto-range, which the dashboards were tuned with.
       // Whether it asks is part of the chart's rebuild key.
-      ...(includesY ? { y: { range: (_u: uPlot, min: number, max: number) => yRangeIncluding(min, max, annotations.current?.yInclude) } } : {}),
+      ...(includesY
+        ? { y: { range: (_u: uPlot, min: number, max: number) => yRangeIncluding(min, max, annotations.current?.yInclude) } }
+        : pin?.min !== undefined || pin?.max !== undefined
+          ? { y: { range: (_u: uPlot, min: number | null, max: number | null) => pinnedRange(min, max, pin) } }
+          : {}),
     },
     hooks: {
       drawAxes: [(u) => drawUnder(u, annotations.current)],
       draw: [(u) => drawOver(u, annotations.current)],
+      setCursor: [(u) => onCursor?.(u.cursor.idx ?? null)],
     },
-    axes: [axis, { ...axis, size: 60, values: (_u, splits) => splits.map((v) => formatValue(v)) }],
+    axes: [{ ...axis, size: 28, space: 68, values: (_u, splits, _i, _s, incr) => timeTicks(splits, incr) }, { ...axis, size: 60, space: (u) => (u.height > 200 ? 40 : 24), values: (_u, splits) => axisLabels(splits, style.unit) }],
     series: [
       {},
-      ...labels.map((label, i) => ({
-        label,
-        stroke: resolveColor(seriesColor(i)),
-        width: 2,
-        value: (_u: uPlot, v: number | null) => formatValue(v),
+      ...lineIds(labels).map((id, i) => ({
+        label: labels[i],
+        stroke: resolveColor(style.colors[i] ?? seriesColor(i)),
+        width: 1.6,
+        show: !style.hidden?.has(id),
         // Markers only where the line cannot draw the value on its own. Always
         // showing them clutters a dense chart; never showing them makes a
         // series of isolated samples look like no data at all.
@@ -204,7 +235,7 @@ export function buildOptions(
         },
       })),
     ],
-    legend: { live: true },
+    legend: { show: false },
     cursor: {
       drag: { x: false, y: false },
       // "x" and null: match the x scale by value, leave y alone. Two widgets
@@ -215,56 +246,49 @@ export function buildOptions(
   };
 }
 
-/**
- * Sizes the plot to its container.
- *
- * The legend is DOM *below* the canvas, not part of it, so filling the
- * container means giving the canvas what is left after the legend — otherwise
- * the legend hangs out of the widget it belongs to, which is what a fixed
- * "chrome height" guess got wrong: it could not know whether a widget had a
- * warnings row above the chart.
- *
- * The legend is capped at {@link MAX_LEGEND_SHARE} of the box and scrolls past
- * that, so the plot keeps at least the remainder however many series there are.
- * Before the first layout the box is 0: no cap is applied and the fallback
- * height is used, and the next resize applies both. Not unit-tested, because
- * jsdom has no layout; it was checked in a browser against a many-series widget.
- */
+/** Sizes the plot to its container. A container with no layout yet gets the fallback, and the next resize corrects it. */
 function fit(plot: uPlot, el: HTMLElement, explicit: number | undefined) {
-  const width = Math.floor(el.clientWidth) || 600;
-  if (explicit !== undefined) {
-    plot.setSize({ width, height: explicit });
-    return;
-  }
   const box = Math.floor(el.clientHeight);
-  const legendEl = plot.root.querySelector<HTMLElement>(".u-legend");
-  if (legendEl && box > 0) {
-    // A chart with a dozen series wraps its legend onto many lines, and since the plot gets
-    // what the legend leaves, an uncapped legend squeezed the plot to a strip (a widget six
-    // rows tall drew a 20px chart under six lines of key). The legend scrolls instead, so the
-    // picture always keeps the larger share of the box.
-    legendEl.style.maxHeight = `${Math.floor(box * MAX_LEGEND_SHARE)}px`;
-    legendEl.style.overflowY = "auto";
-  }
-  const legend = legendEl?.offsetHeight ?? 0;
-  plot.setSize({ width, height: box > 0 ? Math.max(box - legend, MIN_HEIGHT) : FALLBACK_HEIGHT });
+  plot.setSize({
+    width: Math.floor(el.clientWidth) || 600,
+    height: explicit ?? (box > 0 ? Math.max(box, MIN_HEIGHT) : FALLBACK_HEIGHT),
+  });
+}
+
+/**
+ * The y range when the axis has a pinned end. Only the free end is rounded
+ * out; a window with no values still needs a range to draw the axis on.
+ */
+export function pinnedRange(min: number | null, max: number | null, pin: YPin): [number, number] {
+  const lo = pin.min ?? min ?? 0;
+  const hi = pin.max ?? max ?? lo;
+  if (hi <= lo) return pin.max !== undefined && pin.min === undefined ? [hi - 1, hi] : [lo, lo + 1];
+  const [niceLo, niceHi] = uPlot.rangeNum(lo, hi, 0.1, true) as [number, number];
+  const low = pin.min ?? niceLo;
+  const high = pin.max ?? niceHi;
+  return [low, high];
 }
 
 /** A uPlot line chart that follows its container's size. */
-export function TimeseriesChart({ data, labels, xRange, height, syncKey, annotations }: TimeseriesChartProps) {
+export function TimeseriesChart({ data, labels, names, colors, unit, yPin, legend = "inline", xRange, height, syncKey, annotations }: TimeseriesChartProps) {
+  const [cursor, setCursor] = useState<number | null>(null);
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const hiddenRef = useRef(hidden);
   const containerRef = useRef<HTMLDivElement>(null);
   const plotRef = useRef<uPlot | null>(null);
   const xRangeRef = useRef(xRange);
   const dataRef = useRef(data);
   const annotationsRef = useRef(annotations);
   const dark = useSyncExternalStore(subscribeDark, prefersDark, () => false);
-  const seriesKey = JSON.stringify(labels);
+  const palette = useMemo(() => colors ?? labels.map((_, i) => seriesColor(i)), [colors, labels]);
+  const buildKey = JSON.stringify([labels, { colors: palette, unit, yPin }]);
   const includesY = (annotations?.yInclude?.length ?? 0) > 0;
 
   useEffect(() => {
     xRangeRef.current = xRange;
     dataRef.current = data;
     annotationsRef.current = annotations;
+    hiddenRef.current = hidden;
   });
 
   // Build (and rebuild) the chart whenever something uPlot can't change in
@@ -273,10 +297,10 @@ export function TimeseriesChart({ data, labels, xRange, height, syncKey, annotat
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const opts = buildOptions(JSON.parse(seriesKey) as string[], el.clientWidth || 600, height ?? FALLBACK_HEIGHT, xRangeRef, syncKey, annotationsRef, includesY);
+    const [built, style] = JSON.parse(buildKey) as [string[], ChartStyle];
+    const opts = buildOptions(built, { ...style, hidden: hiddenRef.current }, el.clientWidth || 600, height ?? FALLBACK_HEIGHT, xRangeRef, syncKey, annotationsRef, includesY, setCursor);
     const plot = new uPlot(opts, dataRef.current as uPlot.AlignedData, el);
     plotRef.current = plot;
-    // Once, now that there is a legend to measure; then on every resize.
     fit(plot, el, height);
     const ro = new ResizeObserver(() => fit(plot, el, height));
     ro.observe(el);
@@ -285,7 +309,7 @@ export function TimeseriesChart({ data, labels, xRange, height, syncKey, annotat
       plot.destroy();
       plotRef.current = null;
     };
-  }, [seriesKey, dark, height, syncKey, includesY]);
+  }, [buildKey, dark, height, syncKey, includesY]);
 
   useEffect(() => {
     plotRef.current?.setData(data as uPlot.AlignedData, true);
@@ -313,5 +337,30 @@ export function TimeseriesChart({ data, labels, xRange, height, syncKey, annotat
     }
   }, [annotations, yKey]);
 
-  return <div ref={containerRef} className="h-full w-full" data-testid="timeseries-chart" />;
+  const toggle = (i: number) => {
+    const id = lineIds(labels)[i]!;
+    const show = hidden.has(id);
+    const next = new Set(hidden);
+    if (show) next.delete(id);
+    else next.add(id);
+    setHidden(next);
+    plotRef.current?.setSeries(i + 1, { show });
+  };
+
+  return (
+    <div className={`flex w-full flex-col ${height === undefined ? "h-full" : ""}`} data-testid="timeseries-chart">
+      <div ref={containerRef} className={height === undefined ? "min-h-0 flex-1 overflow-hidden" : ""} />
+      <Legend
+        data={data}
+        labels={labels}
+        names={names ?? labels}
+        colors={palette}
+        unit={unit}
+        layout={legend}
+        cursor={cursor}
+        hidden={hidden}
+        onToggle={toggle}
+      />
+    </div>
+  );
 }

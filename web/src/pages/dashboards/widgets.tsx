@@ -26,6 +26,8 @@ import type { FormatColor } from "../../lib/dashboardEditor";
 import type { SketchState } from "../../lib/useDashboards";
 import type { Series } from "../../lib/metricsApi";
 import type { Marker } from "../../lib/annotations";
+import { lineColors, shortNames, type ColorMap, type LegendLine } from "../../lib/legend";
+import { sparkPoints } from "../../lib/apmView";
 import { WidgetFrame } from "./WidgetFrame";
 
 /** What every widget renderer is given. */
@@ -58,6 +60,8 @@ export interface WidgetProps {
   hiddenWarnings?: ReadonlySet<string>;
   /** Monitor transitions to mark on a timeseries, when the overlay is on. */
   markers?: Marker[];
+  /** The dashboard's colour per tag value. */
+  colorMap?: ColorMap;
 }
 
 /**
@@ -143,7 +147,7 @@ function allWarnings(
 }
 
 /** A row of one query's answer: the series, labelled the way a legend wants. */
-interface Line {
+export interface Line extends LegendLine {
   label: string;
   series: Series;
   query: DashboardQuery;
@@ -157,7 +161,7 @@ interface Line {
  * ungrouped series is better labelled by the author's `name` than by
  * `metric{*}`, which is what the reader already knows.
  */
-function linesOf(
+export function linesOf(
   widget: Widget,
   results: readonly (BatchResult | undefined)[],
 ): Line[] {
@@ -171,6 +175,9 @@ function linesOf(
     for (const series of result.series) {
       lines.push({
         label: single && query.name ? query.name : seriesLabel(series),
+        metric: series.metric,
+        tags: series.tags,
+        name: single ? query.name : undefined,
         series,
         query,
       });
@@ -187,6 +194,7 @@ export function TimeseriesWidget({
   syncKey,
   hiddenWarnings,
   markers,
+  colorMap,
 }: WidgetProps) {
   const lines = useMemo(() => linesOf(widget, results), [widget, results]);
   const annotations = useMemo(() => (markers ? { markers } : undefined), [markers]);
@@ -203,6 +211,11 @@ export function TimeseriesWidget({
       <TimeseriesChart
         data={data}
         labels={lines.map((l) => l.label)}
+        names={shortNames(lines)}
+        colors={lineColors(lines, colorMap)}
+        unit={widget.yaxis?.unit}
+        yPin={widget.yaxis}
+        legend={widget.layout.w >= 6 && widget.layout.h >= 5 ? "table" : "inline"}
         xRange={xRange}
         syncKey={syncKey}
         annotations={annotations}
@@ -256,7 +269,7 @@ export function formatWidgetValue(
 ): string {
   if (value === null) return "—";
   if (precision === undefined || !toFixedAccepts(precision)) return formatValue(value);
-  return value.toFixed(precision);
+  return value.toLocaleString("en-US", { minimumFractionDigits: precision, maximumFractionDigits: precision });
 }
 
 function toFixedAccepts(precision: number): boolean {
@@ -295,17 +308,29 @@ export function QueryValueWidget({
       empty={answered(widget, results) && lines.length === 0}
       unasked={unasked(widget)}
     >
-      <div className="flex h-full flex-col items-center justify-center">
-        <span className={`text-4xl font-semibold tabular-nums ${color}`}>
+      <div className="flex h-full flex-col">
+        <span className={`text-[1.625rem] leading-tight font-semibold tabular-nums ${color}`}>
           {formatWidgetValue(value, widget.precision)}
         </span>
         {lines.length > 1 ? (
-          <span className="mt-1 text-xs text-mute">
+          <span className="text-xs text-mute">
             of {lines.length} series
           </span>
         ) : null}
+        {first ? <Trend values={first.series.points.map((p) => p[1])} /> : null}
       </div>
     </WidgetFrame>
+  );
+}
+
+/** The line behind a single value, as a shape to read it against. Decoration: the number is the answer. */
+function Trend({ values }: { values: readonly (number | null)[] }) {
+  const points = sparkPoints(values.filter((v) => v !== null), 300, 60);
+  if (!points) return null;
+  return (
+    <svg aria-hidden viewBox="0 0 300 60" preserveAspectRatio="none" className="mt-1 max-h-40 min-h-0 w-full flex-1 text-series-1">
+      <polyline points={points} fill="none" stroke="currentColor" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+    </svg>
   );
 }
 
@@ -319,21 +344,25 @@ export function ToplistWidget({
   // Each line by its own query's reducer. A toplist may carry several queries
   // and each carries its own rule, so one taken from `queries[0]` and applied
   // to all of them ranks the rows by two different questions.
-  const rows = linesOf(widget, results)
+  const lines = linesOf(widget, results);
+  const names = shortNames(lines);
+  const rows = lines
     .map((l, i) => ({
       key: `${i}:${l.label}`,
       label: l.label,
+      name: names[i]!,
       value: reduceSeries(
         l.series.points.map((p) => p[1]),
         l.query.reducer ?? "last",
       ),
     }))
     .filter(
-      (r): r is { key: string; label: string; value: number } =>
+      (r): r is { key: string; label: string; name: string; value: number } =>
         r.value !== null,
     )
     .sort((a, b) => b.value - a.value)
     .slice(0, widget.limit && widget.limit > 0 ? widget.limit : 10);
+  const longest = Math.max(...rows.map((r) => Math.abs(r.value)), 0);
   return (
     <WidgetFrame
       title={widget.title}
@@ -349,17 +378,22 @@ export function ToplistWidget({
           // React reuse the wrong row.
           <li
             key={row.key}
-            className="flex items-baseline justify-between gap-2 border-b border-line py-1 last:border-0"
+            className="pb-2"
           >
+            <div className="flex items-baseline justify-between gap-2">
             <span
               className="truncate text-dim"
               title={row.label}
             >
-              {row.label}
+              {row.name || row.label}
             </span>
             <span className="shrink-0 tabular-nums">
               {formatWidgetValue(row.value, widget.precision)}
             </span>
+            </div>
+            <div aria-hidden className="mt-0.5 h-1.5 bg-raised">
+              <div className="h-full bg-series-1" style={{ width: `${longest ? (100 * Math.abs(row.value)) / longest : 0}%` }} />
+            </div>
           </li>
         ))}
       </ol>
