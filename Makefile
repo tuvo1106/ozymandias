@@ -162,6 +162,10 @@ e2e: build ## Browser e2e (Playwright) against a native ozyd + agent + Vite, see
 smoke: ## End-to-end checks against the running compose stack
 	scripts/smoke.sh
 
+.PHONY: smoke-auth
+smoke-auth: ## The smoke test with auth on, on a stack of its own (run `make down` first)
+	OZY_VERSION=$(VERSION) scripts/smoke-auth.sh
+
 .PHONY: sdk-release
 sdk-release: ## Build SDK artifacts and copy them into app vendor dirs
 	scripts/release-sdk.sh

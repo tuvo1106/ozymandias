@@ -18,6 +18,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   returns only once its data is durable, but **a sample is now readable for a few milliseconds before it is**: a crash in that window loses a sample a query may have
   shown and nobody was told was stored. A failed fsync fails every caller in its group and stops the log (no fsync of it runs again, including from a rollover, `Cut` or
   `Close`).
+- **`make smoke-auth`** (M7): the whole smoke test against a stack with auth on, in a compose project and volumes of its own, plus checks that strangers, wrong
+  keys and revoked keys are refused.
 - **A damaged TSDB block is quarantined at startup instead of stopping ozyd** (M7, ADR-0064; reverses the old refusal, on the owner's decision). A block whose
   `meta.json`, `index.dat` or `chunks.dat` is damaged (bad checksum or structure, missing or short file, a `chunks.dat` shorter than the index needs, a lost
   `meta.json`) is renamed to `<ulid>.corrupt-<unix>`, never deleted, and ozyd starts and serves the rest. A block of another version and an I/O error still stop
@@ -602,6 +604,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Auth could not be turned on in the compose stack** (M7): `deploy/docker-compose.yml` did not pass `OZY_AUTH_ENABLED` or `OZYMANDIAS_ADMIN_PASSWORD` to
+  ozyd. It does now, only when they are set, so a value in `ozyd.yaml` still counts.
 - **A discovered check keeps its container's image tags** (#37). If an image tag had been moved to a new build while the container kept running, a check the agent
   then built (after an agent restart, or a rename) was tagged with the image id, so a dashboard filtering on `image_name` lost it. Autodiscovery now inspects the
   container when it builds a check, as the Docker collector does.

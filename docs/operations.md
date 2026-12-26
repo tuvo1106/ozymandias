@@ -445,6 +445,19 @@ $ curl -s -X POST localhost:9400/api/v1/keys \
 $ OZYMANDIAS_API_KEY=ozy_... agent -config deploy/agent.yaml
 ```
 
+With compose, put the settings in `deploy/.env` (gitignored; compose reads it there, not at the root of the repo) and run `make up`:
+
+```
+OZY_AUTH_ENABLED=true
+OZYMANDIAS_ADMIN_PASSWORD=something long
+```
+
+Then make the agent's key as above, add `OZYMANDIAS_API_KEY=ozy_...` to the same file, and run `make up` again, which recreates the
+agent with it. **Do not only `export` them:** compose passes on what is set at the time, so the next `make up` from another terminal
+would recreate ozyd with auth off, and nothing would say so. For a stack that must never be open, also set `auth.enabled: true` in
+`deploy/ozyd.yaml`: without a password ozyd then refuses to start. `make smoke-auth` runs the whole smoke test on a stack of its
+own with auth on.
+
 - `/v1/*` needs the key in `X-Ozy-Key`. `/api/*` and `/debug/*` need the admin login: the UI
   shows a password form, scripts send the password as `Authorization: Bearer`. `/healthz`
   and the UI's static files stay public. An ingest key does not open `/api`.
