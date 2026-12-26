@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { resolveColor } from "../../lib/color";
-import { formatDuration, hitTest, panView, serviceColor, viewOf, zoomView, type FlameLayout, type View } from "../../lib/flame";
+import { DIM_ALPHA, formatDuration, hitTest, panView, serviceColor, viewOf, zoomView, type FlameLayout, type View } from "../../lib/flame";
 
 /** Row height in CSS px. */
 export const ROW_H = 20;
@@ -84,7 +84,7 @@ export function FlameCanvas({ layout, view, onView, selected, onSelect, critical
     ctx.clearRect(0, 0, width, height);
     const role = (name: string) => resolveColor(`var(--color-${name})`);
     const C = {
-      mute: role("mute"), edge: role("edge"), raised: role("raised"), ink: role("ink"), dim: role("dim"),
+      mute: role("mute"), edge: role("edge"), raised: role("raised"), panel: role("panel"), ink: role("ink"), dim: role("dim"),
       bad: role("bad"), warn: role("warn"), accent: role("accent"), onService: role("on-service"),
     };
     const colors = new Map<string, string>(); // a hash per rect per paint adds up at 5000 spans
@@ -129,7 +129,7 @@ export function FlameCanvas({ layout, view, onView, selected, onSelect, critical
       if (x + w < 0 || x > width) continue;
       const y = r.row * ROW_H + 1;
       const dim = critical && !r.critical;
-      ctx.globalAlpha = dim ? 0.35 : 1;
+      ctx.globalAlpha = dim ? DIM_ALPHA : 1;
       if (r.synthetic) {
         ctx.fillStyle = C.raised;
         ctx.fillRect(x, y, w, ROW_H - 2);
@@ -138,16 +138,11 @@ export function FlameCanvas({ layout, view, onView, selected, onSelect, critical
         ctx.strokeRect(x + 0.5, y + 0.5, w - 1, ROW_H - 3);
         ctx.setLineDash([]);
       } else {
-        ctx.fillStyle = colorOf(r.span!.service);
+        ctx.fillStyle = r.error ? C.bad : colorOf(r.span!.service);
         ctx.fillRect(x, y, w, ROW_H - 2);
       }
-      if (r.error) {
-        ctx.strokeStyle = C.bad;
-        ctx.lineWidth = 2;
-        ctx.strokeRect(x + 1, y + 1, Math.max(w - 2, 1), ROW_H - 4);
-        ctx.lineWidth = 1;
-      } else if (critical && r.critical) {
-        ctx.strokeStyle = C.ink;
+      if (critical && r.critical) {
+        ctx.strokeStyle = r.synthetic ? C.ink : r.error ? C.panel : C.onService;
         ctx.lineWidth = 2;
         ctx.strokeRect(x + 1, y + 1, Math.max(w - 2, 1), ROW_H - 4);
         ctx.lineWidth = 1;
@@ -164,8 +159,8 @@ export function FlameCanvas({ layout, view, onView, selected, onSelect, critical
         ctx.lineWidth = 1;
       }
       if (w >= LABEL_MIN_PX) {
-        ctx.globalAlpha = dim ? 0.6 : 1;
-        ctx.fillStyle = r.synthetic ? C.dim : C.onService;
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = dim ? C.ink : r.synthetic ? C.dim : r.error ? C.panel : C.onService;
         const label = r.synthetic ? "missing parent" : r.span!.name;
         const text = `${r.collapsed ? `+${r.hidden} ` : ""}${label}  ${r.synthetic ? "" : formatDuration(r.end - r.start)}`;
         ctx.save();

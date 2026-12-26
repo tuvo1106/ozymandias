@@ -383,6 +383,9 @@ export function formatDuration(us: number | null | undefined): string {
   return `${(us / 1_000_000).toFixed(2)}s`;
 }
 
+/** Opacity of a span off the critical path. Its label is drawn at full opacity in `ink`. */
+export const DIM_ALPHA = 0.35;
+
 /**
  * A stable colour per service: the hash picks the hue, so a service is the
  * same colour on every page and in both themes. Hues near red are left out,

@@ -88,7 +88,7 @@ export function TimeRangePicker({ range, onChange, now = Date.now }: TimeRangePi
           <button
             type="submit"
             disabled={!valid}
-            className="rounded-md bg-accent px-2 py-1 text-on-accent disabled:bg-raised"
+            className="rounded-md bg-accent px-2 py-1 text-on-accent disabled:opacity-50"
           >
             Apply
           </button>

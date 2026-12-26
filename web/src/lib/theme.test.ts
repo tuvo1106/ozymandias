@@ -4,7 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { serviceColor } from "./flame";
+import { DIM_ALPHA, serviceColor } from "./flame";
 
 const css = readFileSync(resolve(process.cwd(), "src/index.css"), "utf8");
 const vars = (block: string) => Object.fromEntries([...block.matchAll(/--color-([\w-]+):\s*(#[0-9a-f]{6});/g)].map((m) => [m[1]!, m[2]!]));
@@ -49,9 +49,12 @@ describe.each(Object.entries(themes))("the %s theme", (_name, t) => {
     check("panel on bad", c("panel"), c("bad"));
     check("nav-dim on nav", c("nav-dim"), c("nav"));
     check("nav-ink on nav-on", c("nav-ink"), c("nav-on"));
+    check("a label on a dimmed error", c("ink"), over(c("bad"), c("panel"), DIM_ALPHA));
     for (let i = 0; i < 300; i++) {
       const [h, s, l] = /hsl\((\d+) (\d+)% (\d+)%\)/.exec(serviceColor(`svc-${i}`))!.slice(1).map(Number) as Rgb;
-      check(`a label on service hue ${h}`, c("on-service"), hsl(h, s / 100, l / 100));
+      const bar = hsl(h, s / 100, l / 100);
+      check(`a label on service hue ${h}`, c("on-service"), bar);
+      check(`a label on dimmed service hue ${h}`, c("ink"), over(bar, c("panel"), DIM_ALPHA));
     }
     expect(low).toEqual([]);
   });
