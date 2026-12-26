@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import gc
+import json
 import os
 import socket
 import time
@@ -193,6 +195,21 @@ def test_an_unencodable_chunk_is_dropped_and_counted(trace_agent: FakeTraceAgent
     writer.close()
 
 
+def test_a_queued_chunk_gives_the_garbage_collector_nothing_to_track(
+    trace_agent: FakeTraceAgent,
+) -> None:
+    """Queued spans that the collector can see cost the host app extra full collections."""
+    writer = writer_for(trace_agent)
+    chunk = [span(1, meta={"k": "v"}), span(2)]
+    writer.submit(chunk)
+    assert writer.queued == 1
+    assert not any(gc.is_tracked(item) for item in writer._queue)
+    chunk[0]["name"] = "changed after submit"
+    writer.flush()
+    assert trace_agent.chunks()[0][0]["name"] == "n1"
+    writer.close()
+
+
 def test_empty_chunks_and_submits_after_close_are_ignored(trace_agent: FakeTraceAgent) -> None:
     writer = writer_for(trace_agent)
     writer.submit([])
@@ -222,7 +239,7 @@ def test_close_is_bounded_by_its_budget_with_a_hung_agent(trace_agent: FakeTrace
 
 def test_close_with_no_thread_flushes_inline(trace_agent: FakeTraceAgent) -> None:
     writer = writer_for(trace_agent)
-    writer._queue.append([span(1)])  # queued without ever starting a thread
+    writer._queue.append(json.dumps([span(1)]).encode())  # queued without ever starting a thread
     writer.close()
     assert len(trace_agent.chunks()) == 1
 

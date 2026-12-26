@@ -9,6 +9,9 @@ package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A finished trace is encoded at once and queued as bytes. Queued span dicts were tracked by the garbage collector and made the host app
+  run full collections more often, which showed in its p99 latency. A chunk that cannot be encoded is now counted in `chunks_dropped`
+  when it finishes, not at the next flush.
 - No code change: `format_number` already emitted wire-protocol §A's canonical
   number form, and §A now states that rule in its terms. The Node SDK and the
   Go writer were the two that disagreed outside `[1e-4, 1e16)`, and both were
