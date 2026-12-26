@@ -1,0 +1,35 @@
+%% pipeline.mode: queued (the default since M7): where a payload waits, and what each
+%% acknowledgement promises. The prose and the per-store idempotency table are in DESIGN.md §17.
+flowchart TB
+    subgraph ag["agent"]
+        MQ{{"memory queue<br/>≤ 64 MiB"}}
+        SPOOL[("disk buffer, one per endpoint<br/>full → drop oldest segment + count")]
+        FW["forwarder<br/>series, then sketches, then spans"]
+        TAIL["log tailer<br/>its buffer is the file"]
+    end
+
+    subgraph dd["ozyd"]
+        GATE["auth + per-key limits<br/>401 · 429"]
+        IN["intake<br/>decode · validate · type check · tag rules"]
+        SHED{"topic fullness"}
+        subgraph q["internal/queue, one topic per signal"]
+            T[("series · sketches · logs · traces<br/>segments, group-commit fsync")]
+            OFF[("committed offset")]
+        end
+        C["one consumer per topic<br/>1 apply the batch · 2 sync the stores once · 3 commit the offset"]
+        ST[("TSDB · sketch store · log store · trace store")]
+    end
+
+    MQ -- "overflow, or shutdown" --> SPOOL
+    MQ --> FW
+    SPOOL -- "oldest first" --> FW
+    FW -- "POST, retried on 401, 408, 429, 5xx" --> GATE
+    TAIL -- "POST, file offset saved after a 2xx" --> GATE
+    GATE --> IN --> SHED
+    SHED -- "logs, traces from 80% · series, sketches from 95%<br/>429, nothing evicted" --> FW & TAIL
+    SHED -- "Produce" --> T
+    T -- "fsync done → 202: durable, not yet stored" --> IN
+    T -- "Poll, below the synced end" --> C
+    C --> ST
+    C -- "only after the sync" --> OFF
+    OFF -. "crash before the commit: the batch is delivered again" .-> C

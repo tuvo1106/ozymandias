@@ -845,6 +845,8 @@ agent ─POST─▶ intake: decode · validate · registry type check
         TSDB │ sketch store (+TSDB scalars) │ log store (+live tail) │ trace store
 ```
 
+(The same path with the agent, the limits and the refusals: [docs/diagrams/pipeline-queued.mmd](docs/diagrams/pipeline-queued.mmd).)
+
 **Order is the whole design.** Intake answers after `Produce` returns, which is after the fsync. A
 consumer commits after `Apply` returns, never before. So a crash can repeat work (a batch applied
 but not yet committed is delivered again) but cannot lose acknowledged work. At-least-once delivery
