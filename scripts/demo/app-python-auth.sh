@@ -35,7 +35,17 @@ APP_TOKEN=$(command curl -fsS -X POST "http://127.0.0.1:$PORT/api/v1/auth/login"
   -d "{\"email\":\"${APP_USER:-dev@example.com}\",\"password\":\"${APP_PASSWORD:-devpassword}\"}" |
   python3 -c 'import json, sys; print(json.load(sys.stdin)["access_token"])') || fail "could not log in to the app"
 requests
-eventually 20 "the agent never tried to send, so nothing was refused" '[[ $(stored ozy.intake.rejected) -gt 0 ]]'
+# The agent's own metrics are refused from the start, so a refusal proves nothing until the agent holds the
+# app's metrics (a count and a duration per request) and traces. Two more refusals after that offered them.
+eventually 20 "the agent never got the app's metrics" '[[ $(metric "$AGENT_URL" ozy.agent.statsd.messages_received) -ge 82 ]]'
+eventually 20 "the agent never got the app's traces" '[[ $(metric "$AGENT_URL" ozy.agent.traces.chunks_received) -ge 41 ]]'
+sleep 2 # the 1 s bucket those metrics are in, and the look for finished ones
+BEFORE=$(metric "$AGENT_URL" ozy.agent.forwarder.unauthorized)
+eventually 60 "the agent stopped trying to send" '[[ $(metric "$AGENT_URL" ozy.agent.forwarder.unauthorized) -ge $((BEFORE + 2)) ]]'
+# The agent sends series before traces, so ask about each endpoint directly too.
+for e in series sketches logs traces; do
+  [[ $(command curl -s -o /dev/null -w '%{http_code}' -X POST "$OZYD_URL/v1/$e" -H 'X-Ozy-Key: ozy_wrong' -d '{}') = 401 ]] || fail "/v1/$e does not refuse a wrong key"
+done
 [[ $(stored_sum http.request.count) = 0 ]] || fail "data arrived with a wrong key"
 [[ $(stored ozy.consumer.spans_stored) = 0 ]] || fail "spans arrived with a wrong key"
 ok "wrong key: ozyd refused the agent, stored nothing from the app, and every request answered 200"

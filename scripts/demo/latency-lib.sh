@@ -6,6 +6,9 @@
 #   LAT_SECONDS=60 LAT_WORKERS=1 LAT_STATES="healthy agent-stopped agent-frozen ozyd-down slow-disk"
 #   LAT_VARIANTS="notrace:OZY_TRACE_ENABLED=false"   more copies with the SDK on, each with settings of its own
 
+# SDK settings from the caller's shell would turn it on in the "off" copies, and hide its cost.
+for v in $(compgen -v OZY_); do unset "$v"; done
+
 go build -tags faultinject -o "$WORK/ozyd-fault" ./cmd/ozyd || fail "could not build ozyd with the fault hook"
 OZYD_BIN=$WORK/ozyd-fault
 FAULTS=$WORK/faults
@@ -26,8 +29,9 @@ measure() {
 # start_copies: ozyd, the agent, and the app three times: SDK off, off again (the control), on.
 start_copies() {
   start_all
-  app "$P"
-  app $((P + 1))
+  # Empty, not only unset: an app may also read the setting from a .env file.
+  app "$P" OZY_AGENT_HOST=
+  app $((P + 1)) OZY_AGENT_HOST=
   app $((P + 2)) OZY_AGENT_HOST=127.0.0.1 OZY_STATSD_PORT="$AGENT_UDP_PORT" OZY_TRACE_PORT="$AGENT_HTTP_PORT"
   n=3 EXTRA=""
   for v in ${LAT_VARIANTS:-}; do
