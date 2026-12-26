@@ -161,7 +161,7 @@ chaos-long: build ## The chaos drills at the acceptance settings of M7 §9 (50 k
 	scripts/chaos/all.sh long
 
 .PHONY: e2e
-e2e: build ## Browser e2e (Playwright) against a native ozyd + agent + Vite, seeded with synthetic traces
+e2e: build ## Browser e2e (Playwright) against a native ozyd + agent + Vite, seeded with synthetic data
 	scripts/e2e.sh
 
 .PHONY: smoke

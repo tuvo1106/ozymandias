@@ -308,7 +308,8 @@ export function TimeseriesChart({ data, labels, xRange, height, syncKey, annotat
       drawnY.current = yKey;
       plot.setData(dataRef.current as uPlot.AlignedData, true);
     } else {
-      plot.redraw(false);
+      // true: without it uPlot drops a layout that is still pending, and the draw throws on axes not measured yet.
+      plot.redraw(false, true);
     }
   }, [annotations, yKey]);
 
