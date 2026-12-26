@@ -46,10 +46,9 @@ func (s *Store) Sweep(ctx context.Context) (int, error) {
 	// Edges are keyed by hour first, so they go with one range delete.
 	s.sweepMu.Lock()
 	defer s.sweepMu.Unlock()
-	if err := s.db.Broken(); err != nil {
-		return total, err
-	}
-	return total, s.db.DeleteRange([]byte{prefixEdge}, binary.BigEndian.AppendUint32([]byte{prefixEdge}, cutoff), s.writeOpts())
+	return total, s.db.Write(func() error {
+		return s.db.DeleteRange([]byte{prefixEdge}, binary.BigEndian.AppendUint32([]byte{prefixEdge}, cutoff), s.writeOpts())
+	})
 }
 
 func (s *Store) sweepSome(ctx context.Context, cutoff uint32) (int, error) {
@@ -73,7 +72,7 @@ func (s *Store) sweepSome(ctx context.Context, cutoff uint32) (int, error) {
 		return 0, nil
 	}
 	b := s.db.NewBatch()
-	defer func() { _ = b.Close() }()
+	defer func() { _ = s.db.CloseBatch(b) }()
 	for _, k := range seen {
 		trace := k[5:]
 		prefix := tracePrefix(trace)
@@ -98,7 +97,7 @@ func (s *Store) sweepSome(ctx context.Context, cutoff uint32) (int, error) {
 		_ = b.DeleteRange(prefix, successor(prefix), nil)
 		_ = b.Delete(k, nil)
 	}
-	if err := b.Commit(s.writeOpts()); err != nil {
+	if err := s.db.Write(func() error { return b.Commit(s.writeOpts()) }); err != nil {
 		return 0, err
 	}
 	return len(seen), nil

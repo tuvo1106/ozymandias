@@ -30,8 +30,15 @@ Both stores open through `internal/pebbledir`, which looks at the files before P
 - **A compaction that meets it stops the store.** Every write is refused with an error, `/readyz` is 503 and names the store, `ozy.store.broken{store}` is 1, and
   a marker file is left in the directory, so the next start sets the database aside. This is the state a failed fsync already puts the other stores in, with the same repair:
   restart. In queued mode the queue holds what arrives meanwhile and the new database gets it; in direct mode the sender gets a 503 and retries.
-- **A write-ahead log damaged in the middle is reported and not a reason to set anything aside**: an ERROR line and `ozy.store.wal_damaged`. A power cut can leave the same picture,
-  because the pages of an unsynced log reach the disk in any order, and the tables are whole.
+- **The newest write-ahead log damaged in the middle is reported and not a reason to set anything aside**: an ERROR line and `ozy.store.wal_damaged`. A power cut can leave the same picture,
+  because the pages of an unsynced log reach the disk in any order, and the tables are whole. An *older* log that is still live (a kill landed during a flush) is different: it was synced and closed, Pebble refuses it, and
+  the database is set aside. The ERROR line names the log.
+- **A write the disk refuses is an error, and stops the store.** Pebble calls a failed log or manifest write fatal and expects the process to exit. The trace store's hook returned instead,
+  and Pebble then **reported success for a write it had not kept**; the sketch store's panicked and took ozyd down. When the *next* log file cannot be
+  created, Pebble panics with its locks held, and every later write to that store waited for ever. Now all of these are an error from that write, the store refuses the next ones,
+  `/readyz` names it, and ozyd stays up. Writes run on a goroutine of their own, so that one already waiting on such a lock is let go too. This is not damage: no marker is left, and the restart replays the
+  log. After it, nothing that takes Pebble's main lock is called: the size gauge keeps its last value, a backup is refused, and the database is not closed.
+- **The directory's lock is taken before the first look and held through the rename**, so that a second ozyd started by mistake cannot set aside a database in use.
 
 ## Alternatives considered
 
@@ -51,5 +58,6 @@ Both stores open through `internal/pebbledir`, which looks at the files before P
 - Not detected: a bad *last* record of the manifest or the log, which cannot be told from a write that a crash cut short, and a flipped bit in a table that nothing reads.
 - A power cut during one manifest record larger than 32 KiB could in principle leave a hole that reads as damage. The database would be set aside, whole, and could be renamed back.
 - Between the first failed compaction and a restart, Pebble keeps retrying and burns CPU. It has no switch for that.
-- A write already waiting when the store stops can still block. It takes several more flushes after the first failure to get there; it was not seen.
+- A write caught waiting when a *compaction* stops the store can still block: only a refused write lets the waiting ones go. It takes several more flushes after the first failure to get there, and it was not seen.
+- A stopped store leaks the goroutines that were waiting on Pebble's locks, until the restart.
 - Two of Pebble's errors carry no type and are matched by their text. The tests that damage tables fail if an upgrade changes it.

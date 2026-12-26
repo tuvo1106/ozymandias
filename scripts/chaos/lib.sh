@@ -110,6 +110,21 @@ print(int(sum(m["value"] for m in d["metrics"] if m["name"] == "ozy.queue.lag_re
   [[ $lag = 0 ]]
 }
 
+# post_trace <n>: send trace n, 400 spans, straight to ozyd. Fails unless it is acknowledged.
+post_trace() {
+  python3 -c 'import json, sys, time
+n, now = int(sys.argv[1]), int(time.time() * 1e6)
+print(json.dumps({"env": "drill", "spans": [{"trace_id": "%032x" % n, "span_id": "%016x" % (n * 1000 + i), "service": "drill", "name": "op", "resource": "r%d" % (i * 7919 % 9973),
+  "type": "web", "start": now + i, "duration": 1000 + i, "error": 0, "metrics": {"_top_level": 1}} for i in range(400)]}))' "$1" |
+    curl -fsS --max-time 5 -X POST "$OZYD_URL/v1/traces" -d @- >/dev/null
+}
+# spans <n>: how many spans of trace n ozyd serves.
+spans() {
+  curl -sS --max-time 5 "$OZYD_URL/api/v1/traces/$(printf '%032x' "$1")" | python3 -c 'import json, sys
+try: print(json.load(sys.stdin).get("span_count", 0))
+except Exception: print("error")'
+}
+
 # in_background <command...>: run something that must be stopped with the drill.
 in_background() { "$@" & BG_PIDS="$BG_PIDS $!"; LAST_BG=$!; }
 

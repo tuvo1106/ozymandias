@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,8 +29,9 @@ const (
 	markerName = "OZY-DAMAGED"
 )
 
-// ErrBroken is wrapped by every refusal of a store that stopped taking writes because its database is damaged.
-var ErrBroken = errors.New("the database is damaged; restart to set it aside and start an empty one")
+// ErrBroken is wrapped by every refusal of a store that stopped taking writes: its database is damaged, or the disk
+// refused a write that Pebble cannot do without. A restart is the repair for both.
+var ErrBroken = errors.New("the store stopped taking writes; restart to repair it")
 
 // Options configures Open.
 type Options struct {
@@ -52,6 +54,11 @@ type DB struct {
 	dir, store string
 	fs         vfs.FS
 	log        *slog.Logger
+	lock       *pebble.Lock
+	opened     atomic.Bool
+	fatal      atomic.Bool   // the disk refused a write: see Unusable
+	stopped    chan struct{} // closed with fatal
+	space      atomic.Int64
 
 	broken       atomic.Pointer[error]
 	corruptReads atomic.Int64
@@ -72,35 +79,59 @@ func Open(o Options) (*DB, error) {
 	if o.Pebble.FS == nil {
 		o.Pebble.FS = vfs.Default
 	}
-	d := &DB{dir: o.Dir, store: o.Store, fs: o.Pebble.FS, log: o.Logger}
-	walGap, cause, err := d.inspect()
+	d, walGap, cause, err := attempt(o)
 	if err != nil {
-		return nil, fmt.Errorf("%s: checking %s: %w", o.Store, o.Dir, err)
+		return nil, err
+	}
+	if cause != nil {
+		// A new DB, not the first one again: what its background jobs found was about the database now set aside.
+		if d, walGap, cause, err = attempt(o); err != nil || cause != nil {
+			return nil, fmt.Errorf("%s: opening an empty database in place of the damaged one: %w", o.Store, errors.Join(err, cause))
+		}
+	}
+	d.register(o.Registry, walGap)
+	return d, nil
+}
+
+// attempt opens the database, or sets it aside and returns why it did. It holds the directory's lock from before the first
+// look until the rename is done: a second ozyd on the same data_dir must not judge, or move, a database in use.
+func attempt(o Options) (_ *DB, walGap bool, cause, err error) {
+	d := &DB{dir: o.Dir, store: o.Store, fs: o.Pebble.FS, log: o.Logger, stopped: make(chan struct{})}
+	if err := d.fs.MkdirAll(d.dir, 0o755); err != nil {
+		return nil, false, nil, fmt.Errorf("%s: %w", d.store, err)
+	}
+	if d.lock, err = pebble.LockDirectory(d.dir, d.fs); err != nil {
+		return nil, false, nil, fmt.Errorf("%s: locking %s: %w", d.store, d.dir, err)
+	}
+	defer func() {
+		if cause != nil || err != nil {
+			err = errors.Join(err, d.lock.Close())
+		}
+	}()
+	if walGap, cause, err = d.inspect(); err != nil {
+		return nil, false, nil, fmt.Errorf("%s: checking %s: %w", d.store, d.dir, err)
 	}
 	if cause == nil {
 		if err = d.open(o); err == nil {
-			d.register(o.Registry, walGap)
-			return d, nil
+			d.opened.Store(true)
+			return d, walGap, nil, nil
 		}
 		if !isDamage(err) {
-			return nil, fmt.Errorf("%s: opening %s: %w", o.Store, o.Dir, err)
+			return nil, false, nil, fmt.Errorf("%s: opening %s: %w", d.store, d.dir, err)
 		}
 		cause = err
 	}
 	if err := d.quarantine(cause, o.Now); err != nil {
-		return nil, err
+		return nil, false, nil, err
 	}
-	if err := d.open(o); err != nil {
-		return nil, fmt.Errorf("%s: opening an empty database in place of the damaged one: %w", o.Store, err)
-	}
-	d.register(o.Registry, false)
-	return d, nil
+	return nil, false, cause, nil
 }
 
 func (d *DB) open(o Options) error {
 	opts := o.Pebble
-	opts.Logger = logger{o.Logger}
-	opts.EventListener = &pebble.EventListener{BackgroundError: d.background}
+	opts.Logger = logger{o.Logger, d.onFatal}
+	opts.Lock = d.lock
+	opts.EventListener = &pebble.EventListener{BackgroundError: d.background, WALCreated: d.walCreated}
 	db, err := pebble.Open(d.dir, &opts)
 	if err != nil {
 		return err
@@ -285,8 +316,129 @@ func (d *DB) Note(err error) error {
 // CorruptReads is how many reads met damage.
 func (d *DB) CorruptReads() int64 { return d.corruptReads.Load() }
 
-// Broken is nil, or why the store takes no more writes. Every writer asks before it writes: past this point Pebble
-// cannot compact, and a write that waited for it would wait for ever.
+// Write runs fn, which writes to the database, unless the store has stopped, and turns a write the disk refused into an
+// error that stops the store. Every write goes through here. Pebble's own answers to that are to call Fatalf, and report
+// success if it returns, or to panic with its locks held, which leaves every later write waiting for ever.
+//
+// So fn runs on a goroutine of its own, and a writer caught waiting when the store stops is let go. That goroutine may still
+// hold its batch: see [DB.CloseBatch].
+func (d *DB) Write(fn func() error) error {
+	if err := d.Broken(); err != nil {
+		return err
+	}
+	type result struct {
+		err      error
+		panicked any
+	}
+	done := make(chan result, 1)
+	go func() {
+		var r result
+		defer func() {
+			if p := recover(); p != nil {
+				if err, ok := diskError(p); ok {
+					d.stop(err)
+					r.err = d.Broken()
+				} else {
+					r.panicked = p
+				}
+			}
+			done <- r
+		}()
+		r.err = fn()
+	}()
+	select {
+	case r := <-done:
+		if r.panicked != nil {
+			panic(r.panicked) // a bug, and the caller's to see
+		}
+		return r.err
+	case <-d.stopped:
+		return d.Broken()
+	}
+}
+
+// diskError tells a panic about a failed write from one about a bug.
+func diskError(p any) (error, bool) { //nolint:revive // the error is the value here, not the outcome
+	err, ok := p.(error)
+	var bug runtime.Error
+	if !ok || errors.As(err, &bug) || errors.Is(err, pebble.ErrClosed) {
+		return nil, false
+	}
+	return err, true
+}
+
+// CloseBatch closes b, which returns it to Pebble's pool, unless the store has stopped: a write that was let go may still
+// be using it, and the pool is shared with the other store.
+func (d *DB) CloseBatch(b *pebble.Batch) error {
+	if d.fatal.Load() {
+		return nil
+	}
+	return b.Close()
+}
+
+// stop ends the store's writes after the disk refused one. It is not damage: no marker, and a restart replays the log.
+func (d *DB) stop(cause error) {
+	broken := fmt.Errorf("%s: %w: %w", d.store, ErrBroken, cause)
+	d.broken.CompareAndSwap(nil, &broken)
+	if d.fatal.CompareAndSwap(false, true) {
+		d.log.Error("a write failed and cannot be undone; this store takes no more writes until a restart", "store", d.store, "dir", d.dir, "error", cause.Error())
+		close(d.stopped)
+	}
+}
+
+// onFatal is Pebble saying it cannot continue. It must not return. Two cases are the disk's doing:
+//
+//   - a commit whose log write failed, inside [DB.Write], which recovers the panic;
+//   - a manifest write that failed, on Pebble's own flush or compaction goroutine, where a panic would end ozyd. That goroutine
+//     ends instead (its deferred unlocks run). Nothing is lost: the log is kept until a flush is recorded in the manifest.
+//
+// Anything else is a bug in Pebble or here, and panics with a string, which Write passes on.
+func (d *DB) onFatal(msg string) {
+	switch {
+	case d.opened.Load() && strings.HasPrefix(msg, "MANIFEST "):
+		d.stop(errors.New(msg))
+		runtime.Goexit()
+	case strings.HasPrefix(msg, "pebble: fatal commit error"):
+		panic(errors.New(msg))
+	}
+	panic("pebble: " + msg)
+}
+
+// walCreated hears that the next log file could not be created just before Pebble panics about it with its main lock held.
+// Stopping here, and not in Write's recover, keeps SpaceUsed from walking into that lock in between.
+func (d *DB) walCreated(i pebble.WALCreateInfo) {
+	if i.Err != nil && d.opened.Load() {
+		d.stop(i.Err)
+	}
+}
+
+// Unusable is nil, or why the database must not be touched except to read: after a refused write Pebble's main lock may be
+// held for good, and whatever takes it (Metrics, Checkpoint, Close) would hang.
+func (d *DB) Unusable() error {
+	if d.fatal.Load() {
+		return d.Broken()
+	}
+	return nil
+}
+
+// SpaceUsed is the database's size on disk, or the last known one after a refused write.
+func (d *DB) SpaceUsed() int64 {
+	if d.Unusable() == nil {
+		d.space.Store(int64(d.Metrics().DiskSpaceUsage())) //nolint:gosec // a size, never near 2^63
+	}
+	return d.space.Load()
+}
+
+// Close closes the database. After a refused write it is left as it is: Close would hang, and what a restart needs is in the log.
+func (d *DB) Close() error {
+	if err := d.Unusable(); err != nil {
+		return err
+	}
+	return errors.Join(d.DB.Close(), d.lock.Close())
+}
+
+// Broken is nil, or why the store takes no more writes. [DB.Write] asks it first: past this point Pebble cannot compact, and
+// a write that waited for it would wait for ever.
 func (d *DB) Broken() error {
 	if p := d.broken.Load(); p != nil {
 		return *p
@@ -328,7 +480,10 @@ func (d *DB) mark(cause error) error {
 }
 
 // logger sends Pebble's chatter to slog at debug.
-type logger struct{ l *slog.Logger }
+type logger struct {
+	l     *slog.Logger
+	fatal func(msg string)
+}
 
 func (p logger) Infof(format string, args ...any) {
 	p.l.Debug("pebble: " + fmt.Sprintf(format, args...))
@@ -338,10 +493,9 @@ func (p logger) Errorf(format string, args ...any) {
 	p.l.Error("pebble: " + fmt.Sprintf(format, args...))
 }
 
-// Fatalf must not return: Pebble calls it when it cannot continue, such as on a manifest it could not write.
-// Panicking gives a stack; returning would carry on with a database Pebble has just said is unusable.
+// Fatalf must not return: Pebble would carry on with a database it has just called unusable. See [DB.onFatal].
 func (p logger) Fatalf(format string, args ...any) {
 	msg := fmt.Sprintf(format, args...)
 	p.l.Error("pebble: fatal", "err", msg)
-	panic("pebble: " + msg)
+	p.fatal(msg)
 }

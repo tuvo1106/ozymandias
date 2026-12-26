@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -340,6 +341,13 @@ func TestOpen_AFaultThatIsNotDamageMovesNothing(t *testing.T) {
 				t.Fatal(err)
 			}
 		}},
+		{"marked as damaged, and open in another process", func(t *testing.T, dir string, _ *Options) {
+			d, _ := mustOpen(t, dir)
+			t.Cleanup(func() { _ = d.Close() })
+			if err := d.mark(errors.New("checksum mismatch")); err != nil {
+				t.Fatal(err)
+			}
+		}},
 		{"open in another process", func(t *testing.T, dir string, _ *Options) {
 			d, _ := mustOpen(t, dir)
 			t.Cleanup(func() { _ = d.Close() })
@@ -417,7 +425,7 @@ func TestBackground_OtherErrorsAreLoggedOnceAndDoNotStopTheStore(t *testing.T) {
 
 func TestLogger(t *testing.T) {
 	var buf bytes.Buffer
-	l := logger{slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))}
+	l := logger{slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})), (&DB{}).onFatal}
 	l.Infof("compacted %d", 1)
 	l.Errorf("bad %d", 2)
 	if s := buf.String(); !strings.Contains(s, "level=DEBUG msg=\"pebble: compacted 1\"") || !strings.Contains(s, "level=ERROR msg=\"pebble: bad 2\"") {
@@ -514,5 +522,226 @@ func TestDamagedInside_IgnoresTheOldEndOfARecycledLog(t *testing.T) {
 	}
 	if _, bad := damagedInside(flipMiddle(bytes.Clone(b)), true, 6); !bad {
 		t.Error("damage in the middle went unnoticed")
+	}
+}
+
+// A background job of the damaged database reports while Load is still reading. That says nothing about the new one.
+func TestOpen_TheNewDatabaseDoesNotInheritTheOldOnesDamage(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "db")
+	fill(t, dir)
+	edit(t, filepath.Join(dir, "000005.sst"), flipMiddle)
+	o := options(dir, io.Discard)
+	loads := 0
+	o.Load = func(db *pebble.DB) error {
+		if loads++; loads > 1 {
+			return nil
+		}
+		return db.Compact([]byte("a"), []byte("z"), false) // reports to BackgroundError, and returns the damage
+	}
+	d, err := Open(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = d.Close() }()
+	if d.Broken() != nil || d.Quarantined() != 1 {
+		t.Errorf("broken %v, %d set aside; want nil and 1", d.Broken(), d.Quarantined())
+	}
+	if err := d.Write(func() error { return d.Set([]byte("a"), []byte("b"), pebble.Sync) }); err != nil {
+		t.Errorf("the new database refuses writes: %v", err)
+	}
+}
+
+// Several logs are live when a kill lands during a flush. Pebble reads all but the last strictly, so damage inside an older one
+// is damage to the database.
+func TestOpen_DamageInAnOlderLiveLogSetsTheDatabaseAside(t *testing.T) {
+	src, dir := filepath.Join(t.TempDir(), "src"), filepath.Join(t.TempDir(), "db")
+	o := options(src, io.Discard)
+	o.Pebble.MemTableSize = 256 << 10
+	fs := &fullFS{FS: vfs.Default}
+	fs.suffix = ".sst" // no flush can finish, so every log stays live
+	o.Pebble.FS = fs
+	d, err := Open(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fs.full.Store(true)
+	val := make([]byte, 1000)
+	for i := range 300 {
+		_, _ = rand.Read(val)
+		if err := d.Set(fmt.Appendf(nil, "k%06d", i), val, pebble.Sync); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.CopyFS(dir, os.DirFS(src)); err != nil {
+		t.Fatal(err)
+	}
+	fs.full.Store(false)
+	_ = d.Close()
+	logs, _ := filepath.Glob(filepath.Join(dir, "*.log"))
+	if len(logs) < 2 {
+		t.Fatalf("%d live logs; the test needs 2", len(logs))
+	}
+	edit(t, logs[0], flipMiddle)
+	d, out := mustOpen(t, dir)
+	defer func() { _ = d.Close() }()
+	if d.Quarantined() != 1 || !strings.Contains(out.String(), filepath.Base(logs[0])) {
+		t.Errorf("%d set aside, want 1, and a log line that names %s:\n%s", d.Quarantined(), filepath.Base(logs[0]), out)
+	}
+}
+
+// fullFS is a disk that fills up: once full, no byte is written to a file whose name has the suffix.
+type fullFS struct {
+	vfs.FS
+	suffix     string
+	createOnly bool
+	full       atomic.Bool
+}
+type fullFile struct {
+	vfs.File
+	fs *fullFS
+}
+
+func (f *fullFS) match(name string) bool {
+	return strings.Contains(filepath.Base(name), f.suffix)
+}
+func (f *fullFS) Create(name string) (vfs.File, error) {
+	if f.match(name) && f.full.Load() {
+		return nil, syscall.ENOSPC
+	}
+	file, err := f.FS.Create(name)
+	if err == nil && f.match(name) {
+		file = fullFile{file, f}
+	}
+	return file, err
+}
+func (f fullFile) Write(b []byte) (int, error) {
+	if f.fs.full.Load() && !f.fs.createOnly {
+		return 0, syscall.ENOSPC
+	}
+	return f.File.Write(b)
+}
+func (f fullFile) Sync() error {
+	if f.fs.full.Load() && !f.fs.createOnly {
+		return syscall.ENOSPC
+	}
+	return f.File.Sync()
+}
+func (f fullFile) SyncData() error            { return f.Sync() }
+func (f fullFile) SyncTo(int64) (bool, error) { return true, f.Sync() }
+
+// A disk that refuses Pebble's log or manifest stops the store. It must not end the process, report success, or leave
+// anyone hanging, and a restart has everything that was acknowledged.
+func TestWrite_AFullDiskStopsTheStoreAndLosesNothingAcknowledged(t *testing.T) {
+	for _, c := range []struct {
+		name, suffix string
+		createOnly   bool // the open file still has room, and the next one cannot be made
+	}{
+		{"log", ".log", false}, {"next log", ".log", true}, {"manifest", "MANIFEST", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "db")
+			o := options(dir, io.Discard)
+			fs := &fullFS{FS: vfs.Default, suffix: c.suffix, createOnly: c.createOnly}
+			o.Pebble.FS, o.Pebble.MemTableSize = fs, 256<<10
+			d, err := Open(o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var acked atomic.Int64
+			var next atomic.Int64
+			set := func() error {
+				val := make([]byte, 1000)
+				_, _ = rand.Read(val)
+				b := d.NewBatch()
+				_ = b.Set(fmt.Appendf(nil, "k%06d", next.Add(1)), val, nil)
+				err := d.Write(func() error { return b.Commit(pebble.Sync) })
+				if err == nil {
+					acked.Add(1)
+				}
+				return errors.Join(err, d.CloseBatch(b))
+			}
+			for range 50 {
+				if err := set(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			fs.full.Store(true)
+			// Many at once: when one write fails, others are waiting behind it.
+			errs := make(chan error, 8)
+			for range cap(errs) {
+				go func() {
+					for {
+						if err := set(); err != nil {
+							errs <- err
+							return
+						}
+					}
+				}()
+			}
+			timeout := time.After(20 * time.Second)
+			for range cap(errs) {
+				select {
+				case err := <-errs:
+					if !errors.Is(err, ErrBroken) {
+						t.Errorf("a write returned %v, want ErrBroken", err)
+					}
+				case <-timeout:
+					t.Fatal("a writer hangs")
+				}
+			}
+			after := make(chan struct{})
+			go func() {
+				defer close(after)
+				if n, err := count(t, d); int64(n) < acked.Load() || err != nil {
+					t.Errorf("%d rows readable, err %v; want at least %d", n, err, acked.Load())
+				}
+				_ = d.SpaceUsed()
+				if err := d.Close(); !errors.Is(err, ErrBroken) {
+					t.Errorf("Close = %v, want ErrBroken", err)
+				}
+			}()
+			select {
+			case <-after:
+			case <-time.After(10 * time.Second):
+				t.Fatal("a read, SpaceUsed or Close hangs")
+			}
+
+			// What a new process finds. The abandoned handle still holds this directory's lock, so look at a copy.
+			restarted := filepath.Join(t.TempDir(), "db")
+			if err := os.CopyFS(restarted, os.DirFS(dir)); err != nil {
+				t.Fatal(err)
+			}
+			d2, _ := mustOpen(t, restarted)
+			defer func() { _ = d2.Close() }()
+			if n, err := count(t, d2); int64(n) < acked.Load() || err != nil || d2.Quarantined() != 0 {
+				t.Errorf("after a restart: %d rows, err %v, %d set aside; want at least %d and none", n, err, d2.Quarantined(), acked.Load())
+			}
+		})
+	}
+}
+
+// A bug is not a disk error: it reaches the caller, and the store goes on.
+func TestWrite_PassesABugOn(t *testing.T) {
+	d, _ := mustOpen(t, filepath.Join(t.TempDir(), "db"))
+	defer func() { _ = d.Close() }()
+	for name, bug := range map[string]func() error{
+		"a string":      func() error { panic("batch already applied") },
+		"runtime error": func() error { var s []int; return fmt.Errorf("%d", s[len(s)]) },
+		"closed":        func() error { panic(pebble.ErrClosed) },
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("%s: the panic was swallowed", name)
+				}
+			}()
+			_ = d.Write(bug)
+		}()
+	}
+	if d.Broken() != nil {
+		t.Errorf("a bug stopped the store: %v", d.Broken())
+	}
+	if err := d.Write(func() error { return io.EOF }); !errors.Is(err, io.EOF) {
+		t.Errorf("Write returned %v, want fn's own error", err)
 	}
 }

@@ -10,7 +10,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - **A damaged trace or sketch database no longer stops ozyd or hangs its writes** (M7, ADR-0067): it is set aside whole at startup and an empty one takes over. Damage met by a
-  compaction stops that store alone, `/readyz` names it, and a restart heals it. New metrics `ozy.store.quarantined`, `ozy.store.corrupt_reads` and `ozy.store.wal_damaged`, and the drill `scripts/chaos/corrupt-pebble.sh`.
+  compaction stops that store alone, `/readyz` names it, and a restart heals it. **Fixed with it:** when the disk refused a write, the trace store could acknowledge spans it had not kept, and the sketch store ended ozyd; both now refuse the write and stop. New metrics `ozy.store.quarantined`, `ozy.store.corrupt_reads` and `ozy.store.wal_damaged`, and the drill `scripts/chaos/corrupt-pebble.sh`.
 - **`scripts/bench/app-latency.py`** (M7): what the SDK adds to an app's request latency, against a control copy; `scripts/demo/app-python-latency.sh`, `app-python-auth.sh`,
   `app-node-latency.sh` and `app-node-auth.sh` run those two apps through each failure state and with auth on.
 - **`scripts/bench/hung-scraper.py`** (M7): whether scrapers that hang slow down the app they scrape.

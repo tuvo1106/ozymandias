@@ -180,7 +180,7 @@ func Open(opts Options) (*Store, error) {
 		if s.closed.Load() {
 			return 0
 		}
-		return float64(s.db.Metrics().DiskSpaceUsage())
+		return float64(s.db.SpaceUsed())
 	})
 	r.GaugeFunc("ozy.tracestore.edges_pending", func() float64 { s.mu.Lock(); defer s.mu.Unlock(); return float64(s.npend) })
 	return s, nil
@@ -208,6 +208,9 @@ func loadKnown(db *pebble.DB) (map[string]struct{}, error) {
 func (s *Store) Backup(dst string) error {
 	if s.closed.Load() {
 		return errors.New("tracestore: backup of a closed store")
+	}
+	if err := s.db.Unusable(); err != nil {
+		return err
 	}
 	if err := backup.PebbleCheckpoint(s.db.DB, dst); err != nil {
 		return fmt.Errorf("tracestore: backup: %w", err)
@@ -265,10 +268,7 @@ func (s *Store) Sync() error {
 	if s.closed.Load() {
 		return errors.New("tracestore: closed")
 	}
-	if err := s.db.Broken(); err != nil {
-		return err
-	}
-	if err := s.db.LogData(nil, pebble.Sync); err != nil {
+	if err := s.db.Write(func() error { return s.db.LogData(nil, pebble.Sync) }); err != nil {
 		return fmt.Errorf("tracestore: syncing WAL: %w", err)
 	}
 	return nil
@@ -298,7 +298,7 @@ func (s *Store) Append(ctx context.Context, spans []wire.Span) error {
 	defer s.sweepMu.RUnlock()
 
 	b := s.db.NewBatch()
-	defer func() { _ = b.Close() }()
+	defer func() { _ = s.db.CloseBatch(b) }()
 
 	// What the batch says about each trace, before any span is written, so a
 	// failing child marks the entry span of its own chunk.
@@ -460,7 +460,7 @@ func (s *Store) Append(ctx context.Context, spans []wire.Span) error {
 		err = s.failCommit()
 	}
 	if err == nil {
-		err = b.Commit(s.appendOpts())
+		err = s.db.Write(func() error { return b.Commit(s.appendOpts()) })
 	}
 	if err != nil {
 		// The agent will resend the batch; the children it had been waiting on must

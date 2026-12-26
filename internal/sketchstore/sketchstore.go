@@ -282,7 +282,7 @@ func (s *Store) Append(ctx context.Context, entries []Entry) (res AppendResult, 
 	defer s.sweepMu.RUnlock()
 
 	batch := s.db.NewBatch()
-	defer func() { err = errors.Join(err, batch.Close()) }()
+	defer func() { err = errors.Join(err, s.db.CloseBatch(batch)) }()
 
 	newIDs := map[uint64]string{}
 	for _, e := range entries {
@@ -321,7 +321,7 @@ func (s *Store) Append(ctx context.Context, entries []Entry) (res AppendResult, 
 	if s.deferSync {
 		write = pebble.NoSync
 	}
-	if err := batch.Commit(write); err != nil {
+	if err := s.db.Write(func() error { return batch.Commit(write) }); err != nil {
 		return AppendResult{}, fmt.Errorf("sketchstore: committing %d series: %w", res.Series, err)
 	}
 	s.mu.Lock()
@@ -508,7 +508,7 @@ func (s *Store) Truncate(ctx context.Context, beforeMs int64) (droppedSeries int
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 
 	batch := s.db.NewBatch()
-	defer func() { err = errors.Join(err, batch.Close()) }()
+	defer func() { err = errors.Join(err, s.db.CloseBatch(batch)) }()
 	var emptied []uint64
 	for _, id := range ids {
 		if err := ctx.Err(); err != nil {
@@ -518,7 +518,7 @@ func (s *Store) Truncate(ctx context.Context, beforeMs int64) (droppedSeries int
 			return 0, fmt.Errorf("sketchstore: sweeping %d: %w", id, err)
 		}
 	}
-	if err := batch.Commit(pebble.Sync); err != nil {
+	if err := s.db.Write(func() error { return batch.Commit(pebble.Sync) }); err != nil {
 		return 0, fmt.Errorf("sketchstore: committing the sweep: %w", err)
 	}
 	// Only now, with the deletes durable, is "has no points left" a question
@@ -536,13 +536,13 @@ func (s *Store) Truncate(ctx context.Context, beforeMs int64) (droppedSeries int
 		return 0, nil
 	}
 	drop := s.db.NewBatch()
-	defer func() { err = errors.Join(err, drop.Close()) }()
+	defer func() { err = errors.Join(err, s.db.CloseBatch(drop)) }()
 	for _, id := range emptied {
 		if err := drop.Delete(seriesKey(id), nil); err != nil {
 			return 0, fmt.Errorf("sketchstore: forgetting %d: %w", id, err)
 		}
 	}
-	if err := drop.Commit(pebble.Sync); err != nil {
+	if err := s.db.Write(func() error { return drop.Commit(pebble.Sync) }); err != nil {
 		return 0, fmt.Errorf("sketchstore: forgetting %d series: %w", len(emptied), err)
 	}
 	s.mu.Lock()
@@ -600,6 +600,9 @@ func (s *Store) Backup(dst string) error {
 	if s.closed.Load() {
 		return errors.New("sketchstore: backup of a closed store")
 	}
+	if err := s.db.Unusable(); err != nil {
+		return err
+	}
 	if err := backup.PebbleCheckpoint(s.db.DB, dst); err != nil {
 		return fmt.Errorf("sketchstore: backup: %w", err)
 	}
@@ -638,10 +641,7 @@ func (s *Store) Sync() error {
 	if s.closed.Load() {
 		return errors.New("sketchstore: closed")
 	}
-	if err := s.db.Broken(); err != nil {
-		return err
-	}
-	if err := s.db.LogData(nil, pebble.Sync); err != nil {
+	if err := s.db.Write(func() error { return s.db.LogData(nil, pebble.Sync) }); err != nil {
 		return fmt.Errorf("sketchstore: syncing WAL: %w", err)
 	}
 	return nil
