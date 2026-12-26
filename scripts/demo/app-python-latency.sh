@@ -5,6 +5,7 @@
 #
 #   APP_BACKEND=/path/to/backend DATABASE_URL=... REDIS_URL=... scripts/demo/app-python-latency.sh
 #   LAT_SECONDS=60 LAT_WORKERS=1 LAT_STATES="healthy agent-stopped agent-frozen ozyd-down slow-disk"
+#   LAT_VARIANTS="notrace:OZY_TRACE_ENABLED=false"   more copies with the SDK on, each with settings of its own
 #
 # The database must be migrated, seeded (`app.cli seed`, `seed-dev-user`) and a throwaway. Run `make build` first.
 source "$(dirname "${BASH_SOURCE[0]}")/../chaos/lib.sh"
@@ -30,14 +31,19 @@ start_all() {
 measure() {
   scripts/bench/app-latency.py --label "$1" --seconds "${LAT_SECONDS:-60}" --workers "${LAT_WORKERS:-1}" \
     --path /api/v1/problems --path /api/v1/problems/trim-price-band --path /api/v1/problems/facets \
-    off=http://127.0.0.1:$P control=http://127.0.0.1:$((P + 1)) on=http://127.0.0.1:$((P + 2)) || fail "the measurement failed"
+    off=http://127.0.0.1:$P control=http://127.0.0.1:$((P + 1)) on=http://127.0.0.1:$((P + 2)) $EXTRA || fail "the measurement failed"
 }
 
 start_all
 app "$P"
 app $((P + 1))
 app $((P + 2)) OZY_AGENT_HOST=127.0.0.1 OZY_STATSD_PORT="$AGENT_UDP_PORT" OZY_TRACE_PORT="$AGENT_HTTP_PORT"
-for i in 0 1 2; do wait_ready "http://127.0.0.1:$((P + i))/api/v1/healthz" 30 || { tail -5 "$WORK/app-$((P + i)).log"; fail "app copy $i never became healthy"; }; done
+n=3 EXTRA=""
+for v in ${LAT_VARIANTS:-}; do
+  app $((P + n)) OZY_AGENT_HOST=127.0.0.1 OZY_STATSD_PORT="$AGENT_UDP_PORT" OZY_TRACE_PORT="$AGENT_HTTP_PORT" "${v#*:}"
+  EXTRA="$EXTRA ${v%%:*}=http://127.0.0.1:$((P + n))"; n=$((n + 1))
+done
+for ((i = 0; i < n; i++)); do wait_ready "http://127.0.0.1:$((P + i))/api/v1/healthz" 30 || { tail -5 "$WORK/app-$((P + i)).log"; fail "app copy $i never became healthy"; }; done
 
 # The problem pages need a login. The user is the app's own documented dev user; the copies share a signing key.
 APP_TOKEN=$(curl -fsS -X POST "http://127.0.0.1:$P/api/v1/auth/login" -H 'Content-Type: application/json' \
