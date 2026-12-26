@@ -125,6 +125,11 @@ func attempt(o Options) (_ *DB, walGap bool, cause, err error) {
 	if err := d.quarantine(cause, o.Now); err != nil {
 		return nil, false, nil, err
 	}
+	if d.Unusable() != nil {
+		// The half-open database was left behind (Do). It may still write to this path, and it holds the lock, so no new one can
+		// be opened here by this process. The next one finds the path free.
+		return nil, false, nil, fmt.Errorf("%s: %s failed while it was being opened and has been set aside; start ozyd again: %w", d.store, d.dir, cause)
+	}
 	return nil, false, cause, nil
 }
 
@@ -423,7 +428,7 @@ func (d *DB) stop(cause error) {
 // Anything else is a bug in Pebble or here, and panics.
 func (d *DB) onFatal(msg string) {
 	switch {
-	case strings.HasPrefix(msg, "MANIFEST "), strings.HasPrefix(msg, "pebble: fatal commit error"):
+	case strings.HasPrefix(msg, "MANIFEST "), strings.HasPrefix(msg, "pebble: fatal commit error"), missingLog.MatchString(msg):
 		d.stop(errors.New(msg))
 		runtime.Goexit()
 	case missingTable.MatchString(msg):
@@ -442,6 +447,8 @@ func (d *DB) onFatal(msg string) {
 var (
 	errMissingTable = errors.New("a table is gone")
 	missingTable    = regexp.MustCompile(`^\d+\.sst:\n`)
+	// The next log file could not be made because its directory is gone: moved, or its mount lost.
+	missingLog = regexp.MustCompile(`^\d+\.log:\n`)
 )
 
 // walCreated hears that the next log file could not be created just before Pebble panics about it with its main lock held.

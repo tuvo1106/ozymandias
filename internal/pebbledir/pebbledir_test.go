@@ -870,11 +870,10 @@ func TestAMissingTableStopsTheStoreAndTheNextStartHeals(t *testing.T) {
 		o := options(dir, io.Discard)
 		o.Pebble.FS = goneFS{vfs.Default, "000005.sst"}
 		d, err := Open(o)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if d.Quarantined() == 1 { // met during Open, which is damage found at startup
-			_ = d.Close()
+		if err != nil { // met during Open: TestOpen_ATableThatGoesMissingDuringOpen
+			if !strings.Contains(err.Error(), "start ozyd again") {
+				t.Fatal(err)
+			}
 			continue
 		}
 		within(t, "a read", func() {
@@ -899,4 +898,60 @@ func TestAMissingTableStopsTheStoreAndTheNextStartHeals(t *testing.T) {
 	if stopped == 0 {
 		t.Error("the table was never met after Open: this showed nothing")
 	}
+}
+
+// Met while the database is being opened, the half-open one cannot be closed, so this process cannot go on in its place. It says so,
+// and the next start works.
+func TestOpen_ATableThatGoesMissingDuringOpen(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "db")
+	fill(t, dir)
+	o := options(dir, io.Discard)
+	o.Pebble.FS = goneFS{vfs.Default, "000005.sst"}
+	o.Load = func(db *pebble.DB) error {
+		it, err := db.NewIter(nil)
+		if err != nil {
+			return err
+		}
+		for ok := it.First(); ok; ok = it.Next() {
+		}
+		return errors.Join(it.Error(), it.Close())
+	}
+	within(t, "Open", func() {
+		if d, err := Open(o); err == nil {
+			_ = d.Close()
+			t.Error("opened")
+		} else if !strings.Contains(err.Error(), "start ozyd again") || !strings.Contains(err.Error(), "000005.sst") {
+			t.Errorf("the error does not say what to do and why: %v", err)
+		}
+	})
+	aside := fmt.Sprintf("%s.corrupt-%d", dir, now.Unix())
+	if _, err := os.Stat(filepath.Join(aside, "000005.sst")); err != nil {
+		t.Errorf("not set aside whole: %v", err)
+	}
+	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("something is left at the path the next start needs: %v", err)
+	}
+}
+
+// The directory goes away under a running store: an operator moved it, or its mount was lost.
+func TestWrite_TheDirectoryDisappears(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "db")
+	o := options(dir, io.Discard)
+	o.Pebble.MemTableSize = 256 << 10
+	d, err := Open(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(dir, dir+".moved"); err != nil {
+		t.Fatal(err)
+	}
+	within(t, "writing", func() {
+		for i := 0; i < 5000 && err == nil; i++ {
+			err = d.Write(func() error { return d.Set(fmt.Appendf(nil, "k%06d", i), make([]byte, 1000), pebble.Sync) })
+		}
+	})
+	if !errors.Is(err, ErrBroken) || !strings.Contains(err.Error(), ".log") {
+		t.Errorf("got %v, want ErrBroken and the log's name", err)
+	}
+	within(t, "Close", func() { _ = d.Close() })
 }
