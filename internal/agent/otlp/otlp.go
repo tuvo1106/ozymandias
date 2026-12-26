@@ -31,9 +31,10 @@ type SpanSink interface {
 	AcceptUnsampled(chunks [][]wire.Span, rejected int, now time.Time) int
 }
 
-// LogSink delivers logs to ozyd before it returns (forwarder.LogSink).
+// LogSink delivers logs to ozyd before it returns, and says how many ozyd refused
+// (forwarder.LogSink).
 type LogSink interface {
-	Send(ctx context.Context, logs []wire.Log) error
+	Deliver(ctx context.Context, logs []wire.Log) (refused int, err error)
 }
 
 // Options configure a Handler.
@@ -205,16 +206,19 @@ func (h *Handler) logRecords(ctx context.Context, body []byte, isJSON bool) (int
 		l, refused := h.logs(b, h.opts.Host, h.opts.Tags, now)
 		logs, reasons = append(logs, l...), append(reasons, refused...)
 	}
-	accepted := len(logs)
 	for len(logs) > 0 {
 		var part []wire.Log
 		part, logs = nextPart(logs)
-		if err := h.opts.Logs.Send(ctx, part); err != nil {
+		refused, err := h.opts.Logs.Deliver(ctx, part)
+		if err != nil {
 			h.opts.Logger.Warn("otlp: logs not delivered; the sender is told to retry", "logs", len(part)+len(logs), "err", err)
 			return 0, "", &failure{http.StatusServiceUnavailable, "ozyd did not take the logs; send them again"}
 		}
+		for range refused {
+			reasons = append(reasons, "refused by ozyd; the agent's log says why")
+		}
+		h.logsIn.Add(int64(len(part) - refused))
 	}
-	h.logsIn.Add(int64(accepted))
 	h.logsRejected.Add(int64(len(reasons)))
 	return summary(reasons)
 }

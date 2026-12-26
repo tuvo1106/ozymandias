@@ -61,6 +61,22 @@ func shared(s string) string {
 	return strings.ToValidUTF8(s[:wire.MaxLabelLen], "")
 }
 
+// tagText makes a value fit the tag it becomes on logs. Spans get the same text, so
+// that the two agree.
+func tagText(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if r == ',' || r < ' ' {
+			return '_'
+		}
+		return r
+	}, s)
+	const room = wire.MaxTagLen - len("version:")
+	if len(s) > room {
+		s = strings.ToValidUTF8(s[:room], "")
+	}
+	return s
+}
+
 // attributes is one record's attributes by key. The last of a repeated key wins.
 type attributes map[string]any
 
@@ -106,8 +122,8 @@ func readResource(in []attr) process {
 	a := newAttributes(in)
 	p := process{
 		service: a.take("service.name"),
-		env:     shared(a.take("deployment.environment.name", "deployment.environment")),
-		version: shared(a.take("service.version")),
+		env:     tagText(a.take("deployment.environment.name", "deployment.environment")),
+		version: tagText(a.take("service.version")),
 		kept:    map[string]string{},
 	}
 	if p.service == "" {
@@ -229,8 +245,9 @@ func (m *mapper) span(s *span, p process, entry bool) wire.Span {
 	return sp
 }
 
-// resourceFields is the most that resource attributes add to a span's meta.
-const resourceFields = 8
+// resourceFields is the most that a resource and the agent add to a span's meta:
+// resourceKeep, env, version and host.
+const resourceFields = 9
 
 // leftovers adds the attributes that no field above took: numbers to the metrics,
 // the rest to meta. The sender's surplus is dropped here, because the wire limit
@@ -240,6 +257,11 @@ func (m *mapper) leftovers(sp *wire.Span, a attributes) {
 	for k, v := range a {
 		if _, taken := sp.Meta[k]; taken {
 			continue
+		}
+		// These say where a span ran, and env is a metric tag: an attribute that
+		// happens to have the name must not set them.
+		if k == "env" || k == "host" || k == "version" {
+			k = "attr." + k
 		}
 		switch v := v.(type) {
 		case int64:
@@ -303,6 +325,10 @@ func (m *mapper) operation(sp *wire.Span, s *span, a attributes, set func(k, v s
 	set("db.name", a.take("db.namespace", "db.name"))
 	statement := a.take("db.query.text", "db.statement")
 	messaging := a.take("messaging.system")
+	// The Celery instrumentation names no system.
+	if _, ok := a["celery.action"]; ok && messaging == "" {
+		messaging = "celery"
+	}
 	set("messaging.system", messaging)
 	set("queue.name", a.take("messaging.destination.name", "messaging.destination"))
 	set("job.id", a.take("messaging.message.id", "messaging.message_id"))
@@ -327,9 +353,6 @@ func (m *mapper) operation(sp *wire.Span, s *span, a attributes, set func(k, v s
 		sp.Name, sp.Type = "server.request", wire.SpanTypeWeb
 	case s.kind == kindConsumer:
 		sp.Name, sp.Type = queueName(messaging)+".job", wire.SpanTypeWorker
-		if job := asText(firstOf(a, "messaging.sidekiq.job_class", "celery.task_name")); job != "" {
-			sp.Resource = job
-		}
 	case s.kind == kindProducer:
 		sp.Name, sp.Type = queueName(messaging)+".enqueue", wire.SpanTypeQueue
 	case caches[database]:
@@ -357,6 +380,11 @@ func (m *mapper) operation(sp *wire.Span, s *span, a attributes, set func(k, v s
 		sp.Name = "client.request"
 	default:
 		sp.Name = "internal"
+	}
+	if s.kind == kindConsumer || s.kind == kindProducer {
+		if job := asText(firstOf(a, "messaging.sidekiq.job_class", "celery.task_name")); job != "" {
+			sp.Resource = job
+		}
 	}
 	if sp.Resource == "" {
 		sp.Resource = sp.Name

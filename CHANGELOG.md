@@ -28,6 +28,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   "All" no longer prints a warning on every widget. The shipped dashboards lose their notes (the text is behind the header's **i** button).
 - **Metrics, logs, APM and monitors follow the same design**: the explorer has one legend with avg, min, max and last, the log histogram has a time axis, log and trace
   lists fill the window, and a pressed toggle looks pressed.
+- **Passwords in URLs are redacted from logs** (`postgres://user:pw@localhost/db`), a new default rule, `url-password`. Until now they were only hidden
+  when the host looked like an email domain.
 
 ## [0.7.0] - 2026-12-26
 

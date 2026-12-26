@@ -17,13 +17,14 @@ func (m *mapper) logs(b batch[logRecord], host string, tags []string, now time.T
 	p := readResource(b.resource)
 	tags = slices.Clone(tags)
 	for _, t := range [][2]string{{"env", p.env}, {"version", p.version}} {
-		tag, ok := wire.NormalizeTag(wire.JoinTag(t[0], t[1]))
-		if t[1] == "" || !ok {
+		if t[1] == "" {
 			continue
 		}
 		// The sender is believed over the agent's default.
 		tags = slices.DeleteFunc(tags, func(have string) bool { return strings.HasPrefix(have, t[0]+":") })
-		tags = append(tags, tag)
+		if tag, ok := wire.NormalizeTag(wire.JoinTag(t[0], t[1])); ok {
+			tags = append(tags, tag)
+		}
 	}
 	tags = wire.CanonicalTags(tags)
 	var out []wire.Log

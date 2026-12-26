@@ -277,7 +277,7 @@ logs:
   #     exclude_at_match: ['GET /healthz'] # drop matching lines before parsing
   #     rate_limit: 1000                   # lines/s per source; excess dropped and counted. Default: none (a backlog after an outage would look like a flood)
   #     redact:
-  #       disable: []                      # default rules to turn off: jwt authorization url-secret kv-secret email
+  #       disable: []                      # default rules to turn off: jwt url-password authorization url-secret kv-secret email
   #       keys: [customerRef]              # extra attribute names whose value is always redacted
   #       rules: [{pattern: '\d{3}-\d{4}'}] # extra text patterns (replace: "${1}x" optional)
   #     grok:                              # tried before the built-in patterns

@@ -132,7 +132,7 @@ func TestRedactor_Config(t *testing.T) {
 	if _, err := NewRedactor(RedactConfig{Rules: []RuleSpec{{Pattern: "("}}}, nil); err == nil {
 		t.Error("a bad pattern was accepted")
 	}
-	off, _ := NewRedactor(RedactConfig{Disable: []string{"jwt", "authorization", "url-secret", "kv-secret", "email"}}, nil)
+	off, _ := NewRedactor(RedactConfig{Disable: []string{"jwt", "url-password", "authorization", "url-secret", "kv-secret", "email"}}, nil)
 	for _, in := range []string{"password=x", `password="a b"`, `{'secret': 'a b'}`, "a@b.co", "Authorization: Bearer q", "?token=1"} {
 		if got, ch := off.String(in); ch {
 			t.Errorf("with every default off %q became %q", in, got)
@@ -157,6 +157,29 @@ func TestSnake(t *testing.T) {
 	} {
 		if got := snake(in); got != want {
 			t.Errorf("snake(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestRedact_URLPasswords(t *testing.T) {
+	r, err := NewRedactor(RedactConfig{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for in, want := range map[string]string{
+		"dial postgres://app:pw@localhost/db failed":  "dial postgres://[REDACTED]@localhost/db failed",
+		"redis://:pw@cache:6379/0":                    "redis://[REDACTED]@cache:6379/0",
+		"amqp://u:p@ss@mq.example.com":                "amqp://[REDACTED]@mq.example.com",
+		`{"dsn":"mysql+pymysql://u:pw@db.example/x"}`: `{"dsn":"mysql+pymysql://[REDACTED]@db.example/x"}`,
+		"https://example.com/users/@me":               "https://example.com/users/@me",
+		"https://example.com:8080/x?at=1":             "https://example.com:8080/x?at=1",
+	} {
+		got, _ := r.String(in)
+		if got != want {
+			t.Errorf("%q:\n got %q\nwant %q", in, got, want)
+		}
+		if again, changed := r.String(got); changed || again != got {
+			t.Errorf("a second pass changed %q to %q", got, again)
 		}
 	}
 }

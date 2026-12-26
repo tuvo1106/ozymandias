@@ -30,6 +30,9 @@ const (
 // value, so a redacted line still reads as the line it was.
 var defaultTextRules = []textRule{
 	{"jwt", regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*`), Redacted, needNone},
+	// The user and password of any URL (postgres://u:p@db/x). Before the email rule, which reads
+	// p@db.example as an address and takes the host too, and does not see p@localhost.
+	{"url-password", regexp.MustCompile(`(?i)(\b[a-z][a-z0-9+.-]*://)[^\s/?#"'<>]+@`), "${1}" + Redacted + "@", needNone},
 	{"authorization", regexp.MustCompile(`(?i)\b((?:proxy-)?authorization)(["']?\s*[:=]\s*["']?)(?:(?:bearer|basic|token|digest)\s+)?[^\s"',;]+`), "${1}${2}" + Redacted, needNone},
 	{"url-secret", regexp.MustCompile(`(?i)([?&](?:token|code|key|signature|sig|api_?key|access_token|id_token|refresh_token|password|secret|reset_token|verify_token)=)[^&\s"'#]+`), "${1}" + Redacted, needNone},
 	// key=value, key: value, "key": "value", key=>"value" (Ruby's inspect). The value is
@@ -54,6 +57,7 @@ type needKind uint8
 const (
 	needNone needKind = iota // always run (custom rules)
 	needJWT
+	needURLPassword
 	needAuthorization
 	needURLSecret
 	needKV
@@ -71,6 +75,8 @@ func prefilter(name string) needKind {
 	switch name {
 	case "jwt":
 		return needJWT
+	case "url-password":
+		return needURLPassword
 	case "authorization":
 		return needAuthorization
 	case "url-secret":
@@ -88,6 +94,8 @@ func (k needKind) ok(low []byte) bool {
 	switch k {
 	case needJWT:
 		return bytes.Contains(low, []byte("eyj"))
+	case needURLPassword:
+		return bytes.IndexByte(low, '@') >= 0 && bytes.Contains(low, []byte("://"))
 	case needAuthorization:
 		return bytes.Contains(low, []byte("authorization"))
 	case needURLSecret:
@@ -135,7 +143,7 @@ type textRule struct {
 
 // RedactConfig adds to, or switches off parts of, the default rules.
 type RedactConfig struct {
-	// Disable names default rules to turn off: jwt, authorization,
+	// Disable names default rules to turn off: jwt, url-password, authorization,
 	// url-secret, kv-secret, email.
 	Disable []string `yaml:"disable"`
 	// Rules are extra text patterns, applied after the defaults.

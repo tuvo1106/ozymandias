@@ -409,13 +409,14 @@ none while ozyd is briefly away, and may repeat some.
 | any with `db.system`, other | `postgres.query`, `mysql.query`, …, else `db.query` | statement, else span name | `db` |
 | client with an HTTP method | `http.client` | method and host | `http` |
 | client, RPC / other | `rpc.client` / `client.request` | span name | `http` / `custom` |
-| producer | `sidekiq.enqueue`, `celery.enqueue`, …, else `queue.enqueue` | span name | `queue` |
+| producer | `sidekiq.enqueue`, `celery.enqueue`, …, else `queue.enqueue` | job class or task name, else span name | `queue` |
 | consumer | `sidekiq.job`, `celery.job`, …, else `queue.job` | job class or task name, else span name | `worker` |
 | other | `internal` | span name | `custom` |
 
 - `name` comes from a fixed set, because it becomes a metric's name. An unknown system gets the common one.
 - Status `ERROR` → `error` 1. An `exception` event → `error.type`, `error.message`, `error.stack`. Other events and links are dropped.
 - Attributes: text and booleans → `meta`; numbers → `metrics` (an integer over 2^53 → `meta`); lists and objects → JSON in `meta`.
+  One named `env`, `host` or `version` becomes `attr.env` and so on: only the resource and the agent set those.
   Known ones take the names of §B (`http.url`, `queue.name`, `job.id`, …). A URL loses its credentials, query and fragment.
 - `_top_level` is set by the agent: on a root, on a span whose `flags` say its parent is remote, and, when the sender does not say, on a server
   or consumer span whose parent is not in the same request.
@@ -426,7 +427,8 @@ none while ozyd is briefly away, and may repeat some.
 `error`, 21–24 → `critical`; without a number, the text; without either, `info`. Body → `message` (an object as JSON). Attributes → `attrs`, with
 `exception.*` renamed as for spans and the scope's name as `logger`. `source` is `otlp`.
 
-Values sent once per request and copied onto each record (`env`, `version`, the kept resource attributes, the scope's name) are cut to 200 bytes.
+Values sent once per request and copied onto each record (the kept resource attributes, the scope's name) are cut to 200 bytes, and `env` and `version` to what fits a tag, with commas
+and control characters as `_`.
 
 **Redaction.** The default log rules (docs/operations.md, "Logs") apply to every span attribute, resource and log. They catch secrets by key and by shape,
 not a literal inside SQL: leave the SDK's own statement obfuscation on.

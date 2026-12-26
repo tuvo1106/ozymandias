@@ -62,6 +62,10 @@ func TestSpan_NameResourceAndType(t *testing.T) {
 		{kindProducer, []attr{s("messaging.system", "aws_sqs")}, "sqs.enqueue", "op", "queue"},
 		{kindConsumer, []attr{s("messaging.system", "their-own-queue")}, "queue.job", "op", "worker"},
 		{kindConsumer, []attr{s("messaging.system", "celery"), s("celery.task_name", "mail.send")}, "celery.job", "mail.send", "worker"},
+		{kindProducer, []attr{s("messaging.system", "sidekiq"), s("messaging.sidekiq.job_class", "MailJob")}, "sidekiq.enqueue", "MailJob", "queue"},
+		// What opentelemetry-instrumentation-celery sends: no messaging.system.
+		{kindProducer, []attr{s("celery.action", "apply_async"), s("celery.task_name", "mail.send"), s("messaging.destination", "celery")}, "celery.enqueue", "mail.send", "queue"},
+		{kindConsumer, []attr{s("celery.action", "run"), s("celery.task_name", "mail.send"), s("messaging.message.id", "1")}, "celery.job", "mail.send", "worker"},
 		{kindInternal, nil, "internal", "op", "custom"},
 		{0, nil, "internal", "op", "custom"},
 		{99, nil, "internal", "op", "custom"},
@@ -189,7 +193,12 @@ func TestSpan_ManyAttributesDoNotPushOutOurOwn(t *testing.T) {
 	s := aSpan(kindServer, append(attrs, attr{"http.method", "GET"}, attr{"http.status_code", int64(500)})...)
 	s.failed, s.statusMessage = true, "broke"
 	s.events = []event{{"exception", []attr{{"exception.type", "E"}, {"exception.stacktrace", "at x"}}}}
-	got := mapOne(t, s, attr{"service.version", "9"}, attr{"deployment.environment", "prod"})
+	resource := []attr{{"service.version", "9"}, {"deployment.environment", "prod"}}
+	for k := range resourceKeep {
+		resource = append(resource, attr{k, "v"})
+	}
+	got := mapOne(t, s, resource...)
+	got.Meta["host"] = "h" // tracerecv adds it
 	for k, want := range map[string]string{"http.status_code": "500", "error.message": "broke", "error.type": "E", "error.stack": "at x", "span.kind": "server"} {
 		if got.Meta[k] != want {
 			t.Errorf("%s = %q, want %q", k, got.Meta[k], want)
@@ -338,5 +347,44 @@ func TestLog_ALongMessageIsCutNotLost(t *testing.T) {
 	logs, _ := m.logs(batch[logRecord]{nil, []logRecord{{body: strings.Repeat("x", 6<<20)}}}, "h", nil, now)
 	if len(logs) != 1 || len(logs[0].Message) != wire.MaxMessageBytes || logs[0].Attrs["_truncated"] != true {
 		t.Errorf("%d logs, attrs %v", len(logs), logs[0].Attrs)
+	}
+}
+
+// An attribute that happens to be called env must not become the span's env, which
+// is a metric tag, or the host.
+func TestSpan_AttributesCannotSetWhereItRan(t *testing.T) {
+	envs := map[string]bool{}
+	for i := range 50 {
+		got := mapOne(t, aSpan(kindServer, attr{"env", fmt.Sprint("tenant", i)}, attr{"host", "evil"}, attr{"version", "x"}))
+		envs[got.Meta["env"]] = true
+		if got.Meta["host"] != "" || got.Meta["version"] != "" || got.Meta["attr.host"] != "evil" {
+			t.Fatalf("%v", got.Meta)
+		}
+	}
+	if len(envs) != 1 || !envs[""] {
+		t.Errorf("envs: %v", envs)
+	}
+}
+
+func TestResource_OddEnvironmentsReplaceTheAgentsOwn(t *testing.T) {
+	m := newMapper(t)
+	for in, want := range map[string]string{
+		"prod,eu": "prod_eu", "a\nb": "a_b", strings.Repeat("é", 200): strings.Repeat("é", 96), "Prod": "Prod",
+	} {
+		resource := []attr{{"deployment.environment", in}, {"service.version", in}}
+		logs, _ := m.logs(batch[logRecord]{resource, []logRecord{{body: "x"}}}, "h", []string{"env:dev"}, now)
+		if wantTags := []string{"env:" + strings.ToLower(want), "version:" + strings.ToLower(want)}; fmt.Sprint(logs[0].Tags) != fmt.Sprint(wantTags) {
+			t.Errorf("%.20q: tags %v", in, logs[0].Tags)
+		}
+		if got := mapOne(t, aSpan(0), resource...); got.Meta["env"] != want {
+			t.Errorf("%.20q: a span's env is %q", in, got.Meta["env"])
+		}
+	}
+}
+
+func TestSpan_ConnectionStringPasswords(t *testing.T) {
+	got := mapOne(t, aSpan(kindClient, attr{"db.system", "postgresql"}, attr{"db.connection_string", "postgres://u:hunter2@localhost/db"}))
+	if got.Meta["db.connection_string"] != "postgres://[REDACTED]@localhost/db" {
+		t.Errorf("%v", got.Meta)
 	}
 }

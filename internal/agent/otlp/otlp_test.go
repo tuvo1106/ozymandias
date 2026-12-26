@@ -27,7 +27,8 @@ type sinks struct {
 	rejected int
 	parts    [][]wire.Log
 	err      error
-	hold     chan struct{} // Send waits for it when not nil
+	refuse   int
+	hold     chan struct{} // Deliver waits for it when not nil
 	entered  chan struct{}
 }
 
@@ -41,7 +42,7 @@ func (s *sinks) AcceptUnsampled(chunks [][]wire.Span, rejected int, _ time.Time)
 	return len(s.spans)
 }
 
-func (s *sinks) Send(_ context.Context, logs []wire.Log) error {
+func (s *sinks) Deliver(_ context.Context, logs []wire.Log) (int, error) {
 	if s.hold != nil {
 		s.entered <- struct{}{}
 		<-s.hold
@@ -49,10 +50,10 @@ func (s *sinks) Send(_ context.Context, logs []wire.Log) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.err != nil {
-		return s.err
+		return 0, s.err
 	}
 	s.parts = append(s.parts, logs)
-	return nil
+	return s.refuse, nil
 }
 
 func newHandler(t *testing.T, s *sinks, o Options) (*Handler, *selfmetrics.Registry) {
@@ -211,6 +212,17 @@ func TestHandler_LogsOzydDidNotTakeAreTheSendersToRetry(t *testing.T) {
 	w = post(h, "/v1/logs", typeJSON, golden(t, "node-logs.json"), "")
 	if w.Code != 503 || !strings.Contains(w.Body.String(), `"code":14`) {
 		t.Errorf("%d %s", w.Code, w.Body)
+	}
+}
+
+func TestHandler_LogsOzydRefusedAreReported(t *testing.T) {
+	h, reg := newHandler(t, &sinks{refuse: 1}, Options{Clock: captured})
+	w := post(h, "/v1/logs", typeJSON, golden(t, "node-logs.json"), "")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"rejectedLogRecords":"1"`) {
+		t.Errorf("%d %s", w.Code, w.Body)
+	}
+	if in, out := reg.Counter("ozy.agent.otlp.logs_received").Value(), reg.Counter("ozy.agent.otlp.logs_rejected").Value(); in != 0 || out != 1 {
+		t.Errorf("received %d, rejected %d", in, out)
 	}
 }
 

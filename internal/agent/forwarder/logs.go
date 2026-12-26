@@ -78,25 +78,32 @@ func NewLogSink(opts LogSinkOptions) *LogSink {
 // wedge the file it came from. Everything else (a network error, 429, 5xx) is an
 // error, and the batch is sent again.
 func (s *LogSink) Send(ctx context.Context, logs []wire.Log) error {
+	_, err := s.Deliver(ctx, logs)
+	return err
+}
+
+// Deliver is Send for a caller that has to say what became of its logs: it also
+// returns how many of them ozyd refused, which is all of them for a refused batch.
+func (s *LogSink) Deliver(ctx context.Context, logs []wire.Log) (refused int, err error) {
 	if len(logs) == 0 {
-		return nil
+		return 0, nil
 	}
 	raw, err := json.Marshal(wire.LogsPayload{Logs: logs})
 	if err != nil {
 		// A log that cannot be marshalled can never be sent; drop the batch, loudly.
 		s.refused.Inc()
 		s.log.Error("logs: dropping a batch that cannot be encoded", "err", err, "logs", len(logs))
-		return nil
+		return len(logs), nil
 	}
 	var body bytes.Buffer
 	zw := gzip.NewWriter(&body)
 	_, _ = zw.Write(raw)
 	if err := zw.Close(); err != nil {
-		return fmt.Errorf("compressing logs: %w", err)
+		return 0, fmt.Errorf("compressing logs: %w", err)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.url, &body)
 	if err != nil {
-		return fmt.Errorf("building request: %w", err)
+		return 0, fmt.Errorf("building request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Content-Encoding", "gzip")
@@ -108,7 +115,7 @@ func (s *LogSink) Send(ctx context.Context, logs []wire.Log) error {
 	resp, err := s.client.Do(req)
 	if err != nil {
 		s.failed.Inc()
-		return fmt.Errorf("posting logs: %w", err)
+		return 0, fmt.Errorf("posting logs: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
@@ -116,22 +123,23 @@ func (s *LogSink) Send(ctx context.Context, logs []wire.Log) error {
 	case resp.StatusCode/100 == 2:
 		var r wire.IntakeResponse
 		if json.Unmarshal(b, &r) == nil && r.Rejected > 0 {
+			refused = min(r.Rejected, len(logs))
 			s.rejected.Add(int64(r.Rejected))
 			s.log.Warn("logs: ozyd rejected some logs", "rejected", r.Rejected, "errors", r.Errors)
 		}
 		s.sent.Add(int64(len(logs)))
-		return nil
+		return refused, nil
 	case resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusRequestEntityTooLarge:
 		s.refused.Inc()
 		s.log.Error("logs: ozyd refused a batch; dropping it", "status", resp.StatusCode, "logs", len(logs), "body", string(bytes.TrimSpace(b)))
-		return nil
+		return len(logs), nil
 	case resp.StatusCode == http.StatusUnauthorized:
 		// Kept, not dropped: the tailer leaves its offset and sends it again once
 		// the key is fixed. Counted apart so the cause is visible.
 		s.unauthorized.Inc()
-		return fmt.Errorf("ozyd refused the API key (intake.key_env): %s", bytes.TrimSpace(b))
+		return 0, fmt.Errorf("ozyd refused the API key (intake.key_env): %s", bytes.TrimSpace(b))
 	default:
 		s.failed.Inc()
-		return fmt.Errorf("ozyd answered %d: %s", resp.StatusCode, bytes.TrimSpace(b))
+		return 0, fmt.Errorf("ozyd answered %d: %s", resp.StatusCode, bytes.TrimSpace(b))
 	}
 }
