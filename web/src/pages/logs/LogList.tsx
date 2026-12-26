@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useFillHeight } from "../../ui/useFillHeight";
+import { useEffect, useState } from "react";
 import type { LogEntry } from "../../lib/logsApi";
 import { attrText, rowKey, statusColor, visibleRange } from "../../lib/logsView";
 
@@ -22,9 +23,11 @@ export interface LogListProps {
  * so tens of thousands of logs cost the same as fifty. Rows are single-line
  * and fixed-height; the full message is in the detail panel.
  */
-export function LogList({ logs, columns, selected, onSelect, onNearEnd, height = 480 }: LogListProps) {
-  const ref = useRef<HTMLDivElement>(null);
+export function LogList({ logs, columns, selected, onSelect, onNearEnd, height: fixed }: LogListProps) {
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
+  const fill = useFillHeight(box, 48);
+  const height = fixed ?? fill;
   const { start, end } = visibleRange(scrollTop, height, ROW_HEIGHT, logs.length);
   const nearEnd = logs.length > 0 && end >= logs.length - 20;
   useEffect(() => {
@@ -34,7 +37,7 @@ export function LogList({ logs, columns, selected, onSelect, onNearEnd, height =
   if (logs.length === 0) return <p className="p-6 text-center text-mute">No logs match.</p>;
   return (
     <div
-      ref={ref}
+      ref={setBox}
       role="list"
       aria-label="Logs"
       tabIndex={0}

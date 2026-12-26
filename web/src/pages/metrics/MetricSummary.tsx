@@ -73,15 +73,17 @@ export function MetricSummary() {
   });
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-lg font-semibold">Metric Summary</h1>
-      <MetricsTabs />
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="mr-2 text-lg font-semibold">Metric Summary</h1>
+        <MetricsTabs />
+      </div>
       <p className="max-w-3xl text-sm text-mute">
         Every metric by how many series it has — each distinct set of tags is one series, and each costs storage and
         query time. Counts are of what the store holds, until retention drops it, not of the last hour.
       </p>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <section aria-label="Metrics" className="flex flex-col gap-2 rounded-lg border border-line bg-panel p-4">
+      <div className="grid gap-2 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section aria-label="Metrics" className="flex flex-col gap-2 rounded-lg border border-line bg-panel px-3 py-2">
           <label className="flex items-center gap-2 text-sm">
             <span className="text-mute">Metrics starting with</span>
             <input
@@ -94,7 +96,7 @@ export function MetricSummary() {
           </label>
           <MetricList prefix={prefix} query={list} selected={metric} onSelect={(m) => set({ metric: m })} />
         </section>
-        <section aria-label="Tag keys" className="flex flex-col gap-2 rounded-lg border border-line bg-panel p-4">
+        <section aria-label="Tag keys" className="flex flex-col gap-2 rounded-lg border border-line bg-panel px-3 py-2">
           <TagPanel metric={metric} />
         </section>
       </div>

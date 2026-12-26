@@ -9,7 +9,7 @@ import { TraceList } from "./TraceList";
 
 const PAGE = 100;
 
-const FIELD = "rounded-md border border-edge bg-transparent px-2 py-1 text-sm";
+const FIELD = "rounded-md border border-edge bg-panel px-2 py-1 text-sm";
 
 /** One text/number filter that applies on Enter or blur, so typing does not fire a search per key. */
 function Filter({ label, value, onCommit, width = "w-32", placeholder }: { label: string; value: string; onCommit: (v: string) => void; width?: string; placeholder?: string }) {
@@ -58,7 +58,7 @@ export function TraceSearch() {
   const examined = q.data?.pages.reduce((a, p) => a + p.examined, 0) ?? 0;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2">
       <ApmHeader title="Traces" state={state} update={update}>
         <button type="button" className={BTN} onClick={() => void q.refetch()}>
           Refresh
@@ -79,9 +79,12 @@ export function TraceSearch() {
         <p className="p-6 text-center text-mute">Searching…</p>
       ) : q.data ? (
         <>
-          <DurationScatter traces={traces} window={win} />
+          <div className="rounded-lg border border-line bg-panel px-3 py-2">
+            <DurationScatter traces={traces} window={win} />
+          </div>
+          <div className="rounded-lg border border-line bg-panel py-1">
           <TraceList traces={traces} onNearEnd={onNearEnd} empty="No traces match. Only traces the sampler kept are searchable." />
-          <p className="text-xs text-mute">
+          <p className="border-t border-line px-3 pt-1 text-xs text-mute">
             {traces.length} traces{hasNextPage ? "+" : ""} · {examined.toLocaleString("en-US")} index entries examined
             {hasNextPage && (
               <button type="button" className="ml-2 underline" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>
@@ -89,6 +92,7 @@ export function TraceSearch() {
               </button>
             )}
           </p>
+          </div>
         </>
       ) : null}
     </div>

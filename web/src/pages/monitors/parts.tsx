@@ -65,7 +65,7 @@ export function TimelineBar({ segments, from, to }: { segments: Segment[]; from:
 
 /** The editor's small secondary button. */
 export const button =
-  "rounded-md border border-edge px-2 py-1 text-xs hover:bg-raised disabled:opacity-50";
+  "rounded-md border border-edge bg-panel px-2 py-1 text-xs hover:bg-raised disabled:opacity-50";
 
 /** The primary button. */
 export const primary =

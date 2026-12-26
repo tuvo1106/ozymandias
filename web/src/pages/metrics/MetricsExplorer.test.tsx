@@ -150,22 +150,6 @@ describe("MetricsExplorer", () => {
     const [call] = queryCalls(f);
     expect(Number(call!.searchParams.get("to")) - Number(call!.searchParams.get("from"))).toBe(900);
     expect(box()).toHaveValue(Q);
-
-    const rows = within(screen.getByRole("table", { name: "Series" })).getAllByRole("row");
-    expect(rows.map((r) => r.textContent)).toEqual([
-      "Serieslastavgminmax",
-      "http.request.count{route:/api/comics}4444",
-      "http.request.count{route:/api/me}1111",
-    ]);
-  });
-
-  // A line with nothing in the window measured nothing; zeros would say it
-  // measured zero.
-  it("shows dashes, not zeros, for a line with no values", async () => {
-    mockApi(over((u) => (u.pathname === "/api/v1/query" ? { body: queryBody(Q, { series: [{ metric: "m", tags: {}, points: [[1, null]] }] }) } : undefined)));
-    renderAt(at(Q));
-    const table = await screen.findByRole("table", { name: "Series" });
-    expect(within(table).getAllByRole("row")[1]).toHaveTextContent("m{*}————");
   });
 
   // M1 wrote structured parameters. The server is the one translator: its

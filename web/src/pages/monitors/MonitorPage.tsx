@@ -14,6 +14,7 @@
  * twice in the page rather than through `window.confirm`, which blocks the
  * whole tab and every test of it.
  */
+import { Panel } from "../../ui/Panel";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -192,7 +193,7 @@ function MonitorDetail({ m, now, onDeleted }: { m: StoredMonitor; now: number; o
   const muted = muteLabel(m.muted_until, now);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-2">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
@@ -211,8 +212,7 @@ function MonitorDetail({ m, now, onDeleted }: { m: StoredMonitor; now: number; o
         <Actions m={m} now={now} onDeleted={onDeleted} />
       </header>
 
-      <section aria-label="Groups" className="flex flex-col gap-2">
-        <h2 className="text-lg font-medium">Groups</h2>
+      <Panel title="Groups">
         {states.error ? <ErrorText>{states.error.message}</ErrorText> : null}
         {states.data?.length === 0 ? (
           <p className="text-sm text-mute">No group has had data yet.</p>
@@ -245,10 +245,9 @@ function MonitorDetail({ m, now, onDeleted }: { m: StoredMonitor; now: number; o
             </tbody>
           </table>
         ) : null}
-      </section>
+      </Panel>
 
-      <section aria-label="Timeline" className="flex flex-col gap-2">
-        <h2 className="text-lg font-medium">Last day</h2>
+      <Panel title="Last day" label="Timeline">
         {timeline.length > 0 ? (
           <div className="flex flex-col gap-1">
             {timeline.map((g) => (
@@ -279,7 +278,7 @@ function MonitorDetail({ m, now, onDeleted }: { m: StoredMonitor; now: number; o
             </p>
           </>
         ) : null}
-      </section>
+      </Panel>
 
       <EventTable title="Notification log" events={deliveries.data} error={deliveries.error?.message} />
       <EventTable title="History" events={events.data} error={events.error?.message} />
@@ -289,8 +288,7 @@ function MonitorDetail({ m, now, onDeleted }: { m: StoredMonitor; now: number; o
 
 function EventTable({ title, events, error }: { title: string; events: MonitorEvent[] | undefined; error?: string }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-2">
-      <h2 className="text-lg font-medium">{title}</h2>
+    <Panel title={title}>
       {error ? <ErrorText>{error}</ErrorText> : null}
       {events?.length === 0 ? <p className="text-sm text-mute">Nothing in the last day.</p> : null}
       {events?.length ? (
@@ -307,6 +305,6 @@ function EventTable({ title, events, error }: { title: string; events: MonitorEv
           </tbody>
         </table>
       ) : null}
-    </section>
+    </Panel>
   );
 }

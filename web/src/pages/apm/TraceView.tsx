@@ -100,7 +100,7 @@ export function TraceView() {
         <Link to="/apm/traces" className="text-sm text-accent hover:underline">
           ← Traces
         </Link>
-        <h1 className="font-mono text-lg">{traceId}</h1>
+        <h1 className="min-w-0 truncate font-mono text-lg" title={traceId}>{traceId}</h1>
       </div>
       {q.isPending && <p className="text-mute">Loading trace…</p>}
       {q.error && (

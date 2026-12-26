@@ -58,7 +58,7 @@ function LoginForm({ onDone }: { onDone: () => void }) {
             autoFocus
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="rounded border border-edge bg-transparent px-2 py-1"
+            className="rounded border border-edge bg-panel px-2 py-1"
           />
         </label>
         {error && (

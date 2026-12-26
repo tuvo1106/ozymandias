@@ -11,8 +11,8 @@ export interface LegendProps {
   names: readonly string[];
   colors: readonly string[];
   unit?: string;
-  /** A row per line with avg, max and last; or names with one value, for a small chart. */
-  layout: "table" | "inline";
+  /** A row per line with avg, max and last ("full" adds min); or names with one value, for a small chart. */
+  layout: "table" | "full" | "inline";
   /** The column of data under the cursor, or null: then the last value is shown. */
   cursor: number | null;
   /** Ids of the lines that are switched off. */
@@ -87,6 +87,7 @@ export function Legend({ data, labels, names, colors, unit, layout, cursor, hidd
           <tr>
             <th scope="col" className="sticky top-0 w-[46%] bg-panel py-0.5 text-left font-medium">Series</th>
             <th scope="col" className={head}>avg</th>
+            {layout === "full" ? <th scope="col" className={head}>min</th> : null}
             <th scope="col" className={head}>max</th>
             <th scope="col" className={head}>
               {at === undefined ? "last" : new Date(at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
@@ -98,6 +99,7 @@ export function Legend({ data, labels, names, colors, unit, layout, cursor, hidd
             <tr key={ids[i]}>
               <th scope="row" className="border-t border-line py-0.5 text-left font-normal">{entry(i)}</th>
               <td className={num}>{formatUnit(stats[i]!.avg, unit)}</td>
+              {layout === "full" ? <td className={num}>{formatUnit(stats[i]!.min, unit)}</td> : null}
               <td className={num}>{formatUnit(stats[i]!.max, unit)}</td>
               <td className={num}>{current(i)}</td>
             </tr>

@@ -81,8 +81,8 @@ One pull request each. The browser test of every shipped dashboard (`make e2e`) 
 1. **Colour and shell**: the variables, the lint rule, the sidebar, headings, boxes, inputs and status labels, on every page.
 2. **Dashboards**: the page bar, widget frame, legends, units, single values, warnings; the shipped dashboards re-laid out. A tile and a
    monitor for a store that was set aside (`ozy.store.quarantined`, `ozy.tsdb.blocks_quarantined`), which nothing shipped watches.
-3. **Explorer and logs.**
-4. **APM and monitors.**
+3. **Explorer, logs, APM and monitors**: titles and controls on one row, the same boxes and tabs as the dashboards, lists that fill
+   the window, a labelled log histogram.
 
 ## 6. Not in scope
 
@@ -91,10 +91,10 @@ follows the system setting, as today), and a component library.
 
 ## 7. Acceptance
 
-- [ ] No palette class and no hex value outside the colour file; the lint rule fails on one.
-- [ ] Every status is the same colour on the dashboards, monitors, logs and APM pages, from one map.
-- [ ] Text contrast is at least 4.5:1 in both themes, by test.
-- [ ] In each shipped dashboard, every chart's plot area is at least half the height of its widget, by browser test.
-- [ ] No legend entry of a shipped dashboard repeats the metric name when all its series share it.
-- [ ] Every main page has before and after screenshots in both themes in `docs/ui.md`.
-- [ ] `make e2e` and `make web-check` pass.
+- [x] No palette class and no hex value outside the colour file; the lint rule fails on one.
+- [x] Every status is the same colour on the dashboards, monitors, logs and APM pages, from one map.
+- [x] Text contrast is at least 4.5:1 in both themes, by test.
+- [x] In each shipped dashboard, every chart's plot area is at least half the height of its widget, by browser test.
+- [x] No legend entry of a shipped dashboard repeats the metric name when all its series share it.
+- [x] `docs/ui.md` shows a dashboard, the logs page and a service overview as they are now, with synthetic data.
+- [x] `make e2e` and `make web-check` pass.

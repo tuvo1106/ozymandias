@@ -73,27 +73,18 @@ export function MonitorsIndex() {
   const now = list.dataUpdatedAt / 1000;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold">Monitors</h1>
-        <Link to="/monitors/new" className={primary}>
-          New monitor
-        </Link>
-      </div>
-
-      <div className="flex flex-wrap items-end gap-2 text-sm">
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="mr-2 text-lg font-semibold">Monitors</h1>
         <label className="flex flex-col gap-0.5">
-          <span className="text-xs text-mute">Name</span>
-          <input aria-label="Filter by name" className={input} value={q} onChange={(e) => set("q", e.target.value)} placeholder="contains…" />
+          <input aria-label="Filter by name" className={input} value={q} onChange={(e) => set("q", e.target.value)} placeholder="Name contains…" />
         </label>
         <label className="flex flex-col gap-0.5">
-          <span className="text-xs text-mute">Tag</span>
-          <input aria-label="Filter by tag" className={input} value={tag} onChange={(e) => set("tag", e.target.value.trim())} placeholder="team:shop" />
+          <input aria-label="Filter by tag" className={input} value={tag} onChange={(e) => set("tag", e.target.value.trim())} placeholder="Tag, like team:shop" />
         </label>
         <label className="flex flex-col gap-0.5">
-          <span className="text-xs text-mute">Status</span>
           <select aria-label="Filter by status" className={input} value={status ?? ""} onChange={(e) => set("status", e.target.value)}>
-            <option value="">any</option>
+            <option value="">Any status</option>
             {STATUSES.map((s) => (
               <option key={s} value={s}>
                 has a group in {s}
@@ -101,6 +92,10 @@ export function MonitorsIndex() {
             ))}
           </select>
         </label>
+        <span className="flex-1" />
+        <Link to="/monitors/new" className={primary}>
+          New monitor
+        </Link>
       </div>
 
       {list.isPending ? <p className="text-sm text-mute">Loading…</p> : null}
@@ -111,7 +106,8 @@ export function MonitorsIndex() {
         </p>
       ) : null}
       {rows && rows.length > 0 ? (
-        <table className="w-full text-left text-sm">
+        <div className="overflow-x-auto rounded-lg border border-line bg-panel px-3 py-1">
+        <table className="w-full text-left">
           <thead className="text-xs text-mute">
             <tr>
               <th className="py-1 pr-2 font-normal">Status</th>
@@ -150,6 +146,7 @@ export function MonitorsIndex() {
             ))}
           </tbody>
         </table>
+        </div>
       ) : null}
     </div>
   );

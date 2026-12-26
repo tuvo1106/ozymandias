@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import type { Histogram as HistogramData } from "../../lib/logsApi";
-import { Histogram } from "./Histogram";
+import { barWidth, Histogram } from "./Histogram";
 
 const hour = 3_600_000;
 const data = (over: Partial<HistogramData> = {}): HistogramData => ({
@@ -32,5 +32,20 @@ describe("Histogram", () => {
   it("says so when there is nothing", () => {
     render(<Histogram data={data({ buckets: [] })} onSelect={() => {}} />);
     expect(screen.getByText("No logs in this range")).toBeInTheDocument();
+  });
+  it("names the tallest bar and how long a bar is", () => {
+    render(<Histogram data={data({ to: 7 * 24 * hour, interval_ms: 3 * hour, buckets: [{ ts: 0, counts: { info: 3, error: 1 } }] })} onSelect={() => {}} />);
+    expect(screen.getByText("at most 4 logs per 3 h")).toBeInTheDocument();
+  });
+  it.each([[30_000, "30 s"], [300_000, "5 min"], [5_400_000, "90 min"], [hour, "1 h"], [24 * hour, "1 day"], [48 * hour, "2 days"], [250, "250 ms"]])("writes a bar of %d ms as %s", (ms, text) => {
+    expect(barWidth(ms)).toBe(text);
+  });
+  // The peak of a partial scan is not the range's peak, and an empty one is not an empty range.
+  it("claims nothing about the whole range when the scan ran out of budget", () => {
+    const { rerender } = render(<Histogram data={data({ truncated: true })} onSelect={() => {}} />);
+    expect(screen.getByText(/only part of the range/)).toBeInTheDocument();
+    expect(screen.queryByText(/at most/)).not.toBeInTheDocument();
+    rerender(<Histogram data={data({ truncated: true, buckets: [] })} onSelect={() => {}} />);
+    expect(screen.queryByText("No logs in this range")).not.toBeInTheDocument();
   });
 });
