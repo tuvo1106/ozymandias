@@ -9,6 +9,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`make smoke-auth`** (M7): the whole smoke test against a stack with auth on, in a compose project and volumes of its own, plus checks that strangers, wrong
+  keys and revoked keys are refused.
 - **Direct-mode appenders share the WAL fsync** (M7, ADR-0065). `WAL.Sync` is a group commit: concurrent callers share one fsync, and the head and the log store
   now fsync outside their commit locks. One-sample appends went from 4.5 ms at any concurrency to 0.28-0.88 ms (5-16x); large batches gain 1.3-2.2x. An `Append` still
   returns only once its data is durable, but **a sample is now readable for a few milliseconds before it is**: a crash in that window loses a sample a query may have
@@ -598,6 +600,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Auth could not be turned on in the compose stack** (M7): `deploy/docker-compose.yml` did not pass `OZY_AUTH_ENABLED` or `OZYMANDIAS_ADMIN_PASSWORD` to
+  ozyd. It does now, only when they are set, so a value in `ozyd.yaml` still counts.
 - **A discovered check keeps its container's image tags** (#37). If an image tag had been moved to a new build while the container kept running, a check the agent
   then built (after an agent restart, or a rename) was tagged with the image id, so a dashboard filtering on `image_name` lost it. Autodiscovery now inspects the
   container when it builds a check, as the Docker collector does.

@@ -446,6 +446,10 @@ $ curl -s -X POST localhost:9400/api/v1/keys \
 $ OZYMANDIAS_API_KEY=ozy_... agent -config deploy/agent.yaml
 ```
 
+With compose, set the same three variables (`OZY_AUTH_ENABLED`, `OZYMANDIAS_ADMIN_PASSWORD`, then
+`OZYMANDIAS_API_KEY`) where you run `make up`: once to start ozyd, and again after making the agent's key, which
+recreates the agent with it. `make smoke-auth` does this on a stack of its own and runs the whole smoke test against it.
+
 - `/v1/*` needs the key in `X-Ozy-Key`. `/api/*` and `/debug/*` need the admin login: the UI
   shows a password form, scripts send the password as `Authorization: Bearer`. `/healthz`
   and the UI's static files stay public. An ingest key does not open `/api`.

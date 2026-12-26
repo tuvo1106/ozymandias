@@ -6,12 +6,25 @@
 # Usage: make up && make smoke
 #   OZY_URL (default http://localhost:9400)
 #   AGENT_URL     (default http://localhost:8126)
+#   SMOKE_PROJECT (default ozymandias), the compose project under test
+#
+# Against a stack with auth on, set OZYMANDIAS_ADMIN_PASSWORD and OZYMANDIAS_API_KEY
+# (the agent's key): every check then runs logged in, plus the auth checks.
+# `make smoke-auth` starts such a stack of its own and does that.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 OZY_URL=${OZY_URL:-http://localhost:9400}
 AGENT_URL=${AGENT_URL:-http://localhost:8126}
-COMPOSE=(docker compose -f deploy/docker-compose.yml)
+COMPOSE=(docker compose -p "${SMOKE_PROJECT:-ozymandias}" -f deploy/docker-compose.yml)
+
+# With auth on, every curl below carries the credentials. `command curl` is one without them.
+if [[ -n ${OZYMANDIAS_ADMIN_PASSWORD:-} ]]; then
+  : "${OZYMANDIAS_API_KEY:?with OZYMANDIAS_ADMIN_PASSWORD set, the agent key is needed too}"
+  curl() {
+    command curl -H "Authorization: Bearer $OZYMANDIAS_ADMIN_PASSWORD" -H "X-Ozy-Key: $OZYMANDIAS_API_KEY" "$@"
+  }
+fi
 
 pass=0
 check() { # <description> <command...>
@@ -50,6 +63,33 @@ check "UI deep link falls back to index"   body_has "$OZY_URL/logs/live" '<div i
 check "a dashboard deep link is served"    body_has "$OZY_URL/dashboards/1" '<div id="root">'
 check "a service dashboard link is served" body_has "$OZY_URL/dashboards/service/api" '<div id="root">'
 check "UI index is not cached"             header_has "$OZY_URL/" 'cache-control: no-cache'
+
+# --- M7: auth, when this stack has it ------------------------------------------
+if [[ -n ${OZYMANDIAS_ADMIN_PASSWORD:-} ]]; then
+  # answers <status> <curl args...> — with only the credentials given in the args
+  answers() {
+    local want=$1 got; shift
+    got=$(command curl -s --max-time 5 -o /dev/null -w '%{http_code}' "$@")
+    [[ $got = "$want" ]] || { echo "answered $got, expected $want" >&2; return 1; }
+  }
+  bearer="Authorization: Bearer $OZYMANDIAS_ADMIN_PASSWORD"
+  point="{\"series\":[{\"metric\":\"smoke.auth\",\"type\":\"gauge\",\"interval\":0,\"tags\":[],\"points\":[[$(date +%s),1]]}]}"
+  check "auth: intake refuses no key"          answers 401 "$OZY_URL/v1/series" -d "$point"
+  check "auth: intake refuses a wrong key"     answers 401 "$OZY_URL/v1/series" -d "$point" -H "X-Ozy-Key: ozy_wrong"
+  check "auth: intake takes the agent's key"   answers 202 "$OZY_URL/v1/series" -d "$point" -H "X-Ozy-Key: $OZYMANDIAS_API_KEY"
+  check "auth: the API refuses a stranger"     answers 401 "$OZY_URL/api/v1/dashboards"
+  check "auth: the API refuses an ingest key"  answers 401 "$OZY_URL/api/v1/dashboards" -H "X-Ozy-Key: $OZYMANDIAS_API_KEY"
+  check "auth: the API refuses a wrong password" answers 401 "$OZY_URL/api/v1/dashboards" -H "Authorization: Bearer wrong"
+  check "auth: the API takes the password"     answers 200 "$OZY_URL/api/v1/dashboards" -H "$bearer"
+  check "auth: /debug/vars refuses a stranger" answers 401 "$OZY_URL/debug/vars"
+  check "auth: /healthz stays public"          answers 200 "$OZY_URL/healthz"
+  check "auth: the login page stays public"    answers 200 "$OZY_URL/"
+  read -r key_id key <<<"$(command curl -fsS --max-time 5 -X POST "$OZY_URL/api/v1/keys" -H "$bearer" -d '{"name":"smoke-revoked"}' |
+    python3 -c 'import json,sys; d = json.load(sys.stdin); print(d["id"], d["key"])')"
+  check "auth: a new key works at once"        answers 202 "$OZY_URL/v1/series" -d "$point" -H "X-Ozy-Key: $key"
+  check "auth: it is revoked"                  command curl -fsS --max-time 5 -X DELETE "$OZY_URL/api/v1/keys/$key_id" -H "$bearer"
+  check "auth: and is refused at once"         answers 401 "$OZY_URL/v1/series" -d "$point" -H "X-Ozy-Key: $key"
+fi
 
 # M0 acceptance: SIGTERM → clean exit (0) within the grace period.
 for svc in agent ozyd; do
@@ -858,13 +898,15 @@ check "the monitor reads OK"                body_has "$OZY_URL/api/v1/monitors/$
 check "the scheduler is not stalled"        body_has "$OZY_URL/api/v1/monitors/status" '"stalled":false'
 shipped_has_data() { # every provisioned ozymandias monitor's dry run returns a group
   curl -fsS --max-time 5 "$OZY_URL/api/v1/monitors?tag=app:ozymandias" | python3 -c '
-import json, sys, urllib.request
+import json, os, sys, urllib.request
+pw = os.environ.get("OZYMANDIAS_ADMIN_PASSWORD")
+auth = {"Authorization": "Bearer " + pw} if pw else {}
 ms = json.load(sys.stdin)["monitors"]
 assert ms, "no shipped monitors provisioned"
 bad = []
 for m in ms:
     body = json.dumps({k: m[k] for k in ("uid", "name", "type", "query", "options", "message", "tags")}).encode()
-    r = json.load(urllib.request.urlopen(urllib.request.Request(sys.argv[1] + "/api/v1/monitors/validate", body, method="POST"), timeout=10))
+    r = json.load(urllib.request.urlopen(urllib.request.Request(sys.argv[1] + "/api/v1/monitors/validate", body, auth, method="POST"), timeout=10))
     if not r.get("groups"):
         bad.append((m["uid"], r.get("eval_error") or "no groups"))
 if bad:
