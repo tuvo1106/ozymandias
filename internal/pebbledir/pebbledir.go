@@ -67,7 +67,7 @@ type DB struct {
 	quarantined  atomic.Int64
 
 	bgMu   sync.Mutex
-	lastBg string
+	seenBg map[string]bool
 }
 
 // Errors are logged by their text: Pebble's carry a stack trace that slog would print in full, burying the cause.
@@ -114,8 +114,11 @@ func attempt(o Options) (_ *DB, walGap bool, cause, err error) {
 	}
 	if cause == nil {
 		if err = d.open(o); err == nil {
+			// In this order, so that a failure just now is either logged by stop, which looks at opened, or seen here.
 			d.opened.Store(true)
-			return d, walGap, nil, nil
+			if err = d.Unusable(); err == nil {
+				return d, walGap, nil, nil
+			}
 		}
 		if !isDamage(err) {
 			return nil, false, nil, fmt.Errorf("%s: opening %s: %w", d.store, d.dir, err)
@@ -433,10 +436,8 @@ func (d *DB) onFatal(msg string) {
 		runtime.Goexit()
 	case missingTable.MatchString(msg):
 		err := fmt.Errorf("%w: %s", errMissingTable, strings.ReplaceAll(msg, "\n", " "))
-		if d.opened.Load() {
-			if err := d.mark(err); err != nil {
-				d.log.Error("could not mark the database as damaged", "store", d.store, "error", err.Error())
-			}
+		if err := d.mark(err); err != nil {
+			d.log.Error("could not mark the database as damaged", "store", d.store, "error", err.Error())
 		}
 		d.stop(err)
 		runtime.Goexit()
@@ -445,6 +446,7 @@ func (d *DB) onFatal(msg string) {
 }
 
 var (
+	digits          = regexp.MustCompile(`\d+`)
 	errMissingTable = errors.New("a table is gone")
 	missingTable    = regexp.MustCompile(`^\d+\.sst:\n`)
 	// The next log file could not be made because its directory is gone: moved, or its mount lost.
@@ -499,9 +501,13 @@ func (d *DB) background(err error) {
 	if !pebble.IsCorruptionError(err) {
 		d.bgMu.Lock()
 		defer d.bgMu.Unlock()
-		if msg := err.Error(); msg != d.lastBg {
-			d.lastBg = msg
-			d.log.Error("pebble: a flush or compaction failed and is retried (logged when the error changes)", "store", d.store, "error", err.Error())
+		// Every retry writes a file with a new number, so the text without its numbers is what tells one failure from another.
+		if kind := digits.ReplaceAllString(err.Error(), "N"); !d.seenBg[kind] {
+			if d.seenBg == nil {
+				d.seenBg = map[string]bool{}
+			}
+			d.seenBg[kind] = true
+			d.log.Error("pebble: a flush or compaction failed and is retried (each kind of failure is logged once)", "store", d.store, "error", err.Error())
 		}
 		return
 	}

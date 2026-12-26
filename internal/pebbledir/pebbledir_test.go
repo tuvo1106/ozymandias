@@ -416,10 +416,11 @@ func TestOpen_DamageMetByLoadSetsTheDatabaseAside(t *testing.T) {
 func TestBackground_OtherErrorsAreLoggedOnceAndDoNotStopTheStore(t *testing.T) {
 	d, log := mustOpen(t, filepath.Join(t.TempDir(), "db"))
 	defer func() { _ = d.Close() }()
-	for range 5 {
-		d.background(syscall.ENOSPC)
+	for i := range 20 { // as Pebble retries: a new file each time, and two jobs taking turns
+		d.background(&os.PathError{Op: "open", Path: fmt.Sprintf("traces/%06d.sst", i), Err: syscall.ENOSPC})
+		d.background(&os.PathError{Op: "sync", Path: fmt.Sprintf("traces/%06d.sst", i), Err: syscall.EIO})
 	}
-	if d.Broken() != nil || strings.Count(log.String(), "flush or compaction failed") != 1 {
+	if d.Broken() != nil || strings.Count(log.String(), "flush or compaction failed") != 2 {
 		t.Errorf("broken %v, log:\n%s", d.Broken(), log)
 	}
 }
@@ -713,10 +714,7 @@ func TestWrite_AFullDiskStopsTheStoreAndLosesNothingAcknowledged(t *testing.T) {
 			}
 
 			// What a new process finds. The abandoned handle still holds this directory's lock, so look at a copy.
-			restarted := filepath.Join(t.TempDir(), "db")
-			if err := os.CopyFS(restarted, os.DirFS(dir)); err != nil {
-				t.Fatal(err)
-			}
+			restarted := copyLive(t, dir)
 			d2, _ := mustOpen(t, restarted)
 			defer func() { _ = d2.Close() }()
 			if n, err := count(t, d2); int64(n) < acked.Load() || err != nil || d2.Quarantined() != 0 {
@@ -750,6 +748,25 @@ func TestWrite_PassesABugOn(t *testing.T) {
 	if err := d.Write(func() error { return io.EOF }); !errors.Is(err, io.EOF) {
 		t.Errorf("Write returned %v, want fn's own error", err)
 	}
+}
+
+// copyLive copies the directory of a database that was left behind and may still be deleting files it no longer needs. A copy
+// that a deletion ran into is made again.
+func copyLive(t *testing.T, dir string) string {
+	t.Helper()
+	for range 50 {
+		to := filepath.Join(t.TempDir(), "db")
+		err := os.CopyFS(to, os.DirFS(dir))
+		if err == nil {
+			return to
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			t.Fatal(err)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("the directory never stopped changing")
+	return ""
 }
 
 func within(t *testing.T, what string, f func()) {
@@ -821,7 +838,7 @@ func TestOpen_OnAFullDiskIsAnError(t *testing.T) {
 // The disk fills during the flush that a shutdown waits for.
 func TestClose_DoesNotWaitForAFlushThatFailed(t *testing.T) {
 	stopped := 0
-	for range 10 {
+	for try := 0; stopped < 3 && try < 100; try++ {
 		o := options(filepath.Join(t.TempDir(), "db"), io.Discard)
 		fs := &fullFS{FS: vfs.Default, suffix: "MANIFEST"}
 		o.Pebble.FS = fs
@@ -864,7 +881,7 @@ func (f goneFS) Open(name string, opts ...vfs.OpenOption) (vfs.File, error) {
 // goroutine that reads table statistics meets it here, some time during or after Open.
 func TestAMissingTableStopsTheStoreAndTheNextStartHeals(t *testing.T) {
 	stopped := 0
-	for range 10 {
+	for try := 0; stopped < 3 && try < 100; try++ {
 		dir := filepath.Join(t.TempDir(), "db")
 		fill(t, dir)
 		o := options(dir, io.Discard)
@@ -885,10 +902,7 @@ func TestAMissingTableStopsTheStoreAndTheNextStartHeals(t *testing.T) {
 		stopped++
 		_ = d.Close()
 		// The abandoned handle holds the lock, so look at a copy, as a new process would find it.
-		restarted := filepath.Join(t.TempDir(), "db")
-		if err := os.CopyFS(restarted, os.DirFS(dir)); err != nil {
-			t.Fatal(err)
-		}
+		restarted := copyLive(t, dir)
 		d2, _ := mustOpen(t, restarted)
 		if d2.Quarantined() != 1 || d2.Broken() != nil {
 			t.Errorf("after a restart: %d set aside, broken %v", d2.Quarantined(), d2.Broken())

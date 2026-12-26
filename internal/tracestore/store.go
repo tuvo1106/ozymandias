@@ -209,8 +209,10 @@ func (s *Store) Backup(dst string) error {
 	if s.closed.Load() {
 		return errors.New("tracestore: backup of a closed store")
 	}
-	// A write: the checkpoint commits a synced record to the log first.
-	if err := s.db.Write(func() error { return backup.PebbleCheckpoint(s.db.DB, dst) }); err != nil {
+	// Do and not Write, although the checkpoint commits a record to the log: a store that damage stopped can still be copied, and one
+	// that refused would fail the backup of every other store with it.
+	_, err := pebbledir.Do(s.db, func() (struct{}, error) { return struct{}{}, backup.PebbleCheckpoint(s.db.DB, dst) })
+	if err != nil {
 		return fmt.Errorf("tracestore: backup: %w", err)
 	}
 	return nil
