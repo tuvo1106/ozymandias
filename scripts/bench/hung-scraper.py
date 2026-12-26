@@ -24,9 +24,22 @@ def hang(u, n):
         s.settimeout(5)
         s.connect((u.hostname, u.port))
         head = f"GET {u.path} HTTP/1.1\r\nHost: {u.netloc}\r\n"
-        s.sendall((head if i % 2 else head + "\r\n").encode())
+        s.sendall((head if i % 2 == 0 else head + "\r\n").encode())
         socks.append(s)
     return socks
+
+
+def check_held(socks):
+    """Fails unless every half-sent request is still open and unanswered: a server that dropped them was not tested."""
+    for s in socks[::2]:
+        s.setblocking(False)
+        try:
+            got = s.recv(1)
+        except BlockingIOError:
+            continue
+        except OSError as e:
+            got = repr(e)
+        raise SystemExit(f"the server gave up on a hung client during the timing ({got!r}), so this shows nothing; try fewer --requests")
 
 
 def timed(u, n):
@@ -61,6 +74,7 @@ def main():
             time.sleep(1)  # the app first answers the requests that were sent whole; that is load, not hanging
             for u in urls:
                 got[u, hung] += timed(u, a.requests)
+            check_held(socks)
             for s in socks:
                 s.close()
     for u in urls:

@@ -11,9 +11,10 @@ SEED=$APP_DATA
 SIGNIN_PORT=$((PORT_BASE + 9))
 app() { # <port> [VAR=value ...]
   local port=$1; shift
-  cp -R "$SEED" "$WORK/data-$port"
+  mkdir "$WORK/data-$port"
+  cp -R "$SEED/." "$WORK/data-$port/" # "/.": of a symlink, copy what it points at, never the link
   (cd "$APP_DIR" && exec env DATA_DIR="$WORK/data-$port" DATABASE_PATH="$WORK/data-$port/$APP_DB" "$@" \
-    node node_modules/next/dist/bin/next start -p "$port") >>"$WORK/app-$port.log" 2>&1 &
+    node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port") >>"$WORK/app-$port.log" 2>&1 &
   BG_PIDS="$BG_PIDS $!"
 }
 HEALTH_PATH=/login
@@ -21,8 +22,10 @@ HEALTH_PATH=/login
 # Sign in once and give every copy the database that holds the session: they share the signing secret.
 app "$SIGNIN_PORT" OZY_AGENT_HOST=; FIRST=${BG_PIDS##* }
 wait_ready "http://127.0.0.1:$SIGNIN_PORT$HEALTH_PATH" 30 || { tail -5 "$WORK/app-$SIGNIN_PORT.log"; fail "the app never became healthy"; }
-curl -fsS -c "$WORK/jar" -o /dev/null -X POST "http://127.0.0.1:$SIGNIN_PORT/api/auth/sign-in/email" -H "Origin: $BETTER_AUTH_URL" \
-  -H 'Content-Type: application/json' -d "{\"email\":\"$APP_EMAIL\",\"password\":\"$APP_PASSWORD\"}" || fail "could not log in to the app"
+# `command curl`: the auth check's curl adds ozyd's admin password. The body goes on stdin, out of the process list.
+printf '{"email":"%s","password":"%s"}' "$APP_EMAIL" "$APP_PASSWORD" |
+  command curl -fsS -c "$WORK/jar" -o /dev/null -X POST "http://127.0.0.1:$SIGNIN_PORT/api/auth/sign-in/email" -H "Origin: $BETTER_AUTH_URL" \
+    -H 'Content-Type: application/json' -d @- || fail "could not log in to the app"
 APP_COOKIE=$(awk 'NF >= 7 { sub(/^#HttpOnly_/, ""); printf "%s%s=%s", sep, $6, $7; sep = "; " }' "$WORK/jar")
 export APP_COOKIE
 kill -TERM "$FIRST"; wait "$FIRST" 2>/dev/null || true

@@ -14,8 +14,8 @@ BG_PIDS="$BG_PIDS $!"
 wait_ready "http://127.0.0.1:$PORT/api/v1/healthz" 30 || fail "the app never became healthy"
 
 # The app's own documented dev user. The SDK counts this request too.
-APP_TOKEN=$(command curl -fsS -X POST "http://127.0.0.1:$PORT/api/v1/auth/login" -H 'Content-Type: application/json' \
-  -d "{\"email\":\"${APP_USER:-dev@example.com}\",\"password\":\"${APP_PASSWORD:-devpassword}\"}" |
+APP_TOKEN=$(printf '{"email":"%s","password":"%s"}' "${APP_USER:-dev@example.com}" "${APP_PASSWORD:-devpassword}" |
+  command curl -fsS -X POST "http://127.0.0.1:$PORT/api/v1/auth/login" -H 'Content-Type: application/json' -d @- |
   python3 -c 'import json, sys; print(json.load(sys.stdin)["access_token"])') || fail "could not log in to the app"
 APP_HEADER=(-H "Authorization: Bearer $APP_TOKEN")
 APP_PATH=/api/v1/problems

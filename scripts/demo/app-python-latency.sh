@@ -20,8 +20,8 @@ HEALTH_PATH=/api/v1/healthz
 start_copies
 
 # The problem pages need a login. The user is the app's own documented dev user; the copies share a signing key.
-APP_TOKEN=$(curl -fsS -X POST "http://127.0.0.1:$P/api/v1/auth/login" -H 'Content-Type: application/json' \
-  -d "{\"email\":\"${APP_USER:-dev@example.com}\",\"password\":\"${APP_PASSWORD:-devpassword}\"}" |
+APP_TOKEN=$(printf '{"email":"%s","password":"%s"}' "${APP_USER:-dev@example.com}" "${APP_PASSWORD:-devpassword}" |
+  command curl -fsS -X POST "http://127.0.0.1:$P/api/v1/auth/login" -H 'Content-Type: application/json' -d @- |
   python3 -c 'import json, sys; print(json.load(sys.stdin)["access_token"])') || fail "could not log in to the app"
 export APP_TOKEN
 
