@@ -144,13 +144,14 @@ shed order, single-admin auth; `docs/notes/M7.md` with each drill's evidence.
 ## 9. Acceptance criteria
 
 - [ ] Every drill in §6 passes and is scripted. *Ten of the eleven rows are: eight on Linux at full size in the nightly (run 51778416229, 2026-12-25), and
-  `corrupt-block.sh` and `agent-crash.sh`, added since, on macOS so far. Open: the apps' test suites (the last row), and damage to the Pebble stores,
+  `corrupt-block.sh` and `agent-crash.sh`, added since, on macOS so far. app-python's test suite passes with the agent gone in three ways. Open: app-node's and app-ruby's (the last row), and damage to the Pebble stores,
   which ozyd neither quarantines nor drills.*
 - [x] Queued mode: `kill -9` loop (50×) shows zero acknowledged loss and no visible duplicates. *`kill9.sh`, same nightly: 50 kills, every acknowledged
   log and point stored, none twice. Known exception, accepted by the owner on 2026-12-25: a crash between a log block's seal and the next commit stores those
   lines twice.*
-- [ ] With ozymandias in any failure state, app-node and app-python p99 request latency is unchanged (< 1 ms added; measured with and without the SDK enabled).
+- [ ] With ozymandias in any failure state, app-node and app-python p99 request latency is unchanged (< 1 ms added; measured with and without the SDK enabled). *app-python:
+  yes, 0.24-0.79 ms added at p99 with four requests at once, by state, after a fix to the SDK it needed ("app-python" in the notes). app-node: not measured.*
 - [ ] Auth on: unauthenticated intake and UI are rejected; agent + apps work with keys. *`make smoke-auth` (155 checks, 2026-12-25) shows all but the
-  apps, which have not been run against it.*
+  apps. app-python: yes (`scripts/demo/app-python-auth.sh`). app-node: not run.*
 - [x] End-to-end latency and max-throughput numbers recorded for both modes.
 - [x] Tests and docs deliverables complete; `docs/notes/M7.md` has evidence ("The acceptance check").

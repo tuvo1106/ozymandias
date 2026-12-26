@@ -9,6 +9,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`scripts/bench/app-latency.py`** (M7): what the SDK adds to an app's request latency, against a control copy; `scripts/demo/app-python-latency.sh` and `app-python-auth.sh` run
+  app-python through each failure state and with auth on.
 - **M7 acceptance check**: `scripts/chaos/agent-crash.sh` (an agent killed during an outage delivers what reached its disk buffer), a test that direct and queued
   mode store the same data, redelivery tests for sketches and traces, a fuzz test for the key header, `scripts/bench/footprint.sh`, and a
   capacity planning section in `docs/operations.md`.
@@ -193,6 +195,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **The Python SDK queues finished traces as bytes, not as objects.** Queued spans made the host app's garbage collector run full collections more often, which added 1-2 ms to its
+  p99 under concurrent load; now 0.2-0.8 ms (`docs/notes/M7.md`). An app gets this with its next SDK update.
 - **CI runs as parallel jobs** (ADR-0066), with the same checks as before. `ci` is still the one required check and passes only if every job did.
   `make fuzz FUZZ_SHARD=1/2` runs half of the fuzz targets.
 - **Queued mode syncs each store once per consumer batch, before the offset commit** (ADR-0063). The metric, log, trace and sketch

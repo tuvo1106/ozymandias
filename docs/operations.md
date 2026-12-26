@@ -429,7 +429,8 @@ data dir. What an operator sees, and does, for each:
 | the data volume is full | `ozy.store.broken`, `/readyz` 503, `df` | Intake refuses what it cannot keep, nothing is acknowledged and lost, `/healthz` stays 200, no panic. Free space, restart ozyd, and everything acknowledged before and after is there (`disk-full.sh`). |
 | a store says it is broken | `/readyz`, `ozy.store.broken{store}` | A failed fsync stops the store until restart (see Readiness). Not drilled: no portable way to make a disk fail an fsync; the unit tests inject it. |
 
-Not drilled: the apps' latency with ozymandias down (it needs the private app repos). Damage to the trace and sketch stores (Pebble) is
+Not a drill, because it needs an app: what the SDK adds to request latency in each of these states is measured with
+`scripts/bench/app-latency.py` (results in `docs/notes/M7.md`). Damage to the trace and sketch stores (Pebble) is
 neither quarantined nor drilled. See ADR-0061.
 
 ### Capacity planning
