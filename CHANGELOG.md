@@ -11,6 +11,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **`scripts/chaos/corrupt-block.sh`** (M7): the damaged-block drill. A real ozyd starts without a damaged block, says so, serves the rest, and serves everything
   again after the runbook's repair; a damaged chunk fails the query. In `make chaos` and the nightly. Also a golden test for the agent's disk buffer format.
+- **Benchmarks for spans and the statsd path** (M7 L12): `loadgen -signal spans`, `loadgen -scenario statsd-latency`, `scripts/bench/statsd-latency.sh`, and
+  `BENCH_REPEAT` for the run-to-run spread. Results for both pipeline modes on macOS and Linux in `docs/benchmarks.md`. Measurement only.
 - **Direct-mode appenders share the WAL fsync** (M7, ADR-0065). `WAL.Sync` is a group commit: concurrent callers share one fsync, and the head and the log store
   now fsync outside their commit locks. One-sample appends went from 4.5 ms at any concurrency to 0.28-0.88 ms (5-16x); large batches gain 1.3-2.2x. An `Append` still
   returns only once its data is durable, but **a sample is now readable for a few milliseconds before it is**: a crash in that window loses a sample a query may have

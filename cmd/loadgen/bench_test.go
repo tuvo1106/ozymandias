@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -12,6 +13,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
 func TestPercentiles_PicksTheRankedValueAndSurvivesEmptyInput(t *testing.T) {
@@ -48,6 +51,7 @@ type fakeIntake struct {
 	paths  sync.Map
 	runs   sync.Map // the run: tag of each series seen
 	hold   time.Duration
+	spans  sync.Map // trace id + span id of each span taken
 }
 
 func (f *fakeIntake) handler() http.Handler {
@@ -98,6 +102,30 @@ func (f *fakeIntake) handler() http.Handler {
 		}
 		w.WriteHeader(http.StatusAccepted)
 		ack(w, r, len(body.Logs))
+	})
+	// Spans are judged by the real rules, and one seen before is refused: ozyd would store it
+	// once, and the run would count work the store never did.
+	mux.HandleFunc("/v1/traces", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Spans []wire.Span `json:"spans"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		for i := range body.Spans {
+			sp := &body.Spans[i]
+			if err := wire.ValidateSpan(sp, wire.DecodeOptions{Now: time.Now()}); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			if _, dup := f.spans.LoadOrStore(sp.TraceID+sp.SpanID, true); dup {
+				http.Error(w, "resent span "+sp.TraceID+" "+sp.SpanID, http.StatusBadRequest)
+				return
+			}
+		}
+		w.WriteHeader(http.StatusAccepted)
+		ack(w, r, len(body.Spans))
 	})
 	mux.HandleFunc("/api/v1/query", func(w http.ResponseWriter, r *http.Request) {
 		from, err := strconv.ParseInt(r.URL.Query().Get("from"), 10, 64)
@@ -154,7 +182,7 @@ func TestIntakeLatency_MeasuresAckAndTheLaterMomentThePointIsQueryable(t *testin
 }
 
 func TestIntakeThroughput_CountsOnlyAcknowledgedItemsAndHonoursTheSignal(t *testing.T) {
-	for _, signal := range []string{"series", "logs"} {
+	for _, signal := range []string{"series", "logs", "spans"} {
 		f := &fakeIntake{}
 		srv := httptest.NewServer(f.handler())
 		var buf strings.Builder
@@ -169,7 +197,7 @@ func TestIntakeThroughput_CountsOnlyAcknowledgedItemsAndHonoursTheSignal(t *test
 		if f.items.Load() != f.posts.Load()*10 {
 			t.Errorf("%s: %d requests carried %d items, want 10 each", signal, f.posts.Load(), f.items.Load())
 		}
-		want := map[string]string{"series": "/v1/series", "logs": "/v1/logs"}[signal]
+		want := map[string]string{"series": "/v1/series", "logs": "/v1/logs", "spans": "/v1/traces"}[signal]
 		if _, ok := f.paths.Load(want); !ok {
 			t.Errorf("%s: never posted to %s", signal, want)
 		}
@@ -198,7 +226,7 @@ func TestIntakeThroughput_CountsOnlyAcknowledgedItemsAndHonoursTheSignal(t *test
 			t.Errorf("%s: reported %.0f items/s, the server took %.0f over %.1fs", signal, rate, want, secs)
 		}
 	}
-	if err := intakeThroughput(io.Discard, "http://127.0.0.1:1", "spans", 1, 1, time.Millisecond); err == nil {
+	if err := intakeThroughput(io.Discard, "http://127.0.0.1:1", "profiles", 1, 1, time.Millisecond); err == nil {
 		t.Fatal("an unknown signal was accepted")
 	}
 }
@@ -344,5 +372,72 @@ func TestPostWhy_SaysWhyAndAgreesWithPost(t *testing.T) {
 		if c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want) || ok) {
 			t.Errorf("%s: err=%v ok=%v, want an error containing %q", c.name, err, ok, c.want)
 		}
+	}
+}
+
+// fakeStatsd is an agent and an ozyd in one: a packet to it is queryable delay later, except
+// the probe named lost, which never is.
+func fakeStatsd(t *testing.T, delay time.Duration, lost string) (addr, url string) {
+	t.Helper()
+	conn, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	var mu sync.Mutex
+	got := map[string]time.Time{}
+	go func() {
+		b := make([]byte, 1500)
+		for {
+			n, _, err := conn.ReadFrom(b)
+			if err != nil {
+				return
+			}
+			if _, probe, ok := strings.Cut(string(b[:n]), "probe:"); ok && probe != lost {
+				mu.Lock()
+				got[probe] = time.Now()
+				mu.Unlock()
+			}
+		}
+	}()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		series := []string{`{"tags":{"probe":"someone-elses"},"points":[[1000,1]]}`}
+		for p, at := range got {
+			v := "null" // stored, but nothing in it yet
+			if time.Since(at) >= delay {
+				v = "1"
+			}
+			series = append(series, fmt.Sprintf(`{"tags":{"probe":%q},"points":[[0,null],[1000,%s]]}`, p, v))
+		}
+		fmt.Fprintf(w, `{"series":[%s]}`, strings.Join(series, ","))
+	}))
+	t.Cleanup(srv.Close)
+	return conn.LocalAddr().String(), srv.URL
+}
+
+func TestStatsdLatency_TimesEachPacketToItsFirstValue(t *testing.T) {
+	addr, url := fakeStatsd(t, 300*time.Millisecond, "")
+	var buf strings.Builder
+	if err := statsdLatency(&buf, addr, url, 10, 20*time.Millisecond, 10*time.Second); err != nil {
+		t.Fatal(err)
+	}
+	_, rest, _ := strings.Cut(buf.String(), "p50")
+	var p50, p95, p99, mx float64
+	if _, err := fmt.Sscanf(rest, "%f p95 %f p99 %f max %f", &p50, &p95, &p99, &mx); err != nil {
+		t.Fatalf("unreadable report: %v\n%s", err, buf.String())
+	}
+	// Timed from its own send, not the first packet's or the run's start.
+	if p50 < 300 || p50 > mx {
+		t.Fatalf("p50 %v, max %v for packets queryable after 300ms", p50, mx)
+	}
+}
+
+func TestStatsdLatency_ALostPacketIsAnErrorNotAFasterResult(t *testing.T) {
+	addr, url := fakeStatsd(t, 0, "3")
+	err := statsdLatency(io.Discard, addr, url, 5, time.Millisecond, 200*time.Millisecond)
+	if err == nil || !strings.Contains(err.Error(), "1 of 5 packets") {
+		t.Fatalf("err = %v, want the lost packet counted", err)
 	}
 }
