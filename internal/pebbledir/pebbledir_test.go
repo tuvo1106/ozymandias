@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -665,6 +666,10 @@ func TestWrite_AFullDiskStopsTheStoreAndLosesNothingAcknowledged(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			old, err := d.NewIter(nil)
+			if err != nil {
+				t.Fatal(err)
+			}
 			fs.full.Store(true)
 			// Many at once: when one write fails, others are waiting behind it.
 			errs := make(chan error, 8)
@@ -692,8 +697,9 @@ func TestWrite_AFullDiskStopsTheStoreAndLosesNothingAcknowledged(t *testing.T) {
 			after := make(chan struct{})
 			go func() {
 				defer close(after)
-				if n, err := count(t, d); int64(n) < acked.Load() || err != nil {
-					t.Errorf("%d rows readable, err %v; want at least %d", n, err, acked.Load())
+				// The iterator opened before it all now closes, and that may need a lock that is held for good.
+				if _, err := Do(d, func() (int, error) { return 0, old.Close() }); !errors.Is(err, ErrBroken) {
+					t.Errorf("a read on a stopped store = %v, want ErrBroken", err)
 				}
 				_ = d.SpaceUsed()
 				if err := d.Close(); !errors.Is(err, ErrBroken) {
@@ -743,5 +749,154 @@ func TestWrite_PassesABugOn(t *testing.T) {
 	}
 	if err := d.Write(func() error { return io.EOF }); !errors.Is(err, io.EOF) {
 		t.Errorf("Write returned %v, want fn's own error", err)
+	}
+}
+
+func within(t *testing.T, what string, f func()) {
+	t.Helper()
+	done := make(chan bool, 1)
+	go func() {
+		returned := false
+		defer func() { done <- returned }()
+		f()
+		returned = true
+	}()
+	select {
+	case returned := <-done:
+		if !returned {
+			t.Fatalf("%s ended its caller's goroutine", what)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatalf("%s hangs", what)
+	}
+}
+
+// Whatever ends a call early is an error, never a success: the caller may be about to acknowledge.
+func TestDo_ACallThatEndsEarlyIsAnError(t *testing.T) {
+	for name, fn := range map[string]func() error{
+		"goroutine ended": func() error { runtime.Goexit(); return nil },
+		"disk panic":      func() error { panic(&os.PathError{Op: "write", Path: "000002.log", Err: syscall.ENOSPC}) },
+	} {
+		d, _ := mustOpen(t, filepath.Join(t.TempDir(), "db"))
+		if err := d.Write(fn); err == nil {
+			t.Errorf("%s: reported as a success", name)
+		}
+		if disk := name == "disk panic"; disk != errors.Is(d.Unusable(), ErrBroken) {
+			t.Errorf("%s: Unusable() = %v", name, d.Unusable())
+		}
+		_ = d.Close()
+	}
+}
+
+// Restarting before space was freed is an error that names the directory, not a crash, and moves nothing.
+func TestOpen_OnAFullDiskIsAnError(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "db")
+	fill(t, src)
+	for _, suffix := range []string{"MANIFEST", ".log", ".sst"} {
+		t.Run(suffix, func(t *testing.T) {
+			parent := t.TempDir()
+			dir := filepath.Join(parent, "db")
+			if err := os.CopyFS(dir, os.DirFS(src)); err != nil {
+				t.Fatal(err)
+			}
+			fs := &fullFS{FS: vfs.Default, suffix: suffix}
+			fs.full.Store(true)
+			o := options(dir, io.Discard)
+			o.Pebble.FS = fs
+			within(t, "Open", func() {
+				if d, err := Open(o); err == nil {
+					_ = d.Close()
+					t.Error("opened")
+				} else if !strings.Contains(err.Error(), dir) {
+					t.Errorf("the error does not name the directory: %v", err)
+				}
+			})
+			if es, _ := os.ReadDir(parent); len(es) != 1 {
+				t.Errorf("a full disk was taken for damage: %v", es)
+			}
+		})
+	}
+}
+
+// The disk fills during the flush that a shutdown waits for.
+func TestClose_DoesNotWaitForAFlushThatFailed(t *testing.T) {
+	stopped := 0
+	for range 10 {
+		o := options(filepath.Join(t.TempDir(), "db"), io.Discard)
+		fs := &fullFS{FS: vfs.Default, suffix: "MANIFEST"}
+		o.Pebble.FS = fs
+		d, err := Open(o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := d.Set([]byte("a"), make([]byte, 1<<20), pebble.Sync); err != nil {
+			t.Fatal(err)
+		}
+		fs.full.Store(true)
+		if _, err := d.AsyncFlush(); err != nil {
+			t.Fatal(err)
+		}
+		within(t, "Close", func() { _ = d.Close() })
+		if d.Unusable() != nil {
+			stopped++
+		}
+	}
+	if stopped == 0 {
+		t.Error("the flush never failed while Close waited: this showed nothing")
+	}
+}
+
+// goneFS has lost a table that a listing still shows: what a running store finds after the file was removed under it. (Removing
+// the real file is not enough: Pebble may hold it open.)
+type goneFS struct {
+	vfs.FS
+	name string
+}
+
+func (f goneFS) Open(name string, opts ...vfs.OpenOption) (vfs.File, error) {
+	if filepath.Base(name) == f.name {
+		return nil, &os.PathError{Op: "open", Path: name, Err: os.ErrNotExist}
+	}
+	return f.FS.Open(name, opts...)
+}
+
+// A table that disappears while ozyd runs is damage: it stops this store and not ozyd, and the next start heals it. Pebble's own
+// goroutine that reads table statistics meets it here, some time during or after Open.
+func TestAMissingTableStopsTheStoreAndTheNextStartHeals(t *testing.T) {
+	stopped := 0
+	for range 10 {
+		dir := filepath.Join(t.TempDir(), "db")
+		fill(t, dir)
+		o := options(dir, io.Discard)
+		o.Pebble.FS = goneFS{vfs.Default, "000005.sst"}
+		d, err := Open(o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d.Quarantined() == 1 { // met during Open, which is damage found at startup
+			_ = d.Close()
+			continue
+		}
+		within(t, "a read", func() {
+			_, err := Do(d, func() (int, error) { return count(t, d) })
+			if !errors.Is(err, ErrBroken) || !strings.Contains(err.Error(), "000005.sst") {
+				t.Errorf("a read that needs the table: %v, want ErrBroken and its name", err)
+			}
+		})
+		stopped++
+		_ = d.Close()
+		// The abandoned handle holds the lock, so look at a copy, as a new process would find it.
+		restarted := filepath.Join(t.TempDir(), "db")
+		if err := os.CopyFS(restarted, os.DirFS(dir)); err != nil {
+			t.Fatal(err)
+		}
+		d2, _ := mustOpen(t, restarted)
+		if d2.Quarantined() != 1 || d2.Broken() != nil {
+			t.Errorf("after a restart: %d set aside, broken %v", d2.Quarantined(), d2.Broken())
+		}
+		_ = d2.Close()
+	}
+	if stopped == 0 {
+		t.Error("the table was never met after Open: this showed nothing")
 	}
 }

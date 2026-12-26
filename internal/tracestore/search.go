@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"github.com/cockroachdb/pebble"
+
+	"github.com/tuvo1106/ozymandias/internal/pebbledir"
 )
 
 // Search limits.
@@ -96,6 +98,10 @@ func (s *Store) Search(ctx context.Context, f Filter, fromUs, toUs int64, limit 
 	if s.closed.Load() {
 		return nil, errors.New("tracestore: closed")
 	}
+	return pebbledir.Do(s.db, func() (*SearchResult, error) { return s.search(ctx, f, fromUs, toUs, limit, cursor) })
+}
+
+func (s *Store) search(ctx context.Context, f Filter, fromUs, toUs int64, limit int, cursor string) (*SearchResult, error) {
 	if limit <= 0 {
 		limit = DefaultLimit
 	}
@@ -280,6 +286,10 @@ func (s *Store) ServiceEdges(ctx context.Context, env string, fromUs, toUs int64
 	if s.closed.Load() {
 		return nil, errors.New("tracestore: closed")
 	}
+	return pebbledir.Do(s.db, func() ([]Edge, error) { return s.serviceEdges(ctx, env, fromUs, toUs) })
+}
+
+func (s *Store) serviceEdges(ctx context.Context, env string, fromUs, toUs int64) ([]Edge, error) {
 	lo := binary.BigEndian.AppendUint32([]byte{prefixEdge}, hourOf(max(fromUs, 0)))
 	hi := binary.BigEndian.AppendUint32([]byte{prefixEdge}, hourOf(max(toUs, 0))+1)
 	it, err := s.db.NewIter(&pebble.IterOptions{LowerBound: lo, UpperBound: hi})

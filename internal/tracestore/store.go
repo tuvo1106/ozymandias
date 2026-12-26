@@ -209,10 +209,8 @@ func (s *Store) Backup(dst string) error {
 	if s.closed.Load() {
 		return errors.New("tracestore: backup of a closed store")
 	}
-	if err := s.db.Unusable(); err != nil {
-		return err
-	}
-	if err := backup.PebbleCheckpoint(s.db.DB, dst); err != nil {
+	// A write: the checkpoint commits a synced record to the log first.
+	if err := s.db.Write(func() error { return backup.PebbleCheckpoint(s.db.DB, dst) }); err != nil {
 		return fmt.Errorf("tracestore: backup: %w", err)
 	}
 	return nil
@@ -291,9 +289,10 @@ func (s *Store) Append(ctx context.Context, spans []wire.Span) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := s.db.Broken(); err != nil {
-		return err
-	}
+	return s.db.Write(func() error { return s.append(ctx, spans) })
+}
+
+func (s *Store) append(ctx context.Context, spans []wire.Span) error {
 	s.sweepMu.RLock()
 	defer s.sweepMu.RUnlock()
 
@@ -525,6 +524,10 @@ func (s *Store) Trace(ctx context.Context, traceID string) ([]wire.Span, error) 
 	if s.closed.Load() {
 		return nil, errors.New("tracestore: closed")
 	}
+	return pebbledir.Do(s.db, func() ([]wire.Span, error) { return s.trace(ctx, traceID, trace) })
+}
+
+func (s *Store) trace(ctx context.Context, traceID string, trace []byte) ([]wire.Span, error) {
 	prefix := tracePrefix(trace)
 	it, err := s.db.NewIter(&pebble.IterOptions{LowerBound: prefix, UpperBound: successor(prefix)})
 	if s.db.Note(err) != nil {

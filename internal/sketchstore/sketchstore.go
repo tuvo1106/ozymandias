@@ -278,6 +278,10 @@ func (s *Store) Append(ctx context.Context, entries []Entry) (res AppendResult, 
 	if err := s.db.Broken(); err != nil {
 		return res, err
 	}
+	return pebbledir.Do(s.db, func() (AppendResult, error) { return s.append(ctx, entries) })
+}
+
+func (s *Store) append(ctx context.Context, entries []Entry) (res AppendResult, err error) {
 	s.sweepMu.RLock()
 	defer s.sweepMu.RUnlock()
 
@@ -424,7 +428,25 @@ func (s *Store) Read(ctx context.Context, ref tsdb.SeriesRef, fromMs, toMs int64
 // stored points — so a single series can be three million sketches. Folding
 // each one into its bucket as it arrives costs the buckets; collecting them
 // first costs the window.
-func (s *Store) ReadEach(ctx context.Context, ref tsdb.SeriesRef, fromMs, toMs int64, fn func(Point) error) (err error) {
+func (s *Store) ReadEach(ctx context.Context, ref tsdb.SeriesRef, fromMs, toMs int64, fn func(Point) error) error {
+	// If the database fails, the read is left behind (pebbledir.Do). It must not call fn after this has returned.
+	var mu sync.Mutex
+	left := false
+	defer func() { mu.Lock(); left = true; mu.Unlock() }()
+	_, err := pebbledir.Do(s.db, func() (struct{}, error) {
+		return struct{}{}, s.readEach(ctx, ref, fromMs, toMs, func(p Point) error {
+			mu.Lock()
+			defer mu.Unlock()
+			if left {
+				return pebbledir.ErrBroken
+			}
+			return fn(p)
+		})
+	})
+	return err
+}
+
+func (s *Store) readEach(ctx context.Context, ref tsdb.SeriesRef, fromMs, toMs int64, fn func(Point) error) (err error) {
 	if toMs < fromMs {
 		return nil
 	}
@@ -492,6 +514,10 @@ func (s *Store) Truncate(ctx context.Context, beforeMs int64) (droppedSeries int
 	if beforeMs <= 0 {
 		return 0, nil
 	}
+	return pebbledir.Do(s.db, func() (int, error) { return s.truncate(ctx, beforeMs) })
+}
+
+func (s *Store) truncate(ctx context.Context, beforeMs int64) (droppedSeries int, err error) {
 	// Exclusive for the whole sweep: "this series is empty" is only a stable
 	// answer while nothing is appending to it.
 	s.sweepMu.Lock()
@@ -583,7 +609,7 @@ func (s *Store) Stats() Stats {
 	series := int64(len(s.ids))
 	s.mu.RUnlock()
 	var bytes int64
-	if n, err := s.db.EstimateDiskUsage([]byte{0}, []byte{0xff}); err == nil {
+	if n, err := pebbledir.Do(s.db, func() (uint64, error) { return s.db.EstimateDiskUsage([]byte{0}, []byte{0xff}) }); err == nil {
 		bytes = int64(n) //nolint:gosec // a size, and never near 2^63
 	}
 	return Stats{Series: series, DiskBytes: bytes}
@@ -600,10 +626,8 @@ func (s *Store) Backup(dst string) error {
 	if s.closed.Load() {
 		return errors.New("sketchstore: backup of a closed store")
 	}
-	if err := s.db.Unusable(); err != nil {
-		return err
-	}
-	if err := backup.PebbleCheckpoint(s.db.DB, dst); err != nil {
+	// A write: the checkpoint commits a synced record to the log first.
+	if err := s.db.Write(func() error { return backup.PebbleCheckpoint(s.db.DB, dst) }); err != nil {
 		return fmt.Errorf("sketchstore: backup: %w", err)
 	}
 	return nil

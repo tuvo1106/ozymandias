@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/cockroachdb/pebble"
+
+	"github.com/tuvo1106/ozymandias/internal/pebbledir"
 )
 
 // sweepBatch is how many traces one write-locked deletion handles. Small, so
@@ -44,17 +46,24 @@ func (s *Store) Sweep(ctx context.Context) (int, error) {
 		}
 	}
 	// Edges are keyed by hour first, so they go with one range delete.
-	s.sweepMu.Lock()
-	defer s.sweepMu.Unlock()
 	return total, s.db.Write(func() error {
+		s.sweepMu.Lock()
+		defer s.sweepMu.Unlock()
 		return s.db.DeleteRange([]byte{prefixEdge}, binary.BigEndian.AppendUint32([]byte{prefixEdge}, cutoff), s.writeOpts())
 	})
 }
 
 func (s *Store) sweepSome(ctx context.Context, cutoff uint32) (int, error) {
+	if err := s.db.Broken(); err != nil {
+		return 0, err
+	}
+	return pebbledir.Do(s.db, func() (int, error) { return s.sweepBatch(ctx, cutoff) })
+}
+
+func (s *Store) sweepBatch(ctx context.Context, cutoff uint32) (int, error) {
 	s.sweepMu.Lock()
 	defer s.sweepMu.Unlock()
-	if err := errors.Join(ctx.Err(), s.db.Broken()); err != nil {
+	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
 	it, err := s.db.NewIter(&pebble.IterOptions{LowerBound: []byte{prefixSeen}, UpperBound: binary.BigEndian.AppendUint32([]byte{prefixSeen}, cutoff)})

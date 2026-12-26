@@ -25,7 +25,7 @@
 // deletion in one hides a value in another, so removing one can bring deleted data back.
 //
 // The other thing Pebble leaves to its caller is a disk that refuses a write to its log or manifest. It calls that fatal: the
-// process should exit, and if the hook it calls returns, the commit reports success. [DB.Write] makes it an error.
+// process should exit, and if the hook it calls returns, the commit reports success. [Do], which every call goes through, makes it an error.
 //
 // Damage met while running is handled by where it is met. A read fails and is counted ([DB.Note]). A compaction
 // stops the store for writes ([DB.Broken]) before they would block, and leaves a marker, so that the next start sets
