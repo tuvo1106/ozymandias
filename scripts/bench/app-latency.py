@@ -11,7 +11,7 @@ is nothing to find, so a difference for "on" means something only if it is large
 The copies take turns request by request, in a new random order each round, so whatever else the machine is doing falls on all of
 them alike. Each worker waits for its answer before it sends the next. The intervals are 95%, from a
 bootstrap over blocks of consecutive rounds, because slow requests come in bursts and are not independent.
-Set APP_TOKEN to send a bearer token.
+Set APP_TOKEN to send a bearer token, or APP_COOKIE a cookie.
 Standard library only.
 """
 
@@ -75,6 +75,8 @@ def main():
     headers = {}
     if token := os.environ.get("APP_TOKEN"):  # from the environment, so that it is not in the process list
         headers["Authorization"] = f"Bearer {token}"
+    if cookie := os.environ.get("APP_COOKIE"):
+        headers["Cookie"] = cookie
     rounds, errors = [], []
     start = time.monotonic()
     threads = [threading.Thread(target=worker, args=(
