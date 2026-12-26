@@ -127,7 +127,7 @@ The reference files [deploy/ozyd.yaml](deploy/ozyd.yaml) and
   being cut is an agent's batch (`internal/httpserve.Serve`). Compose gives
   15s before SIGKILL. The smoke test checks each container exits 0 on
   SIGTERM.
-- **Health**: `GET /healthz` is liveness only (readiness arrives in M7). The
+- **Health**: `GET /healthz` is liveness only; ozyd also has `GET /readyz`. The
   images are distroless, with no shell or curl, so each binary checks itself:
   `ozyd healthcheck` reads the same config, finds its own address and
   probes it over loopback.

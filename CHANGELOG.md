@@ -72,11 +72,11 @@ The first tagged release. It covers milestones M0 to M7; the earlier ones were n
   at `/api/v1/keys` and are shown once, stored hashed. Per-key limits (requests/s, bytes/s, spans/s,
   log bytes/day) answer `429` with `Retry-After`, counted in `ozy.intake.rejected{reason}`. The agent
   sends `OZYMANDIAS_API_KEY` (`intake.key_env`) and keeps data a `401` refused. Off by default.
-  ADR-0059. Not yet: per-key series limits and the tag allow/deny list.
-- **Queued intake** (M7). `pipeline.mode: queued` makes `/v1/series`, `/v1/sketches`, `/v1/logs`
+  ADR-0059.
+- **Queued intake** (M7). `pipeline.mode: queued`, the default, makes `/v1/series`, `/v1/sketches`, `/v1/logs`
   and `/v1/traces` answer `202` once the request is durable in a per-signal queue; one consumer per
-  store applies it and commits afterwards, so a crash redelivers rather than loses. The default stays
-  `direct`. In queued mode `202` means *durable*, not *queryable*, and what a store later refuses is
+  store applies it and commits afterwards, so a crash redelivers rather than loses.
+  In queued mode `202` means *durable*, not *queryable*, and what a store later refuses is
   counted (`ozy.consumer.*`) rather than answered. A full topic answers `429` with `Retry-After: 5`.
   New self-metrics: `ozy.queue.{lag_records,lag_seconds,bytes,broken}` per topic and
   `ozy.consumer.*`. ADR-0056; DESIGN.md §17.
@@ -364,8 +364,6 @@ The first tagged release. It covers milestones M0 to M7; the earlier ones were n
   write, so `updated_at` keeps meaning what it says across restarts.
 - **A first `Home` dashboard** (`deploy/dashboards/home.json`), baked into the
   image: ingest rate, refusals, store and head size, per-agent throughput.
-  Per-service health cards arrive in M6 when there are monitors to colour them
-  by.
 - **A template variable's name is now case-insensitive end to end.** The lexer
   lower-cases a `$name` as it reads one, exactly as it does a tag key, and the
   query API lower-cases both the `var.<name>` parameters and a JSON `vars`
@@ -421,15 +419,11 @@ The first tagged release. It covers milestones M0 to M7; the earlier ones were n
   A template variable bound to several values of one key is a *choice*, like
   the `IN` list it stands in for — a dashboard's multi-select means either
   host, not both at once.
-  Not yet wired to the HTTP API: `/api/v1/query` still serves M1's structured
-  query until the endpoint moves over.
 
 - **metricql, the query language** (`internal/query/metricql`, specified in
   [docs/query-language.md](docs/query-language.md)): a lexer, a
   recursive-descent parser, and a printer that turns an AST back into one
-  canonical spelling. This is the parsing half of M3 §1; the evaluator that
-  runs an AST lands next, and until then M1's structured query is still what
-  `/api/v1/query` serves.
+  canonical spelling.
   The language is not lexically uniform — `route:/api/items` and `a / b` use
   the same byte for different jobs, and a tag key may contain `-` and `/` —
   so the lexer is pull-based and takes its mode from the parser rather than
@@ -639,9 +633,8 @@ The first tagged release. It covers milestones M0 to M7; the earlier ones were n
   `query` field shows the translation, which is how somebody migrating finds
   out what to type. Three behaviours moved with it. A bare `k` filter term
   ("has the tag `k` with no value") has no spelling in the query language, so
-  it is widened to `k:*` and a warning says so. The 366-day cap on `to - from`
-  is replaced by the evaluator's 30-second wall-clock budget, which bounds the
-  same thing without guessing how much data a day holds. The bucket cap is
+  it is widened to `k:*` and a warning says so. A query's time range has no cap of its own; the
+  evaluator's 30-second wall-clock budget bounds the work without guessing how much data a day holds. The bucket cap is
   1500, down from 10,000 — already more points than a chart draws. And one
   limit is new: a query node selects at most 1000 series, where M1 would
   happily aggregate a hundred thousand into one line. A bare query on a
@@ -848,9 +841,6 @@ The first tagged release. It covers milestones M0 to M7; the earlier ones were n
   slipping past the 10,000-bucket cap and reaching a `make([]float64, n)` that
   panicked outright. `from` and `to` are now required to be unix seconds in
   `[0, 253402300799]`, which is what the bucket arithmetic actually assumes.
-- **A query's range is capped at 366 days.** The bucket cap bounds the answer,
-  not the work: `?from=0&to=now&interval=200000` is a legal 8,951 buckets and
-  asked the store to read 55 years of samples.
 - **One StatsD line can no longer poison an agent's whole flush.** A sample
   rate is used as its reciprocal, so `x:1|c|@1e-320` passed the `(0,1]` check
   and scaled a single increment to `+Inf` — which never leaves the bucket, and
