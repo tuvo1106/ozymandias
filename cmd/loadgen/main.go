@@ -32,7 +32,7 @@ func main() {
 	batch := flag.Int("batch", 20, "messages per datagram (statsd-flood); items per request (intake-throughput)")
 	ozyd := flag.String("ozyd", "http://127.0.0.1:9400", "ozyd base URL (ack-ingest, verify)")
 	acks := flag.String("acks", "", "acks file (ack-ingest appends, verify reads)")
-	settle := flag.Duration("settle", 60*time.Second, "verify: how long to wait for the stores to catch up with the acks")
+	settle := flag.Duration("settle", 60*time.Second, "verify: how long to wait for the stores to catch up with the acks; statsd-latency: how long after the last packet to wait for it (longer than the agent's flush interval)")
 	workers := flag.Int("workers", 8, "intake-throughput: concurrent senders")
 	signal := flag.String("signal", "series", "intake-throughput: series, logs or spans")
 	count := flag.Int("n", 200, "intake-latency: how many single-point requests; statsd-latency: how many packets, spread over -duration")
@@ -48,7 +48,7 @@ func main() {
 		case "intake-latency":
 			err = intakeLatency(os.Stdout, *ozyd, *count)
 		case "statsd-latency":
-			err = statsdLatency(os.Stdout, *addr, *ozyd, *count, *duration/time.Duration(*count), 30*time.Second)
+			err = statsdLatency(os.Stdout, *addr, *ozyd, *count, *duration/time.Duration(*count), *settle)
 		default:
 			err = intakeThroughput(os.Stdout, *ozyd, *signal, *workers, *batch, *duration)
 		}

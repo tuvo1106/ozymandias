@@ -506,9 +506,12 @@ What it says:
   Queued is the default for what it guarantees (ADR-0061), and on this evidence that is the only reason: it is not the faster mode.
 - **Queued spans build a backlog on Linux**: 5-13 s to drain after a 15 s run. The trace consumer is the slowest of the four. Everywhere else the
   queues were empty within 1.5 s of the end.
-- **From an app's `increment()` to a chart takes about 5 s, at worst about 10**, in either mode. That is the agent's 10 s flush: a packet waits for the end of the
-  bucket it fell in. The pipeline behind it is a few ms, so a faster chart needs a shorter `aggregator.flush_interval`, not a faster ozyd. (A new agent
-  holds what arrives before its first whole interval for one more, so the first points after a restart can take up to 20 s.)
+- **From an app's `increment()` to a chart takes about 5 s, at worst about 11**, in either mode. Nearly all of it is the agent: a packet waits for the end of the
+  10 s bucket it fell in, and then up to 1 s more, because the agent looks for a finished bucket once a second. That last part is fixed when the agent
+  starts and stays for its lifetime, so **each cell above includes one agent's own offset**: the 250 ms between macOS and Linux here is that, not
+  the platform (an earlier macOS run read 5 600 / 10 600). What ozyd adds is the lone-point row, a few ms. A faster chart needs a shorter
+  `aggregator.flush_interval`, not a faster ozyd; expect up to the interval plus 1 s. (A new agent holds what arrives before its first
+  whole interval for one more, so the first points after a restart can take up to about 21 s.)
 - **Between sessions the spread is larger than between rounds.** An earlier macOS session, on a nearly empty battery, gave direct series 70 600; an earlier
   Linux one 317 000-437 000. Compare columns within one table only.
 

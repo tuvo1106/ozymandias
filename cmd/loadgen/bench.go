@@ -206,8 +206,10 @@ func intakeThroughput(out io.Writer, ozyd, signal string, workers, batch int, d 
 // first query that returns it.
 //
 // Most of what it reports is the agent's flush interval: a packet waits for the end of the
-// bucket it fell in, anywhere from nothing to the whole interval. So the packets must span
-// several intervals, or the result is where in one interval the run happened to start.
+// bucket it fell in, anywhere from nothing to the whole interval, and then up to a second more
+// for the agent's once-a-second check. So the packets must span several intervals, or the result
+// is where in one interval the run happened to start; and limit, the wait after the last one,
+// must be longer than an interval, or a healthy agent's packets are reported lost.
 func statsdLatency(out io.Writer, addr, ozyd string, n int, gap, limit time.Duration) error {
 	conn, err := net.Dial("udp", addr)
 	if err != nil {
