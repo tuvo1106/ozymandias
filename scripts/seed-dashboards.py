@@ -7,7 +7,7 @@ requests and a backlog. Everything is invented: no app, no real data. ozymandias
 seeded; a running ozyd and agent send them.
 
     python3 scripts/seed-dashboards.py                    # ozyd on localhost:9400, service "shop-api"
-    python3 scripts/seed-dashboards.py --minutes 5 --service e2e-1
+    python3 scripts/seed-dashboards.py --minutes 5 --service e2e-1    # a new name per run on a store you keep
 """
 import argparse
 import json
@@ -18,7 +18,7 @@ import time
 import urllib.request
 
 STEP = 10
-GAMMA = 1.0202020202
+GAMMA = (1 + 0.01) / (1 - 0.01)  # exactly the agent's: ozyd refuses to merge sketches whose gammas differ
 ROUTES = {"/api/items": (22, 18), "/api/items/{id}": (35, 9), "/api/orders": (8, 60), "/api/search": (12, 120)}  # req/s, ms
 QUEUES = ("default", "judge")
 CONTAINERS = {"api": (35, 210), "worker": (60, 340), "postgres": (18, 420), "redis": (4, 48)}  # CPU %, MB
@@ -42,11 +42,14 @@ def build(service: str, start: int, end: int, rng: random.Random):
     series, sketches = {}, {}
     incident = end - 15 * 60
 
+    # The host keeps two runs apart: a store refuses points older than a series' newest.
+    common = ("env:dev", f"host:{service}")
+
     def put(metric, typ, ts, value, *tags):
-        series.setdefault((metric, typ, tuple(sorted((*tags, "env:dev")))), []).append([ts, round(value, 3)])
+        series.setdefault((metric, typ, tuple(sorted((*tags, *common)))), []).append([ts, round(value, 3)])
 
     def dist(metric, ts, values, *tags):
-        sketches.setdefault((metric, tuple(sorted((*tags, "env:dev")))), []).append({"ts": ts, "sketch": sketch(values)})
+        sketches.setdefault((metric, tuple(sorted((*tags, *common)))), []).append({"ts": ts, "sketch": sketch(values)})
 
     for ts in range(start, end, STEP):
         wave = 1 + 0.35 * math.sin(ts / 700) + 0.1 * math.sin(ts / 130)
@@ -85,7 +88,7 @@ def logs(service, start, end, rng):
         near = abs(ts - incident) < 240
         status, message = rng.choices(LOGS, (40, 20, 20, 6, 45 if near else 1))[0]
         out.append({"ts": ts * 1000 + rng.randint(0, 999), "message": message, "status": status, "service": service, "source": "seed",
-                    "host": "seed", "tags": ["env:dev"], "attrs": {"route": rng.choice(list(ROUTES)), "ms": rng.randint(4, 900)}})
+                    "host": service, "tags": ["env:dev"], "attrs": {"route": rng.choice(list(ROUTES)), "ms": rng.randint(4, 900)}})
     return out
 
 

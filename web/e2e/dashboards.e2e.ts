@@ -36,7 +36,9 @@ async function problem(widget: Locator): Promise<string> {
     }
     const title = el.getAttribute("aria-label") ?? "";
     const body = (el.textContent ?? "").replace(title, "").trim();
-    return body ? "" : "an empty box";
+    // A widget that is not a chart shows numbers. One with nothing to say uses words or a dash.
+    const wordsAreFine = title === "Widget" || title === "Triggered monitors";
+    return wordsAreFine ? (body ? "" : "an empty box") : /\d/.test(body) ? "" : `no value: "${body}"`;
   });
 }
 
