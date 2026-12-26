@@ -55,7 +55,7 @@ Every function that parses bytes from outside the process: statsd datagram
 parser, every `pkg/wire` JSON decoder, WAL segment reader, chunk decoder,
 index reader, log-pipeline parsers, metricql and logql parsers, Docker log
 stream demuxer. Invariant: never panic, never allocate unboundedly, never
-loop forever. CI runs each fuzzer for 30s; `make fuzz-long` runs 10 min each.
+loop forever. CI runs each fuzzer for 10s; `make fuzz-long` runs 10 min each.
 
 ### L5 — Crash and fault-injection tests
 - **Crash recovery:** a test helper spawns `ozyd` as a subprocess, ingests
@@ -150,8 +150,9 @@ every PR, and a run on main after each merge (ADR-0024):
 | by hand | `make smoke` (L9), `make fuzz-long` (L4), the crash loop (L5, from M2) | per milestone |
 
 The PR description still carries the evidence: `make ci` output, plus
-`make smoke` when runtime behaviour changed. The one-job workflow in
-`.github/workflows/ci.yml` runs on every pull request. Smoke, the crash loop
+`make smoke` when runtime behaviour changed. The workflow in
+`.github/workflows/ci.yml` runs on every pull request, as parallel jobs behind
+one required check, `ci` (ADR-0066). Smoke, the crash loop
 and `fuzz-long` stay out of it — they need the compose stack or minutes of
 wall clock, and they are run by hand per milestone.
 

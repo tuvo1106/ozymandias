@@ -13,8 +13,11 @@
 # `fuzz-long` (minutes of wall clock). Those stay manual, once per milestone.
 # The short fuzz pass is *not* one of the exceptions — it is the only automated
 # guard on the decoders that read corrupt input, so it runs here too.
-# Keep it one job — jobs are billed rounded up to a whole minute, and the habit
-# is worth keeping even when the bill is zero.
+#
+# The jobs run side by side (ADR-0066): one after another they took 16 minutes.
+# `ci`, the last one, is the required check and passes only if every other job
+# passed. A new job must be added to its `needs`, or it would run and block
+# nothing; `make docs-check` fails if one is missing.
 #
 # It runs on *every* pull request, with no paths-ignore. Two reasons. `ci` is a
 # required status check on main, and a check that is required but never
@@ -39,20 +42,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ci:
-    # The one Redis the Python SDK's real-arq trace test needs (sdk/python/tests/
-    # test_trace_arq_e2e.py); it skips itself when OZY_TEST_REDIS_URL is unset, as on a laptop.
-    # Database 15, because the test refuses database 0.
-    services:
-      redis:
-        image: redis:7-alpine
-        ports: ["6379:6379"]
-        options: >-
-          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
-    env:
-      OZY_TEST_REDIS_URL: redis://127.0.0.1:6379/15
+  test:
     # ubuntu-latest, deliberately, even though it migrates to Ubuntu 26 on
-    # 2026-10-19. Every tool this job runs is pinned by a file in the repo, so
+    # 2026-10-19. Every tool these jobs run is pinned by a file in the repo, so
     # the image chooses none of them: go.mod (Go), web/.nvmrc (Node),
     # sdk/python/.tool-versions (uv) and
     # sdk/python/.python-version (the interpreter), .golangci-lint-version
@@ -74,6 +66,67 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - run: make test
+
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # version-file, not version: Dependabot rewrites `uses:` references and
+      # never a step's `with:` inputs, so a version pinned inline here would
+      # be the one thing in the job it cannot keep current — and `make lint`
+      # could not read it either, so a local `make ci` and CI would lint with
+      # different binaries and neither would say so.
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version-file: .golangci-lint-version
+      # The slow-disk fault hook (internal/tsdb/wal/faultinject.go) is compiled only with this tag, so
+      # the run above never sees it.
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version-file: .golangci-lint-version
+          args: --build-tags faultinject ./internal/tsdb/wal/...
+      - run: scripts/check-no-app-coupling.sh
+      - run: make docs-check
+      # The server end-to-end suite once more with intake in front of the queue.
+      - run: make test-queued
+
+  # Every fuzz target at 10s each, same as `make ci` does locally, split over two
+  # machines. run-fuzz.sh deals the targets out, so a new one needs nothing here.
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/2, 2/2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: make fuzz FUZZTIME=10s FUZZ_SHARD=${{ matrix.shard }}
+
+  sdks-and-web:
+    # The one Redis the Python SDK's real-arq trace test needs (sdk/python/tests/
+    # test_trace_arq_e2e.py); it skips itself when OZY_TEST_REDIS_URL is unset, as on a laptop.
+    # Database 15, because the test refuses database 0.
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      OZY_TEST_REDIS_URL: redis://127.0.0.1:6379/15
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: web/.nvmrc
@@ -97,32 +150,35 @@ jobs:
           version-file: sdk/python/.tool-versions
           enable-cache: true
           cache-dependency-glob: sdk/python/uv.lock
-      # version-file, not version: Dependabot rewrites `uses:` references and
-      # never a step's `with:` inputs, so a version pinned inline here would
-      # be the one thing in the job it cannot keep current — and `make lint`
-      # could not read it either, so a local `make ci` and CI would lint with
-      # different binaries and neither would say so.
-      - uses: golangci/golangci-lint-action@v9
-        with:
-          version-file: .golangci-lint-version
-      # The slow-disk fault hook (internal/tsdb/wal/faultinject.go) is compiled only with this tag, so
-      # the run above never sees it.
-      - uses: golangci/golangci-lint-action@v9
-        with:
-          version-file: .golangci-lint-version
-          args: --build-tags faultinject ./internal/tsdb/wal/...
-      - run: scripts/check-no-app-coupling.sh
-      - run: make docs-check
-      - run: make test
-      # The server end-to-end suite once more with intake in front of the queue.
-      - run: make test-queued
-      # Five targets at 10s each, same as `make ci` does locally.
-      - run: make fuzz FUZZTIME=10s
       - run: make sdk-check
       - name: web
         working-directory: web
         run: npm ci && npm run typecheck && npm run lint && npm run test:coverage && npm run build
+
+  drills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
       # The three chaos drills that docs/plan/M7-hardening.md §7 (L9) asks for on every push:
       # kill -9 and restart, the agent dying, and a full disk (a tmpfs, so it needs the
       # runner's sudo). The other drills, and every drill at acceptance size, run nightly.
       - run: make build && CHAOS_NO_SKIP=1 CHAOS_DRILLS="kill9 agent-down disk-full" scripts/chaos/all.sh
+
+  # The required check. always(): a job skipped because one it needs failed counts
+  # as passing for a required check, so this has to run, and look, whatever
+  # happened. Anything but success (failure, cancelled, skipped) fails it.
+  ci:
+    if: always()
+    needs: [test, checks, fuzz, sdks-and-web, drills]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<<"$NEEDS" >/dev/null

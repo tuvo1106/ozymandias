@@ -9,6 +9,7 @@
 #   4. Every self-metric name registered in Go code (Counter, Gauge,
 #      GaugeFunc) appears in docs/metrics-catalog.md.
 #   5. Relative links in tracked Markdown files resolve.
+#   6. Every job in ci.yml is in the needs of `ci`, the required check.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -79,6 +80,16 @@ while read -r md; do
   done < <(grep -oE '\]\([^)[:space:]]+\)' "$md" | sed -E 's/^\]\((.*)\)$/\1/' |
     grep -vE '^(https?:|mailto:|#)' || true)
 done < <(git ls-files '*.md')
+
+# --- 6. every CI job is behind the required check (ADR-0066) --------------------
+# `ci` is the one check main requires. A job missing from its `needs` still runs, but a pull
+# request merges with it red, and nothing else would say so.
+ci=.github/workflows/ci.yml
+needs=$(awk '/^  [a-z0-9_-]+:/ { job = $1 } job == "ci:" && $1 == "needs:"' "$ci" | tr -c 'a-z0-9_-' ' ')
+[[ -n "$needs" ]] || err "$ci: the ci job has no one-line needs: [...]"
+while read -r job; do
+  [[ $job == ci || " $needs " == *" $job "* ]] || err "$ci: job $job is not in the needs of the ci job"
+done < <(awk '/^jobs:/ { on = 1; next } /^[^ #]/ { on = 0 } on && /^  [A-Za-z0-9_-]+:/ { sub(/:.*/, "", $1); print $1 }' "$ci")
 
 if [[ $fail -eq 0 ]]; then echo "✓ docs checks passed"; fi
 exit "$fail"

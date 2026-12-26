@@ -90,8 +90,8 @@ docs-check: ## Documentation drift checks
 	scripts/check-docs.sh
 
 .PHONY: fuzz
-fuzz: ## Every fuzz target for FUZZTIME (default 30s)
-	FUZZTIME=$(FUZZTIME) scripts/run-fuzz.sh
+fuzz: ## Every fuzz target for FUZZTIME (default 30s); FUZZ_SHARD=1/2 runs half of them
+	FUZZTIME=$(FUZZTIME) FUZZ_SHARD=$(FUZZ_SHARD) scripts/run-fuzz.sh
 
 .PHONY: fuzz-long
 fuzz-long: ## Every fuzz target for 10 minutes
