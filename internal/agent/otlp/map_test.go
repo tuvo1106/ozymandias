@@ -253,7 +253,7 @@ func TestLogStatus(t *testing.T) {
 			t.Errorf("severity %d: %s, want %s", n, got, want)
 		}
 	}
-	for text, want := range map[string]string{"TRACE": "debug", "Warn": "warn", "ERROR": "error", "fatal": "critical", "odd": "info"} {
+	for text, want := range map[string]string{"TRACE": "debug", "Warn": "warn", "ERROR": "error", "fatal": "critical", "err": "error", "CRIT": "critical", "odd": "info"} {
 		if got := logStatus(0, text); got != want {
 			t.Errorf("text %q: %s, want %s", text, got, want)
 		}
@@ -386,5 +386,31 @@ func TestSpan_ConnectionStringPasswords(t *testing.T) {
 	got := mapOne(t, aSpan(kindClient, attr{"db.system", "postgresql"}, attr{"db.connection_string", "postgres://u:hunter2@localhost/db"}))
 	if got.Meta["db.connection_string"] != "postgres://[REDACTED]@localhost/db" {
 		t.Errorf("%v", got.Meta)
+	}
+}
+
+func TestTokenCountsInsideObjectsStay(t *testing.T) {
+	usage := func() map[string]any {
+		return map[string]any{"calls": []any{map[string]any{"input_tokens": int64(12), "access_token": int64(5)}}}
+	}
+	m := newMapper(t)
+	logs, _ := m.logs(batch[logRecord]{nil, []logRecord{{body: usage(), attrs: []attr{{"usage", usage()}}}}}, "h", nil, now)
+	const want = `{"calls":[{"access_token":"[REDACTED]","input_tokens":12}]}`
+	if logs[0].Message != want || asText(logs[0].Attrs["usage"]) != want {
+		t.Errorf("log: %s %v", logs[0].Message, logs[0].Attrs)
+	}
+	if got := mapOne(t, aSpan(0, attr{"usage", usage()})); got.Meta["usage"] != want {
+		t.Errorf("span: %v", got.Meta)
+	}
+}
+
+func TestResource_SecretsAreRedacted(t *testing.T) {
+	resource := []attr{{"service.instance.id", "bob@example.com"}, {"deployment.environment", "token=hunter2"}, {"service.version", "password=hunter2"}}
+	m := newMapper(t)
+	logs, _ := m.logs(batch[logRecord]{resource, []logRecord{{event: "token=hunter2", logger: "bob@example.com"}}}, "h", nil, now)
+	for name, got := range map[string]string{"span": fmt.Sprintf("%+v", mapOne(t, aSpan(0), resource...)), "log": fmt.Sprintf("%+v", logs)} {
+		if strings.Contains(got, "hunter2") || strings.Contains(got, "bob") {
+			t.Errorf("%s: %s", name, got)
+		}
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tuvo1106/ozymandias/internal/agent/logpipeline"
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
@@ -14,7 +15,7 @@ const source = "otlp"
 // logs maps one resource's log records. host and tags are the agent's own. A
 // record that fails validation is left out and described in the second result.
 func (m *mapper) logs(b batch[logRecord], host string, tags []string, now time.Time) ([]wire.Log, []string) {
-	p := readResource(b.resource)
+	p := m.readResource(b.resource)
 	tags = slices.Clone(tags)
 	for _, t := range [][2]string{{"env", p.env}, {"version", p.version}} {
 		if t[1] == "" {
@@ -51,7 +52,7 @@ func (m *mapper) log(r *logRecord, now time.Time) wire.Log {
 		l.Ts = now.UnixMilli()
 	}
 	if l.Message == "" {
-		l.Message = r.event
+		l.Message = asText(m.clean(r.event))
 	}
 	if strings.Trim(r.traceID, "0") != "" {
 		l.TraceID = r.traceID
@@ -69,9 +70,8 @@ func (m *mapper) log(r *logRecord, now time.Time) wire.Log {
 		}
 	}
 	if _, ok := a["logger"]; !ok && r.logger != "" {
-		a["logger"] = shared(r.logger)
+		a["logger"] = shared(asText(m.clean(r.logger)))
 	}
-	l.Message, _ = m.redact.String(l.Message)
 	if len(a) > 0 {
 		l.Attrs = a
 	}
@@ -93,15 +93,8 @@ func logStatus(severity int, text string) string {
 	case severity >= 1:
 		return wire.StatusDebug
 	}
-	switch strings.ToLower(text) {
-	case "trace", "debug":
-		return wire.StatusDebug
-	case "warn", "warning":
-		return wire.StatusWarn
-	case "error":
-		return wire.StatusError
-	case "fatal", "critical", "panic":
-		return wire.StatusCritical
+	if status, ok := logpipeline.NormalizeStatus(text); ok {
+		return status
 	}
 	return wire.StatusInfo
 }

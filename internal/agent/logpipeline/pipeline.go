@@ -290,7 +290,7 @@ func takeMessage(fields map[string]any) string {
 
 func takeStatus(fields map[string]any) (string, bool) {
 	for _, k := range statusKeys {
-		if st, ok := normalizeStatus(fields[k]); ok {
+		if st, ok := NormalizeStatus(fields[k]); ok {
 			delete(fields, k)
 			return st, true
 		}

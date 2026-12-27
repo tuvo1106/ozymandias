@@ -171,6 +171,10 @@ func TestRedact_URLPasswords(t *testing.T) {
 		"redis://:pw@cache:6379/0":                    "redis://[REDACTED]@cache:6379/0",
 		"amqp://u:p@ss@mq.example.com":                "amqp://[REDACTED]@mq.example.com",
 		`{"dsn":"mysql+pymysql://u:pw@db.example/x"}`: `{"dsn":"mysql+pymysql://[REDACTED]@db.example/x"}`,
+		"parse postgres://u:p/w?x#y@localhost/db":     "parse postgres://[REDACTED]@localhost/db",
+		"redis://:9a/b@cache":                         "redis://[REDACTED]@cache",
+		"http://h:8080/users/@me":                     "http://h:8080/users/@me",
+		"http://[::1]:80/@me":                         "http://[::1]:80/@me",
 		"https://example.com/users/@me":               "https://example.com/users/@me",
 		"https://example.com:8080/x?at=1":             "https://example.com:8080/x?at=1",
 	} {

@@ -32,7 +32,8 @@ var defaultTextRules = []textRule{
 	{"jwt", regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*`), Redacted, needNone},
 	// The user and password of any URL (postgres://u:p@db/x). Before the email rule, which reads
 	// p@db.example as an address and takes the host too, and does not see p@localhost.
-	{"url-password", regexp.MustCompile(`(?i)(\b[a-z][a-z0-9+.-]*://)[^\s/?#"'<>]+@`), "${1}" + Redacted + "@", needNone},
+	// The second form is a password with a bare / ? or #, unless it starts like a port.
+	{"url-password", regexp.MustCompile(`(?i)(\b[a-z][a-z0-9+.-]*://)(?:[^\s/?#"'<>]+|[^\s/?#"'<>:@\[]*:[0-9]*[^\s"'<>@0-9/?#][^\s"'<>@]*)@`), "${1}" + Redacted + "@", needNone},
 	{"authorization", regexp.MustCompile(`(?i)\b((?:proxy-)?authorization)(["']?\s*[:=]\s*["']?)(?:(?:bearer|basic|token|digest)\s+)?[^\s"',;]+`), "${1}${2}" + Redacted, needNone},
 	{"url-secret", regexp.MustCompile(`(?i)([?&](?:token|code|key|signature|sig|api_?key|access_token|id_token|refresh_token|password|secret|reset_token|verify_token)=)[^&\s"'#]+`), "${1}" + Redacted, needNone},
 	// key=value, key: value, "key": "value", key=>"value" (Ruby's inspect). The value is

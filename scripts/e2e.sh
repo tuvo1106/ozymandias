@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 # Vite and the seeders would follow these to another ozyd or agent than the ones started here.
 unset OZY_URL OZY_AGENT
 
-for port in 9400 9401 8126; do
+for port in 9400 9401 8126 4318; do
   if lsof -nP -iTCP:$port -sTCP:LISTEN >/dev/null 2>&1; then
     echo "port $port is busy; stop whatever uses it (make down, or the dev stack) first" >&2
     exit 1

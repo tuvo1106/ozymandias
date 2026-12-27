@@ -10,12 +10,12 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// normalizeStatus maps whatever an app calls a severity onto the five wire
+// NormalizeStatus maps whatever an app calls a severity onto the five wire
 // statuses. It accepts names in any case (INFO, Warning, fatal), syslog
 // numbers (0 emergency .. 7 debug), and the 10..60 numbers pino and bunyan
 // use. It reports false for a value it does not recognize, so a caller can
 // fall back to another field or a default instead of inventing a level.
-func normalizeStatus(v any) (string, bool) {
+func NormalizeStatus(v any) (string, bool) {
 	switch v := v.(type) {
 	case string:
 		s := strings.ToLower(strings.TrimSpace(v))

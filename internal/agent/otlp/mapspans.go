@@ -39,17 +39,33 @@ func (m *mapper) clean(v any) any {
 // cleanAll redacts a record's attributes in place. A number under a key ending in
 // "tokens" is how many there were, not one of them, and is left alone.
 func (m *mapper) cleanAll(a attributes) {
-	counts := map[string]any{}
-	for k, v := range a {
-		switch v.(type) {
-		case int64, float64:
-			if strings.HasSuffix(strings.ToLower(k), "tokens") {
-				counts[k] = v
+	var restore []func()
+	tokenCounts(map[string]any(a), &restore)
+	m.redact.Attrs(a)
+	for _, f := range restore {
+		f()
+	}
+}
+
+// tokenCounts collects what puts back every token count in v, at any depth.
+func tokenCounts(v any, restore *[]func()) {
+	switch v := v.(type) {
+	case []any:
+		for _, e := range v {
+			tokenCounts(e, restore)
+		}
+	case map[string]any:
+		for k, e := range v {
+			switch e.(type) {
+			case int64, float64:
+				if strings.HasSuffix(strings.ToLower(k), "tokens") {
+					*restore = append(*restore, func() { v[k] = e })
+				}
+			default:
+				tokenCounts(e, restore)
 			}
 		}
 	}
-	m.redact.Attrs(a)
-	maps.Copy(a, counts)
 }
 
 // shared cuts a value that is sent once and copied onto every record of a request,
@@ -118,10 +134,12 @@ type process struct {
 	kept                  map[string]string
 }
 
-func readResource(in []attr) process {
+func (m *mapper) readResource(in []attr) process {
 	a := newAttributes(in)
+	service := a.take("service.name")
+	m.cleanAll(a)
 	p := process{
-		service: a.take("service.name"),
+		service: service,
 		env:     tagText(a.take("deployment.environment.name", "deployment.environment")),
 		version: tagText(a.take("service.version")),
 		kept:    map[string]string{},
@@ -140,7 +158,7 @@ func readResource(in []attr) process {
 // spans maps one resource's spans, grouped into chunks by trace. Spans that fail
 // validation are left out and described in the second result.
 func (m *mapper) spans(b batch[span], opts wire.DecodeOptions) ([][]wire.Span, []string) {
-	p := readResource(b.resource)
+	p := m.readResource(b.resource)
 	here := make(map[string]bool, len(b.records))
 	for i := range b.records {
 		here[b.records[i].traceID+b.records[i].spanID] = true
