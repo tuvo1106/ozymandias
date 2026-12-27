@@ -473,7 +473,8 @@ func SpanDuration(sp *Span) time.Duration { return time.Duration(sp.Duration) * 
 // TracestatePriority reads the sampling priority an ozymandias SDK put in a W3C
 // tracestate ("ozy=p:1", among other vendors' entries). OpenTelemetry SDKs pass
 // the header on and export it with their spans, so it is how a decision made
-// upstream of them reaches the agent. ok is false if there is none.
+// upstream of them reaches the agent. Anyone can send the header, so a user drop,
+// which would hide failures too, is read as an ordinary one. ok is false if there is none.
 func TracestatePriority(state string) (priority int, ok bool) {
 	for entry := range strings.SplitSeq(state, ",") {
 		value, ours := strings.CutPrefix(strings.TrimSpace(entry), "ozy=")
@@ -482,9 +483,7 @@ func TracestatePriority(state string) (priority int, ok bool) {
 		}
 		for field := range strings.SplitSeq(value, ";") {
 			switch field {
-			case "p:-1":
-				return PriorityUserDrop, true
-			case "p:0":
+			case "p:-1", "p:0":
 				return PriorityAutoDrop, true
 			case "p:1":
 				return PriorityAutoKeep, true

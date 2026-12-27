@@ -315,11 +315,12 @@ class TraceMiddleware(MetricsMiddleware):
         try:
             if not self._tracer.enabled:
                 return None
-            carrier = {
-                name.decode("latin-1"): value
-                for name, value in scope.get("headers") or ()
-                if name in _PROPAGATION_HEADERS
-            }
+            carrier: dict[str, bytes] = {}
+            for name, value in scope.get("headers") or ():
+                if name in _PROPAGATION_HEADERS:
+                    key = name.decode("latin-1")
+                    # A repeated header is one list, as WSGI servers hand it over.
+                    carrier[key] = carrier[key] + b"," + value if key in carrier else value
             return self._tracer.start_span(
                 "http.request",
                 type="web",

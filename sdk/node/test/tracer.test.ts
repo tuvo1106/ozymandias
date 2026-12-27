@@ -471,20 +471,26 @@ describe("propagation", () => {
   const w3c = (flags: string) => `00-${"a".repeat(32)}-${"b".repeat(16)}-${flags}`;
 
   it("traceparent joins the trace, whatever its sampled flag says", () => {
-    const want = { traceId: "a".repeat(32), spanId: "b".repeat(16), priority: 1 };
+    const want = { traceId: "a".repeat(32), spanId: "b".repeat(16), priority: null };
     for (const flags of ["00", "01"]) {
       expect(tracer.extract({ Traceparent: w3c(flags) })).toEqual(want);
       expect(tracer.extract(new Headers({ traceparent: w3c(flags) }))).toEqual(want);
     }
     expect(tracer.extract({ traceparent: "nonsense" })).toBeNull();
+    // The rate is that of the span's own service, not the process's.
+    globalState().trace!.rates.set("service:worker,env:test", 0);
+    const ctx = tracer.extract({ traceparent: w3c("00") });
+    expect(tracer.startSpan("job", { childOf: ctx, service: "worker" }).context()).toMatchObject({ traceId: "a".repeat(32), priority: 0 });
+    expect(tracer.startSpan("job", { childOf: ctx }).context().priority).toBe(1);
+    expect(tracer.inject(ctx, {})).toMatchObject({ "x-ozy-sampling-priority": "1" });
   });
 
   it("our decision survives a service that only forwards the W3C headers", () => {
-    for (const priority of [-1, 0, 1, 2]) {
+    for (const [priority, read] of [[-1, 0], [0, 0], [1, 1], [2, 2]] as const) {
       const ctx = { traceId: "a".repeat(32), spanId: "b".repeat(16), priority };
       const sent = tracer.inject(ctx, {}) as Record<string, string>;
       expect(sent["traceparent"]).toBe(w3c("01"));
-      expect(tracer.extract({ traceparent: sent["traceparent"], tracestate: sent["tracestate"] })).toEqual(ctx);
+      expect(tracer.extract({ traceparent: sent["traceparent"], tracestate: sent["tracestate"] })).toEqual({ ...ctx, priority: read });
     }
   });
 

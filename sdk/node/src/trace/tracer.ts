@@ -62,8 +62,8 @@ export const PARTIAL_FLUSH_SPANS = 500;
 export interface SpanContext {
   traceId: string;
   spanId: string;
-  /** Sampling priority (-1, 0, 1, 2); positive keeps. */
-  priority: number;
+  /** Sampling priority (-1, 0, 1, 2); positive keeps. Null: the caller did not decide, the span that continues it does. */
+  priority: number | null;
 }
 
 /** What the tracer hands to user code; also implemented by the no-op span. */
@@ -300,7 +300,7 @@ class SpanImpl implements Span {
         // upstream, which already decided; re-deciding here could split a trace.
         this.traceId = parent.traceId;
         this.parentId = parent.spanId;
-        this.priority = parent.priority;
+        this.priority = parent.priority ?? decide(rt, this.traceId, this.service);
       } else {
         this.traceId = newId(16);
         this.parentId = null;
@@ -569,17 +569,19 @@ export const tracer: Tracer = {
   inject<C extends HeaderCarrier>(ctx: Span | SpanContext | null | undefined, carrier: C): C {
     try {
       const c = ctx ?? als(globalState()).getStore();
-      if (!c || !runtime()) return carrier;
+      const rt = runtime();
+      if (!c || !rt) return carrier;
       const context: SpanContext = typeof (c as Span).context === "function" ? (c as Span).context() : (c as SpanContext);
       if (context === noopContext) return carrier;
+      const priority = context.priority ?? decide(rt, context.traceId, rt.config.service);
       const values: Array<[string, string]> = [
         [HEADER_TRACE_ID, context.traceId],
         [HEADER_PARENT_ID, context.spanId],
-        [HEADER_PRIORITY, String(context.priority)],
+        [HEADER_PRIORITY, String(priority)],
         // Always flagged as sampled: a dropped trace is recorded and counted too,
         // and an OpenTelemetry service that saw the flag unset would record nothing.
         [HEADER_TRACEPARENT, `00-${context.traceId}-${context.spanId}-01`],
-        [HEADER_TRACESTATE, `ozy=p:${context.priority}`],
+        [HEADER_TRACESTATE, `ozy=p:${Math.max(priority, 0)}`],
       ];
       const set = (carrier as { set?: unknown }).set;
       for (const [k, v] of values) {
@@ -596,11 +598,7 @@ export const tracer: Tracer = {
       if (!source || typeof source !== "object") return null;
       const native = readHeader(source, HEADER_TRACE_ID);
       const w3c = native === undefined ? parseTraceparent(readHeader(source, HEADER_TRACEPARENT), readHeader(source, HEADER_TRACESTATE)) : null;
-      if (w3c) {
-        const rt = runtime();
-        const priority = w3c.priority ?? (rt ? decide(rt, w3c.traceId, rt.config.service) : 1);
-        return { traceId: w3c.traceId, spanId: w3c.parentId, priority };
-      }
+      if (w3c) return { traceId: w3c.traceId, spanId: w3c.parentId, priority: w3c.priority };
       const p = parsePropagation(
         native,
         readHeader(source, HEADER_PARENT_ID),

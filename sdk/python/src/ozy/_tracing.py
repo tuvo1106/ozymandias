@@ -74,12 +74,13 @@ class Context:
     Attributes:
         trace_id: 32 lowercase hex characters.
         span_id: 16 lowercase hex characters: the span that becomes the parent.
-        sampling_priority: -1 user drop, 0 auto drop, 1 auto keep, 2 user keep.
+        sampling_priority: -1 user drop, 0 auto drop, 1 auto keep, 2 user keep; ``None``
+            when the caller did not decide, so the span that continues it does.
     """
 
     trace_id: str
     span_id: str
-    sampling_priority: int = PRIORITY_AUTO_KEEP
+    sampling_priority: int | None = PRIORITY_AUTO_KEEP
 
 
 def sample_keep(trace_id: str, rate: float) -> bool:
@@ -201,7 +202,8 @@ def _tracestate_priority(state: str) -> int | None:
             continue
         for field in value.split(";"):
             if field in {"p:-1", "p:0", "p:1", "p:2"}:
-                return int(field[2:])
+                # Anyone can send this header, so it cannot ask for failures to be hidden.
+                return max(int(field[2:]), PRIORITY_AUTO_DROP)
         return None
     return None
 

@@ -45,13 +45,13 @@
    }
   },
   {
-   "note": "user drop",
+   "note": "a user drop would hide failures, so it is an ordinary one",
    "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
    "tracestate": "ozy=p:-1",
    "context": {
     "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
     "parent_id": "00f067aa0ba902b7",
-    "priority": -1
+    "priority": 0
    }
   },
   {

@@ -211,7 +211,9 @@ def test_upstream_context_is_continued_from_the_headers(traced: FakeTraceAgent) 
 
 
 def test_an_opentelemetry_caller_is_continued(traced: FakeTraceAgent) -> None:
-    headers = {"traceparent": f"00-{'a' * 32}-{'b' * 16}-00", "tracestate": "congo=t61,ozy=p:2"}
+    # Two tracestate headers are one list.
+    parent = f"00-{'a' * 32}-{'b' * 16}-00"
+    headers = [("traceparent", parent), ("tracestate", "ozy=p:2"), ("tracestate", "congo=t61")]
     TestClient(build()).get("/api/v1/items/1", headers=headers)
     span = request_span(traced)
     assert (span["trace_id"], span["parent_id"]) == ("a" * 32, "b" * 16)

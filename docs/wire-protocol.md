@@ -236,13 +236,14 @@ The SDKs also send and read W3C Trace Context, so OpenTelemetry services join th
 
 ```
 traceparent: 00-<trace id>-<parent id>-01
-tracestate: ozy=p:<-1|0|1|2>
+tracestate: ozy=p:<0|1|2>
 ```
 
 - **Reading.** `x-ozy-trace-id` decides if it is present, malformed or not; `traceparent` is read only without it. Version `00` has exactly those four
   fields, a later one may append more, `ff` is refused, and hex is lowercase.
 - **The sampled flag is ignored.** Proxies and load balancers often send it unset, and following it would drop every trace. The priority is the one in
-  `tracestate`, when an ozymandias SDK upstream wrote it; otherwise the receiver decides by trace id, as for a trace it starts.
+  `tracestate`, when an ozymandias SDK upstream wrote it; otherwise the span that continues the trace decides by trace id, at its
+  service's rate, as for a trace it starts. Anyone can send the header, so `-1`, which would hide failures too, is written and read as `0`.
 - **Writing.** The flag is always `01`: a dropped trace is recorded and counted too, and an OpenTelemetry service that saw it unset would record
   nothing. OpenTelemetry SDKs pass `tracestate` on and export it with their spans, where the agent reads the priority (§G). Other vendors' entries
   in an incoming `tracestate` are not passed on.

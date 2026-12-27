@@ -27,6 +27,8 @@ use the priority only to decide what to store, while an OpenTelemetry SDK that s
 
 - A trace that starts in one of our services has one decision everywhere. One that starts in an OpenTelemetry service is decided per service, by trace id
   (ADR-0069).
-- Any caller can pick the trace id, as it could with `x-ozy-*`.
+- **Any caller can pick the trace id and the priority**, as it could with `x-ozy-*`, and now for OpenTelemetry services too: `p:2` keeps its traces
+  above the rate, `p:0` leaves them to the error and rare samplers. `-1` would skip those, so it does not travel in `tracestate`. A public service
+  should have these headers removed at its edge (docs/operations.md).
 - Other vendors' `tracestate` entries end at our services.
 - Job queues keep the `_ozymandias` dict.

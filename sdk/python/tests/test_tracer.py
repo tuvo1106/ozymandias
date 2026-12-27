@@ -1030,25 +1030,32 @@ def test_extract_reads_headers_in_any_case_and_bytes(make_tracer: TracerFactory)
 W3C = "00-" + "a" * 32 + "-" + "b" * 16 + "-{}"
 
 
-def test_traceparent_joins_the_trace_and_the_decision_is_ours(make_tracer: TracerFactory) -> None:
+def test_traceparent_joins_the_trace_and_the_span_decides(make_tracer: TracerFactory) -> None:
     # The flag says "not sampled", as a load balancer's does: it must not drop the trace,
-    # and a set one must not bypass our rate.
-    for rate, priority in ((1.0, 1), (0.0, 0)):
-        tracer = make_tracer(trace_sample_rate=rate)
-        for flags in ("00", "01"):
-            want = Context("a" * 32, "b" * 16, priority)
-            assert tracer.extract({"Traceparent": W3C.format(flags)}) == want
-            assert tracer.extract({b"traceparent": W3C.format(flags).encode()}) == want
+    # and a set one must not bypass our rate. The rate is that of the span's own service.
+    tracer = make_tracer(trace_sample_rate=1.0)
+    tracer._set_rates({f"service:worker,env:{tracer._config.env or ''}": 0.0})
+    for flags in ("00", "01"):
+        for headers in (
+            {"Traceparent": W3C.format(flags)},
+            {b"traceparent": W3C.format(flags).encode()},
+        ):
+            ctx = tracer.extract(headers)
+            assert ctx == Context("a" * 32, "b" * 16, None)
+            for service, priority in ((None, 1), ("worker", 0)):
+                with tracer.trace("job", service=service, child_of=ctx) as span:
+                    assert (span.trace_id, span.parent_id) == ("a" * 32, "b" * 16)
+                    assert span.context.sampling_priority == priority
+            assert tracer.inject({}, ctx)["x-ozy-sampling-priority"] == "1"
 
 
 def test_our_decision_survives_a_service_that_only_forwards_w3c(make_tracer: TracerFactory) -> None:
     tracer = make_tracer(trace_sample_rate=1.0)
-    for priority in (-1, 0, 1, 2):
-        ctx = Context("a" * 32, "b" * 16, priority)
-        sent = tracer.inject({}, ctx)
+    for priority, read in ((-1, 0), (0, 0), (1, 1), (2, 2)):
+        sent = tracer.inject({}, Context("a" * 32, "b" * 16, priority))
         assert sent["traceparent"] == W3C.format("01")
         w3c = {k: v for k, v in sent.items() if not k.startswith("x-ozy-")}
-        assert tracer.extract(w3c) == ctx
+        assert tracer.extract(w3c) == Context("a" * 32, "b" * 16, read)
 
 
 def test_our_own_headers_win_over_traceparent(make_tracer: TracerFactory) -> None:

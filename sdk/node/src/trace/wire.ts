@@ -208,7 +208,8 @@ export function parseTraceparent(header: unknown, state: unknown): { traceId: st
 function tracestatePriority(state: string): number | null {
   const ours = state.split(",").map((e) => e.trim()).find((e) => e.startsWith("ozy="));
   const field = ours?.slice(4).split(";").find((f) => /^p:(-1|0|1|2)$/.test(f));
-  return field ? Number(field.slice(2)) : null;
+  // Anyone can send this header, so it cannot ask for failures to be hidden.
+  return field ? Math.max(Number(field.slice(2)), 0) : null;
 }
 
 /**
