@@ -170,20 +170,24 @@ func (s *streams) change(id, process streamID, p *point, now time.Time) (bool, e
 	defer s.mu.Unlock()
 	s.sweep(now)
 	prev, seen, ok, err := s.swap(id, process, p, now)
-	if !ok || err != nil {
+	if err != nil {
+		s.refused(process, now)
 		return false, err
+	}
+	if !ok {
+		return false, nil
 	}
 	proc := s.processes[process]
 	if proc == nil {
 		proc = &sender{}
-		if time.Unix(0, int64(p.start)).Before(s.since) {
+		if started(p, now).Before(s.since) {
 			proc.unknownUntil = p.time
 		}
 		s.processes[process] = proc
 	}
 	proc.seen = now
 	if !seen {
-		return proc.unknownUntil == 0 || p.time > proc.unknownUntil+sameReport, nil
+		return proc.unknownUntil == 0 || p.time > proc.unknownUntil && p.time-proc.unknownUntil > sameReport, nil
 	}
 	if reset(prev, p) {
 		return true, nil
@@ -196,6 +200,31 @@ func (s *streams) change(id, process streamID, p *point, now time.Time) (bool, e
 	}
 	p.counts = counts
 	return true, nil
+}
+
+// refused notes that a stream of this process went unrecorded. Which one is not kept,
+// so from here on none of the process's first reports can be taken for new.
+func (s *streams) refused(process streamID, now time.Time) {
+	proc := s.processes[process]
+	if proc == nil {
+		if len(s.processes) >= maxStreams {
+			s.since = now
+			return
+		}
+		proc = &sender{}
+		s.processes[process] = proc
+	}
+	proc.unknownUntil, proc.seen = math.MaxUint64, now
+}
+
+// started is when p's stream began by the agent's clock. A point's time is when it was
+// collected, so one ahead of now shows how far the sender's clock is ahead.
+func started(p *point, now time.Time) time.Time {
+	start := time.Unix(0, int64(p.start))
+	if ahead := time.Unix(0, int64(p.time)).Sub(now); ahead > 0 {
+		return start.Add(-ahead)
+	}
+	return start
 }
 
 // reset reports whether p's totals began again after prev without a new start time.

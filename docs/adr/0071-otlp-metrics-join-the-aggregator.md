@@ -28,5 +28,6 @@ An OpenTelemetry SDK reports totals since its process started; ozymandias stores
 
 - The state is per agent: a process has to keep reporting to the same one.
 - An agent restart loses up to one export interval of each counter.
-- Replicas should set `service.instance.id`. Without it their totals are still told apart by start time, but their gauges overwrite each other.
+- Replicas' counts add up, but their gauges and up-down counters are one series, which keeps the last value. `service.instance.id` is not made a tag, because many
+  SDKs pick a random one at each start and every restart would add a series. A point that needs telling apart needs an attribute that says how.
 - Percentiles are only as fine as the sender's bucket bounds.

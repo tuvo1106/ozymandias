@@ -1,6 +1,7 @@
 package otlp
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -108,7 +109,7 @@ func TestStreams_AddUpToWhatHappened(t *testing.T) {
 			h := p
 			h.kind, h.counts, h.bounds = histogramPoint, []float64{p.value, 0, 2 * p.value}, bounds
 			for i, q := range []point{p, h} {
-				ok, err := s.change(streamID{byte(i), byte(p.start), byte(p.start >> 30), byte(p.start >> 40)}, streamID{byte(p.start), byte(p.start >> 30), byte(p.start >> 40)}, &q, clock)
+				ok, err := s.change(sha256.Sum256(fmt.Append(nil, i, p.start)), sha256.Sum256(fmt.Append(nil, p.start)), &q, clock)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -400,5 +401,55 @@ func TestStreams_AQuietSeriesReturns(t *testing.T) {
 	last := now.Add(3*time.Hour + time.Minute)
 	if got += counted(t, s, nil, []point{cumulative.at(now, last, 12)}); got != 12 {
 		t.Errorf("counted %v, want 12", got)
+	}
+}
+
+// Over the limit a stream's total goes unrecorded; it must not look new later.
+func TestStreams_AStreamRefusedAtTheLimitIsNotNewLater(t *testing.T) {
+	s := newStreams(now)
+	fill := func(n int) {
+		for i := range n {
+			p := point{kind: gaugePoint, time: nanos(now)}
+			if _, err := s.newer(streamID{1, byte(i), byte(i >> 8)}, &p, now); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	fill(maxStreams - 1)
+	old := now.Add(-time.Hour)
+	try := func(id byte, at time.Time, total float64) (float64, bool, error) {
+		p := cumulative.at(old, at, total)
+		ok, err := s.change(streamID{2, id}, streamID{3}, &p, at)
+		return p.value, ok, err
+	}
+	if _, ok, err := try(1, now, 10); ok || err != nil {
+		t.Fatalf("the first: %v %v", ok, err)
+	}
+	if _, _, err := try(2, now.Add(time.Minute), 1e6); err == nil {
+		t.Fatal("one past the limit was taken")
+	}
+	later := now.Add(2 * streamExpiry) // the gauges are forgotten
+	s.processes[streamID{3}].seen = later
+	if v, ok, err := try(2, later, 1e6); ok || err != nil {
+		t.Errorf("an old total was counted: %v %v", v, err)
+	}
+	if v, ok, err := try(2, later.Add(time.Minute), 1e6+3); !ok || err != nil || v != 3 {
+		t.Errorf("then %v %v %v, want 3", v, ok, err)
+	}
+}
+
+func TestStreams_ASendersFastClockDoesNotMakeItNew(t *testing.T) {
+	s, ahead := newStreams(now), 2*time.Minute
+	started := now.Add(-time.Minute) // before the agent, but its clock says after
+	at := now.Add(10 * time.Second)
+	if got := func() float64 {
+		m := newMapper(t)
+		samples, _ := m.metrics(batch[point]{nil, []point{cumulative.at(started.Add(ahead), at.Add(ahead), 500)}}, s, at)
+		if len(samples) == 0 {
+			return 0
+		}
+		return samples[0].Value
+	}(); got != 0 {
+		t.Errorf("counted %v again", got)
 	}
 }
