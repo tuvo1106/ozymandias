@@ -114,7 +114,7 @@ func DecodeLogs(body []byte, opts DecodeOptions) ([]Log, []LogRejection, error) 
 			continue
 		}
 		l.Tags = CanonicalTags(l.Tags)
-		truncateMessage(&l)
+		TruncateMessage(&l)
 		valid = append(valid, l)
 	}
 	return valid, rejects, nil
@@ -209,9 +209,9 @@ func isLowerHex(s string, n int) bool {
 // truncatedFlag is what truncation adds to the serialized attrs.
 const truncatedFlag = `,"_truncated":true`
 
-// truncateMessage cuts l.Message to MaxMessageBytes on a rune boundary and
+// TruncateMessage cuts l.Message to MaxMessageBytes on a rune boundary and
 // sets attrs._truncated, so a reader can tell a short log from a cut one.
-func truncateMessage(l *Log) {
+func TruncateMessage(l *Log) {
 	if len(l.Message) <= MaxMessageBytes {
 		return
 	}

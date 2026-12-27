@@ -635,6 +635,9 @@ the queued pipeline (M7), OTLP (M8).*
 
 ## 15. Trace path
 
+OpenTelemetry SDKs enter at the agent's OTLP receiver (`internal/agent/otlp`, `:4318`), which maps their spans and head-samples for them, then hands
+them to the same concentrator, samplers and forwarder ([ADR-0069](docs/adr/0069-hand-written-otlp-receiver.md)).
+
 ```mermaid
 flowchart TB
     subgraph app["App (SDK)"]

@@ -22,6 +22,7 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/agent/concentrator"
 	"github.com/tuvo1106/ozymandias/internal/agent/config"
 	"github.com/tuvo1106/ozymandias/internal/agent/forwarder"
+	"github.com/tuvo1106/ozymandias/internal/agent/otlp"
 	"github.com/tuvo1106/ozymandias/internal/agent/sampler"
 	"github.com/tuvo1106/ozymandias/internal/agent/statsd"
 	"github.com/tuvo1106/ozymandias/internal/agent/tailer"
@@ -70,7 +71,10 @@ type Agent struct {
 	handler  http.Handler
 
 	statsd *statsd.Server // nil when statsd is disabled
-	sched  *collector.Scheduler
+	// otlp is the OpenTelemetry receiver's listener, nil when it is off.
+	otlp        net.Listener
+	otlpHandler http.Handler
+	sched       *collector.Scheduler
 	// watcher follows Docker's event stream; nil when the docker collector
 	// is off. dockerClient is closed on shutdown when the agent made it.
 	watcher *docker.Watcher
@@ -84,7 +88,7 @@ type Agent struct {
 	logs         *logsRuntime // nil when logs.enabled is false
 }
 
-// New resolves the hostname, binds the statsd socket and builds the
+// New resolves the hostname, binds the statsd socket (and the OTLP port) and builds the
 // pipeline and HTTP routes. Binding here rather than in Run means a port
 // conflict fails startup with a clear error. Call Run to start, or Close to
 // release the socket without running.
@@ -239,6 +243,9 @@ func New(cfg config.Agent, opts Options) (*Agent, error) {
 		if a.statsd != nil {
 			extra["statsd_addr"] = a.statsd.Addr().String()
 		}
+		if a.otlp != nil {
+			extra["otlp_addr"] = a.otlp.Addr().String()
+		}
 		return extra
 	}))
 	mux.Handle("GET /debug/vars", a.reg.Handler())
@@ -250,15 +257,40 @@ func New(cfg config.Agent, opts Options) (*Agent, error) {
 			}
 		}
 		// Statistics first, samplers second: see package concentrator.
-		mux.Handle("POST /v1/traces", tracerecv.New(tracerecv.Options{
+		receiver := tracerecv.New(tracerecv.Options{
 			Observer: concentrator.New(concentrator.Options{Sink: a.agg, Env: env, MaxResources: cfg.Traces.MaxResourcesPerService, Registry: a.reg, Clock: a.clock}),
 			Decider: sampler.New(sampler.Options{TargetTPS: cfg.Traces.MaxTracesPerSecond, ErrorTPS: cfg.Traces.ErrorTracesPerSecond,
 				RareTPS: cfg.Traces.RareTracesPerSecond, Env: env, Registry: a.reg}),
 			Sink: a.fwd, Env: env, Host: host, MaxBody: cfg.Traces.MaxBodyBytes, Clock: a.clock, Registry: a.reg, Logger: a.log,
-		}))
+		})
+		mux.Handle("POST /v1/traces", receiver)
+		if err := a.setupOTLP(receiver); err != nil {
+			_ = a.Close()
+			return nil, err
+		}
 	}
 	a.handler = httpserve.Instrument(a.reg, Component, mux)
 	return a, nil
+}
+
+// setupOTLP binds the OpenTelemetry receiver, when it is on. Its spans go through
+// the native trace receiver's pipeline.
+func (a *Agent) setupOTLP(spans *tracerecv.Handler) error {
+	if !a.cfg.OTLP.Enabled {
+		return nil
+	}
+	h, err := otlp.New(otlp.Options{
+		Spans: spans, Logs: a.newLogSink(), Host: a.hostname, Tags: a.cfg.Tags,
+		MaxBody: a.cfg.Traces.MaxBodyBytes, Clock: a.clock, Registry: a.reg, Logger: a.log,
+	})
+	if err != nil {
+		return fmt.Errorf("otlp: %w", err)
+	}
+	if a.otlp, err = httpserve.Listen(a.cfg.OTLP.Addr); err != nil {
+		return fmt.Errorf("otlp: %w", err)
+	}
+	a.otlpHandler = httpserve.Instrument(a.reg, Component, h)
+	return nil
 }
 
 // statsdKinds maps statsd types to aggregation kinds. Timing is a histogram
@@ -330,12 +362,24 @@ func (a *Agent) StatsdAddr() net.Addr {
 	return a.statsd.Addr()
 }
 
-// Close releases the statsd socket of an agent that will not Run.
-func (a *Agent) Close() error {
-	if a.statsd == nil {
+// OTLPAddr returns the OpenTelemetry receiver's bound address, or nil when it is off.
+func (a *Agent) OTLPAddr() net.Addr {
+	if a.otlp == nil {
 		return nil
 	}
-	return a.statsd.Close()
+	return a.otlp.Addr()
+}
+
+// Close releases the sockets of an agent that will not Run.
+func (a *Agent) Close() error {
+	var errs []error
+	if a.statsd != nil {
+		errs = append(errs, a.statsd.Close())
+	}
+	if a.otlp != nil {
+		errs = append(errs, a.otlp.Close())
+	}
+	return errors.Join(errs...)
 }
 
 // Run serves until ctx is cancelled, then shuts down in pipeline order so
@@ -396,6 +440,15 @@ func (a *Agent) Run(ctx context.Context, ln net.Listener) error {
 	// Log tailers stop with the collectors: they read, and on the way out deliver
 	// what is pending. They send to ozyd themselves, not through the forwarder.
 	a.logs.run(collectors, func(f func()) { wg.Go(f) })
+
+	if a.otlp != nil {
+		otlpSrv := &http.Server{Handler: a.otlpHandler, ReadHeaderTimeout: 10 * time.Second, ErrorLog: srv.ErrorLog}
+		wg.Go(func() {
+			if err := httpserve.Serve(collectors, otlpSrv, a.otlp, a.cfg.HTTP.ShutdownTimeout); err != nil {
+				a.log.Error("otlp: the OpenTelemetry receiver stopped", "err", err)
+			}
+		})
+	}
 
 	err := httpserve.Serve(ctx, srv, ln, a.cfg.HTTP.ShutdownTimeout)
 

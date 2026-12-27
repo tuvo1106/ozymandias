@@ -66,6 +66,10 @@ interval's increase.
 | `ozy.agent.traces.chunks_dropped` | counter | chunks | — | agent | Chunks no sampler kept; their spans still counted in the trace.* statistics |
 | `ozy.agent.traces.requests_busy` | counter | requests | — | agent | Requests answered 429 because 8 decodes were already running; the SDK drops that chunk |
 | `ozy.agent.traces.requests_invalid` | counter | requests | — | agent | Requests refused whole (not a traces payload, bad gzip, over the body limit) |
+| `ozy.agent.otlp.logs_received` | counter | logs | — | agent | Logs from OpenTelemetry senders that ozyd took |
+| `ozy.agent.otlp.logs_rejected` | counter | logs | — | agent | OpenTelemetry logs refused one by one (bad time or id, attributes over the limit). Their spans count in `ozy.agent.traces.*` |
+| `ozy.agent.otlp.requests_busy` | counter | requests | — | agent | OpenTelemetry requests answered 429; the sender retries |
+| `ozy.agent.otlp.requests_invalid` | counter | requests | — | agent | OpenTelemetry requests refused whole (malformed, too large, wrong content type) |
 | `ozy.agent.traces.stats_spans` | counter | spans | — | agent | Spans that fed the RED statistics (entry or measured spans) |
 | `ozy.agent.traces.stats_folded` | counter | spans | — | agent | Statistics folded into `_other_` because a service, resource or span-name cap was reached |
 | `ozy.agent.logs.lines` | counter | lines | — | agent | Lines read from files and containers |

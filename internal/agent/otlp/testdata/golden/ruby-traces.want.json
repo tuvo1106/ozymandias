@@ -1,0 +1,97 @@
+[
+  [
+    {
+      "trace_id": "8c61672d0494120b46988587abdb2a8a",
+      "span_id": "c1e192518dc67bd4",
+      "parent_id": "28de2d25a1ced3f2",
+      "service": "ruby-shop",
+      "name": "postgres.query",
+      "resource": "SELECT * FROM drinks WHERE id = ?",
+      "type": "db",
+      "start": 1798326011061773,
+      "duration": 4,
+      "error": 0,
+      "meta": {
+        "db.name": "shop",
+        "db.system": "postgresql",
+        "env": "dev",
+        "span.kind": "client",
+        "telemetry.sdk.language": "ruby",
+        "version": "0.9.0"
+      }
+    },
+    {
+      "trace_id": "8c61672d0494120b46988587abdb2a8a",
+      "span_id": "53bf8548f207c967",
+      "parent_id": "28de2d25a1ced3f2",
+      "service": "ruby-shop",
+      "name": "sidekiq.enqueue",
+      "resource": "mail publish",
+      "type": "queue",
+      "start": 1798326011061787,
+      "duration": 1,
+      "error": 0,
+      "meta": {
+        "env": "dev",
+        "messaging.system": "sidekiq",
+        "queue.name": "mail",
+        "span.kind": "producer",
+        "telemetry.sdk.language": "ruby",
+        "version": "0.9.0"
+      }
+    },
+    {
+      "trace_id": "8c61672d0494120b46988587abdb2a8a",
+      "span_id": "28de2d25a1ced3f2",
+      "service": "ruby-shop",
+      "name": "http.request",
+      "resource": "POST /drinks",
+      "type": "web",
+      "start": 1798326011061760,
+      "duration": 30,
+      "error": 0,
+      "meta": {
+        "env": "dev",
+        "http.method": "POST",
+        "http.route": "/drinks",
+        "http.status_code": "302",
+        "http.url": "/drinks",
+        "span.kind": "server",
+        "telemetry.sdk.language": "ruby",
+        "version": "0.9.0"
+      },
+      "metrics": {
+        "_top_level": 1
+      }
+    }
+  ],
+  [
+    {
+      "trace_id": "ca466449dcf05cb476c07adfd177e44c",
+      "span_id": "09415a01a1861bcd",
+      "service": "ruby-shop",
+      "name": "sidekiq.job",
+      "resource": "MailJob",
+      "type": "worker",
+      "start": 1798326011061795,
+      "duration": 11712,
+      "error": 1,
+      "meta": {
+        "env": "dev",
+        "error.message": "no such drink",
+        "error.stack": "/src/app.rb:20:in 'block in \u003cmain\u003e': no such drink (ArgumentError)\n\n  tracer.in_span(\"mail process\", kind: :consumer, attributes: job) { raise ArgumentError, \"no such drink\" }\n                                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\tfrom /usr/local/bundle/gems/opentelemetry-api-1.12.0/lib/opentelemetry/trace/tracer.rb:37:in 'block in OpenTelemetry::Trace::Tracer#in_span'\n\tfrom /usr/local/bundle/gems/opentelemetry-api-1.12.0/lib/opentelemetry/trace.rb:71:in 'block in OpenTelemetry::Trace#with_span'\n\tfrom /usr/local/bundle/gems/opentelemetry-api-1.12.0/lib/opentelemetry/context.rb:90:in 'OpenTelemetry::Context.with_value'\n\tfrom /usr/local/bundle/gems/opentelemetry-api-1.12.0/lib/opentelemetry/trace.rb:71:in 'OpenTelemetry::Trace#with_span'\n\tfrom /usr/local/bundle/gems/opentelemetry-api-1.12.0/lib/opentelemetry/trace/tracer.rb:37:in 'OpenTelemetry::Trace::Tracer#in_span'\n\tfrom /src/app.rb:20:in '\u003cmain\u003e'\n",
+        "error.type": "ArgumentError",
+        "job.id": "8f1c",
+        "messaging.sidekiq.job_class": "MailJob",
+        "messaging.system": "sidekiq",
+        "queue.name": "mail",
+        "span.kind": "consumer",
+        "telemetry.sdk.language": "ruby",
+        "version": "0.9.0"
+      },
+      "metrics": {
+        "_top_level": 1
+      }
+    }
+  ]
+]

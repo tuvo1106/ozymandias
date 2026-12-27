@@ -760,13 +760,13 @@ empty but present.
 ### Pipeline order and redaction
 
 Per line: exclude, rate-limit (off unless you set `rate_limit`: it drops the excess for good, and a backlog read after an outage would look like a flood), parse, remap, **redact**. Redaction is last and on by default: JWTs,
-`Authorization`/`Bearer` values, secrets in URLs (`?token=…`), `password=`/`token=`-style pairs and email
+`Authorization`/`Bearer` values, secrets in URLs (`?token=…`, `//user:password@`), `password=`/`token=`-style pairs and email
 addresses become `[REDACTED]` in the message and in every string attribute, and the values of attributes
 whose key contains one of a few secret words (`password`, `passwd`, `secret`, `api_key`, `private_key`,
 `credential`, `cookie`, `authorization`, `phone`, `ssn`, `card_number`, `cvv`, `cvc`, and `token` or
 `access_key` at the end of the key, so `csrftoken` counts and `token_count` does not), plus any
 `redact.keys` you add, are replaced whatever they contain. Turn a default off with `redact.disable`, add
-patterns with `redact.rules`. Each rule has a cheap necessary condition (the literal it cannot match without): `@` for email, `eyJ` for a JWT, `authorization`, a `=` and a `?` or `&` for URL secrets, and for key/value secrets a `=` or `:` *and* a secret word, each anywhere in the line (not near each other). A line that fails a rule's condition skips its regular expression. A typical JSON line with none of those costs about 3.5 µs against 14 µs before, the same as with redaction off; a line that mentions a common word (`key`, `token`, `number`) and has any `:` runs the key/value rules and costs more. The conditions read a lowercased copy built in a stack buffer, which also maps the two non-ASCII runes (the Kelvin sign and the long s) that the rules' case-insensitive matching treats as `k` and `s`. The conditions are tested against the unfiltered rules over generated strings (`TestRedactPrefilter_*`). Verify with
+patterns with `redact.rules`. Each rule has a cheap necessary condition (the literal it cannot match without): `@` for email, `eyJ` for a JWT, `://` and `@` for a URL's password, `authorization`, a `=` and a `?` or `&` for URL secrets, and for key/value secrets a `=` or `:` *and* a secret word, each anywhere in the line (not near each other). A line that fails a rule's condition skips its regular expression. A typical JSON line with none of those costs about 3.5 µs against 14 µs before, the same as with redaction off; a line that mentions a common word (`key`, `token`, `number`) and has any `:` runs the key/value rules and costs more. The conditions read a lowercased copy built in a stack buffer, which also maps the two non-ASCII runes (the Kelvin sign and the long s) that the rules' case-insensitive matching treats as `k` and `s`. The conditions are tested against the unfiltered rules over generated strings (`TestRedactPrefilter_*`). Verify with
 `make smoke` (it plants a token and an email and searches for them) and `TestAcceptance_NoSecretIsFindable…`.
 
 ### Delivery guarantee
@@ -808,6 +808,29 @@ agent already considered delivered. Leave it off. Chunk layout: [docs/formats/lo
 | A search is slow | `stats` in the response: `blocks_read` high with `blocks_skipped` 0 means the query has nothing a filter can test (a label, a number comparison, a negation, a word under 3 bytes). Narrow it with `service:` and `status:` |
 | `truncated: true` | The scan budget ran out. Narrow the range or query, or raise `logs.scan_budget` |
 | The tail shows "skipped" | The browser could not keep up; narrow the query |
+
+## OpenTelemetry
+
+The agent takes traces and logs from any OpenTelemetry SDK, with no ozymandias code in the app. `make up` and `make dev` turn the
+receiver on; elsewhere set `otlp.enabled: true` in `agent.yaml`. Then give the app the usual variables:
+
+```sh
+OTEL_SERVICE_NAME=my-app
+OTEL_RESOURCE_ATTRIBUTES=deployment.environment=dev
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318   # from a container on the stack's network: http://agent:4318
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf           # some SDKs default to gRPC, which is not served
+OTEL_METRICS_EXPORTER=none                          # OTLP metrics are not taken yet; use statsd or OpenMetrics
+```
+
+- **Sampling:** leave the SDK's at "always on". The agent samples, after counting every request. Above `max_traces_per_second` a trace
+  can lack the spans of its busiest service.
+- **Jobs in their own trace:** some queue instrumentations *link* the job to the request instead of continuing its trace. Links are not
+  shown. For Sidekiq, set the instrumentation's `propagation_style: :child`.
+- **Port taken:** an OpenTelemetry Collector uses 4318 too. For the compose stack set `OZY_OTLP_PORT`.
+- **Nothing arrives:** look at `ozy.agent.otlp.*` and `ozy.agent.traces.spans_rejected` on the agent's `/debug/vars`. The receiver has no
+  authentication, like the agent's other ports: do not expose it beyond the machine.
+
+What each field becomes is in [wire-protocol.md §G](wire-protocol.md).
 
 ## Monitors
 

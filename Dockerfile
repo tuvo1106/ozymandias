@@ -53,6 +53,6 @@ ENV OZY_DATA_DIR=/data \
     OZY_PROVISIONING_PATHS=/etc/ozy/dashboards \
     OZY_PROVISIONING_MONITOR_PATHS=/etc/ozy/monitors
 USER nonroot:nonroot
-EXPOSE 9400 8126 8125/udp
+EXPOSE 9400 8126 4318 8125/udp
 ENTRYPOINT ["/usr/local/bin/ozyd"]
 CMD ["-config", "/etc/ozy/ozyd.yaml"]

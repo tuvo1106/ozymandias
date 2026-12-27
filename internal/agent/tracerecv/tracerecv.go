@@ -134,6 +134,18 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	if len(rejects) > 0 {
+		h.opts.Logger.Debug("tracerecv: spans refused", "count", len(rejects), "first", rejects[0].String())
+	}
+	accepted := h.Accept(chunks, len(rejects), now)
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(response{RateByService: h.opts.Decider.Rates(), Accepted: accepted, Rejected: len(rejects)})
+}
+
+// Accept runs validated chunks through the pipeline (statistics, samplers,
+// forwarder) and returns how many spans they held. No chunk may be empty. rejected is how many the
+// decoder refused, for the counters. The OTLP receiver enters here too.
+func (h *Handler) Accept(chunks [][]wire.Span, rejected int, now time.Time) int {
 	var kept []wire.Span
 	accepted := 0
 	for _, c := range chunks {
@@ -146,15 +158,34 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	h.chunks.Add(int64(len(chunks)))
 	h.spansIn.Add(int64(accepted))
-	h.spansRejected.Add(int64(len(rejects)))
-	if len(rejects) > 0 {
-		h.opts.Logger.Debug("tracerecv: spans refused", "count", len(rejects), "first", rejects[0].String())
-	}
+	h.spansRejected.Add(int64(rejected))
 	if len(kept) > 0 {
 		h.opts.Sink.SubmitSpans(kept)
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(response{RateByService: h.opts.Decider.Rates(), Accepted: accepted, Rejected: len(rejects)})
+	return accepted
+}
+
+// AcceptUnsampled is Accept for a sender that made no sampling decision: it
+// applies the rate the agent would have told one of its own SDKs to use. The
+// decision is a function of the trace id, so the batches of one trace agree
+// although each is decided alone.
+func (h *Handler) AcceptUnsampled(chunks [][]wire.Span, rejected int, now time.Time) int {
+	rates := h.opts.Decider.Rates()
+	for _, c := range chunks {
+		env := c[0].Meta["env"]
+		if env == "" {
+			env = h.opts.Env
+		}
+		priority := float64(wire.PriorityAutoKeep)
+		if rate, ok := rates[sampler.RateKey(c[0].Service, env)]; ok && !wire.SampleKeep(c[0].TraceID, rate) {
+			priority = wire.PriorityAutoDrop
+		}
+		if c[0].Metrics == nil {
+			c[0].Metrics = map[string]float64{}
+		}
+		c[0].Metrics[wire.MetricSamplingPriority] = priority
+	}
+	return h.Accept(chunks, rejected, now)
 }
 
 // fill adds the env and host a span did not carry. It never overwrites: a

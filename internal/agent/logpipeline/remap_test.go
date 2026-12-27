@@ -19,14 +19,14 @@ func TestNormalizeStatus(t *testing.T) {
 		11: "debug", 21: "info", 31: "warn", 41: "error", 51: "critical", 59: "critical",
 		json.Number("30"): "info", json.Number("50"): "error",
 	} {
-		got, ok := normalizeStatus(in)
+		got, ok := NormalizeStatus(in)
 		if !ok || got != want {
-			t.Errorf("normalizeStatus(%#v) = %q, %v; want %q", in, got, ok, want)
+			t.Errorf("NormalizeStatus(%#v) = %q, %v; want %q", in, got, ok, want)
 		}
 	}
 	for _, in := range []any{"", " ", "loud", "informative", 8, 9, 61, 100, -1, 3.5, json.Number("2.5"), nil, true, []any{"info"}} {
-		if got, ok := normalizeStatus(in); ok {
-			t.Errorf("normalizeStatus(%#v) = %q; want it refused", in, got)
+		if got, ok := NormalizeStatus(in); ok {
+			t.Errorf("NormalizeStatus(%#v) = %q; want it refused", in, got)
 		}
 	}
 }

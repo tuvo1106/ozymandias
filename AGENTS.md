@@ -175,7 +175,7 @@ next time an integration or a dashboard is added.
 | `github.com/oklog/ulid/v2` | block ids |
 | `pgregory.net/rapid` | property tests |
 | `github.com/jackc/pgx/v5` | agent `postgres` check only (ADR-0031) |
-| `google.golang.org/protobuf` | **test-only** oracle for the hand-written OTLP decoder (M8; recommended) |
+| `google.golang.org/protobuf` | **test-only** oracle for the hand-written OTLP decoder (ADR-0069) |
 
 Deliberately **not** allowed, because writing them is the point: Prometheus
 TSDB packages, `DataDog/sketches-go`, OpenTelemetry SDKs, a Docker client

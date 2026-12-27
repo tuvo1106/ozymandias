@@ -28,6 +28,7 @@ func unfiltered(t testing.TB, cfg RedactConfig) (*Redactor, *Redactor) {
 var fragments = []string{
 	"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1In0.c2ln", "EYJabcd.efghij.k", "Authorization: Bearer abc123", "AUTHORIZATION=Basic xyz", "proxy-authorization: x",
 	"https://x.test/cb?token=abc&lang=en", "?code=123", "&API_KEY=k1", "&apikey=k2", "?Access_Token=t", "?sig=zz",
+	"postgres://u:pw@localhost/db", "REDIS://:pw@cache:6379", "https://a.test/x@y", "amqp://u:p/w@h", "://", "://x@",
 	"password=hunter2", `"password": "pw"`, "PASSWD: x", "secret='s3'", "client_secret=>\"q\"", "api_key: k", "apiKey=k", "private-key=pk", "PRIVATE_KEY: pk",
 	"credentials=c", "cookie: sid=1", "customer_phone=555", "phone: 1", "ssn=123-45-6789", "card_number=4111", "cardnumber: 4", "cvv=123", "CVC: 9",
 	"access_token=t", "csrftoken: c", "authtoken=a", "token_count=3", "microphone=on", "secretary: bob", "x-api-key: abc", "db.password=x",

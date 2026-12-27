@@ -1,0 +1,28 @@
+[
+  {
+    "ts": 1798325976240,
+    "message": "stock is low",
+    "status": "warn",
+    "service": "node-shop",
+    "source": "otlp",
+    "host": "host-1",
+    "tags": [
+      "env:dev",
+      "team:shop",
+      "version:3.0.1"
+    ],
+    "attrs": {
+      "item": 7,
+      "logger": "shop.orders",
+      "nested": {
+        "a": [
+          1,
+          "b"
+        ]
+      },
+      "ratio": 0.25
+    },
+    "trace_id": "5f2dcbb1e3cd97dfbd983402358370d7",
+    "span_id": "d4fd1f4f5375a0e0"
+  }
+]

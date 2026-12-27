@@ -9,6 +9,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **OpenTelemetry apps can send traces and logs with no ozymandias SDK**: the agent serves OTLP over HTTP on `:4318`, protobuf and JSON, when
+  `otlp.enabled` is on (it is in `make up` and `make dev`; compose now publishes port 4318, `OZY_OTLP_PORT` to change it). See docs/operations.md, "OpenTelemetry".
 - **`make e2e` opens every shipped dashboard in a browser** and fails on a widget with an error, no data or an empty chart. `scripts/seed-dashboards.py` posts the
   synthetic hour of metrics and logs it needs, and is useful for looking at the UI without an app.
 - **A comment policy and its check** (ADR-0068): `scripts/check-comments.py`, in pre-commit, `make comments-check` and CI, rejects history wording, TODOs without a link and
@@ -26,6 +28,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   "All" no longer prints a warning on every widget. The shipped dashboards lose their notes (the text is behind the header's **i** button).
 - **Metrics, logs, APM and monitors follow the same design**: the explorer has one legend with avg, min, max and last, the log histogram has a time axis, log and trace
   lists fill the window, and a pressed toggle looks pressed.
+- **Passwords in URLs are redacted from logs** (`postgres://user:pw@localhost/db`), a new default rule, `url-password`. Until now they were only hidden
+  when the host looked like an email domain.
 
 ## [0.7.0] - 2026-12-26
 

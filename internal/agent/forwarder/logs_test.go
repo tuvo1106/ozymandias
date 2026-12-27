@@ -133,3 +133,31 @@ func TestLogSink_SendsTheKeyAndCountsA401(t *testing.T) {
 		t.Fatalf("a 401 was also counted as a generic send error: %v", v)
 	}
 }
+
+func TestLogSink_DeliverSaysHowManyWereRefused(t *testing.T) {
+	logs := make([]wire.Log, 3)
+	for _, c := range []struct {
+		status  int
+		body    string
+		refused int
+		err     bool
+	}{
+		{202, `{"accepted":3}`, 0, false},
+		{202, `{"accepted":2,"rejected":1}`, 1, false},
+		{202, `{"rejected":99}`, 3, false},
+		{400, "", 3, false},
+		{413, "", 3, false},
+		{503, "", 0, true},
+		{401, "", 0, true},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(c.status)
+			_, _ = w.Write([]byte(c.body))
+		}))
+		refused, err := NewLogSink(LogSinkOptions{URL: srv.URL}).Deliver(context.Background(), logs)
+		srv.Close()
+		if refused != c.refused || (err != nil) != c.err {
+			t.Errorf("%d %s: refused %d, err %v", c.status, c.body, refused, err)
+		}
+	}
+}
