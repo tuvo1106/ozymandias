@@ -395,11 +395,11 @@ assembles by `trace_id`. RED statistics do **not** travel here — the agent
 emits them as ordinary series/sketches (`trace.<span.name>.hits`, `.errors`,
 `.duration`) on hops C/D.
 
-## G. OpenTelemetry, any OTLP/HTTP sender → agent (`POST :4318/v1/traces`, `/v1/logs`)
+## G. OpenTelemetry, any OTLP/HTTP sender → agent (`POST :4318/v1/traces`, `/v1/logs`, `/v1/metrics`)
 
 From M8, when `otlp.enabled` is on. The request is [OTLP/HTTP 1.x](https://opentelemetry.io/docs/specs/otlp/#otlphttp), unchanged:
 `application/x-protobuf` or `application/json`, plain or gzip. This section is normative only for what the agent makes of it.
-`/v1/metrics` is not served yet (404).
+`/v1/metrics` takes JSON only; protobuf there is `415`.
 
 **Answers.** `200` in the request's encoding, with `partial_success` when records were refused one by one. `400` malformed, `413` over
 a limit, `415` another content type or compression: never sent again. `429` (busy) and `503` (ozyd did not take the logs) carry
@@ -444,6 +444,25 @@ none while ozyd is briefly away, and may repeat some.
 
 Values sent once per request and copied onto each record (the kept resource attributes, the scope's name) are cut to 200 bytes, and `env` and `version` to what fits a tag, with commas
 and control characters as `_`.
+
+**Metrics.** Points enter the aggregator like statsd samples, so they leave on hops C and D in the flush interval's buckets.
+
+| Metric | Becomes |
+|---|---|
+| gauge; sum that is not monotonic, cumulative | `gauge`, the last value |
+| monotonic sum | `count`, the increase |
+| histogram with explicit buckets | `distribution`. The count and sum are exact; percentiles assume an even spread inside a bucket, so they are as good as the bounds |
+| exponential histogram, summary, delta sum that is not monotonic | refused |
+
+- **Tags** are the attributes, then `service`, `env` and `version` from the resource and the agent's `host`. An attribute with one of those names becomes
+  `attr.<name>`. At most 40 attributes are kept, in key order. The unit is dropped, and the name is kept.
+- **Cumulative totals** become the increase since the stream's last report. A stream is the resource, the meter (scope), the metric, its attributes and
+  `startTimeUnixNano`, so a restarted process begins a new one. A total that falls, or other bounds, without a new start also count as a restart.
+- **A stream's first report** counts whole if the stream started after the agent did, or if its process has reported before without it. Otherwise the agent
+  may have restarted, and it is only a starting point.
+- **Order.** A report that is not newer than the stream's last is ignored, for gauges too, so resending is harmless. (Delta points sent twice count twice.)
+  A point more than 10 minutes in the future is refused.
+- **Limits:** 20,000 streams of totals and levels per agent, forgotten an hour after their process (a level: they) last reported, and 256 buckets.
 
 **Redaction.** The default log rules (docs/operations.md, "Logs") apply to every span attribute, resource and log. They catch secrets by key and by shape,
 not a literal inside SQL: leave the SDK's own statement obfuscation on.

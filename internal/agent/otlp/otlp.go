@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/tuvo1106/ozymandias/internal/agent/aggregator"
 	"github.com/tuvo1106/ozymandias/internal/agent/logpipeline"
 	"github.com/tuvo1106/ozymandias/internal/agent/tracerecv"
 	"github.com/tuvo1106/ozymandias/internal/clock"
@@ -37,10 +38,16 @@ type LogSink interface {
 	Deliver(ctx context.Context, logs []wire.Log) (refused int, err error)
 }
 
+// MetricSink takes mapped data points (aggregator.Aggregator).
+type MetricSink interface {
+	Add(s aggregator.Sample, now time.Time)
+}
+
 // Options configure a Handler.
 type Options struct {
-	Spans SpanSink
-	Logs  LogSink
+	Spans   SpanSink
+	Logs    LogSink
+	Metrics MetricSink
 	// Host and Tags are the agent's own, added to logs. Spans get theirs in Spans.
 	Host string
 	Tags []string
@@ -54,13 +61,15 @@ type Options struct {
 	Logger        *slog.Logger
 }
 
-// Handler serves POST /v1/traces and /v1/logs in OTLP/HTTP, protobuf and JSON.
+// Handler serves POST /v1/traces and /v1/logs in OTLP/HTTP, protobuf and JSON, and
+// /v1/metrics in JSON.
 type Handler struct {
 	opts Options
 	mapper
-	mux *http.ServeMux
+	mux     *http.ServeMux
+	streams *streams
 
-	logsIn, logsRejected, busy, badBody *selfmetrics.Counter
+	pointsIn, pointsRejected, logsIn, logsRejected, busy, badBody *selfmetrics.Counter
 }
 
 // New returns a Handler.
@@ -86,14 +95,17 @@ func New(opts Options) (*Handler, error) {
 	}
 	r := opts.Registry
 	h := &Handler{
-		opts: opts, mapper: mapper{redact}, mux: http.NewServeMux(),
-		logsIn:       r.Counter("ozy.agent.otlp.logs_received"),
-		logsRejected: r.Counter("ozy.agent.otlp.logs_rejected"),
-		busy:         r.Counter("ozy.agent.otlp.requests_busy"),
-		badBody:      r.Counter("ozy.agent.otlp.requests_invalid"),
+		opts: opts, mapper: mapper{redact}, mux: http.NewServeMux(), streams: newStreams(opts.Clock.Now()),
+		pointsIn:       r.Counter("ozy.agent.otlp.points_received"),
+		pointsRejected: r.Counter("ozy.agent.otlp.points_rejected"),
+		logsIn:         r.Counter("ozy.agent.otlp.logs_received"),
+		logsRejected:   r.Counter("ozy.agent.otlp.logs_rejected"),
+		busy:           r.Counter("ozy.agent.otlp.requests_busy"),
+		badBody:        r.Counter("ozy.agent.otlp.requests_invalid"),
 	}
 	h.mux.Handle("POST /v1/traces", h.signal("rejectedSpans", h.traces))
 	h.mux.Handle("POST /v1/logs", h.signal("rejectedLogRecords", h.logRecords))
+	h.mux.Handle("POST /v1/metrics", h.signal("rejectedDataPoints", h.points))
 	return h, nil
 }
 
@@ -191,6 +203,29 @@ func (h *Handler) traces(_ context.Context, body []byte, isJSON bool) (int, stri
 		chunks, reasons = append(chunks, c...), append(reasons, refused...)
 	}
 	h.opts.Spans.AcceptUnsampled(chunks, len(reasons), now)
+	return summary(reasons)
+}
+
+func (h *Handler) points(_ context.Context, body []byte, isJSON bool) (int, string, error) {
+	if !isJSON {
+		return 0, "", &failure{http.StatusUnsupportedMediaType, "metrics are taken as JSON only: set OTEL_EXPORTER_OTLP_METRICS_PROTOCOL=http/json, or use statsd or OpenMetrics"}
+	}
+	batches, bad, err := jsonMetrics(body)
+	if err != nil {
+		return 0, "", err
+	}
+	now := h.opts.Clock.Now()
+	reasons, total := unreadable(bad), bad
+	for _, b := range batches {
+		samples, refused := h.metrics(b, h.streams, now)
+		for _, s := range samples {
+			h.opts.Metrics.Add(s, now)
+		}
+		total += len(b.records)
+		reasons = append(reasons, refused...)
+	}
+	h.pointsIn.Add(int64(total - len(reasons)))
+	h.pointsRejected.Add(int64(len(reasons)))
 	return summary(reasons)
 }
 

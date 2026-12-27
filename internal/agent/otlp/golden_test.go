@@ -42,7 +42,18 @@ func TestGolden_RealSDKs(t *testing.T) {
 		}
 		isJSON := strings.HasSuffix(file, ".json")
 		var got any
-		if strings.Contains(file, "-traces.") {
+		if strings.Contains(file, "-metrics.") {
+			batches, bad, err := jsonMetrics(body)
+			if err != nil || bad != 0 || len(batches) != 1 {
+				t.Fatalf("%s: %d batches, %d bad, %v", file, len(batches), bad, err)
+			}
+			sent := time.Unix(0, int64(batches[0].records[0].time))
+			samples, refused := m.metrics(batches[0], newStreams(sent.Add(-time.Second)), sent)
+			if len(refused) != 0 {
+				t.Errorf("%s: refused %v", file, refused)
+			}
+			got = goldenSamples(samples)
+		} else if strings.Contains(file, "-traces.") {
 			batches, bad, err := decode(body, isJSON, protoTraces, jsonTraces)
 			if err != nil || bad != 0 || len(batches) != 1 {
 				t.Fatalf("%s: %d batches, %d bad, %v", file, len(batches), bad, err)
@@ -78,7 +89,7 @@ func TestGolden_RealSDKs(t *testing.T) {
 			t.Errorf("%s: the mapping changed (%v); got\n%s", file, err, out)
 		}
 	}
-	if seen != 5 {
-		t.Errorf("%d captures, want 5", seen)
+	if seen != 6 {
+		t.Errorf("%d captures, want 6", seen)
 	}
 }

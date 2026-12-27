@@ -674,3 +674,30 @@ func TestAggregator_FinalFlushWritesNoFutureBucket(t *testing.T) {
 		t.Fatalf("got %s, want 10:2", points(s))
 	}
 }
+
+// A source that sends whole sketches, and that knows its own env better than the agent.
+func TestAdd_SketchesMergeAndOwnTagsReplaceTheAgents(t *testing.T) {
+	start := time.Unix(1_790_000_000, 0)
+	a := New(Options{Clock: testutil.NewFakeClock(start), Tags: []string{"env:dev", "team:x"}, HostTag: "host:h"})
+	one := sketch.NewDefault()
+	if err := one.AddWithCount(5, 3); err != nil {
+		t.Fatal(err)
+	}
+	add := func(s Sample) { s.Name, s.Kind, s.Tags = "m", Distribution, []string{"env:prod"}; a.Add(s, start) }
+	add(Sample{Sketch: one, OverrideAgentTags: true})
+	add(Sample{Sketch: one, OverrideAgentTags: true})
+	add(Sample{Value: 1, OverrideAgentTags: true})
+	add(Sample{Sketch: sketch.New(0.05), OverrideAgentTags: true}) // cannot be merged: dropped, not mixed in
+	add(Sample{Value: 1})
+	_, sketches := a.Flush(start.Add(time.Minute), true)
+	if len(sketches) != 2 || one.Count() != 3 {
+		t.Fatalf("%d sketches, source count %v", len(sketches), one.Count())
+	}
+	byTags := map[string]float64{}
+	for _, s := range sketches {
+		byTags[strings.Join(s.Tags, " ")] = s.Points[0].Sketch.Count
+	}
+	if byTags["env:prod host:h team:x"] != 7 || byTags["env:dev env:prod host:h team:x"] != 1 {
+		t.Errorf("%v", byTags)
+	}
+}

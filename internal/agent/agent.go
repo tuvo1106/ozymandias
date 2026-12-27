@@ -280,7 +280,7 @@ func (a *Agent) setupOTLP(spans *tracerecv.Handler) error {
 		return nil
 	}
 	h, err := otlp.New(otlp.Options{
-		Spans: spans, Logs: a.newLogSink(), Host: a.hostname, Tags: a.cfg.Tags,
+		Spans: spans, Logs: a.newLogSink(), Metrics: a.agg, Host: a.hostname, Tags: a.cfg.Tags,
 		MaxBody: a.cfg.Traces.MaxBodyBytes, Clock: a.clock, Registry: a.reg, Logger: a.log,
 	})
 	if err != nil {

@@ -1,5 +1,5 @@
-// Package otlp lets applications that use a stock OpenTelemetry SDK send traces
-// and logs to the agent: the OTLP/HTTP receiver, on its own port (:4318, where
+// Package otlp lets applications that use a stock OpenTelemetry SDK send traces,
+// logs and metrics to the agent: the OTLP/HTTP receiver, on its own port (:4318, where
 // those SDKs look by default).
 //
 // # From their model to ours
@@ -19,6 +19,9 @@
 //     sampling, then the forwarder (package tracerecv).
 //
 // docs/wire-protocol.md §G has the mapping tables.
+//
+// Metrics are JSON only and have a step of their own: metrics.go turns running
+// totals into increases, which join the aggregator as statsd samples do.
 //
 // # What a sender cannot be asked to do
 //
