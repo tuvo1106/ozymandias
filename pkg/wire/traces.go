@@ -469,3 +469,29 @@ func ParsePropagation(traceID, parentID, priority string) (tid, pid string, prio
 
 // SpanDuration converts a span's duration for display.
 func SpanDuration(sp *Span) time.Duration { return time.Duration(sp.Duration) * time.Microsecond }
+
+// TracestatePriority reads the sampling priority an ozymandias SDK put in a W3C
+// tracestate ("ozy=p:1", among other vendors' entries). OpenTelemetry SDKs pass
+// the header on and export it with their spans, so it is how a decision made
+// upstream of them reaches the agent. Anyone can send the header, so a user drop,
+// which would hide failures too, is read as an ordinary one. ok is false if there is none.
+func TracestatePriority(state string) (priority int, ok bool) {
+	for entry := range strings.SplitSeq(state, ",") {
+		value, ours := strings.CutPrefix(strings.TrimSpace(entry), "ozy=")
+		if !ours {
+			continue
+		}
+		for field := range strings.SplitSeq(value, ";") {
+			switch field {
+			case "p:-1", "p:0":
+				return PriorityAutoDrop, true
+			case "p:1":
+				return PriorityAutoKeep, true
+			case "p:2":
+				return PriorityUserKeep, true
+			}
+		}
+		return 0, false
+	}
+	return 0, false
+}

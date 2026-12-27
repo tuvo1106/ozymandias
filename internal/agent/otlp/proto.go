@@ -26,6 +26,7 @@ const (
 
 	keySpanTraceID  = 1<<3 | protowire.Bytes
 	keySpanID       = 2<<3 | protowire.Bytes
+	keySpanState    = 3<<3 | protowire.Bytes
 	keySpanParentID = 4<<3 | protowire.Bytes
 	keySpanName     = 5<<3 | protowire.Bytes
 	keySpanKind     = 6<<3 | protowire.Varint
@@ -157,6 +158,8 @@ func protoSpan(msg []byte, n *budget) (span, error) {
 			s.spanID = hex.EncodeToString(f.Bytes)
 		case keySpanParentID:
 			s.parentID = hex.EncodeToString(f.Bytes)
+		case keySpanState:
+			s.state = text(f.Bytes)
 		case keySpanName:
 			s.name = text(f.Bytes)
 		case keySpanKind:

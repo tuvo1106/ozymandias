@@ -100,7 +100,7 @@ func TestJSON_DecodesTheSameModelAsProto(t *testing.T) {
 					code = statusError
 				}
 				list = append(list, obj{
-					"traceId": strings.ToUpper(s.traceID), "spanId": s.spanID, "parentSpanId": s.parentID, "name": s.name, "kind": s.kind,
+					"traceId": strings.ToUpper(s.traceID), "spanId": s.spanID, "parentSpanId": s.parentID, "traceState": s.state, "name": s.name, "kind": s.kind,
 					"startTimeUnixNano": strconv.FormatUint(s.start, 10), "endTimeUnixNano": s.end, "flags": s.flags,
 					"attributes": jsonList(s.attrs), "events": events, "status": obj{"code": code, "message": s.statusMessage}, "links": []any{obj{}},
 				})

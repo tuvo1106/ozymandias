@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 
 from ozy import Context, tracer
-from ozy._tracing import normalize_path, parse_propagation, sample_keep
+from ozy._tracing import normalize_path, parse_propagation, parse_traceparent, sample_keep
 
 TRACES = Path(__file__).resolve().parents[3] / "pkg/wire/testdata/traces"
 
@@ -133,3 +133,10 @@ def test_garbage_carriers_never_raise_and_yield_none() -> None:
     for carrier in junk:
         result = tracer.extract(carrier)
         assert result is None or isinstance(result, Context)
+
+
+@pytest.mark.parametrize("case", load("traceparent.json"), ids=lambda c: c["note"])
+def test_traceparent_vectors(case: dict[str, Any]) -> None:
+    want = case["context"]
+    expected = want and (want["trace_id"], want["parent_id"], want["priority"])
+    assert parse_traceparent(case["traceparent"], case["tracestate"]) == expected

@@ -679,7 +679,7 @@ does for a request. Entry spans are what APM counts and lists.
 "current span" follows `await` and `asyncio.create_task`, and does not follow a thread, which is why
 `wrap_executor` exists. Spans of one trace gather in a buffer held by the local root; when the root
 finishes the buffer, a *chunk*, goes to the writer. **Cross-process** the context is carried as
-three headers (`x-ozy-*`) or, for a queue, a dict under the `_ozymandias` job kwarg
+three headers (`x-ozy-*`) plus W3C `traceparent` ([ADR-0070](docs/adr/0070-traceparent-and-whose-sampling-decision.md)) or, for a queue, a dict under the `_ozymandias` job kwarg
 ([arq sequence](docs/diagrams/arq-propagation-sequence.mmd)); the consumer extracts it and starts a
 child, so the queue wait is the visible gap between `arq.enqueue` and `arq.job`
 ([ADR-0041](docs/adr/0041-ozymandias-trace-headers-before-w3c.md)). In Node, instrumentation is

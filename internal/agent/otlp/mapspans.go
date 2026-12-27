@@ -254,6 +254,9 @@ func (m *mapper) span(s *span, p process, entry bool) wire.Span {
 	if entry {
 		sp.Metrics[wire.MetricTopLevel] = 1
 	}
+	if priority, ok := wire.TracestatePriority(s.state); ok {
+		sp.Metrics[wire.MetricSamplingPriority] = float64(priority)
+	}
 	sp.Resource, _ = m.redact.String(sp.Resource)
 	for k, v := range p.kept {
 		set(k, v)

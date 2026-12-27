@@ -17,16 +17,31 @@ from typing import Any
 __all__ = [
     "HEADER_PARENT_ID",
     "HEADER_PRIORITY",
+    "HEADER_TRACEPARENT",
+    "HEADER_TRACESTATE",
     "HEADER_TRACE_ID",
+    "PROPAGATION_HEADERS",
     "Context",
     "normalize_path",
     "parse_propagation",
+    "parse_traceparent",
     "sample_keep",
 ]
 
 HEADER_TRACE_ID = "x-ozy-trace-id"
 HEADER_PARENT_ID = "x-ozy-parent-id"
 HEADER_PRIORITY = "x-ozy-sampling-priority"
+HEADER_TRACEPARENT = "traceparent"
+HEADER_TRACESTATE = "tracestate"
+
+PROPAGATION_HEADERS = (
+    HEADER_TRACE_ID,
+    HEADER_PARENT_ID,
+    HEADER_PRIORITY,
+    HEADER_TRACEPARENT,
+    HEADER_TRACESTATE,
+)
+"""Every header ``extract`` reads: what a server integration has to hand it."""
 
 PRIORITY_USER_DROP = -1
 PRIORITY_AUTO_DROP = 0
@@ -39,6 +54,7 @@ SAMPLING_MULTIPLIER = 1111111111111111111
 
 MAX_PATH_SEGMENTS = 8
 
+_TRACEPARENT = re.compile(r"([0-9a-f]{2})-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}(-.*)?")
 _HEX = re.compile(r"[0-9a-fA-F]+")
 _DIGITS = re.compile(r"[0-9]+")
 _HEX12 = re.compile(r"[0-9a-fA-F]{12,}")
@@ -58,12 +74,13 @@ class Context:
     Attributes:
         trace_id: 32 lowercase hex characters.
         span_id: 16 lowercase hex characters: the span that becomes the parent.
-        sampling_priority: -1 user drop, 0 auto drop, 1 auto keep, 2 user keep.
+        sampling_priority: -1 user drop, 0 auto drop, 1 auto keep, 2 user keep; ``None``
+            when the caller did not decide, so the span that continues it does.
     """
 
     trace_id: str
     span_id: str
-    sampling_priority: int = PRIORITY_AUTO_KEEP
+    sampling_priority: int | None = PRIORITY_AUTO_KEEP
 
 
 def sample_keep(trace_id: str, rate: float) -> bool:
@@ -158,6 +175,37 @@ def parse_propagation(trace_id: Any, parent_id: Any, priority: Any = None) -> Co
                 return None
             prio = int(raw)
     return Context(tid, pid, prio)
+
+
+def parse_traceparent(header: Any, state: Any = None) -> tuple[str, str, int | None] | None:
+    """Read W3C ``traceparent`` and ``tracestate``: (trace id, parent id, priority).
+
+    ``None`` for a malformed ``traceparent``. The priority is ``None`` unless one of our
+    SDKs put it in ``tracestate`` (``ozy=p:1``). The sampled flag is not used in its
+    place: proxies commonly send it unset, and believing them would drop every trace.
+    """
+    match = _TRACEPARENT.fullmatch((_text(header) or "").strip())
+    if match is None:
+        return None
+    version, trace_id, parent_id, more = match.groups()
+    if version == "ff" or (version == "00" and more):
+        return None
+    if not _valid_id(trace_id, 32) or not _valid_id(parent_id, 16):
+        return None
+    return trace_id, parent_id, _tracestate_priority(_text(state) or "")
+
+
+def _tracestate_priority(state: str) -> int | None:
+    for entry in state.split(","):
+        key, _, value = entry.strip().partition("=")
+        if key != "ozy":
+            continue
+        for field in value.split(";"):
+            if field in {"p:-1", "p:0", "p:1", "p:2"}:
+                # Anyone can send this header, so it cannot ask for failures to be hidden.
+                return max(int(field[2:]), PRIORITY_AUTO_DROP)
+        return None
+    return None
 
 
 def carrier_get(carrier: Mapping[Any, Any], key: str) -> Any:

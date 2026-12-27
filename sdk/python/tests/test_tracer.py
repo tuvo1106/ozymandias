@@ -960,7 +960,7 @@ def test_wrap_on_a_disabled_tracer_is_transparent() -> None:
 # -- propagation -------------------------------------------------------------------
 
 
-def test_inject_writes_the_three_headers_of_the_active_span(make_tracer: TracerFactory) -> None:
+def test_inject_writes_the_headers_of_the_active_span(make_tracer: TracerFactory) -> None:
     tracer = make_tracer()
     with tracer.trace("a") as span:
         carrier = tracer.inject({})
@@ -968,6 +968,8 @@ def test_inject_writes_the_three_headers_of_the_active_span(make_tracer: TracerF
         "x-ozy-trace-id": span.trace_id,
         "x-ozy-parent-id": span.span_id,
         "x-ozy-sampling-priority": "1",
+        "traceparent": f"00-{span.trace_id}-{span.span_id}-01",
+        "tracestate": "ozy=p:1",
     }
 
 
@@ -1023,6 +1025,45 @@ def test_extract_reads_headers_in_any_case_and_bytes(make_tracer: TracerFactory)
         )
         == want
     )
+
+
+W3C = "00-" + "a" * 32 + "-" + "b" * 16 + "-{}"
+
+
+def test_traceparent_joins_the_trace_and_the_span_decides(make_tracer: TracerFactory) -> None:
+    # The flag says "not sampled", as a load balancer's does: it must not drop the trace,
+    # and a set one must not bypass our rate. The rate is that of the span's own service.
+    tracer = make_tracer(trace_sample_rate=1.0)
+    tracer._set_rates({f"service:worker,env:{tracer._config.env or ''}": 0.0})
+    for flags in ("00", "01"):
+        for headers in (
+            {"Traceparent": W3C.format(flags)},
+            {b"traceparent": W3C.format(flags).encode()},
+        ):
+            ctx = tracer.extract(headers)
+            assert ctx == Context("a" * 32, "b" * 16, None)
+            for service, priority in ((None, 1), ("worker", 0)):
+                with tracer.trace("job", service=service, child_of=ctx) as span:
+                    assert (span.trace_id, span.parent_id) == ("a" * 32, "b" * 16)
+                    assert span.context.sampling_priority == priority
+            assert tracer.inject({}, ctx)["x-ozy-sampling-priority"] == "1"
+
+
+def test_our_decision_survives_a_service_that_only_forwards_w3c(make_tracer: TracerFactory) -> None:
+    tracer = make_tracer(trace_sample_rate=1.0)
+    for priority, read in ((-1, 0), (0, 0), (1, 1), (2, 2)):
+        sent = tracer.inject({}, Context("a" * 32, "b" * 16, priority))
+        assert sent["traceparent"] == W3C.format("01")
+        w3c = {k: v for k, v in sent.items() if not k.startswith("x-ozy-")}
+        assert tracer.extract(w3c) == Context("a" * 32, "b" * 16, read)
+
+
+def test_our_own_headers_win_over_traceparent(make_tracer: TracerFactory) -> None:
+    tracer = make_tracer()
+    ours = {"x-ozy-trace-id": "c" * 32, "x-ozy-parent-id": "d" * 16}
+    assert tracer.extract({**ours, "traceparent": W3C.format("01")}) == Context("c" * 32, "d" * 16)
+    assert tracer.extract({"x-ozy-trace-id": "zz", "traceparent": W3C.format("01")}) is None
+    assert tracer.extract({"traceparent": "nonsense"}) is None
 
 
 def test_extract_reads_the_job_carrier_form(make_tracer: TracerFactory) -> None:

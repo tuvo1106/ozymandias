@@ -826,6 +826,8 @@ OTEL_METRICS_EXPORTER=none                          # OTLP metrics are not taken
   can lack the spans of its busiest service.
 - **Jobs in their own trace:** some queue instrumentations *link* the job to the request instead of continuing its trace. Links are not
   shown. For Sidekiq, set the instrumentation's `propagation_style: :child`.
+- **Public services:** a caller's headers choose the trace id and can ask for its traces to be kept or dropped. Remove `x-ozy-*`, `traceparent` and
+  `tracestate` from outside requests at the load balancer. `x-ozy-sampling-priority: -1` even drops failed requests, though they are still counted.
 - **Port taken:** an OpenTelemetry Collector uses 4318 too. For the compose stack set `OZY_OTLP_PORT`.
 - **Nothing arrives:** look at `ozy.agent.otlp.*` and `ozy.agent.traces.spans_rejected` on the agent's `/debug/vars`. The receiver has no
   authentication, like the agent's other ports: do not expose it beyond the machine.

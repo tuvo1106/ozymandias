@@ -61,7 +61,8 @@ route or the status (they are computed once). The span is started before the inn
 (so spans created while handling the request become its children, through the tracer's
 context variable, which pure ASGI does not break) and finished after it, when the route
 pattern is known. Propagation headers (``x-ozy-trace-id`` / ``x-ozy-parent-id`` /
-``x-ozy-sampling-priority``) continue an upstream trace; malformed ones start a fresh one.
+``x-ozy-sampling-priority``, or W3C ``traceparent``) continue an upstream trace; malformed
+ones start a fresh one.
 A 5xx, or an exception, marks the span as an error; a client that went away (499) is not one.
 
 Rejected alternative: tagging the route in the middleware's *entry* from
@@ -81,7 +82,7 @@ from typing import Any
 from .. import StatsdClient, Tracer
 from .. import statsd as _default_client
 from .. import tracer as _default_tracer
-from .._tracing import HEADER_PARENT_ID, HEADER_PRIORITY, HEADER_TRACE_ID, normalize_path
+from .._tracing import PROPAGATION_HEADERS, normalize_path
 from . import register_integration
 from ._patching import PatchSet
 
@@ -265,11 +266,7 @@ def _client_gone(exc: BaseException) -> bool:
     )
 
 
-_PROPAGATION_HEADERS = {
-    HEADER_TRACE_ID.encode(),
-    HEADER_PARENT_ID.encode(),
-    HEADER_PRIORITY.encode(),
-}
+_PROPAGATION_HEADERS = {name.encode() for name in PROPAGATION_HEADERS}
 
 
 class TraceMiddleware(MetricsMiddleware):
@@ -318,11 +315,12 @@ class TraceMiddleware(MetricsMiddleware):
         try:
             if not self._tracer.enabled:
                 return None
-            carrier = {
-                name.decode("latin-1"): value
-                for name, value in scope.get("headers") or ()
-                if name in _PROPAGATION_HEADERS
-            }
+            carrier: dict[str, bytes] = {}
+            for name, value in scope.get("headers") or ():
+                if name in _PROPAGATION_HEADERS:
+                    key = name.decode("latin-1")
+                    # A repeated header is one list, as WSGI servers hand it over.
+                    carrier[key] = carrier[key] + b"," + value if key in carrier else value
             return self._tracer.start_span(
                 "http.request",
                 type="web",

@@ -74,6 +74,7 @@ func TestKeys_MatchTheOfficialSchema(t *testing.T) {
 		"common.v1.InstrumentationScope.name":                         keyScopeName,
 		"trace.v1.Span.trace_id":                                      keySpanTraceID,
 		"trace.v1.Span.span_id":                                       keySpanID,
+		"trace.v1.Span.trace_state":                                   keySpanState,
 		"trace.v1.Span.parent_span_id":                                keySpanParentID,
 		"trace.v1.Span.name":                                          keySpanName,
 		"trace.v1.Span.kind":                                          keySpanKind,
@@ -233,7 +234,7 @@ func (e encoder) traces(in []batch[span]) []byte {
 			set(m, "end_time_unix_nano", s.end)
 			set(m, "flags", s.flags)
 			// Fields this decoder does not read must not disturb it.
-			set(m, "trace_state", "a=b")
+			set(m, "trace_state", s.state)
 			set(m, "dropped_attributes_count", uint32(3))
 			link := e.new("trace.v1.Span.Link")
 			set(link, "trace_id", []byte("0123456789abcdef"))
@@ -344,7 +345,7 @@ func genSpans(t *rapid.T) []batch[span] {
 				traceID: genHex(16).Draw(t, "trace"), spanID: genHex(8).Draw(t, "span"), name: genText.Draw(t, "name"),
 				kind: rapid.IntRange(0, 5).Draw(t, "kind"), start: rapid.Uint64().Draw(t, "start"), end: rapid.Uint64().Draw(t, "end"),
 				flags: rapid.Uint32().Draw(t, "flags"), attrs: genAttrs.Draw(t, "attrs"), failed: rapid.Bool().Draw(t, "failed"),
-				statusMessage: genText.Draw(t, "status"),
+				statusMessage: genText.Draw(t, "status"), state: genText.Draw(t, "state"),
 			}
 			if rapid.Bool().Draw(t, "child") {
 				s.parentID = genHex(8).Draw(t, "parent")

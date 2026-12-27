@@ -294,7 +294,7 @@ shared no-op span, your code still runs, and no thread, socket or exit hook is c
 | `tracer.start_span(name, ..., child_of=None, activate=True)` | The manual API: you call `span.finish()`. `activate=False` for a leaf that needs no children. |
 | `tracer.current_span()` | The active span of this task or thread, or `None`. |
 | `tracer.current_trace_context()` | The active span's `Context(trace_id, span_id, sampling_priority)`, or `None`. |
-| `tracer.inject(carrier, context=None)` | Write the three `x-ozy-*` propagation headers into a mutable mapping. |
+| `tracer.inject(carrier, context=None)` | Write the propagation headers (`x-ozy-*` and W3C) into a mutable mapping. |
 | `tracer.extract(carrier)` | Read a `Context` from headers (any case, `str` or `bytes`) or from a job carrier dict; `None` for absent or malformed. |
 | `tracer.wrap_executor(executor)` | An executor whose tasks run in the submitter's context (see below). |
 | `tracer.stats()` | `TracerStats(spans_started, spans_finished, chunks_sent, chunks_dropped, send_errors)`. |
@@ -350,7 +350,8 @@ happens in the agent. This is why sampled and unsampled traces cost the same in 
 
 ### Propagation
 
-Between services, three headers (wire-protocol §B):
+Between services, three headers, plus W3C `traceparent` and `tracestate` for OpenTelemetry services (wire-protocol §B). Theirs are read when
+ours are absent; the sampled flag is ignored, so a proxy that sends it unset cannot hide your traces:
 
 ```
 x-ozy-trace-id: <32 hex>    x-ozy-parent-id: <16 hex>    x-ozy-sampling-priority: <-1|0|1|2>

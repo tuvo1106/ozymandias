@@ -8,6 +8,8 @@ All notable changes to the `ozy` Node.js SDK are documented here. The format is 
 
 ### Added
 
+- **W3C `traceparent`** is sent next to the `x-ozy-*` headers and read when they are absent, so OpenTelemetry services join the trace.
+  Its sampled flag is ignored; our decision travels in `tracestate`.
 - **Express and `node:http` servers.** `traceRequests()` is Connect-style middleware that records
   an `http.request` span per request (active for the handlers, so their spans are children) and the
   `http.request.count` / `http.request.duration` metrics with the Python middlewares' names and tags.

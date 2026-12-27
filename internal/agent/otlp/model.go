@@ -36,6 +36,7 @@ type batch[T any] struct {
 // span is an OTLP span with its ids in hex.
 type span struct {
 	traceID, spanID, parentID string
+	state                     string // W3C tracestate
 	name                      string
 	kind                      int
 	start, end                uint64 // unix nanoseconds

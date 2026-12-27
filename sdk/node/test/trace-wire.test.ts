@@ -9,6 +9,7 @@ import {
   normalizePath,
   normalizeWireSpan,
   parsePropagation,
+  parseTraceparent,
   sampleKeep,
   truncBytes,
 } from "../src/trace/wire.js";
@@ -152,5 +153,15 @@ describe("truncBytes", () => {
     expect(truncBytes("é".repeat(10), 5)).toBe("éé");
     expect(truncBytes("😀😀", 5)).toBe("😀");
     expect(truncBytes("a".repeat(100), 100)).toBe("a".repeat(100));
+  });
+});
+
+describe("traceparent vectors (traceparent.json)", () => {
+  const { cases } = JSON.parse(readFileSync(new URL("traceparent.json", dir), "utf8")) as {
+    cases: Array<{ note: string; traceparent: string; tracestate: string | null; context: { trace_id: string; parent_id: string; priority: number | null } | null }>;
+  };
+  it.each(cases)("$note", (c) => {
+    const want = c.context && { traceId: c.context.trace_id, parentId: c.context.parent_id, priority: c.context.priority };
+    expect(parseTraceparent(c.traceparent, c.tracestate)).toEqual(want);
   });
 });

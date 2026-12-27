@@ -46,6 +46,7 @@ type jsonSpan struct {
 	TraceID      string     `json:"traceId"`
 	SpanID       string     `json:"spanId"`
 	ParentSpanID string     `json:"parentSpanId"`
+	State        string     `json:"traceState"`
 	Name         string     `json:"name"`
 	Kind         int        `json:"kind"`
 	Start        jsonNanos  `json:"startTimeUnixNano"`
@@ -141,7 +142,7 @@ func jsonTraces(body []byte) ([]batch[span], int, error) {
 				}
 				s := span{
 					traceID: strings.ToLower(j.TraceID), spanID: strings.ToLower(j.SpanID), parentID: strings.ToLower(j.ParentSpanID),
-					name: j.Name, kind: j.Kind, start: uint64(j.Start), end: uint64(j.End), flags: j.Flags,
+					state: j.State, name: j.Name, kind: j.Kind, start: uint64(j.Start), end: uint64(j.End), flags: j.Flags,
 					attrs: jsonAttrs(j.Attributes, 0), failed: j.Status.Code == statusError, statusMessage: j.Status.Message,
 				}
 				for _, e := range j.Events {
