@@ -5,10 +5,10 @@
 #
 # A cron job that reports how long it took and whether it worked:
 #
-#   */5 * * * * /path/to/cron-script.sh
+#   */5 * * * * /path/to/cron-script.sh /path/to/the-job
 #
 # Usage:
-#   OZY_AGENT_HOST=agent ./cron-script.sh
+#   OZY_AGENT_HOST=agent ./cron-script.sh [command [args]]
 #
 #   OZY_AGENT_HOST  agent hostname (default: localhost). Unset is not an
 #                        error — see "inert" below.
@@ -46,7 +46,7 @@ post() {
   if command -v curl >/dev/null 2>&1; then
     curl -s -m 2 -o /dev/null -H 'Content-Type: application/json' -d "$2" "$1" || true
   else
-    wget -q -T 2 -O /dev/null --header 'Content-Type: application/json' --post-data "$2" "$1" 2>/dev/null || true
+    wget -q -t 1 -T 2 -O /dev/null --header 'Content-Type: application/json' --post-data "$2" "$1" 2>/dev/null || true
   fi
 }
 
@@ -55,8 +55,8 @@ hex() { printf 1; od -An -N"$1" -tx1 /dev/urandom | tr -d ' \n' | cut -c2-; }
 
 # --- the actual work -----------------------------------------------------------
 start=$(date +%s)
-# Replace this with the job. Its exit status decides the `status:` tag below.
-sleep 1
+# The job is the command given, or a stand-in. Its exit status decides the `status:` tag.
+if [ $# -gt 0 ]; then "$@"; else sleep 1; fi
 status=$?
 elapsed=$(( $(date +%s) - start ))
 
@@ -78,6 +78,6 @@ trace=$(hex 16) span=$(hex 8)
 # trace_id leads from it to the span.
 echo "{\"level\":\"$level\",\"message\":\"job finished\",\"service\":\"cron\",\"job\":\"$JOB\",\"trace_id\":\"$trace\",\"span_id\":\"$span\"}"
 # Microseconds, made from whole seconds: that is all POSIX date has.
-post "http://$HOST:$TRACE_PORT/v1/traces" "{\"tracer\":{\"lang\":\"sh\",\"version\":\"example\"},\"traces\":[[{\"trace_id\":\"$trace\",\"span_id\":\"$span\",\"parent_id\":null,\"service\":\"cron\",\"name\":\"cron.job\",\"resource\":\"$JOB\",\"type\":\"worker\",\"start\":${start}000000,\"duration\":${elapsed}000000,\"error\":$error,\"metrics\":{\"_top_level\":1,\"_sampling_priority\":1}}]]}"
+post "http://$HOST:$TRACE_PORT/v1/traces" "{\"tracer\":{\"lang\":\"sh\",\"version\":\"example\"},\"traces\":[[{\"trace_id\":\"$trace\",\"span_id\":\"$span\",\"parent_id\":null,\"service\":\"cron\",\"name\":\"cron.job\",\"resource\":\"$JOB\",\"type\":\"worker\",\"start\":${start}000000,\"duration\":$((elapsed * 1000000)),\"error\":$error,\"metrics\":{\"_top_level\":1,\"_sampling_priority\":1}}]]}"
 
 exit "$status"

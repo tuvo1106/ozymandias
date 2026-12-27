@@ -36,7 +36,7 @@ const ITEMS = new Map([
 function log(level, message, fields = {}) {
   const span = tracer.scope().active()?.context();
   const ids = span ? { trace_id: span.traceId, span_id: span.spanId } : {};
-  console.log(JSON.stringify({ timestamp: new Date().toISOString(), level, message, ...ids, ...fields }));
+  console.log(JSON.stringify({ timestamp: new Date().toISOString(), level, message, service: "express-example", ...ids, ...fields }));
 }
 
 const app = express();

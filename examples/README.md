@@ -7,7 +7,7 @@ metrics, logs and traces through a public surface: an SDK, OpenTelemetry, or the
 |---|---|---|
 | [`otel-app`](otel-app) | An app on stock OpenTelemetry, with no ozymandias code: Flask and requests instrumented by `opentelemetry-instrument`, sending protobuf | `cd examples/otel-app && . ./otel.env && uv run opentelemetry-instrument python app.py` (the agent needs `otlp.enabled`) |
 | [`go-app`](go-app) | A program with no SDK at all: a UDP datagram, a JSON line and an HTTP POST | `go run ./examples/go-app` |
-| [`cron-script.sh`](cron-script.sh) | The same from a shell script, with `nc` and `curl` or `wget` | `sh examples/cron-script.sh` |
+| [`cron-script.sh`](cron-script.sh) | The same from a shell script, with `nc` and `curl` or `wget` | `sh examples/cron-script.sh [command]` |
 | [`flask-app`](flask-app) | The Python SDK on WSGI: the `flask` integration, manual spans, JSON logs carrying `trace_id` | `cd examples/flask-app && OZY_AGENT_HOST=localhost uv run app.py --drive` |
 | [`express-app`](express-app) | The Node SDK on Express: `traceRequests`, `instrumentFetch` to a second service, `traceErrors`, JSON logs carrying `trace_id` | `cd examples/express-app && npm install && OZY_AGENT_HOST=localhost node server.mjs --drive` |
 

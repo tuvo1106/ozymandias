@@ -45,7 +45,7 @@ from ozy.integrations.logging import JSONFormatter
 ozy.init(service="flask-example", env="dev", integrations=["flask", "logging"])
 log = logging.getLogger("flask-example")
 _handler = logging.StreamHandler()
-_handler.setFormatter(JSONFormatter())
+_handler.setFormatter(JSONFormatter(service="flask-example", env="dev"))
 logging.basicConfig(level=logging.INFO, handlers=[_handler])
 
 app = Flask(__name__)

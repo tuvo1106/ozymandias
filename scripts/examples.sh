@@ -15,10 +15,8 @@ logs:
   enabled: true
   scan_interval: 1s
   sources:
-    - {type: file, path: "$WORK/logs/flask-example.log", service: flask-example, source: json, start_position: beginning}
-    - {type: file, path: "$WORK/logs/express-example.log", service: express-example, source: json, start_position: beginning}
-    - {type: file, path: "$WORK/logs/go-example.log", service: go-example, source: json, start_position: beginning}
-    - {type: file, path: "$WORK/logs/cron.log", service: cron, source: json, start_position: beginning}
+    # No service here: each line must say its own, as with the source deploy/agent.d/logs.yaml ships.
+    - {type: file, path: "$WORK/logs/*.log", source: json, start_position: beginning}
 YAML
 
 start_ozyd
@@ -55,7 +53,8 @@ order=$(curl -fsS --max-time 10 "http://127.0.0.1:$OTEL_APP/orders/1") || { cat 
 [[ $order = *anvil* && $order = *199* ]] || fail "the order did not pass through both services: $order"
 (cd examples/express-app && node server.mjs --drive) >"$WORK/logs/express-example.log" || fail "express-app"
 (cd examples/go-app && go run .) >"$WORK/logs/go-example.log" || fail "go-app"
-JOB=examples sh examples/cron-script.sh >"$WORK/logs/cron.log" || fail "cron-script.sh"
+# An instant job: its span lasts 0.
+JOB=examples sh examples/cron-script.sh true >"$WORK/logs/cron.log" || fail "cron-script.sh"
 
 # --- what arrived ------------------------------------------------------------------
 # signals <service> <metric> [<metric tag>]: the metric has a value for that tag, and a log
