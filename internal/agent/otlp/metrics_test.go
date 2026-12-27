@@ -261,8 +261,9 @@ func TestHandler_Metrics(t *testing.T) {
 	}
 	sink := &metricSink{}
 	h, reg := newHandler(t, &sinks{}, Options{Metrics: sink, Clock: testutil.NewFakeClock(time.Unix(1_798_343_926, 254_000_000))})
-	if w := post(h, "/v1/metrics", typeProto, body, ""); w.Code != 415 || !strings.Contains(w.Body.String(), "http/json") {
-		t.Errorf("protobuf: %d %q", w.Code, w.Body)
+	pb, err := os.ReadFile("testdata/golden/python-metrics.pb")
+	if err != nil {
+		t.Fatal(err)
 	}
 	if w := post(h, "/v1/metrics", typeJSON, body, ""); w.Code != 200 || w.Body.String() != "{}" {
 		t.Fatalf("%d %s", w.Code, w.Body)
@@ -270,11 +271,16 @@ func TestHandler_Metrics(t *testing.T) {
 	if n := len(sink.samples); n != 5 {
 		t.Errorf("%d samples: %+v", n, sink.samples)
 	}
+	// The capture is from another time than the clock, so all of it is refused: the
+	// answer is protobuf, and says how many.
+	if w := post(h, "/v1/metrics", typeProto, pb, ""); w.Code != 200 || !strings.Contains(w.Body.String(), "clock") {
+		t.Errorf("protobuf: %d %q", w.Code, w.Body)
+	}
 	bad := `{"resourceMetrics":[{"scopeMetrics":[{"metrics":[{"name":"m","summary":{"dataPoints":[{},{}]}},{"name":7},{"name":"g","gauge":{"dataPoints":[{"asInt":"3"},{"asInt":"x"},{}]}}]}]}]}`
 	if w := post(h, "/v1/metrics", typeJSON, []byte(bad), ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"rejectedDataPoints":"5"`) {
 		t.Errorf("%d %s", w.Code, w.Body)
 	}
-	if in, out := reg.Counter("ozy.agent.otlp.points_received").Value(), reg.Counter("ozy.agent.otlp.points_rejected").Value(); in != 6 || out != 5 {
+	if in, out := reg.Counter("ozy.agent.otlp.points_received").Value(), reg.Counter("ozy.agent.otlp.points_rejected").Value(); in != 6 || out != 10 {
 		t.Errorf("received %d, rejected %d", in, out)
 	}
 }

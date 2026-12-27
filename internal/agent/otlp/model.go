@@ -33,6 +33,16 @@ type batch[T any] struct {
 	records  []T
 }
 
+// scope is the instrumentation scope: which library, or part of the app, made the
+// records.
+type scope struct {
+	name, version string
+	attrs         []attr
+}
+
+// id tells scopes apart: two may use one metric name.
+func (s scope) id() string { return fmt.Sprintf("%q %q %s", s.name, s.version, streamKey(s.attrs)) }
+
 // span is an OTLP span with its ids in hex.
 type span struct {
 	traceID, spanID, parentID string

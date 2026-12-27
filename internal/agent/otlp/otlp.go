@@ -61,8 +61,8 @@ type Options struct {
 	Logger        *slog.Logger
 }
 
-// Handler serves POST /v1/traces and /v1/logs in OTLP/HTTP, protobuf and JSON, and
-// /v1/metrics in JSON.
+// Handler serves POST /v1/traces, /v1/logs and /v1/metrics in OTLP/HTTP, protobuf
+// and JSON.
 type Handler struct {
 	opts Options
 	mapper
@@ -207,10 +207,7 @@ func (h *Handler) traces(_ context.Context, body []byte, isJSON bool) (int, stri
 }
 
 func (h *Handler) points(_ context.Context, body []byte, isJSON bool) (int, string, error) {
-	if !isJSON {
-		return 0, "", &failure{http.StatusUnsupportedMediaType, "metrics are taken as JSON only: set OTEL_EXPORTER_OTLP_METRICS_PROTOCOL=http/json, or use statsd or OpenMetrics"}
-	}
-	batches, bad, err := jsonMetrics(body)
+	batches, bad, err := decode(body, isJSON, protoMetrics, jsonMetrics)
 	if err != nil {
 		return 0, "", err
 	}

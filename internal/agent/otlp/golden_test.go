@@ -43,7 +43,7 @@ func TestGolden_RealSDKs(t *testing.T) {
 		isJSON := strings.HasSuffix(file, ".json")
 		var got any
 		if strings.Contains(file, "-metrics.") {
-			batches, bad, err := jsonMetrics(body)
+			batches, bad, err := decode(body, isJSON, protoMetrics, jsonMetrics)
 			if err != nil || bad != 0 || len(batches) != 1 {
 				t.Fatalf("%s: %d batches, %d bad, %v", file, len(batches), bad, err)
 			}
@@ -89,7 +89,7 @@ func TestGolden_RealSDKs(t *testing.T) {
 			t.Errorf("%s: the mapping changed (%v); got\n%s", file, err, out)
 		}
 	}
-	if seen != 6 {
-		t.Errorf("%d captures, want 6", seen)
+	if seen != 7 {
+		t.Errorf("%d captures, want 7", seen)
 	}
 }

@@ -12,17 +12,19 @@ import (
 // Keys are field<<3 | wire type, from opentelemetry-proto v1. The tests check them
 // against the official schema (testdata/golden/otlp.binpb).
 const (
-	// ExportTraceServiceRequest, ExportLogsServiceRequest: resource_spans, resource_logs.
+	// Export{Trace,Logs,Metrics}ServiceRequest: resource_spans, resource_logs, resource_metrics.
 	keyResourceBatches = 1<<3 | protowire.Bytes
-	// ResourceSpans, ResourceLogs.
+	// ResourceSpans, ResourceLogs, ResourceMetrics.
 	keyResource     = 1<<3 | protowire.Bytes
 	keyScopeBatches = 2<<3 | protowire.Bytes
-	// ScopeSpans, ScopeLogs.
+	// ScopeSpans, ScopeLogs, ScopeMetrics.
 	keyScope   = 1<<3 | protowire.Bytes
 	keyRecords = 2<<3 | protowire.Bytes
 
 	keyResourceAttrs = 1<<3 | protowire.Bytes
 	keyScopeName     = 1<<3 | protowire.Bytes
+	keyScopeVersion  = 2<<3 | protowire.Bytes
+	keyScopeAttrs    = 3<<3 | protowire.Bytes
 
 	keySpanTraceID  = 1<<3 | protowire.Bytes
 	keySpanID       = 2<<3 | protowire.Bytes
@@ -68,17 +70,33 @@ const (
 )
 
 func protoTraces(body []byte) ([]batch[span], error) {
-	return protoBatches(body, func(b []byte, _ string, n *budget) (span, error) { return protoSpan(b, n) })
+	return protoBatches(body, func(b []byte, _ scope, out []span, n *budget) ([]span, error) {
+		if err := n.record(); err != nil {
+			return nil, err
+		}
+		s, err := protoSpan(b, n)
+		return append(out, s), err
+	})
 }
 
 func protoLogs(body []byte) ([]batch[logRecord], error) {
-	return protoBatches(body, protoLog)
+	return protoBatches(body, func(b []byte, from scope, out []logRecord, n *budget) ([]logRecord, error) {
+		if err := n.record(); err != nil {
+			return nil, err
+		}
+		r, err := protoLog(b, from.name, n)
+		return append(out, r), err
+	})
 }
 
-// protoBatches walks the three levels both requests share: request, resource,
+// appendRecords decodes one entry of a scope's list and appends what it holds: a span,
+// a log, or all the points of a metric.
+type appendRecords[T any] func(b []byte, from scope, out []T, n *budget) ([]T, error)
+
+// protoBatches walks the three levels the requests share: request, resource,
 // scope. A resource may follow its records on the wire, so a batch is complete
 // only when its message ends.
-func protoBatches[T any](body []byte, decode func(b []byte, scope string, n *budget) (T, error)) ([]batch[T], error) {
+func protoBatches[T any](body []byte, decode appendRecords[T]) ([]batch[T], error) {
 	var out []batch[T]
 	n := &budget{}
 	for f, err := range protowire.Fields(body) {
@@ -111,8 +129,8 @@ func protoBatches[T any](body []byte, decode func(b []byte, scope string, n *bud
 	return out, nil
 }
 
-func protoScope[T any](msg []byte, out []T, decode func([]byte, string, *budget) (T, error), n *budget) ([]T, error) {
-	scope := ""
+func protoScope[T any](msg []byte, out []T, decode appendRecords[T], n *budget) ([]T, error) {
+	var from scope
 	for f, err := range protowire.Fields(msg) {
 		if err != nil {
 			return nil, err
@@ -120,27 +138,29 @@ func protoScope[T any](msg []byte, out []T, decode func([]byte, string, *budget)
 		if f.Key != keyScope {
 			continue
 		}
-		for f, err := range protowire.Fields(f.Bytes) {
+		for g, err := range protowire.Fields(f.Bytes) {
 			if err != nil {
 				return nil, err
 			}
-			if f.Key == keyScopeName {
-				scope = text(f.Bytes)
+			switch g.Key {
+			case keyScopeName:
+				from.name = text(g.Bytes)
+			case keyScopeVersion:
+				from.version = text(g.Bytes)
 			}
+		}
+		if from.attrs, err = protoAttrs(f.Bytes, keyScopeAttrs, from.attrs, n); err != nil {
+			return nil, err
 		}
 	}
 	for f := range protowire.Fields(msg) {
 		if f.Key != keyRecords {
 			continue
 		}
-		if err := n.record(); err != nil {
+		var err error
+		if out, err = decode(f.Bytes, from, out, n); err != nil {
 			return nil, err
 		}
-		r, err := decode(f.Bytes, scope, n)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, r)
 	}
 	return out, nil
 }

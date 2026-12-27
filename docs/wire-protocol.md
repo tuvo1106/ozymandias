@@ -399,7 +399,6 @@ emits them as ordinary series/sketches (`trace.<span.name>.hits`, `.errors`,
 
 From M8, when `otlp.enabled` is on. The request is [OTLP/HTTP 1.x](https://opentelemetry.io/docs/specs/otlp/#otlphttp), unchanged:
 `application/x-protobuf` or `application/json`, plain or gzip. This section is normative only for what the agent makes of it.
-`/v1/metrics` takes JSON only; protobuf there is `415`.
 
 **Answers.** `200` in the request's encoding, with `partial_success` when records were refused one by one. `400` malformed, `413` over
 a limit, `415` another content type or compression: never sent again. `429` (busy) and `503` (ozyd did not take the logs) carry

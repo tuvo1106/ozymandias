@@ -11,7 +11,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **OpenTelemetry apps can send traces and logs with no ozymandias SDK**: the agent serves OTLP over HTTP on `:4318`, protobuf and JSON, when
   `otlp.enabled` is on (it is in `make up` and `make dev`; compose now publishes port 4318, `OZY_OTLP_PORT` to change it). See docs/operations.md, "OpenTelemetry".
-- **OpenTelemetry metrics**, in JSON (`/v1/metrics`): gauges, sums and histograms with explicit buckets, which can be queried for percentiles (ADR-0071).
+- **OpenTelemetry metrics** (`/v1/metrics`): gauges, sums and histograms with explicit buckets, which can be queried for percentiles (ADR-0071, ADR-0072).
 - **Both SDKs send and read W3C `traceparent`**, so services on our SDKs and on OpenTelemetry appear in one trace. The trace is the caller's; the
   sampling decision is ours and travels in `tracestate` (ADR-0070).
 - **`make e2e` opens every shipped dashboard in a browser** and fails on a widget with an error, no data or an empty chart. `scripts/seed-dashboards.py` posts the

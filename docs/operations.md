@@ -819,7 +819,6 @@ OTEL_SERVICE_NAME=my-app
 OTEL_RESOURCE_ATTRIBUTES=deployment.environment=dev
 OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318   # from a container on the stack's network: http://agent:4318
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf           # some SDKs default to gRPC, which is not served
-OTEL_EXPORTER_OTLP_METRICS_PROTOCOL=http/json       # metrics in JSON only; if the SDK has no JSON, OTEL_METRICS_EXPORTER=none
 OTEL_METRIC_EXPORT_INTERVAL=10000                   # every 10s, as the other metrics; the default is a minute
 ```
 
@@ -827,13 +826,13 @@ OTEL_METRIC_EXPORT_INTERVAL=10000                   # every 10s, as the other me
   can lack the spans of its busiest service.
 - **Jobs in their own trace:** some queue instrumentations *link* the job to the request instead of continuing its trace. Links are not
   shown. For Sidekiq, set the instrumentation's `propagation_style: :child`.
-- **Metrics:** the Node SDK can send JSON. (A browser page cannot post here: there are no CORS headers.) The Python, Ruby and Go ones send only protobuf, which is refused with `415`: use statsd or an OpenMetrics
-  endpoint there. Every attribute is a tag, so keep ids out of them. Replicas' gauges
+- **Metrics:** every attribute is a tag, so keep ids out of them. Replicas' gauges
   are one series unless an attribute tells them apart; `service.instance.id` is not a tag. Exponential histograms and summaries are refused; the reason is in the answer
   and the agent's debug log.
 - **A counter's first minute after the agent restarts is missing**: totals from a process older than the agent are only a starting point.
 - **Public services:** a caller's headers choose the trace id and can ask for its traces to be kept or dropped. Remove `x-ozy-*`, `traceparent` and
   `tracestate` from outside requests at the load balancer. `x-ozy-sampling-priority: -1` even drops failed requests, though they are still counted.
+- **Browsers:** a page cannot post here, because there are no CORS headers. Send through your own server.
 - **Port taken:** an OpenTelemetry Collector uses 4318 too. For the compose stack set `OZY_OTLP_PORT`.
 - **Nothing arrives:** look at `ozy.agent.otlp.*` and `ozy.agent.traces.spans_rejected` on the agent's `/debug/vars`. The receiver has no
   authentication, like the agent's other ports: do not expose it beyond the machine.

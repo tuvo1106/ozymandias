@@ -1,10 +1,13 @@
 package otlp
 
 import (
+	"encoding/binary"
+	"errors"
 	"fmt"
 	"math"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -52,7 +55,7 @@ func TestKeys_MatchTheOfficialSchema(t *testing.T) {
 		switch k {
 		case protoreflect.BoolKind, protoreflect.EnumKind, protoreflect.Int32Kind, protoreflect.Int64Kind, protoreflect.Uint32Kind:
 			return protowire.Varint
-		case protoreflect.Fixed64Kind, protoreflect.DoubleKind:
+		case protoreflect.Fixed64Kind, protoreflect.Sfixed64Kind, protoreflect.DoubleKind:
 			return protowire.Fixed64
 		case protoreflect.Fixed32Kind:
 			return protowire.Fixed32
@@ -60,54 +63,88 @@ func TestKeys_MatchTheOfficialSchema(t *testing.T) {
 		return protowire.Bytes
 	}
 	for field, key := range map[string]uint64{
-		"collector.trace.v1.ExportTraceServiceRequest.resource_spans": keyResourceBatches,
-		"collector.logs.v1.ExportLogsServiceRequest.resource_logs":    keyResourceBatches,
-		"trace.v1.ResourceSpans.resource":                             keyResource,
-		"logs.v1.ResourceLogs.resource":                               keyResource,
-		"trace.v1.ResourceSpans.scope_spans":                          keyScopeBatches,
-		"logs.v1.ResourceLogs.scope_logs":                             keyScopeBatches,
-		"trace.v1.ScopeSpans.scope":                                   keyScope,
-		"logs.v1.ScopeLogs.scope":                                     keyScope,
-		"trace.v1.ScopeSpans.spans":                                   keyRecords,
-		"logs.v1.ScopeLogs.log_records":                               keyRecords,
-		"resource.v1.Resource.attributes":                             keyResourceAttrs,
-		"common.v1.InstrumentationScope.name":                         keyScopeName,
-		"trace.v1.Span.trace_id":                                      keySpanTraceID,
-		"trace.v1.Span.span_id":                                       keySpanID,
-		"trace.v1.Span.trace_state":                                   keySpanState,
-		"trace.v1.Span.parent_span_id":                                keySpanParentID,
-		"trace.v1.Span.name":                                          keySpanName,
-		"trace.v1.Span.kind":                                          keySpanKind,
-		"trace.v1.Span.start_time_unix_nano":                          keySpanStart,
-		"trace.v1.Span.end_time_unix_nano":                            keySpanEnd,
-		"trace.v1.Span.attributes":                                    keySpanAttrs,
-		"trace.v1.Span.events":                                        keySpanEvents,
-		"trace.v1.Span.status":                                        keySpanStatus,
-		"trace.v1.Span.flags":                                         keySpanFlags,
-		"trace.v1.Span.Event.name":                                    keyEventName,
-		"trace.v1.Span.Event.attributes":                              keyEventAttrs,
-		"trace.v1.Status.message":                                     keyStatusMessage,
-		"trace.v1.Status.code":                                        keyStatusCode,
-		"logs.v1.LogRecord.time_unix_nano":                            keyLogTime,
-		"logs.v1.LogRecord.severity_number":                           keyLogSeverity,
-		"logs.v1.LogRecord.severity_text":                             keyLogSeverityText,
-		"logs.v1.LogRecord.body":                                      keyLogBody,
-		"logs.v1.LogRecord.attributes":                                keyLogAttrs,
-		"logs.v1.LogRecord.trace_id":                                  keyLogTraceID,
-		"logs.v1.LogRecord.span_id":                                   keyLogSpanID,
-		"logs.v1.LogRecord.observed_time_unix_nano":                   keyLogObserved,
-		"logs.v1.LogRecord.event_name":                                keyLogEvent,
-		"common.v1.KeyValue.key":                                      keyAttrKey,
-		"common.v1.KeyValue.value":                                    keyAttrValue,
-		"common.v1.AnyValue.string_value":                             keyValueString,
-		"common.v1.AnyValue.bool_value":                               keyValueBool,
-		"common.v1.AnyValue.int_value":                                keyValueInt,
-		"common.v1.AnyValue.double_value":                             keyValueDouble,
-		"common.v1.AnyValue.array_value":                              keyValueArray,
-		"common.v1.AnyValue.kvlist_value":                             keyValueMap,
-		"common.v1.AnyValue.bytes_value":                              keyValueBytes,
-		"common.v1.ArrayValue.values":                                 keyElements,
-		"common.v1.KeyValueList.values":                               keyElements,
+		"collector.trace.v1.ExportTraceServiceRequest.resource_spans":       keyResourceBatches,
+		"collector.logs.v1.ExportLogsServiceRequest.resource_logs":          keyResourceBatches,
+		"trace.v1.ResourceSpans.resource":                                   keyResource,
+		"logs.v1.ResourceLogs.resource":                                     keyResource,
+		"trace.v1.ResourceSpans.scope_spans":                                keyScopeBatches,
+		"logs.v1.ResourceLogs.scope_logs":                                   keyScopeBatches,
+		"trace.v1.ScopeSpans.scope":                                         keyScope,
+		"logs.v1.ScopeLogs.scope":                                           keyScope,
+		"trace.v1.ScopeSpans.spans":                                         keyRecords,
+		"logs.v1.ScopeLogs.log_records":                                     keyRecords,
+		"resource.v1.Resource.attributes":                                   keyResourceAttrs,
+		"common.v1.InstrumentationScope.name":                               keyScopeName,
+		"trace.v1.Span.trace_id":                                            keySpanTraceID,
+		"trace.v1.Span.span_id":                                             keySpanID,
+		"trace.v1.Span.trace_state":                                         keySpanState,
+		"trace.v1.Span.parent_span_id":                                      keySpanParentID,
+		"trace.v1.Span.name":                                                keySpanName,
+		"trace.v1.Span.kind":                                                keySpanKind,
+		"trace.v1.Span.start_time_unix_nano":                                keySpanStart,
+		"trace.v1.Span.end_time_unix_nano":                                  keySpanEnd,
+		"trace.v1.Span.attributes":                                          keySpanAttrs,
+		"trace.v1.Span.events":                                              keySpanEvents,
+		"trace.v1.Span.status":                                              keySpanStatus,
+		"trace.v1.Span.flags":                                               keySpanFlags,
+		"trace.v1.Span.Event.name":                                          keyEventName,
+		"trace.v1.Span.Event.attributes":                                    keyEventAttrs,
+		"trace.v1.Status.message":                                           keyStatusMessage,
+		"trace.v1.Status.code":                                              keyStatusCode,
+		"logs.v1.LogRecord.time_unix_nano":                                  keyLogTime,
+		"logs.v1.LogRecord.severity_number":                                 keyLogSeverity,
+		"logs.v1.LogRecord.severity_text":                                   keyLogSeverityText,
+		"logs.v1.LogRecord.body":                                            keyLogBody,
+		"logs.v1.LogRecord.attributes":                                      keyLogAttrs,
+		"logs.v1.LogRecord.trace_id":                                        keyLogTraceID,
+		"logs.v1.LogRecord.span_id":                                         keyLogSpanID,
+		"logs.v1.LogRecord.observed_time_unix_nano":                         keyLogObserved,
+		"logs.v1.LogRecord.event_name":                                      keyLogEvent,
+		"common.v1.KeyValue.key":                                            keyAttrKey,
+		"common.v1.KeyValue.value":                                          keyAttrValue,
+		"common.v1.AnyValue.string_value":                                   keyValueString,
+		"common.v1.AnyValue.bool_value":                                     keyValueBool,
+		"common.v1.AnyValue.int_value":                                      keyValueInt,
+		"common.v1.AnyValue.double_value":                                   keyValueDouble,
+		"common.v1.AnyValue.array_value":                                    keyValueArray,
+		"common.v1.AnyValue.kvlist_value":                                   keyValueMap,
+		"common.v1.AnyValue.bytes_value":                                    keyValueBytes,
+		"common.v1.ArrayValue.values":                                       keyElements,
+		"common.v1.KeyValueList.values":                                     keyElements,
+		"collector.metrics.v1.ExportMetricsServiceRequest.resource_metrics": keyResourceBatches,
+		"metrics.v1.ResourceMetrics.resource":                               keyResource,
+		"metrics.v1.ResourceMetrics.scope_metrics":                          keyScopeBatches,
+		"metrics.v1.ScopeMetrics.scope":                                     keyScope,
+		"metrics.v1.ScopeMetrics.metrics":                                   keyRecords,
+		"common.v1.InstrumentationScope.version":                            keyScopeVersion,
+		"common.v1.InstrumentationScope.attributes":                         keyScopeAttrs,
+		"metrics.v1.Metric.name":                                            keyMetricName,
+		"metrics.v1.Metric.gauge":                                           keyMetricGauge,
+		"metrics.v1.Metric.sum":                                             keyMetricSum,
+		"metrics.v1.Metric.histogram":                                       keyMetricHistogram,
+		"metrics.v1.Metric.exponential_histogram":                           keyMetricExponential,
+		"metrics.v1.Metric.summary":                                         keyMetricSummary,
+		"metrics.v1.Gauge.data_points":                                      keyDataPoints,
+		"metrics.v1.Sum.data_points":                                        keyDataPoints,
+		"metrics.v1.Histogram.data_points":                                  keyDataPoints,
+		"metrics.v1.ExponentialHistogram.data_points":                       keyDataPoints,
+		"metrics.v1.Summary.data_points":                                    keyDataPoints,
+		"metrics.v1.Sum.aggregation_temporality":                            keyTemporality,
+		"metrics.v1.Histogram.aggregation_temporality":                      keyTemporality,
+		"metrics.v1.Sum.is_monotonic":                                       keyMonotonic,
+		"metrics.v1.NumberDataPoint.start_time_unix_nano":                   keyPointStart,
+		"metrics.v1.NumberDataPoint.time_unix_nano":                         keyPointTime,
+		"metrics.v1.NumberDataPoint.as_double":                              keyNumberDouble,
+		"metrics.v1.NumberDataPoint.as_int":                                 keyNumberInt,
+		"metrics.v1.NumberDataPoint.attributes":                             keyNumberAttrs,
+		"metrics.v1.NumberDataPoint.flags":                                  keyNumberFlags,
+		"metrics.v1.HistogramDataPoint.start_time_unix_nano":                keyPointStart,
+		"metrics.v1.HistogramDataPoint.time_unix_nano":                      keyPointTime,
+		"metrics.v1.HistogramDataPoint.sum":                                 keyHistSum,
+		"metrics.v1.HistogramDataPoint.bucket_counts":                       keyHistCount,
+		"metrics.v1.HistogramDataPoint.explicit_bounds":                     keyHistBound,
+		"metrics.v1.HistogramDataPoint.attributes":                          keyHistAttrs,
+		"metrics.v1.HistogramDataPoint.flags":                               keyHistFlags,
 	} {
 		i := strings.LastIndexByte(field, '.')
 		f := message(t, files, field[:i]).Fields().ByName(protoreflect.Name(field[i+1:]))
@@ -388,6 +425,172 @@ func TestProto_DecodesWhatTheOfficialLibraryEncodes(t *testing.T) {
 			t.Fatalf("logs (%v)\n got %+v\nwant %+v", err, got, logs)
 		}
 	})
+}
+
+func addNumber(m protoreflect.Message, field string, v any) {
+	m.Mutable(m.Descriptor().Fields().ByName(protoreflect.Name(field))).List().Append(protoreflect.ValueOf(v))
+}
+
+func (e encoder) metrics(in []batch[point]) []byte {
+	req := e.new("collector.metrics.v1.ExportMetricsServiceRequest")
+	for _, b := range in {
+		rm := e.new("metrics.v1.ResourceMetrics")
+		set(rm, "resource", e.resource(b.resource))
+		for _, p := range b.records {
+			sm, m := e.new("metrics.v1.ScopeMetrics"), e.new("metrics.v1.Metric")
+			from := e.new("common.v1.InstrumentationScope")
+			set(from, "name", p.metric)
+			set(from, "version", "1")
+			add(from, "attributes", e.attr(attr{"team", "x"}))
+			set(sm, "scope", from)
+			set(m, "name", p.metric)
+			set(m, "unit", "s")
+			data, dp := e.point(p)
+			set(dp, "start_time_unix_nano", p.start)
+			set(dp, "time_unix_nano", p.time)
+			e.attrs(dp, p.attrs)
+			if p.noValue {
+				set(dp, "flags", uint32(flagNoValue))
+			}
+			add(data.m, "data_points", dp)
+			set(m, data.field, data.m)
+			add(sm, "metrics", m)
+			add(rm, "scope_metrics", sm)
+		}
+		add(req, "resource_metrics", rm)
+	}
+	return e.marshal(req)
+}
+
+type metricData struct {
+	field string
+	m     *dynamicpb.Message
+}
+
+func (e encoder) point(p point) (metricData, *dynamicpb.Message) {
+	switch p.kind {
+	case histogramPoint:
+		m, dp := e.new("metrics.v1.Histogram"), e.new("metrics.v1.HistogramDataPoint")
+		set(m, "aggregation_temporality", p.temporality)
+		if p.hasSum {
+			set(dp, "sum", p.sum)
+		}
+		set(dp, "count", uint64(9))
+		set(dp, "min", -1.0)
+		for _, c := range p.counts {
+			addNumber(dp, "bucket_counts", uint64(c))
+		}
+		for _, b := range p.bounds {
+			addNumber(dp, "explicit_bounds", b)
+		}
+		return metricData{"histogram", m}, dp
+	case gaugePoint:
+		dp := e.new("metrics.v1.NumberDataPoint")
+		set(dp, "as_double", p.value)
+		return metricData{"gauge", e.new("metrics.v1.Gauge")}, dp
+	}
+	m, dp := e.new("metrics.v1.Sum"), e.new("metrics.v1.NumberDataPoint")
+	set(m, "aggregation_temporality", p.temporality)
+	set(m, "is_monotonic", p.kind == counterPoint)
+	set(dp, "as_int", int64(p.value))
+	return metricData{"sum", m}, dp
+}
+
+func genPoints(t *rapid.T) []batch[point] {
+	var out []batch[point]
+	for range rapid.IntRange(0, 3).Draw(t, "resources") {
+		b := batch[point]{resource: genAttrs.Draw(t, "resource")}
+		for range rapid.IntRange(1, 4).Draw(t, "points") {
+			p := point{
+				metric: genText.Draw(t, "name"), kind: rapid.SampledFrom([]pointKind{gaugePoint, counterPoint, upDownPoint, histogramPoint}).Draw(t, "kind"),
+				start: rapid.Uint64().Draw(t, "start"), time: rapid.Uint64().Draw(t, "time"), attrs: genAttrs.Draw(t, "attrs"), noValue: rapid.Bool().Draw(t, "no value"),
+			}
+			p.scope = scope{p.metric, "1", []attr{{"team", "x"}}}.id()
+			if p.kind != gaugePoint {
+				p.temporality = rapid.IntRange(0, 2).Draw(t, "temporality")
+			}
+			switch p.kind {
+			case histogramPoint:
+				if p.hasSum = rapid.Bool().Draw(t, "has sum"); p.hasSum {
+					p.sum = rapid.Float64Range(-1e9, 1e9).Draw(t, "sum")
+				}
+				for range rapid.IntRange(0, 4).Draw(t, "buckets") {
+					p.counts = append(p.counts, float64(rapid.Uint32().Draw(t, "count")))
+					p.bounds = append(p.bounds, rapid.Float64Range(-1e9, 1e9).Draw(t, "bound"))
+				}
+			case gaugePoint:
+				p.value = rapid.Float64Range(-1e9, 1e9).Draw(t, "value")
+			default:
+				p.value = float64(rapid.Int32().Draw(t, "value"))
+			}
+			b.records = append(b.records, p)
+		}
+		out = append(out, b)
+	}
+	return out
+}
+
+func TestProto_Metrics(t *testing.T) {
+	e := encoder{t, schema(t)}
+	rapid.Check(t, func(t *rapid.T) {
+		want := genPoints(t)
+		if got, err := protoMetrics(e.metrics(want)); err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("points (%v)\n got %+v\nwant %+v", err, got, want)
+		}
+	})
+}
+
+// What the official encoder never writes but a sender may: lists that are not
+// packed, a metric's name and type details after its points, a point with no number.
+func TestProto_MetricsWrittenAnotherWay(t *testing.T) {
+	u, b := protowire.AppendUint, protowire.AppendBytes[string]
+	str := func(b []byte) string { return string(b) }
+	fixed := func(key uint64, f float64) []byte {
+		return binary.LittleEndian.AppendUint64([]byte{byte(key)}, math.Float64bits(f))
+	}
+	count := func(n uint64) []byte { return binary.LittleEndian.AppendUint64([]byte{byte(keyHistCount)}, n) }
+	dp := string(slices.Concat(count(1), count(2), fixed(keyHistBound, 0.5), fixed(keyHistSum, 3)))
+	hist := b(b(nil, 9, str(u(b(nil, 1, dp), 2, deltaTemporality))), 1, "late")
+	empty := b(b(nil, 1, "empty"), 5, str(b(nil, 1, "")))
+	summary := b(b(nil, 1, "sum"), 11, str(b(nil, 1, "\xff")))
+	request := func(metrics ...[]byte) []byte {
+		var scope []byte
+		for _, m := range metrics {
+			scope = b(scope, 2, str(m))
+		}
+		return b(nil, 1, str(b(nil, 2, str(scope))))
+	}
+	backwards := b(b(nil, 1, "c"), 7, str(b(u(u(nil, 3, 1), 2, deltaTemporality), 1, str(fixed(keyNumberDouble, 4)))))
+	body := request(hist, empty, summary, backwards)
+	got, err := protoMetrics(body)
+	if err != nil || len(got) != 1 || len(got[0].records) != 4 {
+		t.Fatalf("%+v %v", got, err)
+	}
+	p := got[0].records[0]
+	if p.metric != "late" || p.temporality != deltaTemporality || !slices.Equal(p.counts, []float64{1, 2}) || !slices.Equal(p.bounds, []float64{0.5}) || p.sum != 3 {
+		t.Errorf("%+v", p)
+	}
+	if usable(&got[0].records[1]) == nil {
+		t.Error("a point with no number was taken")
+	}
+	if got[0].records[2].kind != unsupportedPoint {
+		t.Errorf("%+v", got[0].records[2])
+	}
+	if p := got[0].records[3]; p.kind != counterPoint || p.temporality != deltaTemporality || p.value != 4 {
+		t.Errorf("%+v", p)
+	}
+	for name, bad := range map[string][]byte{
+		"a packed list cut short": request(b(nil, 9, str(b(nil, 1, str(b(nil, 6, "1234567")))))),
+		"a point cut short":       request(b(nil, 7, str(b(nil, 1, "\x11")))),
+	} {
+		if _, err := protoMetrics(bad); err == nil {
+			t.Errorf("%s was taken", name)
+		}
+	}
+	zeros := strings.Repeat("\x00", 8*(maxValues+1))
+	if _, err := protoMetrics(request(b(nil, 9, str(b(nil, 1, str(b(nil, 6, zeros))))))); !errors.Is(err, errTooLarge) {
+		t.Errorf("%d buckets: %v", maxValues+1, err)
+	}
 }
 
 func TestProto_NonFiniteDoublesBecomeText(t *testing.T) {

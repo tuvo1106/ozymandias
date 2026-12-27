@@ -39,21 +39,24 @@ func FuzzJSON(f *testing.F) {
 
 func FuzzMetrics(f *testing.F) {
 	seed(f, "node-metrics.json")
+	seed(f, "python-metrics.pb")
 	m := newMapper(f)
-	f.Fuzz(func(t *testing.T, b []byte) {
-		batches, _, err := jsonMetrics(b)
-		if err != nil {
-			return
-		}
-		s := newStreams(now)
-		for _, b := range batches {
-			samples, refused := m.metrics(b, s, now)
-			if len(samples)+len(refused) > len(b.records) {
-				t.Fatalf("%d samples and %d refusals from %d points", len(samples), len(refused), len(b.records))
+	f.Fuzz(func(t *testing.T, body []byte) {
+		for _, isJSON := range []bool{true, false} {
+			batches, _, err := decode(body, isJSON, protoMetrics, jsonMetrics)
+			if err != nil {
+				continue
 			}
-			for _, x := range samples {
-				if x.Kind == aggregator.Counter && x.Value < 0 || math.IsNaN(x.Value) || len(x.Tags) > wire.MaxTagsPerPoint {
-					t.Fatalf("%+v", x)
+			s := newStreams(now)
+			for _, b := range batches {
+				samples, refused := m.metrics(b, s, now)
+				if len(samples)+len(refused) > len(b.records) {
+					t.Fatalf("%d samples and %d refusals from %d points", len(samples), len(refused), len(b.records))
+				}
+				for _, x := range samples {
+					if x.Kind == aggregator.Counter && x.Value < 0 || math.IsNaN(x.Value) || len(x.Tags) > wire.MaxTagsPerPoint {
+						t.Fatalf("%+v", x)
+					}
 				}
 			}
 		}
