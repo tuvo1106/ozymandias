@@ -1,7 +1,7 @@
 #!/bin/sh
-# Send a metric to ozymandias from a shell script — no SDK, no library, just a
-# UDP datagram. This is the whole point of a text protocol: anything that can
-# open a socket is an instrumented app.
+# Send a metric, a log line and a span to ozymandias from a shell script — no SDK,
+# no library: a UDP datagram, a line on stdout and an HTTP POST. This is the whole
+# point of a text protocol: anything that can open a socket is an instrumented app.
 #
 # A cron job that reports how long it took and whether it worked:
 #
@@ -12,7 +12,8 @@
 #
 #   OZY_AGENT_HOST  agent hostname (default: localhost). Unset is not an
 #                        error — see "inert" below.
-#   OZY_AGENT_PORT  statsd port (default: 8125)
+#   OZY_STATSD_PORT  statsd port (default: 8125)
+#   OZY_TRACE_PORT  port for spans (default: 8126)
 #   JOB                  job name for the `job:` tag (default: example)
 #
 # Inert by default: with OZY_AGENT_HOST unset this still runs the work and
@@ -25,7 +26,8 @@
 set -u
 
 HOST=${OZY_AGENT_HOST:-localhost}
-PORT=${OZY_AGENT_PORT:-8125}
+PORT=${OZY_STATSD_PORT:-8125}
+TRACE_PORT=${OZY_TRACE_PORT:-8126}
 JOB=${JOB:-example}
 
 # send <metric-line>...  — one datagram, newline-separated, never fatal.
@@ -37,6 +39,19 @@ JOB=${JOB:-example}
 send() {
   printf '%s\n' "$@" | nc -u -w1 "$HOST" "$PORT" 2>/dev/null || true
 }
+
+# post <url> <json>: curl, or wget where there is none (busybox). Never fatal, and
+# never slower than two seconds.
+post() {
+  if command -v curl >/dev/null 2>&1; then
+    curl -s -m 2 -o /dev/null -H 'Content-Type: application/json' -d "$2" "$1" || true
+  else
+    wget -q -T 2 -O /dev/null --header 'Content-Type: application/json' --post-data "$2" "$1" 2>/dev/null || true
+  fi
+}
+
+# hex <bytes>: a random id. The leading 1 is there because an id may not be all zeros.
+hex() { printf 1; od -An -N"$1" -tx1 /dev/urandom | tr -d ' \n' | cut -c2-; }
 
 # --- the actual work -----------------------------------------------------------
 start=$(date +%s)
@@ -51,11 +66,18 @@ elapsed=$(( $(date +%s) - start ))
 # duration. `|ms` is a histogram: the agent turns it into avg/min/max/p95
 # without the script knowing anything about percentiles.
 if [ "$status" -eq 0 ]; then
-  outcome=ok
+  outcome=ok error=0 level=info
 else
-  outcome=error
+  outcome=error error=1 level=error
 fi
 send "cron.job.runs:1|c|#job:$JOB,status:$outcome" \
      "cron.job.duration:$((elapsed * 1000))|ms|#job:$JOB"
+
+trace=$(hex 16) span=$(hex 8)
+# Cron mails this line or a log file keeps it; the agent reads it as it is, and
+# trace_id leads from it to the span.
+echo "{\"level\":\"$level\",\"message\":\"job finished\",\"service\":\"cron\",\"job\":\"$JOB\",\"trace_id\":\"$trace\",\"span_id\":\"$span\"}"
+# Microseconds, made from whole seconds: that is all POSIX date has.
+post "http://$HOST:$TRACE_PORT/v1/traces" "{\"tracer\":{\"lang\":\"sh\",\"version\":\"example\"},\"traces\":[[{\"trace_id\":\"$trace\",\"span_id\":\"$span\",\"parent_id\":null,\"service\":\"cron\",\"name\":\"cron.job\",\"resource\":\"$JOB\",\"type\":\"worker\",\"start\":${start}000000,\"duration\":${elapsed}000000,\"error\":$error,\"metrics\":{\"_top_level\":1,\"_sampling_priority\":1}}]]}"
 
 exit "$status"

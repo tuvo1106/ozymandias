@@ -174,12 +174,36 @@ jobs:
       # Direct mode too: there a request writes to the trace store itself, so a full disk reaches Pebble (ADR-0067).
       - run: CHAOS_MODE=direct CHAOS_NO_SKIP=1 CHAOS_DRILLS="disk-full corrupt-pebble" scripts/chaos/all.sh
 
+  examples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: |
+            examples/express-app/package-lock.json
+            sdk/node/package-lock.json
+      - uses: astral-sh/setup-uv@v10.2.0
+        with:
+          version-file: sdk/python/.tool-versions
+          enable-cache: true
+          cache-dependency-glob: examples/*/uv.lock
+      # Apps that know nothing of ozymandias's code, each checked for metrics, logs and traces
+      # (docs/plan/extensibility.md §6).
+      - run: make examples
+
   # The required check. always(): a job skipped because one it needs failed counts
   # as passing for a required check, so this has to run, and look, whatever
   # happened. Anything but success (failure, cancelled, skipped) fails it.
   ci:
     if: always()
-    needs: [test, checks, fuzz, sdks-and-web, drills]
+    needs: [test, checks, fuzz, sdks-and-web, drills, examples]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

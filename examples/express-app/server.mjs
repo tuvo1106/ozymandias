@@ -32,6 +32,13 @@ const ITEMS = new Map([
   [3, "crucible"],
 ]);
 
+// One JSON object per line on stdout: the agent reads it, and trace_id leads to the trace.
+function log(level, message, fields = {}) {
+  const span = tracer.scope().active()?.context();
+  const ids = span ? { trace_id: span.traceId, span_id: span.spanId } : {};
+  console.log(JSON.stringify({ timestamp: new Date().toISOString(), level, message, ...ids, ...fields }));
+}
+
 const app = express();
 app.use(traceRequests({ excludePaths: ["/healthz"] }));
 
@@ -48,6 +55,7 @@ app.get("/items/:id", async (req, res) => {
   }
   // Calls this same server, standing in for a second service.
   const price = await fetch(`http://127.0.0.1:${req.socket.localPort}/internal/price/${id}`).then((r) => r.json());
+  log("info", "served item", { item_id: id });
   res.json({ id, name, ...price });
 });
 

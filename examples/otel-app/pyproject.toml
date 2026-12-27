@@ -1,0 +1,18 @@
+[project]
+name = "otel-example"
+version = "0.0.0"
+description = "A Flask app on stock OpenTelemetry, sending to ozymandias (examples/otel-app/app.py)."
+requires-python = ">=3.12"
+dependencies = [
+    "flask>=3.1",
+    "requests>=2.32",
+    "opentelemetry-distro",
+    "opentelemetry-exporter-otlp-proto-http",
+    "opentelemetry-instrumentation-flask",
+    "opentelemetry-instrumentation-requests",
+    "opentelemetry-instrumentation-logging",
+]
+
+[tool.uv]
+package = false
+prerelease = "allow" # OpenTelemetry publishes its instrumentations as betas.

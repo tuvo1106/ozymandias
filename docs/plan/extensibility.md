@@ -107,14 +107,14 @@ scoped name `@tuvo1106/ozy`.)
 ## 6. Onboarding a new app — the acceptance test for this whole doc
 
 `examples/` holds small third-party-style apps that use **only public
-surfaces**, run in CI as part of the smoke suite:
+surfaces**, run in CI by `make examples`:
 
 | Example | Proves |
 |---|---|
-| `examples/flask-app` | Python SDK on WSGI + `requests` + sqlite3, none of which the owner's apps use |
+| `examples/flask-app` | Python SDK on WSGI + sqlite3, none of which the owner's apps use |
 | `examples/express-app` | Node SDK on Express + `pg`-less generic `wrapQuery` |
-| `examples/go-app` | **No ozymandias SDK at all**: off-the-shelf extended StatsD client + JSON logs on stdout + container-label autodiscovery + hand-rolled trace POST via `net/http` |
-| `examples/cron-script.sh` | `curl`/`nc` only: a metric, a log line, a span |
+| `examples/go-app` | **No ozymandias SDK at all**: hand-rolled extended StatsD datagram + JSON logs on stdout + trace POST via `net/http` (off-the-shelf clients are covered by the golden datagrams, §2; container labels by `make smoke`) |
+| `examples/cron-script.sh` | `curl` or `wget`, and `nc`: a metric, a log line, a span |
 | `examples/otel-app` (M8) | Stock OpenTelemetry SDK → OTLP receiver |
 
 `docs/onboarding.md` — "Instrument a new app in 15 minutes": pick a path from
@@ -146,7 +146,7 @@ Most of this doc lands inside M1–M7. What remains is its own milestone:
    `/v1/logs` → log records with trace correlation. W3C `traceparent`
    accepted and emitted by the ozymandias SDKs alongside the native headers so
    mixed fleets produce one trace.
-2. `examples/otel-app` + the rest of `examples/` wired into CI smoke.
+2. `examples/otel-app` + the rest of `examples/` wired into CI. *(Built: `make examples`.)*
 3. SDK publishing pipeline (tag → build → publish) — **dry-run only** while the
    SDK API is pre-1.0; flipping it on is an owner decision (ADR-0014).
 4. `docs/onboarding.md`, `docs/extending.md` (one section per extension point
