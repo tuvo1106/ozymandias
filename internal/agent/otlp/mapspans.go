@@ -68,6 +68,15 @@ func tokenCounts(v any, restore *[]func()) {
 	}
 }
 
+// firstPart cuts a shared value before it is redacted for every record. It leaves far
+// more than shared keeps, so that no secret is cut in half and missed.
+func firstPart(s string) string {
+	if len(s) <= 10*wire.MaxLabelLen {
+		return s
+	}
+	return strings.ToValidUTF8(s[:10*wire.MaxLabelLen], "")
+}
+
 // shared cuts a value that is sent once and copied onto every record of a request,
 // where its length would be multiplied by their number.
 func shared(s string) string {

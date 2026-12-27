@@ -3,9 +3,11 @@ package otlp
 import (
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -14,6 +16,7 @@ import (
 	"pgregory.net/rapid"
 
 	"github.com/tuvo1106/ozymandias/internal/agent/aggregator"
+	"github.com/tuvo1106/ozymandias/internal/protowire"
 	"github.com/tuvo1106/ozymandias/internal/testutil"
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
@@ -457,5 +460,59 @@ func TestStreams_ASendersFastClockDoesNotMakeItNew(t *testing.T) {
 		return samples[0].Value
 	}(); got != 0 {
 		t.Errorf("counted %v again", got)
+	}
+}
+
+// What a request says once must not cost its size again for every record.
+func TestMetrics_SharedTextIsPaidForOnce(t *testing.T) {
+	u, b := protowire.AppendUint, protowire.AppendBytes[string]
+	str := func(b []byte) string { return string(b) }
+	big := str(b(b(nil, 1, "k"), 2, str(b(nil, 1, strings.Repeat("x", 4<<20)))))
+	gauge := str(b(b(nil, 1, "m"), 5, str(b(nil, 1, str(u(append([]byte{4<<3 | 1}, make([]byte, 8)...), 8, 0))))))
+	request := func(metric string, n int) []byte {
+		scope := b(nil, 1, str(b(nil, 3, big)))
+		for range n {
+			scope = b(scope, 2, metric)
+		}
+		return b(nil, 1, str(b(b(nil, 1, str(b(nil, 1, big))), 2, str(scope))))
+	}
+	allocated := func(f func()) uint64 {
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		f()
+		runtime.ReadMemStats(&after)
+		return after.TotalAlloc - before.TotalAlloc
+	}
+	m := newMapper(t)
+	if n := allocated(func() {
+		batches, err := protoMetrics(request(gauge, 200))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if samples, refused := m.metrics(batches[0], newStreams(now), now); len(samples) != 1 || len(refused) != 0 {
+			t.Fatalf("%d samples, %d refused", len(samples), len(refused))
+		}
+	}); n > 256<<20 {
+		t.Fatalf("an 8 MB request made the agent allocate %d MB", n>>20)
+	}
+	if _, err := protoMetrics(request("", maxValues+1)); !errors.Is(err, errTooLarge) {
+		t.Errorf("%d empty metrics: %v", maxValues+1, err)
+	}
+}
+
+func TestLog_ALongLoggerIsNotScannedForEveryLog(t *testing.T) {
+	logs := make([]logRecord, 2000)
+	for i := range logs {
+		logs[i] = logRecord{body: "x", logger: strings.Repeat("a@", 2<<20)}
+		if i > 0 {
+			logs[i].logger = logs[0].logger
+		}
+	}
+	m, done := newMapper(t), make(chan struct{})
+	go func() { m.logs(batch[logRecord]{nil, logs}, "h", nil, now); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(20 * time.Second):
+		t.Fatal("still scanning")
 	}
 }

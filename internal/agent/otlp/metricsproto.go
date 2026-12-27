@@ -47,7 +47,10 @@ func protoMetrics(body []byte) ([]batch[point], error) {
 
 // protoMetric reads a metric's own fields first: they may follow its data points on
 // the wire, and each point needs them.
-func protoMetric(msg []byte, from scope, out []point, n *budget) ([]point, error) {
+func protoMetric(msg []byte, from *scope, out []point, n *budget) ([]point, error) {
+	if err := n.value(); err != nil {
+		return nil, err
+	}
 	like := point{scope: from.id()}
 	var data []byte
 	for f, err := range protowire.Fields(msg) {

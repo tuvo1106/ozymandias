@@ -70,7 +70,7 @@ const (
 )
 
 func protoTraces(body []byte) ([]batch[span], error) {
-	return protoBatches(body, func(b []byte, _ scope, out []span, n *budget) ([]span, error) {
+	return protoBatches(body, func(b []byte, _ *scope, out []span, n *budget) ([]span, error) {
 		if err := n.record(); err != nil {
 			return nil, err
 		}
@@ -80,7 +80,7 @@ func protoTraces(body []byte) ([]batch[span], error) {
 }
 
 func protoLogs(body []byte) ([]batch[logRecord], error) {
-	return protoBatches(body, func(b []byte, from scope, out []logRecord, n *budget) ([]logRecord, error) {
+	return protoBatches(body, func(b []byte, from *scope, out []logRecord, n *budget) ([]logRecord, error) {
 		if err := n.record(); err != nil {
 			return nil, err
 		}
@@ -91,7 +91,7 @@ func protoLogs(body []byte) ([]batch[logRecord], error) {
 
 // appendRecords decodes one entry of a scope's list and appends what it holds: a span,
 // a log, or all the points of a metric.
-type appendRecords[T any] func(b []byte, from scope, out []T, n *budget) ([]T, error)
+type appendRecords[T any] func(b []byte, from *scope, out []T, n *budget) ([]T, error)
 
 // protoBatches walks the three levels the requests share: request, resource,
 // scope. A resource may follow its records on the wire, so a batch is complete
@@ -158,7 +158,7 @@ func protoScope[T any](msg []byte, out []T, decode appendRecords[T], n *budget) 
 			continue
 		}
 		var err error
-		if out, err = decode(f.Bytes, from, out, n); err != nil {
+		if out, err = decode(f.Bytes, &from, out, n); err != nil {
 			return nil, err
 		}
 	}

@@ -70,7 +70,7 @@ func (m *mapper) log(r *logRecord, now time.Time) wire.Log {
 		}
 	}
 	if _, ok := a["logger"]; !ok && r.logger != "" {
-		a["logger"] = shared(asText(m.clean(r.logger)))
+		a["logger"] = shared(asText(m.clean(firstPart(r.logger))))
 	}
 	if len(a) > 0 {
 		l.Attrs = a

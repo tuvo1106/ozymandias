@@ -245,7 +245,7 @@ func reset(prev reading, p *point) bool {
 // merges and sends them with everything else the agent counts.
 func (m *mapper) metrics(b batch[point], s *streams, now time.Time) (samples []aggregator.Sample, refused []string) {
 	p := m.readResource(b.resource)
-	resource := streamKey(b.resource)
+	resource := sha256.Sum256([]byte(streamKey(b.resource))) // once: it can be megabytes
 	for i := range b.records {
 		pt := &b.records[i]
 		sample, ok, err := m.sample(pt, resource, s, now)
@@ -273,7 +273,7 @@ func (p process) tags() []string {
 
 // sample maps one point. ok is false for one that says nothing new, which is not an
 // error.
-func (m *mapper) sample(p *point, resource string, s *streams, now time.Time) (out aggregator.Sample, ok bool, err error) {
+func (m *mapper) sample(p *point, resource [sha256.Size]byte, s *streams, now time.Time) (out aggregator.Sample, ok bool, err error) {
 	if _, valid := wire.NormalizeMetricName(p.metric); !valid {
 		return out, false, fmt.Errorf("not a usable metric name")
 	}
@@ -291,7 +291,7 @@ func (m *mapper) sample(p *point, resource string, s *streams, now time.Time) (o
 	}
 	out = aggregator.Sample{Name: p.metric, Timestamp: int64(p.time / 1e9), OverrideAgentTags: true}
 	id := func(start uint64) streamID {
-		return sha256.Sum256(fmt.Appendf(nil, "%d %d %q %q %q %q", p.kind, start, resource, p.scope, p.metric, streamKey(p.attrs)))
+		return sha256.Sum256(fmt.Appendf(nil, "%d %d %x %q %q %q", p.kind, start, resource, p.scope, p.metric, streamKey(p.attrs)))
 	}
 	if p.kind == gaugePoint || p.kind == upDownPoint {
 		out.Kind, out.Value = aggregator.Gauge, p.value
@@ -299,7 +299,7 @@ func (m *mapper) sample(p *point, resource string, s *streams, now time.Time) (o
 		return out, ok, err
 	}
 	if p.temporality == cumulativeTemporality {
-		process := sha256.Sum256(fmt.Appendf(nil, "%d %q", p.start, resource))
+		process := sha256.Sum256(fmt.Appendf(nil, "%d %x", p.start, resource))
 		if ok, err := s.change(id(p.start), process, p, now); !ok || err != nil {
 			return out, false, err
 		}

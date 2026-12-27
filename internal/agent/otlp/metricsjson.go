@@ -63,7 +63,7 @@ func jsonMetrics(body []byte) ([]batch[point], int, error) {
 	for _, rm := range req.ResourceMetrics {
 		b := batch[point]{resource: jsonAttrs(rm.Resource.Attributes, 0)}
 		for _, sm := range rm.ScopeMetrics {
-			from := scope{sm.Scope.Name, sm.Scope.Version, jsonAttrs(sm.Scope.Attributes, 0)}.id()
+			from := (&scope{name: sm.Scope.Name, version: sm.Scope.Version, attrs: jsonAttrs(sm.Scope.Attributes, 0)}).id()
 			for _, raw := range sm.Metrics {
 				var j jsonMetric
 				if json.Unmarshal(raw, &j) != nil {

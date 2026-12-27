@@ -505,7 +505,7 @@ func genPoints(t *rapid.T) []batch[point] {
 				metric: genText.Draw(t, "name"), kind: rapid.SampledFrom([]pointKind{gaugePoint, counterPoint, upDownPoint, histogramPoint}).Draw(t, "kind"),
 				start: rapid.Uint64().Draw(t, "start"), time: rapid.Uint64().Draw(t, "time"), attrs: genAttrs.Draw(t, "attrs"), noValue: rapid.Bool().Draw(t, "no value"),
 			}
-			p.scope = scope{p.metric, "1", []attr{{"team", "x"}}}.id()
+			p.scope = (&scope{name: p.metric, version: "1", attrs: []attr{{"team", "x"}}}).id()
 			if p.kind != gaugePoint {
 				p.temporality = rapid.IntRange(0, 2).Draw(t, "temporality")
 			}

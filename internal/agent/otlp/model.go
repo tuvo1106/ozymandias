@@ -1,6 +1,7 @@
 package otlp
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"math"
@@ -38,10 +39,18 @@ type batch[T any] struct {
 type scope struct {
 	name, version string
 	attrs         []attr
+	key           string // see id
 }
 
-// id tells scopes apart: two may use one metric name.
-func (s scope) id() string { return fmt.Sprintf("%q %q %s", s.name, s.version, streamKey(s.attrs)) }
+// id tells scopes apart: two may use one metric name. It is a hash made once, since
+// every point of the scope carries it and the attributes can be megabytes.
+func (s *scope) id() string {
+	if s.key == "" {
+		sum := sha256.Sum256(fmt.Appendf(nil, "%q %q %s", s.name, s.version, streamKey(s.attrs)))
+		s.key = string(sum[:])
+	}
+	return s.key
+}
 
 // span is an OTLP span with its ids in hex.
 type span struct {
