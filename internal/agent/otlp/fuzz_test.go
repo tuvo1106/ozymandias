@@ -1,10 +1,14 @@
 package otlp
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/tuvo1106/ozymandias/internal/agent/aggregator"
+	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
 func seed(f *testing.F, pattern string) {
@@ -31,4 +35,27 @@ func FuzzJSON(f *testing.F) {
 	seed(f, "node-*.json")
 	m := newMapper(f)
 	f.Fuzz(func(t *testing.T, b []byte) { fuzzBody(t, m, b, true) })
+}
+
+func FuzzMetrics(f *testing.F) {
+	seed(f, "node-metrics.json")
+	m := newMapper(f)
+	f.Fuzz(func(t *testing.T, b []byte) {
+		batches, _, err := jsonMetrics(b)
+		if err != nil {
+			return
+		}
+		s := newStreams(now)
+		for _, b := range batches {
+			samples, refused := m.metrics(b, s, now)
+			if len(samples)+len(refused) > len(b.records) {
+				t.Fatalf("%d samples and %d refusals from %d points", len(samples), len(refused), len(b.records))
+			}
+			for _, x := range samples {
+				if x.Kind == aggregator.Counter && x.Value < 0 || math.IsNaN(x.Value) || len(x.Tags) > wire.MaxTagsPerPoint {
+					t.Fatalf("%+v", x)
+				}
+			}
+		}
+	})
 }

@@ -87,7 +87,7 @@ type budget struct{ records, values int }
 
 func (b *budget) record() error {
 	if b.records++; b.records > maxRecords {
-		return fmt.Errorf("%w: more than %d spans or logs; send smaller batches", errTooLarge, maxRecords)
+		return fmt.Errorf("%w: more than %d records; send smaller batches", errTooLarge, maxRecords)
 	}
 	return nil
 }

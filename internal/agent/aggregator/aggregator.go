@@ -39,11 +39,17 @@ type Sample struct {
 	Kind      Kind
 	Value     float64
 	SetMember string // Set only
+	// Sketch, for a Distribution, holds many observations at once, in place of
+	// Value and SampleRate. Its alpha has to be the aggregator's. It is only read.
+	Sketch *sketch.Sketch
 	// SampleRate is the client's sampling rate in (0,1]; 0 means 1. A
 	// counter's value is scaled by 1/rate, so "1 of every 10 events was
 	// sent" still sums to the true count.
 	SampleRate float64
 	Tags       []string
+	// OverrideAgentTags leaves out each agent tag whose key the sample has too, for
+	// a source that knows its own env. Otherwise the series would have both.
+	OverrideAgentTags bool
 	// Timestamp (unix seconds) is the client's claimed time, used only when
 	// within ±TimestampTolerance of receipt; 0 means "now".
 	Timestamp int64
@@ -231,7 +237,7 @@ func (a *Aggregator) Add(s Sample, now time.Time) {
 		a.samplesDropped.Inc()
 		return
 	}
-	tags := a.contextTags(s.Tags)
+	tags := a.contextTags(s.Tags, s.OverrideAgentTags)
 	key := contextKey(s.Kind, name, tags)
 
 	nowS := now.Unix()
@@ -316,6 +322,12 @@ func (a *Aggregator) update(kind Kind, b *bucket, s Sample, rate float64) {
 		if b.sketch == nil {
 			b.sketch = sketch.New(a.alpha)
 		}
+		if s.Sketch != nil {
+			if err := b.sketch.Merge(s.Sketch); err != nil {
+				a.samplesDropped.Inc()
+			}
+			return
+		}
 		// The weight is 1/rate, so a sampled client still describes the true
 		// shape.
 		//
@@ -355,7 +367,7 @@ func (a *Aggregator) update(kind Kind, b *bucket, s Sample, rate float64) {
 // returns the canonical set. The host tag is added only when the sample has
 // no host of its own: a client reporting on behalf of another machine (a
 // cron script, a proxy) knows better than the agent does.
-func (a *Aggregator) contextTags(raw []string) []string {
+func (a *Aggregator) contextTags(raw []string, override bool) []string {
 	tags := make([]string, 0, len(raw)+len(a.agentTags)+1)
 	for _, t := range raw {
 		if n, ok := wire.NormalizeTag(t); ok {
@@ -364,7 +376,14 @@ func (a *Aggregator) contextTags(raw []string) []string {
 			a.tagsDropped.Inc()
 		}
 	}
-	tags, dropped := agenttags.Decorate(tags, a.agentTags, a.hostTag)
+	agent := a.agentTags
+	if override {
+		agent = slices.DeleteFunc(slices.Clone(agent), func(t string) bool {
+			key, _ := wire.SplitTag(t)
+			return wire.HasTagKey(tags, key)
+		})
+	}
+	tags, dropped := agenttags.Decorate(tags, agent, a.hostTag)
 	a.tagsDropped.Add(int64(dropped))
 	return tags
 }

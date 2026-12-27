@@ -187,8 +187,8 @@ func TestHandler_Errors(t *testing.T) {
 	if len(s.spans) != 0 || len(s.parts) != 0 {
 		t.Error("something was taken")
 	}
-	if w := post(h, "/v1/metrics", typeJSON, nil, ""); w.Code != 404 {
-		t.Errorf("metrics: %d", w.Code)
+	if w := post(h, "/v1/profiles", typeJSON, nil, ""); w.Code != 404 {
+		t.Errorf("profiles: %d", w.Code)
 	}
 	r := httptest.NewRequest("GET", "/v1/traces", nil)
 	w := httptest.NewRecorder()

@@ -811,7 +811,7 @@ agent already considered delivered. Leave it off. Chunk layout: [docs/formats/lo
 
 ## OpenTelemetry
 
-The agent takes traces and logs from any OpenTelemetry SDK, with no ozymandias code in the app. `make up` and `make dev` turn the
+The agent takes traces, logs and metrics from any OpenTelemetry SDK, with no ozymandias code in the app. `make up` and `make dev` turn the
 receiver on; elsewhere set `otlp.enabled: true` in `agent.yaml`. Then give the app the usual variables:
 
 ```sh
@@ -819,13 +819,18 @@ OTEL_SERVICE_NAME=my-app
 OTEL_RESOURCE_ATTRIBUTES=deployment.environment=dev
 OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318   # from a container on the stack's network: http://agent:4318
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf           # some SDKs default to gRPC, which is not served
-OTEL_METRICS_EXPORTER=none                          # OTLP metrics are not taken yet; use statsd or OpenMetrics
+OTEL_EXPORTER_OTLP_METRICS_PROTOCOL=http/json       # metrics in JSON only; if the SDK has no JSON, OTEL_METRICS_EXPORTER=none
+OTEL_METRIC_EXPORT_INTERVAL=10000                   # every 10s, as the other metrics; the default is a minute
 ```
 
 - **Sampling:** leave the SDK's at "always on". The agent samples, after counting every request. Above `max_traces_per_second` a trace
   can lack the spans of its busiest service.
 - **Jobs in their own trace:** some queue instrumentations *link* the job to the request instead of continuing its trace. Links are not
   shown. For Sidekiq, set the instrumentation's `propagation_style: :child`.
+- **Metrics:** the Node and browser SDKs send JSON. The Python, Ruby and Go ones send only protobuf, which is refused with `415`: use statsd or an OpenMetrics
+  endpoint there. Every attribute is a tag, so keep ids out of them. Exponential histograms and summaries are refused; the reason is in the answer
+  and the agent's debug log.
+- **A counter's first minute after the agent restarts is missing**: totals from a process older than the agent are only a starting point.
 - **Public services:** a caller's headers choose the trace id and can ask for its traces to be kept or dropped. Remove `x-ozy-*`, `traceparent` and
   `tracestate` from outside requests at the load balancer. `x-ozy-sampling-priority: -1` even drops failed requests, though they are still counted.
 - **Port taken:** an OpenTelemetry Collector uses 4318 too. For the compose stack set `OZY_OTLP_PORT`.

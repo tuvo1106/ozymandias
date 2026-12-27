@@ -842,11 +842,11 @@ check "the service table has the RED row"  wait_hits
 check "the trace view deep link is served" body_has "$OZY_URL/traces/$TRACE_ID" '<div id="root">'
 
 # --- M8: OpenTelemetry ----------------------------------------------------------
-# A trace and a log in OTLP/JSON, as an OpenTelemetry SDK posts them, with no
+# A trace, a log and metrics in OTLP/JSON, as an OpenTelemetry SDK posts them, with no
 # ozymandias SDK involved. Protobuf is covered by captures in internal/agent/otlp.
 OTEL_TRACE=$(python3 -c 'import secrets; print(secrets.token_hex(16))')
 OTEL_SVC="otel-smoke-$(now_s)"
-otlp_body() { # <traces|logs>
+otlp_body() { # <traces|logs|metrics>
   python3 - "$1" "$OTEL_TRACE" "$OTEL_SVC" <<'PY'
 import json, sys, time
 signal, trace, service = sys.argv[1:]
@@ -857,6 +857,13 @@ if signal == "traces":
     span = {"traceId": trace, "spanId": "00000000000000a1", "name": "GET /otel", "kind": 2, "startTimeUnixNano": str(now - 5_000_000),
             "endTimeUnixNano": str(now), "attributes": [text("http.request.method", "GET"), text("http.route", "/otel")]}
     print(json.dumps({"resourceSpans": [{"resource": resource, "scopeSpans": [{"spans": [span]}]}]}))
+elif signal == "metrics":
+    point = {"startTimeUnixNano": str(now), "timeUnixNano": str(now), "attributes": [text("run", trace[:8])]}
+    count = {**point, "asInt": "3"}
+    hist = {**point, "count": "4", "sum": 1.0, "bucketCounts": ["0", "4", "0"], "explicitBounds": [0.1, 0.4]}
+    print(json.dumps({"resourceMetrics": [{"resource": resource, "scopeMetrics": [{"metrics": [
+        {"name": "smoke.otel.orders", "sum": {"aggregationTemporality": 2, "isMonotonic": True, "dataPoints": [count]}},
+        {"name": "smoke.otel.duration", "histogram": {"aggregationTemporality": 2, "dataPoints": [hist]}}]}]}]}))
 else:
     log = {"timeUnixNano": str(now), "severityNumber": 17, "body": {"stringValue": "otel smoke log"}, "traceId": trace, "spanId": "00000000000000a1"}
     print(json.dumps({"resourceLogs": [{"resource": resource, "scopeLogs": [{"logRecords": [log]}]}]}))
@@ -868,6 +875,9 @@ wait_otel() { # <url> <text>
 }
 check "the agent accepts an OpenTelemetry trace" otlp_post traces
 check "the agent accepts an OpenTelemetry log"  otlp_post logs
+check "the agent accepts OpenTelemetry metrics" otlp_post metrics
+check "the OpenTelemetry count arrives"     wait_sum smoke.otel.orders 3
+check "p50 of the OpenTelemetry histogram"  wait_agg smoke.otel.duration p50 0.25 0.1
 check "the OpenTelemetry span is stored, mapped" wait_otel "$OZY_URL/api/v1/traces/$OTEL_TRACE" '"resource":"GET /otel"'
 check "the OpenTelemetry log carries its trace" wait_otel "$OZY_URL/api/v1/logs?q=trace_id:$OTEL_TRACE&from=$(( ($(now_s) - 600) * 1000 ))&to=$(( ($(now_s) + 600) * 1000 ))" 'otel smoke log'
 

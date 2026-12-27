@@ -68,6 +68,8 @@ interval's increase.
 | `ozy.agent.traces.requests_invalid` | counter | requests | — | agent | Requests refused whole (not a traces payload, bad gzip, over the body limit) |
 | `ozy.agent.otlp.logs_received` | counter | logs | — | agent | Logs from OpenTelemetry senders that ozyd took |
 | `ozy.agent.otlp.logs_rejected` | counter | logs | — | agent | OpenTelemetry logs refused one by one (bad time or id, attributes over the limit). Their spans count in `ozy.agent.traces.*` |
+| `ozy.agent.otlp.points_received` | counter | points | — | agent | OpenTelemetry data points understood, including a first report that is only a starting point |
+| `ozy.agent.otlp.points_rejected` | counter | points | — | agent | OpenTelemetry data points refused one by one (unsupported kind, bad buckets, too many streams) |
 | `ozy.agent.otlp.requests_busy` | counter | requests | — | agent | OpenTelemetry requests answered 429; the sender retries |
 | `ozy.agent.otlp.requests_invalid` | counter | requests | — | agent | OpenTelemetry requests refused whole (malformed, too large, wrong content type) |
 | `ozy.agent.traces.stats_spans` | counter | spans | — | agent | Spans that fed the RED statistics (entry or measured spans) |
