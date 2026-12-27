@@ -827,7 +827,7 @@ OTEL_METRIC_EXPORT_INTERVAL=10000                   # every 10s, as the other me
   can lack the spans of its busiest service.
 - **Jobs in their own trace:** some queue instrumentations *link* the job to the request instead of continuing its trace. Links are not
   shown. For Sidekiq, set the instrumentation's `propagation_style: :child`.
-- **Metrics:** the Node and browser SDKs send JSON. The Python, Ruby and Go ones send only protobuf, which is refused with `415`: use statsd or an OpenMetrics
+- **Metrics:** the Node SDK can send JSON. (A browser page cannot post here: there are no CORS headers.) The Python, Ruby and Go ones send only protobuf, which is refused with `415`: use statsd or an OpenMetrics
   endpoint there. Every attribute is a tag, so keep ids out of them. Exponential histograms and summaries are refused; the reason is in the answer
   and the agent's debug log.
 - **A counter's first minute after the agent restarts is missing**: totals from a process older than the agent are only a starting point.

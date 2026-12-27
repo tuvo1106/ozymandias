@@ -9,8 +9,8 @@ An OpenTelemetry SDK reports totals since its process started; ozymandias stores
 
 ## Decision
 
-- The agent keeps the last report of each cumulative stream, keyed by the whole resource, and hands the increase to the aggregator as a sample.
-- A stream's first report counts whole only if the stream started after the agent. Forgetting a stream moves that line forward, so one that returns is not counted twice.
+- The agent keeps the last report of each cumulative stream, keyed by the resource, meter, attributes and start time, and hands the increase to the aggregator as a sample.
+- A stream's first report counts whole only if the stream started after the agent, or its process has reported before without it. Streams are forgotten only with their process, so one that goes quiet and returns is not counted twice.
 - Histograms go through the scraped histograms' bucket-to-sketch conversion, then get their exact sum back.
 - A sample can say that its own tags replace the agent's, since the sender knows its `env`.
 
@@ -28,4 +28,5 @@ An OpenTelemetry SDK reports totals since its process started; ozymandias stores
 
 - The state is per agent: a process has to keep reporting to the same one.
 - An agent restart loses up to one export interval of each counter.
+- Replicas should set `service.instance.id`. Without it their totals are still told apart by start time, but their gauges overwrite each other.
 - Percentiles are only as fine as the sender's bucket bounds.

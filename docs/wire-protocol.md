@@ -456,10 +456,13 @@ and control characters as `_`.
 
 - **Tags** are the attributes, then `service`, `env` and `version` from the resource and the agent's `host`. An attribute with one of those names becomes
   `attr.<name>`. At most 40 attributes are kept, in key order. The unit is dropped, and the name is kept.
-- **Cumulative totals** become the increase since the same process's last report; the whole resource tells processes apart. A total that fell, a new
-  `startTimeUnixNano` or other bounds mean a restart, and the new total is the increase. A stream's first report counts whole if the stream started after the
-  agent did, and is otherwise only a starting point. An older report than the last is ignored, so resending is harmless. (Delta points sent twice count twice.)
-- **Limits:** 10,000 cumulative streams per agent, forgotten after an hour without a report, and 256 buckets.
+- **Cumulative totals** become the increase since the stream's last report. A stream is the resource, the meter (scope), the metric, its attributes and
+  `startTimeUnixNano`, so a restarted process begins a new one. A total that falls, or other bounds, without a new start also count as a restart.
+- **A stream's first report** counts whole if the stream started after the agent did, or if its process has reported before without it. Otherwise the agent
+  may have restarted, and it is only a starting point.
+- **Order.** A report that is not newer than the stream's last is ignored, for gauges too, so resending is harmless. (Delta points sent twice count twice.)
+  A point more than 10 minutes in the future is refused.
+- **Limits:** 20,000 streams of totals and levels per agent, forgotten an hour after their process (a level: they) last reported, and 256 buckets.
 
 **Redaction.** The default log rules (docs/operations.md, "Logs") apply to every span attribute, resource and log. They catch secrets by key and by shape,
 not a literal inside SQL: leave the SDK's own statement obfuscation on.

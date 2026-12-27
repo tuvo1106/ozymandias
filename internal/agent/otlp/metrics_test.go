@@ -13,6 +13,7 @@ import (
 	"pgregory.net/rapid"
 
 	"github.com/tuvo1106/ozymandias/internal/agent/aggregator"
+	"github.com/tuvo1106/ozymandias/internal/testutil"
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
@@ -58,6 +59,7 @@ func TestMetrics_Kinds(t *testing.T) {
 		"no temporality":              {point{metric: "m", kind: counterPoint}, "", "temporality"},
 		"negative counter":            {delta(counterPoint, -1), "", "below zero"},
 		"not a number":                {point{metric: "m", kind: gaugePoint, value: math.NaN()}, "", "finite"},
+		"ahead of the clock":          {point{metric: "m", kind: gaugePoint, time: nanos(now.Add(time.Hour))}, "", "future"},
 		"no usable name":              {point{metric: "1", kind: gaugePoint}, "", "name"},
 		"exponential":                 {point{metric: "m", kind: unsupportedPoint}, "", "explicit buckets"},
 		"no bounds":                   {hist(delta(histogramPoint, 0), nil, []float64{3}), "", "needs a bound"},
@@ -106,7 +108,7 @@ func TestStreams_AddUpToWhatHappened(t *testing.T) {
 			h := p
 			h.kind, h.counts, h.bounds = histogramPoint, []float64{p.value, 0, 2 * p.value}, bounds
 			for i, q := range []point{p, h} {
-				ok, err := s.change(streamID{byte(i)}, &q, clock)
+				ok, err := s.change(streamID{byte(i), byte(p.start), byte(p.start >> 30), byte(p.start >> 40)}, streamID{byte(p.start), byte(p.start >> 30), byte(p.start >> 40)}, &q, clock)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -171,7 +173,7 @@ func TestStreams_AForgottenStreamIsNotCountedTwice(t *testing.T) {
 	}{{0, 10, 10}, {time.Minute, 15, 5}, {3 * streamExpiry, 20, -1}, {3*streamExpiry + time.Minute, 22, 2}} {
 		at := now.Add(c.after)
 		p := cumulative.at(now, at, c.total)
-		ok, err := s.change(id, &p, at)
+		ok, err := s.change(id, streamID{9}, &p, at)
 		if err != nil || ok != (c.want >= 0) || ok && p.value != c.want {
 			t.Errorf("after %v: %v %v %v, want %v", c.after, p.value, ok, err, c.want)
 		}
@@ -182,13 +184,13 @@ func TestStreams_AreBounded(t *testing.T) {
 	s := newStreams(now)
 	for i := range maxStreams + 5 {
 		p := cumulative.at(now, now, 1)
-		_, err := s.change(streamID{byte(i), byte(i >> 8)}, &p, now)
+		_, err := s.change(streamID{byte(i), byte(i >> 8)}, streamID{9}, &p, now)
 		if (err != nil) != (i >= maxStreams) {
 			t.Fatalf("stream %d: %v", i, err)
 		}
 	}
 	p := cumulative.at(now, now.Add(time.Second), 3)
-	if ok, err := s.change(streamID{}, &p, now); !ok || err != nil || p.value != 2 {
+	if ok, err := s.change(streamID{}, streamID{9}, &p, now); !ok || err != nil || p.value != 2 {
 		t.Errorf("a stream already followed was refused: %v %v %v", p.value, ok, err)
 	}
 }
@@ -216,7 +218,7 @@ func TestMetrics_ProcessesAreFollowedApart(t *testing.T) {
 
 func TestMetrics_Tags(t *testing.T) {
 	p := point{metric: "m", kind: gaugePoint, attrs: []attr{
-		{"http.route", "/a,b"}, {"status", int64(200)}, {"env", "evil"}, {"host", "evil"}, {"service", "evil"}, {"version", "evil"},
+		{"http.route", "/a,b"}, {"status", int64(200)}, {"env", "evil"}, {"Host", "evil"}, {"service", "evil"}, {"version", "evil"}, {"env:x", "evil"},
 		{"password", "hunter2"}, {"mail", "bob@example.com"}, {"long", strings.Repeat("é", 300)}, {"", "x"},
 	}}
 	resource := []attr{{"service.name", "shop"}, {"service.version", "1"}, {"deployment.environment", "prod"}, {"host.name", "laptop"}}
@@ -228,7 +230,7 @@ func TestMetrics_Tags(t *testing.T) {
 		if !wire.ValidTag(tag) || strings.Contains(tag, "hunter2") || strings.Contains(tag, "bob") {
 			t.Errorf("tag %q", tag)
 		}
-		if k, v := wire.SplitTag(tag); v == "evil" && !strings.HasPrefix(k, "attr.") {
+		if k, v := wire.SplitTag(tag); strings.Contains(v, "evil") && !strings.HasPrefix(k, "attr.") {
 			t.Errorf("an attribute set %s", k)
 		}
 	}
@@ -257,7 +259,7 @@ func TestHandler_Metrics(t *testing.T) {
 		t.Fatal(err)
 	}
 	sink := &metricSink{}
-	h, reg := newHandler(t, &sinks{}, Options{Metrics: sink})
+	h, reg := newHandler(t, &sinks{}, Options{Metrics: sink, Clock: testutil.NewFakeClock(time.Unix(1_798_343_926, 254_000_000))})
 	if w := post(h, "/v1/metrics", typeProto, body, ""); w.Code != 415 || !strings.Contains(w.Body.String(), "http/json") {
 		t.Errorf("protobuf: %d %q", w.Code, w.Body)
 	}
@@ -296,5 +298,107 @@ func TestJSONPoint_NumbersAsText(t *testing.T) {
 	p, ok := point{kind: histogramPoint}.with(json.RawMessage(`{"bucketCounts":["1",2],"explicitBounds":[0.5],"sum":1.5,"timeUnixNano":"7","flags":1}`))
 	if !ok || !slices.Equal(p.counts, []float64{1, 2}) || !slices.Equal(p.bounds, []float64{0.5}) || p.sum != 1.5 || p.time != 7 || !p.noValue {
 		t.Errorf("%+v %v", p, ok)
+	}
+}
+
+// counted is what a series of reports, each made of points, adds up to.
+func counted(t *testing.T, s *streams, resource []attr, reports ...[]point) float64 {
+	t.Helper()
+	sum := 0.0
+	for _, pts := range reports {
+		samples, refused := mapPoints(t, s, time.Unix(0, int64(pts[0].time)), resource, pts...)
+		if len(refused) != 0 {
+			t.Fatal(refused)
+		}
+		for _, x := range samples {
+			sum += x.Value
+		}
+	}
+	return sum
+}
+
+func TestMetrics_StreamsThatLookAlike(t *testing.T) {
+	min := func(n int) time.Time { return now.Add(time.Duration(n) * time.Minute) }
+	in := func(scope string, p point) point { p.scope = scope; return p }
+	errors := func(p point) point { p.attrs = []attr{{"status", int64(500)}}; return p }
+	for name, c := range map[string]struct {
+		reports [][]point
+		want    float64
+	}{
+		"two meters with one metric name": {[][]point{
+			{in("a", cumulative.at(now, min(1), 100)), in("b", cumulative.at(now, min(1), 5))},
+			{in("a", cumulative.at(now, min(2), 101)), in("b", cumulative.at(now, min(2), 7))},
+		}, 108},
+		"replicas that describe themselves identically, both older than the agent": {[][]point{
+			{cumulative.at(min(-60), min(1), 100)}, {cumulative.at(min(-30), min(1), 900)},
+			{cumulative.at(min(-60), min(2), 101)}, {cumulative.at(min(-30), min(2), 902)},
+		}, 3},
+		"a new series of a process older than the agent": {[][]point{
+			{cumulative.at(min(-60), min(1), 100)},
+			{cumulative.at(min(-60), min(2), 100), errors(cumulative.at(min(-60), min(2), 7))},
+		}, 7},
+		"all of a process's series, split over two requests": {[][]point{
+			{cumulative.at(min(-60), min(1), 100)}, {errors(cumulative.at(min(-60), min(1), 7))},
+		}, 0},
+		"and collected a moment apart": {[][]point{
+			{cumulative.at(min(-60), min(1), 100), errors(cumulative.at(min(-60), min(1).Add(3*time.Millisecond), 7))},
+		}, 0},
+	} {
+		if got := counted(t, newStreams(now), nil, c.reports...); got != c.want {
+			t.Errorf("%s: counted %v, want %v", name, got, c.want)
+		}
+	}
+}
+
+// One sender going away must not cost another its next new series.
+func TestStreams_ForgettingIsPerProcess(t *testing.T) {
+	s := newStreams(now)
+	at := func(h int) time.Time { return now.Add(time.Duration(h) * time.Hour) }
+	old := func(h int, v float64) point { return cumulative.at(now.Add(-24*time.Hour), at(h), v) }
+	counted(t, s, []attr{{"service.name", "job"}}, []point{cumulative.at(now, now, 1)})
+	counted(t, s, nil, []point{old(0, 50)}, []point{old(1, 50)}, []point{old(2, 50)}, []point{old(3, 50)})
+	if len(s.last) != 1 || !s.since.After(now) {
+		t.Fatalf("the job was not forgotten: %d streams", len(s.last))
+	}
+	p := old(4, 7)
+	p.attrs = []attr{{"status", int64(500)}}
+	if got := counted(t, s, nil, []point{p}); got != 7 {
+		t.Errorf("counted %v of the new series, want 7", got)
+	}
+}
+
+func TestMetrics_AnOldLevelDoesNotReplaceTheCurrent(t *testing.T) {
+	s := newStreams(now)
+	for _, p := range []point{{metric: "g", kind: gaugePoint}, cumulativeOf(upDownPoint)} {
+		if got := counted(t, s, nil, []point{p.at(now, now, 2)}, []point{p.at(now, now.Add(-5*time.Minute), 900)}, []point{p.at(now.Add(time.Second), now.Add(time.Minute), 3)}); got != 5 {
+			t.Errorf("%d: took %v, want 2 and 3", p.kind, got)
+		}
+	}
+}
+
+// A series that goes quiet while its process reports on, and returns: its total was
+// counted once already.
+func TestStreams_AQuietSeriesReturns(t *testing.T) {
+	s := newStreams(now)
+	other := cumulativeOf(counterPoint)
+	other.metric = "other"
+	got := 0.0
+	for h := range 4 {
+		at := now.Add(time.Duration(h) * time.Hour)
+		pts := []point{other.at(now, at, 0)}
+		if h == 0 || h == 3 {
+			pts = append(pts, cumulative.at(now, at, 10))
+		}
+		level := cumulativeOf(upDownPoint)
+		level.metric = fmt.Sprint("level", h)
+		pts = append(pts, level.at(now, at, 0))
+		got += counted(t, s, nil, pts)
+	}
+	if len(s.last) != 2+2 {
+		t.Errorf("%d streams, want both counters and the last two levels", len(s.last))
+	}
+	last := now.Add(3*time.Hour + time.Minute)
+	if got += counted(t, s, nil, []point{cumulative.at(now, last, 12)}); got != 12 {
+		t.Errorf("counted %v, want 12", got)
 	}
 }

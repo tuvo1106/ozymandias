@@ -860,7 +860,7 @@ if signal == "traces":
 elif signal == "metrics":
     point = {"startTimeUnixNano": str(now), "timeUnixNano": str(now), "attributes": [text("run", trace[:8])]}
     count = {**point, "asInt": "3"}
-    hist = {**point, "count": "4", "sum": 1.0, "bucketCounts": ["0", "4", "0"], "explicitBounds": [0.1, 0.4]}
+    hist = {**point, "count": "400", "sum": 100.0, "bucketCounts": ["0", "400", "0"], "explicitBounds": [0.1, 0.4]}
     print(json.dumps({"resourceMetrics": [{"resource": resource, "scopeMetrics": [{"metrics": [
         {"name": "smoke.otel.orders", "sum": {"aggregationTemporality": 2, "isMonotonic": True, "dataPoints": [count]}},
         {"name": "smoke.otel.duration", "histogram": {"aggregationTemporality": 2, "dataPoints": [hist]}}]}]}]}))

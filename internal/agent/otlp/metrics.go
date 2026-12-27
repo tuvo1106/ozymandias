@@ -23,20 +23,27 @@ const (
 )
 
 const (
-	// maxStreams bounds the running totals remembered, and with maxBuckets their
-	// memory: about 40 MB at worst.
-	maxStreams = 10_000
+	// maxStreams bounds the reports remembered, and with maxBuckets their memory:
+	// about 80 MB at worst.
+	maxStreams = 20_000
 	maxBuckets = 256
 	// streamExpiry is how long a stream that stopped is remembered. SDKs send every
 	// minute by default.
 	streamExpiry = time.Hour
 	// maxPointTags leaves room for the resource's and the agent's.
 	maxPointTags = wire.MaxTagsPerPoint - 10
+	// maxAhead is how far ahead of the agent's clock a point may be, as for spans. A
+	// stream's later reports are ignored until their time passes it.
+	maxAhead = 10 * time.Minute
+	// sameReport is less than the shortest useful export interval: points closer
+	// than this were collected together.
+	sameReport = uint64(500 * time.Millisecond)
 )
 
 // point is one data point with what its metric says about it.
 type point struct {
 	metric      string
+	scope       string // which meter: two may use one name
 	kind        pointKind
 	temporality int
 	start, time uint64 // unix nanoseconds
@@ -62,72 +69,123 @@ const (
 
 // streams turns running totals into what happened since the last report.
 //
-// An OpenTelemetry SDK reports totals since its process started, so a report means
-// nothing without the one before. A stream is one series of one process: its key
-// holds the whole resource, because two processes that share a series here must
-// not have their totals subtracted from each other.
+// An OpenTelemetry SDK reports totals since some start, so a report means nothing
+// without the one before. A stream is one series of one meter of one process, from
+// one start: the start is part of its identity, so a restarted process is a new
+// stream, and so are two processes that describe themselves identically.
 //
-// The first report of a stream is used whole if the stream started after this
-// memory did. Otherwise an agent that restarts would count everything again, so
-// that report is only the starting point for the next.
+// Is a stream's first report all new? It is if the stream started after this memory
+// did, or if its process has reported before without it, because an SDK repeats every
+// total each time. Otherwise the agent may be the one that restarted, and counting
+// the total would count it twice: the report is only the starting point for the next.
 type streams struct {
-	mu    sync.Mutex
-	since time.Time // no stream that started after this was ever forgotten
-	swept time.Time
-	last  map[streamID]reading
+	mu        sync.Mutex
+	since     time.Time // no process that started after this was ever forgotten
+	swept     time.Time
+	last      map[streamID]reading
+	processes map[streamID]*sender
 }
 
 // streamID is a hash, so that long attributes do not stay in memory.
 type streamID [sha256.Size]byte
 
 type reading struct {
-	start, time uint64
-	seen        time.Time
-	value, sum  float64
-	counts      []float64
-	bounds      []float64
+	process    streamID // zero for a level
+	time       uint64
+	seen       time.Time
+	value, sum float64
+	counts     []float64
+	bounds     []float64
+}
+
+// sender is a resource with a start time. A stream of it whose first report comes
+// after unknownUntil is new; one from before may have been counted already.
+type sender struct {
+	unknownUntil uint64
+	seen         time.Time
 }
 
 func newStreams(now time.Time) *streams {
-	return &streams{since: now, swept: now, last: map[streamID]reading{}}
+	return &streams{since: now, swept: now, last: map[streamID]reading{}, processes: map[streamID]*sender{}}
 }
 
-// sweep forgets streams that stopped. A stream seen last before the cutoff also
-// started before it, which is what lets since be the cutoff.
+// sweep forgets processes that stopped reporting, with their streams, and levels
+// that did. A stream is kept as long as its process: SDKs repeat every total each
+// time, so one that is missing is rare, and if it returned after being forgotten it
+// would look new. A process seen last before the cutoff also started before it, which
+// is what lets since be the cutoff.
 func (s *streams) sweep(now time.Time) {
 	if now.Sub(s.swept) < streamExpiry/10 {
 		return
 	}
 	s.swept = now
 	cutoff := now.Add(-streamExpiry)
-	for k, r := range s.last {
-		if r.seen.Before(cutoff) {
-			delete(s.last, k)
+	for id, p := range s.processes {
+		if p.seen.Before(cutoff) {
+			delete(s.processes, id)
 			if cutoff.After(s.since) {
 				s.since = cutoff
 			}
 		}
 	}
+	for id, r := range s.last {
+		gone := r.seen.Before(cutoff)
+		if r.process != (streamID{}) {
+			gone = s.processes[r.process] == nil
+		}
+		if gone {
+			delete(s.last, id)
+		}
+	}
 }
 
-// change replaces p's totals with the change since the stream's last report.
-// ok is false when there is none to tell yet, or p is older than that report.
-func (s *streams) change(id streamID, p *point, now time.Time) (ok bool, err error) {
+// swap stores p as the stream's last report and returns the one before. ok is false
+// if p is not newer than that one.
+func (s *streams) swap(id, process streamID, p *point, now time.Time) (prev reading, seen, ok bool, err error) {
+	prev, seen = s.last[id]
+	if !seen && len(s.last) >= maxStreams {
+		return prev, seen, false, fmt.Errorf("the agent follows at most %d OpenTelemetry streams; use fewer attribute values", maxStreams)
+	}
+	if seen && p.time <= prev.time {
+		return prev, seen, false, nil
+	}
+	s.last[id] = reading{process: process, time: p.time, seen: now, value: p.value, sum: p.sum, counts: p.counts, bounds: p.bounds}
+	return prev, seen, true, nil
+}
+
+// newer reports whether p is the latest of its stream, for values that are not
+// totals: a resent old level must not replace the current one.
+func (s *streams) newer(id streamID, p *point, now time.Time) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sweep(now)
-	prev, seen := s.last[id]
-	if !seen && len(s.last) >= maxStreams {
-		return false, fmt.Errorf("the agent follows at most %d cumulative streams; use fewer attribute values, or delta temporality", maxStreams)
+	_, _, ok, err := s.swap(id, streamID{}, p, now)
+	return ok, err
+}
+
+// change replaces p's totals with the change since the stream's last report. ok is
+// false when there is none to tell yet, or p is older than that report.
+func (s *streams) change(id, process streamID, p *point, now time.Time) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sweep(now)
+	prev, seen, ok, err := s.swap(id, process, p, now)
+	if !ok || err != nil {
+		return false, err
 	}
-	if seen && (p.time <= prev.time || p.start < prev.start) {
-		return false, nil
+	proc := s.processes[process]
+	if proc == nil {
+		proc = &sender{}
+		if time.Unix(0, int64(p.start)).Before(s.since) {
+			proc.unknownUntil = p.time
+		}
+		s.processes[process] = proc
 	}
-	s.last[id] = reading{start: p.start, time: p.time, seen: now, value: p.value, sum: p.sum, counts: p.counts, bounds: p.bounds}
-	switch {
-	case !seen:
-		return p.start != 0 && !time.Unix(0, int64(p.start)).Before(s.since), nil
-	case restarted(prev, p):
+	proc.seen = now
+	if !seen {
+		return proc.unknownUntil == 0 || p.time > proc.unknownUntil+sameReport, nil
+	}
+	if reset(prev, p) {
 		return true, nil
 	}
 	p.value -= prev.value
@@ -140,10 +198,10 @@ func (s *streams) change(id streamID, p *point, now time.Time) (ok bool, err err
 	return true, nil
 }
 
-// restarted reports whether p's totals began again from zero after prev. A sum may
-// fall by itself, if there are negative observations, so it is not asked.
-func restarted(prev reading, p *point) bool {
-	if p.start != prev.start || p.value < prev.value || !slices.Equal(p.bounds, prev.bounds) || len(p.counts) != len(prev.counts) {
+// reset reports whether p's totals began again after prev without a new start time.
+// A sum may fall by itself, if there are negative observations, so it is not asked.
+func reset(prev reading, p *point) bool {
+	if p.value < prev.value || !slices.Equal(p.bounds, prev.bounds) || len(p.counts) != len(prev.counts) {
 		return true
 	}
 	for i := range p.counts {
@@ -193,6 +251,9 @@ func (m *mapper) sample(p *point, resource string, s *streams, now time.Time) (o
 	if p.noValue {
 		return out, false, nil
 	}
+	if p.time > uint64(now.Add(maxAhead).UnixNano()) {
+		return out, false, fmt.Errorf("its time is in the future; check the sender's clock")
+	}
 	if err := usable(p); err != nil {
 		return out, false, err
 	}
@@ -200,13 +261,17 @@ func (m *mapper) sample(p *point, resource string, s *streams, now time.Time) (o
 		p.time = uint64(now.UnixNano())
 	}
 	out = aggregator.Sample{Name: p.metric, Timestamp: int64(p.time / 1e9), OverrideAgentTags: true}
+	id := func(start uint64) streamID {
+		return sha256.Sum256(fmt.Appendf(nil, "%d %d %q %q %q %q", p.kind, start, resource, p.scope, p.metric, streamKey(p.attrs)))
+	}
 	if p.kind == gaugePoint || p.kind == upDownPoint {
 		out.Kind, out.Value = aggregator.Gauge, p.value
-		return out, true, nil
+		ok, err := s.newer(id(0), p, now)
+		return out, ok, err
 	}
 	if p.temporality == cumulativeTemporality {
-		id := sha256.Sum256(fmt.Appendf(nil, "%d %q %q %q", p.kind, resource, p.metric, streamKey(p.attrs)))
-		if ok, err := s.change(id, p, now); !ok || err != nil {
+		process := sha256.Sum256(fmt.Appendf(nil, "%d %q", p.start, resource))
+		if ok, err := s.change(id(p.start), process, p, now); !ok || err != nil {
 			return out, false, err
 		}
 	}
@@ -280,17 +345,20 @@ func (m *mapper) pointTags(in []attr) []string {
 	m.cleanAll(a)
 	var tags []string
 	for k, v := range a {
-		switch k {
-		case "env", "host", "service", "version":
-			k = "attr." + k
-		}
 		value := tagText(asText(v))
-		if room := wire.MaxTagLen - len(k) - 1; len(value) > room {
+		if room := wire.MaxTagLen - len("attr.") - len(k) - 1; len(value) > room {
 			value = strings.ToValidUTF8(value[:max(room, 0)], "")
 		}
-		if tag, ok := wire.NormalizeTag(wire.JoinTag(k, value)); ok {
-			tags = append(tags, tag)
+		tag, ok := wire.NormalizeTag(wire.JoinTag(k, value))
+		if !ok {
+			continue
 		}
+		// Normalized first: Host, or "env:x", becomes one of these there.
+		switch key, _ := wire.SplitTag(tag); key {
+		case "env", "host", "service", "version":
+			tag = "attr." + tag
+		}
+		tags = append(tags, tag)
 	}
 	slices.Sort(tags)
 	return tags[:min(len(tags), maxPointTags)]
