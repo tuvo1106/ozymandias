@@ -83,11 +83,14 @@ from ._tracing import (
     HEADER_PARENT_ID,
     HEADER_PRIORITY,
     HEADER_TRACE_ID,
+    HEADER_TRACEPARENT,
+    HEADER_TRACESTATE,
     PRIORITY_AUTO_DROP,
     PRIORITY_AUTO_KEEP,
     Context,
     carrier_get,
     parse_propagation,
+    parse_traceparent,
     sample_keep,
 )
 
@@ -510,6 +513,10 @@ class Tracer:
         key = f"service:{service},env:{self._config.env or ''}"
         return self._rates.get(key, self._config.trace_sample_rate)
 
+    def _decide(self, trace_id: str, service: str) -> int:
+        keep = sample_keep(trace_id, self._rate_for(service))
+        return PRIORITY_AUTO_KEEP if keep else PRIORITY_AUTO_DROP
+
     # -- spans ---------------------------------------------------------------------
 
     def current_span(self) -> Span | None:
@@ -610,8 +617,7 @@ class Tracer:
                 priority = remote.sampling_priority
             else:
                 trace_id, parent_id = self._new_id(16), None
-                keep = sample_keep(trace_id, self._rate_for(svc))
-                priority = PRIORITY_AUTO_KEEP if keep else PRIORITY_AUTO_DROP
+                priority = self._decide(trace_id, svc)
             buf = _TraceBuffer(priority)
             is_root = True
             top_level = True
@@ -824,6 +830,10 @@ class Tracer:
                 carrier[HEADER_TRACE_ID] = ctx.trace_id
                 carrier[HEADER_PARENT_ID] = ctx.span_id
                 carrier[HEADER_PRIORITY] = str(ctx.sampling_priority)
+                # Always flagged as sampled: a dropped trace is recorded and counted too,
+                # and an OpenTelemetry service that saw the flag unset would record nothing.
+                carrier[HEADER_TRACEPARENT] = f"00-{ctx.trace_id}-{ctx.span_id}-01"
+                carrier[HEADER_TRACESTATE] = f"ozy=p:{ctx.sampling_priority}"
         except Exception:
             _log.debug("ozy: inject failed", exc_info=True)
         return carrier
@@ -833,8 +843,11 @@ class Tracer:
 
         Accepts a header-like mapping (``x-ozy-*`` keys, any case, ``str`` or
         ``bytes``) or the dict form job queues carry (``trace_id``, ``parent_id``,
-        ``sampling_priority``). A header that is malformed in any way yields ``None``
-        and starts a fresh trace instead of continuing a corrupt one. Never raises.
+        ``sampling_priority``). Without ``x-ozy-*`` headers, W3C ``traceparent`` is read:
+        the trace is the caller's, and the sampling decision is made here unless one of
+        our SDKs passed its own along in ``tracestate``. A header that is malformed in any
+        way yields ``None`` and starts a fresh trace instead of continuing a corrupt one.
+        Never raises.
         """
         try:
             if not isinstance(carrier, Mapping):
@@ -846,6 +859,15 @@ class Tracer:
                     carrier_get(carrier, HEADER_PARENT_ID),
                     carrier_get(carrier, HEADER_PRIORITY),
                 )
+            w3c = carrier_get(carrier, HEADER_TRACEPARENT)
+            if w3c is not None:
+                parsed = parse_traceparent(w3c, carrier_get(carrier, HEADER_TRACESTATE))
+                if parsed is None:
+                    return None
+                trace_id, parent_id, priority = parsed
+                if priority is None:
+                    priority = self._decide(trace_id, self._config.service or "unknown")
+                return Context(trace_id, parent_id, priority)
             return parse_propagation(
                 carrier.get("trace_id"), carrier.get("parent_id"), carrier.get("sampling_priority")
             )

@@ -468,6 +468,32 @@ describe("propagation", () => {
     expect(ctx).toEqual({ traceId: "a".repeat(32), spanId: "b".repeat(16), priority: 0 });
   });
 
+  const w3c = (flags: string) => `00-${"a".repeat(32)}-${"b".repeat(16)}-${flags}`;
+
+  it("traceparent joins the trace, whatever its sampled flag says", () => {
+    const want = { traceId: "a".repeat(32), spanId: "b".repeat(16), priority: 1 };
+    for (const flags of ["00", "01"]) {
+      expect(tracer.extract({ Traceparent: w3c(flags) })).toEqual(want);
+      expect(tracer.extract(new Headers({ traceparent: w3c(flags) }))).toEqual(want);
+    }
+    expect(tracer.extract({ traceparent: "nonsense" })).toBeNull();
+  });
+
+  it("our decision survives a service that only forwards the W3C headers", () => {
+    for (const priority of [-1, 0, 1, 2]) {
+      const ctx = { traceId: "a".repeat(32), spanId: "b".repeat(16), priority };
+      const sent = tracer.inject(ctx, {}) as Record<string, string>;
+      expect(sent["traceparent"]).toBe(w3c("01"));
+      expect(tracer.extract({ traceparent: sent["traceparent"], tracestate: sent["tracestate"] })).toEqual(ctx);
+    }
+  });
+
+  it("our own headers win over traceparent, even malformed ones", () => {
+    const ours = { "x-ozy-trace-id": "c".repeat(32), "x-ozy-parent-id": "d".repeat(16) };
+    expect(tracer.extract({ ...ours, traceparent: w3c("01") })).toEqual({ traceId: "c".repeat(32), spanId: "d".repeat(16), priority: 1 });
+    expect(tracer.extract({ "x-ozy-trace-id": "zz", traceparent: w3c("01") })).toBeNull();
+  });
+
   it("garbage yields no context and never throws", () => {
     const bad = [
       null,

@@ -46,9 +46,12 @@ import {
   HEADER_PARENT_ID,
   HEADER_PRIORITY,
   HEADER_TRACE_ID,
+  HEADER_TRACEPARENT,
+  HEADER_TRACESTATE,
   type WireSpan,
   normalizeWireSpan,
   parsePropagation,
+  parseTraceparent,
   sampleKeep,
 } from "./wire.js";
 
@@ -230,6 +233,12 @@ function rateKey(service: string, env: string): string {
   return `service:${service},env:${env}`;
 }
 
+/** The head-sampling verdict for a trace nobody upstream has decided on. */
+function decide(rt: TraceRuntime, traceId: string, service: string): 0 | 1 {
+  const rate = rt.rates.get(rateKey(service, rt.config.env)) ?? rt.config.sampleRate;
+  return sampleKeep(traceId, rate) ? 1 : 0;
+}
+
 // ---- spans ----------------------------------------------------------------
 
 /** The real span implementation. Created only through the tracer. */
@@ -295,8 +304,7 @@ class SpanImpl implements Span {
       } else {
         this.traceId = newId(16);
         this.parentId = null;
-        const rate = rt.rates.get(rateKey(this.service, rt.config.env)) ?? rt.config.sampleRate;
-        this.priority = sampleKeep(this.traceId, rate) ? 1 : 0;
+        this.priority = decide(rt, this.traceId, this.service);
         if (this.priority === 0) rt.unsampled++;
       }
       this.buffer = { finished: [], rootDone: false, priority: this.priority, runtime: rt };
@@ -568,6 +576,10 @@ export const tracer: Tracer = {
         [HEADER_TRACE_ID, context.traceId],
         [HEADER_PARENT_ID, context.spanId],
         [HEADER_PRIORITY, String(context.priority)],
+        // Always flagged as sampled: a dropped trace is recorded and counted too,
+        // and an OpenTelemetry service that saw the flag unset would record nothing.
+        [HEADER_TRACEPARENT, `00-${context.traceId}-${context.spanId}-01`],
+        [HEADER_TRACESTATE, `ozy=p:${context.priority}`],
       ];
       const set = (carrier as { set?: unknown }).set;
       for (const [k, v] of values) {
@@ -582,8 +594,15 @@ export const tracer: Tracer = {
   extract(source: HeaderSource | null | undefined): SpanContext | null {
     try {
       if (!source || typeof source !== "object") return null;
+      const native = readHeader(source, HEADER_TRACE_ID);
+      const w3c = native === undefined ? parseTraceparent(readHeader(source, HEADER_TRACEPARENT), readHeader(source, HEADER_TRACESTATE)) : null;
+      if (w3c) {
+        const rt = runtime();
+        const priority = w3c.priority ?? (rt ? decide(rt, w3c.traceId, rt.config.service) : 1);
+        return { traceId: w3c.traceId, spanId: w3c.parentId, priority };
+      }
       const p = parsePropagation(
-        readHeader(source, HEADER_TRACE_ID),
+        native,
         readHeader(source, HEADER_PARENT_ID),
         readHeader(source, HEADER_PRIORITY),
       );

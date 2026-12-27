@@ -62,7 +62,7 @@ from typing import Any
 from .. import StatsdClient, Tracer
 from .. import statsd as _default_client
 from .. import tracer as _default_tracer
-from .._tracing import HEADER_PARENT_ID, HEADER_PRIORITY, HEADER_TRACE_ID, normalize_path
+from .._tracing import PROPAGATION_HEADERS, normalize_path
 from . import register_integration
 from ._patching import PatchSet
 from .asgi import METHODS, OTHER, SERVER_ERROR, UNMATCHED, _status_code
@@ -85,10 +85,7 @@ ERROR_KEY = "ozy.error"
 _SEEN_KEY = "ozy.wsgi"
 
 # The propagation headers as WSGI spells them: ``x-ozy-trace-id`` -> ``HTTP_X_OZY_TRACE_ID``.
-_ENVIRON_HEADERS = {
-    "HTTP_" + name.upper().replace("-", "_"): name
-    for name in (HEADER_TRACE_ID, HEADER_PARENT_ID, HEADER_PRIORITY)
-}
+_ENVIRON_HEADERS = {"HTTP_" + name.upper().replace("-", "_"): name for name in PROPAGATION_HEADERS}
 
 
 class MetricsMiddleware:

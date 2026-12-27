@@ -143,6 +143,11 @@ export const HEADER_PARENT_ID = "x-ozy-parent-id";
 /** Propagation header carrying the sampling priority. */
 export const HEADER_PRIORITY = "x-ozy-sampling-priority";
 
+/** W3C Trace Context: what OpenTelemetry services send and read. */
+export const HEADER_TRACEPARENT = "traceparent";
+/** Vendor data next to `traceparent`; ours is the sampling priority, `ozy=p:1`. */
+export const HEADER_TRACESTATE = "tracestate";
+
 /** What the headers of an inbound call say: the caller's span and its priority. */
 export interface ParsedPropagation {
   traceId: string;
@@ -178,6 +183,32 @@ export function parsePropagation(traceId: unknown, parentId: unknown, priority: 
     }
   }
   return { traceId: tid, parentId: pid, priority: prio };
+}
+
+const TRACEPARENT = /^([0-9a-f]{2})-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}(-.*)?$/;
+
+/**
+ * Reads W3C `traceparent` and `tracestate`. The priority is null unless one of
+ * our SDKs put it in `tracestate`. The sampled flag is not used in its place:
+ * proxies commonly send it unset, and believing them would drop every trace.
+ *
+ * @param header - raw `traceparent` value.
+ * @param state - raw `tracestate` value.
+ * @returns the caller's span, or null for a malformed header.
+ */
+export function parseTraceparent(header: unknown, state: unknown): { traceId: string; parentId: string; priority: number | null } | null {
+  const m = typeof header === "string" ? TRACEPARENT.exec(header.trim()) : null;
+  if (!m) return null;
+  const [, version, traceId, parentId, more] = m as unknown as [string, string, string, string, string | undefined];
+  if (version === "ff" || (version === "00" && more !== undefined)) return null;
+  if (!validId(traceId, 32) || !validId(parentId, 16)) return null;
+  return { traceId, parentId, priority: tracestatePriority(typeof state === "string" ? state : "") };
+}
+
+function tracestatePriority(state: string): number | null {
+  const ours = state.split(",").map((e) => e.trim()).find((e) => e.startsWith("ozy="));
+  const field = ours?.slice(4).split(";").find((f) => /^p:(-1|0|1|2)$/.test(f));
+  return field ? Number(field.slice(2)) : null;
 }
 
 /**

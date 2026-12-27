@@ -402,3 +402,35 @@ func TestGolden_InvalidSpansAreEachRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestTracestatePriority_Vectors(t *testing.T) {
+	raw, err := os.ReadFile("testdata/traces/traceparent.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Cases []struct {
+			Note, Tracestate string
+			Context          *struct{ Priority *int }
+		}
+	}
+	if err := json.Unmarshal(raw, &file); err != nil {
+		t.Fatal(err)
+	}
+	said := 0
+	for _, c := range file.Cases {
+		if c.Context == nil {
+			continue
+		}
+		got, ok := TracestatePriority(c.Tracestate)
+		if want := c.Context.Priority; ok != (want != nil) || ok && got != *want {
+			t.Errorf("%s: %q gives %d, %v", c.Note, c.Tracestate, got, ok)
+		}
+		if ok {
+			said++
+		}
+	}
+	if said < 4 {
+		t.Errorf("only %d vectors carry a priority", said)
+	}
+}

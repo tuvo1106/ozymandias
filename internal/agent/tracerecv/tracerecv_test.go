@@ -217,6 +217,15 @@ func TestAcceptUnsampled_AppliesTheHeadRate(t *testing.T) {
 	if kept < n/4 || kept > n*3/4 {
 		t.Errorf("%d of %d kept at a rate of 0.5", kept, n)
 	}
+	// A decision that came with the trace stands, whichever span carries it.
+	for _, given := range []float64{-1, 0, 1, 2} {
+		h, o, _ = setup(Options{Env: "dev"})
+		chunk := append(mk("keep", 1), wire.Span{TraceID: fmt.Sprintf("%032x", 2*7919), SpanID: "00000000000000ab", Service: "keep", Metrics: map[string]float64{wire.MetricSamplingPriority: given}})
+		h.AcceptUnsampled([][]wire.Span{chunk}, 0, start)
+		if got := o.seen[0].Metrics[wire.MetricSamplingPriority]; got != given {
+			t.Errorf("priority %v, want the caller's %v", got, given)
+		}
+	}
 	// No rate for the service yet: keep.
 	h, o, _ = setup(Options{Env: "dev"})
 	h.AcceptUnsampled([][]wire.Span{mk("new", 1)}, 0, start)

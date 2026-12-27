@@ -232,9 +232,22 @@ Non-HTTP carriers (arq job kwargs) use a dict with keys `trace_id`,
 (wrong length, uppercase is accepted and lowered, zero id, a priority outside -1..2) yields no context
 at all: the receiver starts a fresh trace instead of continuing a corrupt one (`wire.ParsePropagation`).
 
-From M8 the SDKs also accept and emit W3C `traceparent` (the 32-hex trace id
-and 16-hex span id map 1:1) so OpenTelemetry-instrumented services join the
-same trace.
+The SDKs also send and read W3C Trace Context, so OpenTelemetry services join the same trace:
+
+```
+traceparent: 00-<trace id>-<parent id>-01
+tracestate: ozy=p:<-1|0|1|2>
+```
+
+- **Reading.** `x-ozy-trace-id` decides if it is present, malformed or not; `traceparent` is read only without it. Version `00` has exactly those four
+  fields, a later one may append more, `ff` is refused, and hex is lowercase.
+- **The sampled flag is ignored.** Proxies and load balancers often send it unset, and following it would drop every trace. The priority is the one in
+  `tracestate`, when an ozymandias SDK upstream wrote it; otherwise the receiver decides by trace id, as for a trace it starts.
+- **Writing.** The flag is always `01`: a dropped trace is recorded and counted too, and an OpenTelemetry service that saw it unset would record
+  nothing. OpenTelemetry SDKs pass `tracestate` on and export it with their spans, where the agent reads the priority (§G). Other vendors' entries
+  in an incoming `tracestate` are not passed on.
+
+Vectors: `pkg/wire/testdata/traces/traceparent.json`.
 
 ## C. Series, agent → ozyd (`POST /v1/series`)
 
@@ -420,7 +433,8 @@ none while ozyd is briefly away, and may repeat some.
   Known ones take the names of §B (`http.url`, `queue.name`, `job.id`, …). A URL loses its credentials, query and fragment.
 - `_top_level` is set by the agent: on a root, on a span whose `flags` say its parent is remote, and, when the sender does not say, on a server
   or consumer span whose parent is not in the same request.
-- **Head sampling is done by the agent**, with the rate of `rate_by_service`, by trace id. Each service has its own rate, so a trace through a quiet and a
+- **A priority in the span's `trace_state`** (`ozy=p:0`, §B) is a decision made upstream by one of our SDKs, and stands.
+- **Otherwise head sampling is done by the agent**, with the rate of `rate_by_service`, by trace id. Each service has its own rate, so a trace through a quiet and a
   busy service can be kept without the busy one's spans. The reverse does not happen: what the busiest service keeps, the others keep too.
 
 **Logs.** `time_unix_nano`, else `observed_time_unix_nano`, else now → `ts`. Severity 1–8 → `debug`, 9–12 → `info`, 13–16 → `warn`, 17–20 →

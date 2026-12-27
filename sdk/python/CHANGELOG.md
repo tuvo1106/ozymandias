@@ -19,6 +19,8 @@ package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **W3C `traceparent`** is sent next to the `x-ozy-*` headers and read when they are absent, so OpenTelemetry services join the trace.
+  Its sampled flag is ignored; our decision travels in `tracestate`.
 - **WSGI and Flask.** `ozy.integrations.wsgi.MetricsMiddleware` / `TraceMiddleware` record the same
   `http.request.*` metrics and `http.request` span as the ASGI middleware for any WSGI app, timing a
   request until the server closes its body (so streamed responses are timed to the end). The route comes

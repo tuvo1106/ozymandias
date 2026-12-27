@@ -222,8 +222,8 @@ const rows = await tracer.trace("db.load", { resource: "comics", type: "db" }, a
 | `tracer.wrap(name, opts, fn)` | `fn` wrapped so each call is `trace(name, opts, …)`; `this` and arguments pass through. |
 | `tracer.scope().active()` | The active span, or `null`. `scope().activate(span, fn)` runs `fn` with a manually started span active. |
 | `tracer.startSpan(name, opts?)` | Manual API. Does **not** activate the span; you must `finish()` it. A span that is never finished is simply absent from its trace. |
-| `tracer.inject(ctx?, carrier)` | Writes `x-ozy-trace-id`, `x-ozy-parent-id`, `x-ozy-sampling-priority` into a plain object or a `Headers`. Default context: the active span. |
-| `tracer.extract(source)` | Reads them from a plain object (case-insensitive), `Headers` or `Request`. Returns a context, or `null` for absent **or malformed** headers (a corrupt header never continues a corrupt trace). Pass it as `childOf`. |
+| `tracer.inject(ctx?, carrier)` | Writes `x-ozy-trace-id`, `x-ozy-parent-id`, `x-ozy-sampling-priority` and W3C `traceparent`, `tracestate` into a plain object or a `Headers`. Default context: the active span. |
+| `tracer.extract(source)` | Reads them (W3C ones when ours are absent; their sampled flag is ignored) from a plain object (case-insensitive), `Headers` or `Request`. Returns a context, or `null` for absent **or malformed** headers (a corrupt header never continues a corrupt trace). Pass it as `childOf`. |
 | `tracer.stats()` | `spans`, `unsampled`, `chunksQueued`, `chunksSent`, `chunksDropped`, `errors`, `queued`. |
 | `tracer.flush()` | Sends what is queued now; never rejects. |
 

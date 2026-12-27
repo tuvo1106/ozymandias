@@ -136,6 +136,15 @@ describe("next: traceRoute / withTelemetry", () => {
     expect(s.metrics["_top_level"]).toBe(1);
   });
 
+  it("continues an OpenTelemetry caller's trace", async () => {
+    const headers = { traceparent: `00-${"a".repeat(32)}-${"b".repeat(16)}-00`, tracestate: "congo=t61,ozy=p:2" };
+    await traceRoute(new Request("http://x/a", { headers }), undefined, () => new Response());
+    await tracer.flush();
+    const s = byName("http.request")[0]!;
+    expect(s).toMatchObject({ trace_id: "a".repeat(32), parent_id: "b".repeat(16) });
+    expect(s.metrics["_sampling_priority"]).toBe(2);
+  });
+
   it("garbage propagation headers start a fresh trace", async () => {
     const headers = { "x-ozy-trace-id": "zzz", "x-ozy-parent-id": "b".repeat(16) };
     await traceRoute(new Request("http://x/a", { headers }), undefined, () => new Response());

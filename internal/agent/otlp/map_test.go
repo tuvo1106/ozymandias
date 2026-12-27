@@ -414,3 +414,17 @@ func TestResource_SecretsAreRedacted(t *testing.T) {
 		}
 	}
 }
+
+// A trace that one of our SDKs decided on keeps that decision across an
+// OpenTelemetry service, which passes tracestate on without reading it.
+func TestSpan_TheCallersDecisionComesInTracestate(t *testing.T) {
+	s := aSpan(kindServer, attr{wire.MetricSamplingPriority, int64(2)})
+	s.state = "congo=t61,ozy=p:0"
+	if got, ok := mapOne(t, s).Metrics[wire.MetricSamplingPriority]; !ok || got != 0 {
+		t.Errorf("priority %v, %v", got, ok)
+	}
+	s.state = "congo=t61"
+	if got, ok := mapOne(t, s).Metrics[wire.MetricSamplingPriority]; ok {
+		t.Errorf("priority %v came from an attribute", got)
+	}
+}

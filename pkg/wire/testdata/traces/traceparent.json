@@ -1,0 +1,214 @@
+{
+ "_comment": [
+  "W3C traceparent and tracestate vectors (docs/wire-protocol.md, 'Propagation headers'). context null: start a fresh trace.",
+  "priority null: the caller did not say, so the receiver decides by trace id. Python and Node load every case; Go (wire.TracestatePriority) reads the priorities."
+ ],
+ "cases": [
+  {
+   "note": "plain",
+   "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+   "tracestate": null,
+   "context": {
+    "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+    "parent_id": "00f067aa0ba902b7",
+    "priority": null
+   }
+  },
+  {
+   "note": "the sampled flag is not a decision for us",
+   "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00",
+   "tracestate": null,
+   "context": {
+    "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+    "parent_id": "00f067aa0ba902b7",
+    "priority": null
+   }
+  },
+  {
+   "note": "our own caller, keep",
+   "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+   "tracestate": "ozy=p:1",
+   "context": {
+    "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+    "parent_id": "00f067aa0ba902b7",
+    "priority": 1
+   }
+  },
+  {
+   "note": "our own caller, drop",
+   "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+   "tracestate": "ozy=p:0",
+   "context": {
+    "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+    "parent_id": "00f067aa0ba902b7",
+    "priority": 0
+   }
+  },
+  {
+   "note": "user drop",
+   "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+   "tracestate": "ozy=p:-1",
+   "context": {
+    "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+    "parent_id": "00f067aa0ba902b7",
+    "priority": -1
+   }
+  },
+  {
+   "note": "user keep, among other vendors",
+   "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+   "tracestate": " rojo=00f067aa0ba902b7 , ozy=p:2,congo=t61",
+   "context": {
+    "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+    "parent_id": "00f067aa0ba902b7",
+    "priority": 2
+   }
+  },
+  {
+   "note": "unknown fields in our entry",
+   "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+   "tracestate": "ozy=x:9;p:0",
+   "context": {
+    "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+    "parent_id": "00f067aa0ba902b7",
+    "priority": 0
+   }
+  },
+  {
+   "note": "a priority out of range",
+   "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+   "tracestate": "ozy=p:7",
+   "context": {
+    "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+    "parent_id": "00f067aa0ba902b7",
+    "priority": null
+   }
+  },
+  {
+   "note": "not our entry",
+   "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+   "tracestate": "notozy=p:0",
+   "context": {
+    "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+    "parent_id": "00f067aa0ba902b7",
+    "priority": null
+   }
+  },
+  {
+   "note": "not our entry either",
+   "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+   "tracestate": "ozy@x=p:0",
+   "context": {
+    "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+    "parent_id": "00f067aa0ba902b7",
+    "priority": null
+   }
+  },
+  {
+   "note": "junk state",
+   "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+   "tracestate": ",,=;ozy",
+   "context": {
+    "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+    "parent_id": "00f067aa0ba902b7",
+    "priority": null
+   }
+  },
+  {
+   "note": "surrounding space",
+   "traceparent": " 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01 ",
+   "tracestate": null,
+   "context": {
+    "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+    "parent_id": "00f067aa0ba902b7",
+    "priority": null
+   }
+  },
+  {
+   "note": "a later version may append fields",
+   "traceparent": "01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-what-else",
+   "tracestate": null,
+   "context": {
+    "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+    "parent_id": "00f067aa0ba902b7",
+    "priority": null
+   }
+  },
+  {
+   "note": "a later version without any",
+   "traceparent": "cc-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+   "tracestate": null,
+   "context": {
+    "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+    "parent_id": "00f067aa0ba902b7",
+    "priority": null
+   }
+  },
+  {
+   "note": "version 00 may not",
+   "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-x",
+   "tracestate": null,
+   "context": null
+  },
+  {
+   "note": "a later version must use a dash",
+   "traceparent": "01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01x",
+   "tracestate": null,
+   "context": null
+  },
+  {
+   "note": "version ff is forbidden",
+   "traceparent": "ff-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+   "tracestate": null,
+   "context": null
+  },
+  {
+   "note": "upper case is malformed",
+   "traceparent": "00-4BF92F3577B34DA6A3CE929D0E0E4736-00F067AA0BA902B7-01",
+   "tracestate": null,
+   "context": null
+  },
+  {
+   "note": "zero trace id",
+   "traceparent": "00-00000000000000000000000000000000-00f067aa0ba902b7-01",
+   "tracestate": null,
+   "context": null
+  },
+  {
+   "note": "zero parent",
+   "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-0000000000000000-01",
+   "tracestate": null,
+   "context": null
+  },
+  {
+   "note": "short ids",
+   "traceparent": "00-4bf92f3577b34da6-00f067aa0ba902b7-01",
+   "tracestate": null,
+   "context": null
+  },
+  {
+   "note": "no flags",
+   "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7",
+   "tracestate": null,
+   "context": null
+  },
+  {
+   "note": "flags are hex",
+   "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-zz",
+   "tracestate": null,
+   "context": null
+  },
+  {
+   "note": "two headers joined",
+   "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01,00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+   "tracestate": null,
+   "context": null
+  },
+  {
+   "note": "empty",
+   "traceparent": "",
+   "tracestate": null,
+   "context": null
+  }
+ ]
+}
