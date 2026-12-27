@@ -193,9 +193,8 @@ KEDA path.
   work, squarely in the spirit of the project, and highly fuzzable. Add
   `google.golang.org/protobuf` as a **test-only** dependency and use it as a
   differential oracle (encode with the official library → decode with ours),
-  alongside goldens captured from real OTel SDKs. OTLP *metrics* (a much larger
-  message family) stay JSON-only until something needs them — app-ruby'
-  metrics arrive by scrape.
+  alongside goldens captured from real OTel SDKs. OTLP *metrics* are read the same
+  way (ADR-0072; they were to stay JSON-only until something needed them).
 - *`postgres` check:* **allow `github.com/jackc/pgx/v5`, agent only**, via an ADR.
   Unlike Redis (RESP is ten lines), speaking Postgres by hand means the
   startup handshake plus SCRAM-SHA-256 auth — real work that teaches nothing

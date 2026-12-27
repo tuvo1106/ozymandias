@@ -70,6 +70,13 @@ func sameModel(a, b any) bool {
 					}
 				}
 			}
+		case []batch[point]:
+			for i := range v {
+				v[i].resource = append([]attr{}, v[i].resource...)
+				for j := range v[i].records {
+					v[i].records[j].attrs = append([]attr{}, v[i].records[j].attrs...)
+				}
+			}
 		case []batch[logRecord]:
 			for i := range v {
 				v[i].resource = append([]attr{}, v[i].resource...)
@@ -125,6 +132,46 @@ func TestJSON_DecodesTheSameModelAsProto(t *testing.T) {
 		}
 		if got, bad, err := jsonLogs(encodeJSON(t, obj{"resourceLogs": rl})); err != nil || bad != 0 || !sameModel(got, logs) {
 			t.Fatalf("logs (%v, %d bad)\n got %+v\nwant %+v", err, bad, got, logs)
+		}
+	})
+}
+
+func TestJSON_MetricsMatchProto(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		want := genPoints(t)
+		var rm []any
+		for _, b := range want {
+			var scopes []any
+			for _, p := range b.records {
+				dp := obj{"startTimeUnixNano": strconv.FormatUint(p.start, 10), "timeUnixNano": p.time, "attributes": jsonList(p.attrs)}
+				if p.noValue {
+					dp["flags"] = flagNoValue
+				}
+				data := obj{"dataPoints": []any{dp}, "aggregationTemporality": p.temporality}
+				field := "sum"
+				switch p.kind {
+				case histogramPoint:
+					field = "histogram"
+					counts := []string{}
+					for _, c := range p.counts {
+						counts = append(counts, strconv.FormatUint(uint64(c), 10))
+					}
+					dp["bucketCounts"], dp["explicitBounds"] = counts, p.bounds
+					if p.hasSum {
+						dp["sum"] = p.sum
+					}
+				case gaugePoint:
+					field, dp["asDouble"] = "gauge", p.value
+				default:
+					data["isMonotonic"], dp["asInt"] = p.kind == counterPoint, strconv.FormatInt(int64(p.value), 10)
+				}
+				from := obj{"name": p.metric, "version": "1", "attributes": jsonList([]attr{{"team", "x"}})}
+				scopes = append(scopes, obj{"scope": from, "metrics": []any{obj{"name": p.metric, field: data}}})
+			}
+			rm = append(rm, obj{"resource": obj{"attributes": jsonList(b.resource)}, "scopeMetrics": scopes})
+		}
+		if got, bad, err := jsonMetrics(encodeJSON(t, obj{"resourceMetrics": rm})); err != nil || bad != 0 || !sameModel(got, want) {
+			t.Fatalf("points (%v, %d bad)\n got %+v\nwant %+v", err, bad, got, want)
 		}
 	})
 }

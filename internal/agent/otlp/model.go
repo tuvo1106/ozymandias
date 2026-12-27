@@ -1,6 +1,7 @@
 package otlp
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"math"
@@ -31,6 +32,24 @@ type attr struct {
 type batch[T any] struct {
 	resource []attr
 	records  []T
+}
+
+// scope is the instrumentation scope: which library, or part of the app, made the
+// records.
+type scope struct {
+	name, version string
+	attrs         []attr
+	key           string // see id
+}
+
+// id tells scopes apart: two may use one metric name. It is a hash made once, since
+// every point of the scope carries it and the attributes can be megabytes.
+func (s *scope) id() string {
+	if s.key == "" {
+		sum := sha256.Sum256(fmt.Appendf(nil, "%q %q %s", s.name, s.version, streamKey(s.attrs)))
+		s.key = string(sum[:])
+	}
+	return s.key
 }
 
 // span is an OTLP span with its ids in hex.

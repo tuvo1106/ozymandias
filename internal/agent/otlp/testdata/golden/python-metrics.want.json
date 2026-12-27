@@ -1,0 +1,60 @@
+[
+  {
+    "kind": 1,
+    "metric": "shop.orders",
+    "tags": [
+      "kind:book",
+      "service:py-shop",
+      "env:dev",
+      "version:1.2.0"
+    ],
+    "value": 3
+  },
+  {
+    "kind": 1,
+    "metric": "shop.orders",
+    "tags": [
+      "kind:pen",
+      "service:py-shop",
+      "env:dev",
+      "version:1.2.0"
+    ],
+    "value": 1
+  },
+  {
+    "kind": 2,
+    "metric": "shop.queue.depth",
+    "tags": [
+      "service:py-shop",
+      "env:dev",
+      "version:1.2.0"
+    ],
+    "value": 3
+  },
+  {
+    "count": 5,
+    "kind": 5,
+    "metric": "http.server.request.duration",
+    "p50": 0.03111187573958555,
+    "sum": 2.254,
+    "tags": [
+      "http.request.method:get",
+      "http.response.status_code:200",
+      "http.route:/items/{id}",
+      "service:py-shop",
+      "env:dev",
+      "version:1.2.0"
+    ]
+  },
+  {
+    "kind": 2,
+    "metric": "shop.temperature",
+    "tags": [
+      "room:cellar",
+      "service:py-shop",
+      "env:dev",
+      "version:1.2.0"
+    ],
+    "value": 21.5
+  }
+]

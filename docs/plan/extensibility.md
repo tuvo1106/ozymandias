@@ -131,7 +131,7 @@ app has a useful page before anyone writes dashboard JSON.
 Most of this doc lands inside M1–M7. What remains is its own milestone:
 
 1. **OTLP/HTTP receiver** on the agent (`:4318`). *(Built:
-   ADR-0069, ADR-0071. Metrics are in JSON only.)* **Both encodings are
+   ADR-0069, ADR-0071, ADR-0072.)* **Both encodings are
    required**: JSON, and **protobuf** — OpenTelemetry Ruby (app-ruby) exports
    HTTP/protobuf only, and it is most SDKs' default. Either hand-write a
    minimal protobuf wire decoder for the OTLP messages (varints, tags,

@@ -5,7 +5,7 @@ them in throwaway containers (Docker needed); every id and time changes, so comm
 
 | File | From |
 |---|---|
-| `python-traces.pb`, `python-logs.pb` | Python SDK, HTTP/protobuf |
+| `python-traces.pb`, `python-logs.pb`, `python-metrics.pb` | Python SDK, HTTP/protobuf |
 | `ruby-traces.pb` | Ruby SDK, HTTP/protobuf (the only encoding it has) |
 | `node-traces.json`, `node-logs.json`, `node-metrics.json` | Node SDK, HTTP/JSON |
 | `otlp.binpb` | Not a body: the official OTLP schema as a `FileDescriptorSet`, the test oracle's source of field numbers |

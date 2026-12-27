@@ -2,7 +2,6 @@ package otlp
 
 import (
 	"encoding/json"
-	"fmt"
 )
 
 type jsonMetric struct {
@@ -64,7 +63,7 @@ func jsonMetrics(body []byte) ([]batch[point], int, error) {
 	for _, rm := range req.ResourceMetrics {
 		b := batch[point]{resource: jsonAttrs(rm.Resource.Attributes, 0)}
 		for _, sm := range rm.ScopeMetrics {
-			scope := fmt.Sprintf("%q %q %s", sm.Scope.Name, sm.Scope.Version, streamKey(jsonAttrs(sm.Scope.Attributes, 0)))
+			from := (&scope{name: sm.Scope.Name, version: sm.Scope.Version, attrs: jsonAttrs(sm.Scope.Attributes, 0)}).id()
 			for _, raw := range sm.Metrics {
 				var j jsonMetric
 				if json.Unmarshal(raw, &j) != nil {
@@ -72,7 +71,7 @@ func jsonMetrics(body []byte) ([]batch[point], int, error) {
 					continue
 				}
 				points, like := j.points()
-				like.scope = scope
+				like.scope = from
 				for _, raw := range points {
 					if err := n.record(); err != nil {
 						return nil, 0, err

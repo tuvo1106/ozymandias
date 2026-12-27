@@ -20,7 +20,7 @@
 //
 // docs/wire-protocol.md §G has the mapping tables.
 //
-// Metrics are JSON only and have a step of their own: metrics.go turns running
+// Metrics have a step of their own: metrics.go turns running
 // totals into increases, which join the aggregator as statsd samples do.
 //
 // # What a sender cannot be asked to do

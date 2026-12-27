@@ -6,6 +6,7 @@ from opentelemetry._logs import set_logger_provider
 from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.proto.collector.logs.v1 import logs_service_pb2
+from opentelemetry.proto.collector.metrics.v1 import metrics_service_pb2
 from opentelemetry.proto.collector.trace.v1 import trace_service_pb2
 from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
 from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
@@ -28,6 +29,7 @@ def add(fd):
 
 add(trace_service_pb2.DESCRIPTOR)
 add(logs_service_pb2.DESCRIPTOR)
+add(metrics_service_pb2.DESCRIPTOR)
 with open("/out/otlp.binpb", "wb") as f:
     f.write(schema.SerializeToString())
 

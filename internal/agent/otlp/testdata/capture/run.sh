@@ -12,7 +12,7 @@ docker network create "$net" >/dev/null
 docker run -d --name "$net" --network "$net" --network-alias capture -v "$PWD:/src:ro" -v "$out:/out" python:3.12-slim python /src/server.py >/dev/null
 
 docker run --rm --network "$net" -v "$PWD:/src:ro" -v "$out:/out" python:3.12-slim sh -c \
-  'pip install -q --root-user-action=ignore opentelemetry-sdk==1.38.0 opentelemetry-exporter-otlp-proto-http==1.38.0 && python /src/app.py' & py=$!
+  'pip install -q --root-user-action=ignore opentelemetry-sdk==1.38.0 opentelemetry-exporter-otlp-proto-http==1.38.0 && python /src/app.py && python /src/metrics.py' & py=$!
 docker run --rm --network "$net" -v "$PWD:/src:ro" node:22-slim sh -c \
   'mkdir /app && cd /app && cp /src/*.mjs . && npm install --silent --no-fund --no-audit @opentelemetry/api@1.9.0 @opentelemetry/api-logs@0.208.0 @opentelemetry/resources@2.2.0 @opentelemetry/sdk-logs@0.208.0 @opentelemetry/sdk-trace-node@2.2.0 @opentelemetry/exporter-logs-otlp-http@0.208.0 @opentelemetry/exporter-trace-otlp-http@0.208.0 @opentelemetry/sdk-metrics@2.2.0 @opentelemetry/exporter-metrics-otlp-http@0.208.0 && node app.mjs && node metrics.mjs' & js=$!
 docker run --rm --network "$net" -v "$PWD:/src:ro" ruby:3.4.10-slim sh -c \
