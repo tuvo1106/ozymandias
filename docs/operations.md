@@ -30,6 +30,9 @@ volume.
 
 ## Configuration
 
+**Your own additions to the compose stack** (a mounted directory, a variable for ozyd) go in `deploy/docker-compose.override.yml`, which is
+gitignored and which every `make` compose target applies if it exists. Relative paths in it start at `deploy/`.
+
 Both binaries read one YAML file (`-config`), then environment overrides. The
 agent also reads conf.d fragments in between.
 [deploy/ozyd.yaml](../deploy/ozyd.yaml) and

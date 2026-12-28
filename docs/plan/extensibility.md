@@ -149,8 +149,8 @@ Most of this doc lands inside M1–M7. What remains is its own milestone:
 2. `examples/otel-app` + the rest of `examples/` wired into CI. *(Built: `make examples`.)*
 3. SDK publishing pipeline (tag → build → publish) — **dry-run only** while the
    SDK API is pre-1.0; flipping it on is an owner decision (ADR-0014).
-4. `docs/onboarding.md`, `docs/extending.md` (one section per extension point
-   in §3, each with a worked example), compatibility matrix.
+4. `docs/onboarding.md` (with the compatibility matrix), `docs/extending.md` (one
+   section per extension point in §3, each with a worked example). *(Built.)*
 5. Per-app API keys (from M7) surfaced in onboarding; per-key usage page. *(Built.)*
 
 **Test plan:** OTLP mapping tables (L1) with payload goldens captured from real
