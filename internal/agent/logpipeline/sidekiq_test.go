@@ -49,7 +49,9 @@ func TestSidekiq_AnUnreadablePayloadIsNotKept(t *testing.T) {
 		` context=Invalid JSON for job jobstr=Card`,
 		` tags=a job=Card: x`,
 		` weird job=Card`,
-		` tags=a: job={"args" => ["Card"]}: boom`,
+		` tags=a: b context=Job raised exception job={"args" => ["Card"]}: boom`,
+		` tags=job={"args" => ["Card"]}: boom`,
+		` context=Failed: twice jobstr=Card,+15555550123: unexpected token`,
 		` context=Failed: twice job={"args" => ["Card"]}: boom`,
 	} {
 		f := parseSidekiq(t, sidekiqPrefix+rest)
@@ -59,6 +61,13 @@ func TestSidekiq_AnUnreadablePayloadIsNotKept(t *testing.T) {
 		if strings.Contains(rest, "context=") && f["level"] != "ERROR" {
 			t.Errorf("%s: level %v", rest, f["level"])
 		}
+	}
+}
+
+func TestSidekiq_AMessageMaySayJob(t *testing.T) {
+	const text = "retrying job=[nightly] failed: disk full"
+	if f := parseSidekiq(t, sidekiqPrefix+" jid=a class=Sync: "+text); f["message"] != text || f["class"] != "Sync" {
+		t.Fatalf("%v", f)
 	}
 }
 
@@ -79,7 +88,7 @@ func TestSidekiq_TheJobsOwnTraceWinsOverItsEnqueuers(t *testing.T) {
 }
 
 func FuzzSidekiq(f *testing.F) {
-	for _, s := range []string{": start", " jid=a class=B: done", ` job={"a" => "}"}: x`, " k=", " tags=a b: m", ` job={"\`, ":", " jid=a INFO: x", ` tags=a: job={"args"}: x`} {
+	for _, s := range []string{": start", " jid=a class=B: done", ` job={"a" => "}"}: x`, " k=", " tags=a b: m", ` job={"\`, ":", " jid=a INFO: x", ` context=a: job={"args"}: x`, ` k=job={: x`, ` tags=a: b context=c job=d: x`} {
 		f.Add(s, true)
 		f.Add(s, false)
 	}
@@ -99,8 +108,13 @@ func FuzzSidekiq(f *testing.F) {
 		if !ok || !strings.HasSuffix(msg, sidekiqCut) && !strings.HasSuffix(rest, msg) {
 			t.Fatalf("%q: the message %q is not the end of the line", rest, msg)
 		}
+		failure := p.fields["context"] != nil || strings.Contains(" "+msg, " context=")
 		for k, v := range p.fields {
-			if s, _ := v.(string); strings.Contains(" "+s, " job={") || strings.Contains(" "+s, " jobstr={") {
+			s, _ := v.(string)
+			if k == "message" && !failure {
+				continue
+			}
+			if strings.Contains(" "+s, " job=") || strings.Contains(" "+s, " jobstr=") {
 				t.Fatalf("%q: %s keeps a payload: %q", rest, k, s)
 			}
 		}
