@@ -23,11 +23,12 @@ const USAGE: Record<string, Record<string, number[]>> = {
   spans: {},
   log_bytes: {},
   refused: { "2": [3], "3": [0] },
+  invalid: { "2": [7] },
 };
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
-function serve(keys: () => Response, session: () => Response = () => json({ enabled: true, authenticated: true }), query?: () => Response) {
+function serve(keys: () => Response, session: () => Response = () => json({ enabled: true, authenticated: true }), query?: () => Response | Promise<Response>) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -60,19 +61,19 @@ describe("KeysPage", () => {
   it("shows what each key sent, live keys first", async () => {
     serve(() => json({ keys: KEYS }));
     await waitFor(async () => expect((await row("shop"))[2]).toBe("15"));
-    expect((await row("shop")).slice(2, 7)).toEqual(["15", "2 MB", "—", "—", "3"]);
-    expect((await row("agent")).slice(1, 7)).toEqual(["Never", "0", "—", "—", "—", "0"]);
+    expect((await row("shop")).slice(2, 8)).toEqual(["15", "2 MB", "—", "—", "3", "7"]);
+    expect((await row("agent")).slice(1, 8)).toEqual(["Never", "0", "—", "—", "—", "0", "—"]);
     expect((await row("old"))[1]).toMatch(/^Revoked /);
     expect(screen.getAllByRole("row").map((r) => r.textContent?.split(" #")[0])).toEqual([expect.stringMatching(/^Key/), "agent", "shop", "old"]);
   });
 
   it("shows how full a limit is, and warns by colour as it fills", async () => {
     serve(() => json({ keys: KEYS }));
-    const [, , , , , , , limits] = await row("shop");
+    const [, , , , , , , , limits] = await row("shop");
     expect(limits).toBe("4.2 MB of 5 MB logs today100 of 100 active series50 requests/s");
     expect(screen.getByText(/logs today/).className).toContain("text-warn");
     expect(screen.getByText(/active series/).className).toContain("text-bad");
-    expect((await row("agent"))[7]).toBe("None");
+    expect((await row("agent"))[8]).toBe("None");
   });
 
   it("charts the chosen measure under the keys' names", async () => {
@@ -104,6 +105,12 @@ describe("KeysPage", () => {
   it("keeps the keys when only the usage fails", async () => {
     serve(() => json({ keys: KEYS }), undefined, () => json({ status: "error", error: "too slow" }, 503));
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not read the usage: too slow");
-    expect((await row("shop"))[2]).toBe("—");
+    expect((await row("shop"))[2]).toBe("?");
+    expect(screen.getByText("This could not be read.")).toBeInTheDocument();
+  });
+
+  it("does not say that nothing was recorded while it is still asking", async () => {
+    serve(() => json({ keys: KEYS }), undefined, () => new Promise<Response>(() => {}));
+    expect((await row("shop")).slice(2, 8)).toEqual(["…", "…", "…", "…", "…", "…"]);
   });
 });

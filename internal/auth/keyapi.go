@@ -81,10 +81,12 @@ func (k *keyAPI) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := make([]keyView, 0, len(rows))
+	live := k.keys.live()
 	for _, r := range rows {
 		v := view(r)
-		if l, pos, ok := k.keys.Standing(r.ID); ok {
-			v.EffectiveLimits, v.Position = &l, &pos
+		if p := live[r.ID]; p != nil {
+			pos := p.position()
+			v.EffectiveLimits, v.Position = &p.limits, &pos
 		}
 		out = append(out, v)
 	}

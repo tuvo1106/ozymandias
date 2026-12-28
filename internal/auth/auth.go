@@ -188,7 +188,7 @@ func (a *Auth) serveIngest(w http.ResponseWriter, r *http.Request, next http.Han
 		if counted != nil {
 			size = counted.n
 		}
-		p.use.add(c, size)
+		p.use.add(sw.status, c, size)
 	}
 	// The mux names the route on the copy it was given; the request counter
 	// reads the original, and would file every authenticated request as

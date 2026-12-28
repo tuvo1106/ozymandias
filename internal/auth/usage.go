@@ -12,34 +12,22 @@ import (
 // and not the name, because a name is any text, may repeat, and is looked up at display.
 // Only the admin makes keys, so a sender cannot make series here.
 //
-// It counts what the limits charge and keep. A request answered 429 or 5xx is not usage:
-// its data was not stored and the sender will send it again.
+// A request is usage when it was accepted. One answered 429 or 5xx is not: it will be sent
+// again. One answered with another 4xx is invalid: nothing was stored, and nothing will be.
 type usage struct {
 	requests, bytes, spans, logBytes *selfmetrics.Counter
-	refused                          map[string]*selfmetrics.Counter // by reason
+	refused                          *selfmetrics.Counter // by a limit; why is in ozy.intake.rejected
+	invalid                          *selfmetrics.Counter
 }
 
 const usagePrefix = "ozy.intake.key."
-
-// keyReasons are the refusals that have a key to blame; "unauthorized" has none.
-var keyReasons = [...]string{ReasonRequests, ReasonBytes, ReasonSpans, ReasonLogBytesDay, ReasonSeriesPerMetric, ReasonSeriesTotal}
 
 func newUsage(reg *selfmetrics.Registry, id int64) *usage {
 	if reg == nil {
 		return nil
 	}
-	tag := usageTag(id)
-	u := &usage{
-		requests: reg.Counter(usagePrefix+"requests", tag),
-		bytes:    reg.Counter(usagePrefix+"bytes", tag),
-		spans:    reg.Counter(usagePrefix+"spans", tag),
-		logBytes: reg.Counter(usagePrefix+"log_bytes", tag),
-		refused:  map[string]*selfmetrics.Counter{},
-	}
-	for _, r := range keyReasons {
-		u.refused[r] = reg.Counter(usagePrefix+"refused", tag, "reason:"+r)
-	}
-	return u
+	c := func(name string) *selfmetrics.Counter { return reg.Counter(usagePrefix+name, usageTag(id)) }
+	return &usage{c("requests"), c("bytes"), c("spans"), c("log_bytes"), c("refused"), c("invalid")}
 }
 
 // releaseUsage lets a revoked key's series end after their last report.
@@ -47,36 +35,33 @@ func releaseUsage(reg *selfmetrics.Registry, id int64) {
 	if reg == nil {
 		return
 	}
-	tag := usageTag(id)
-	for _, m := range [...]string{"requests", "bytes", "spans", "log_bytes"} {
-		reg.Release(usagePrefix+m, tag)
-	}
-	for _, r := range keyReasons {
-		reg.Release(usagePrefix+"refused", tag, "reason:"+r)
+	for _, m := range [...]string{"requests", "bytes", "spans", "log_bytes", "refused", "invalid"} {
+		reg.Release(usagePrefix+m, usageTag(id))
 	}
 }
 
 func usageTag(id int64) string { return "key_id:" + strconv.FormatInt(id, 10) }
 
-// add counts one request that was kept. bytes is what arrived, which differs from what was
-// charged when the sender did not declare a length.
-func (u *usage) add(c *charge, bytes int64) {
-	if u == nil {
-		return
+// add counts one answered request. bytes is what arrived, which differs from what was charged
+// when the sender did not declare a length.
+func (u *usage) add(status int, c *charge, bytes int64) {
+	switch {
+	case u == nil:
+	case status >= 400:
+		u.invalid.Inc()
+	default:
+		u.requests.Inc()
+		u.bytes.Add(bytes)
+		u.spans.Add(int64(c.spans))
+		u.logBytes.Add(int64(c.logBytes))
 	}
-	u.requests.Inc()
-	u.bytes.Add(bytes)
-	u.spans.Add(int64(c.spans))
-	u.logBytes.Add(int64(c.logBytes))
 }
 
-// refuse counts one refusal under the key's name and in the total for all keys.
+// refuse counts one refusal under the key and in the total for all keys.
 func (p *Principal) refuse(reason string) {
 	p.rej.Inc(reason)
 	if p.use != nil {
-		if c := p.use.refused[reason]; c != nil {
-			c.Inc()
-		}
+		p.use.refused.Inc()
 	}
 }
 
@@ -99,17 +84,19 @@ type Position struct {
 	ActiveSeries  *int   `json:"active_series"`
 }
 
-// Standing returns a live key's limits, with the server's defaults applied (0 is
-// unlimited), and its position. ok is false for a revoked or unknown key.
-func (k *Keyring) Standing(id int64) (l Limits, pos Position, ok bool) {
+// live returns the principals of the keys that still work, by id. Asking them where they
+// stand happens after, without the keyring's lock: it can walk a million series, and every
+// ingest request needs that lock.
+func (k *Keyring) live() map[int64]*Principal {
 	k.mu.RLock()
 	defer k.mu.RUnlock()
+	out := make(map[int64]*Principal, len(k.byHash))
 	for _, e := range k.byHash {
-		if e.principal.ID == id && !e.revoked {
-			return e.principal.limits, e.principal.position(), true
+		if !e.revoked {
+			out[e.principal.ID] = e.principal
 		}
 	}
-	return Limits{}, Position{}, false
+	return out
 }
 
 func (p *Principal) position() Position {

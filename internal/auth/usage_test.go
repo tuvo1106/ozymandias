@@ -15,7 +15,7 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/selfmetrics"
 )
 
-// used reads the per-key counters of one key, by their name after the prefix (and reason).
+// used reads the per-key counters of one key, by their name after the prefix.
 // Zeros are left out.
 func (e *env) used(id int64) map[string]float64 {
 	out := map[string]float64{}
@@ -23,9 +23,6 @@ func (e *env) used(id int64) map[string]float64 {
 		name, ok := strings.CutPrefix(p.Name, usagePrefix)
 		if !ok || p.Value == 0 || p.Tags[0] != "key_id:"+strconv.FormatInt(id, 10) {
 			continue
-		}
-		if len(p.Tags) > 1 {
-			name += "/" + strings.TrimPrefix(p.Tags[1], "reason:")
 		}
 		out[name] = p.Value
 	}
@@ -59,10 +56,10 @@ func TestUsage_CountsWhatWasKeptUnderTheKeyThatSentIt(t *testing.T) {
 	}
 	e.do("POST", "/v1/series", "x", map[string]string{"X-Ozy-Key": "ozy_wrong"})
 
-	if got, want := e.used(1), (map[string]float64{"requests": 3, "bytes": 15, "log_bytes": 900, "refused/log_bytes_day": 2, "refused/requests": 1}); !reflect.DeepEqual(got, want) {
+	if got, want := e.used(1), (map[string]float64{"requests": 3, "bytes": 15, "log_bytes": 900, "refused": 3}); !reflect.DeepEqual(got, want) {
 		t.Errorf("key 1: %v, want %v", got, want)
 	}
-	if got, want := e.used(2), (map[string]float64{"requests": 3, "bytes": 15, "spans": 5000, "log_bytes": 900, "refused/spans": 1}); !reflect.DeepEqual(got, want) {
+	if got, want := e.used(2), (map[string]float64{"requests": 2, "bytes": 10, "spans": 5000, "log_bytes": 900, "refused": 1, "invalid": 1}); !reflect.DeepEqual(got, want) {
 		t.Errorf("key 2: %v, want %v", got, want)
 	}
 	if e.counter(ReasonRequests) != 1 || e.counter(ReasonLogBytesDay) != 2 || e.counter(ReasonSpans) != 1 || e.counter(ReasonUnauthorized) != 1 {

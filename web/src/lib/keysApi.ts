@@ -47,7 +47,7 @@ export async function fetchKeys(fetchImpl: FetchLike = fetch, signal?: AbortSign
 
 /** One column of the usage table, and one choice of chart. */
 export interface UsageMetric {
-  id: "requests" | "bytes" | "spans" | "log_bytes" | "refused";
+  id: "requests" | "bytes" | "spans" | "log_bytes" | "refused" | "invalid";
   label: string;
   unit?: string;
 }
@@ -59,6 +59,7 @@ export const USAGE_METRICS: readonly UsageMetric[] = [
   { id: "spans", label: "Spans" },
   { id: "log_bytes", label: "Log data", unit: "bytes" },
   { id: "refused", label: "Refused" },
+  { id: "invalid", label: "Invalid" },
 ];
 
 /** The query behind a column. */

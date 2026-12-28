@@ -122,11 +122,12 @@ interval's increase.
 | `ozy.queue.broken` | gauge | 0/1 | `topic` | ozyd (queued mode) | 1 after a failed fsync stopped the topic: intake answers 503 until restart |
 | `ozy.intake.shed` | counter | requests | `topic` | ozyd (queued mode) | Requests refused with 429 ahead of the cap: logs and traces at 80% of a topic, series and sketches at 95% |
 | `ozy.intake.rejected` | counter | requests | `reason` | ozyd (auth on) | Intake requests refused for an API key problem or a key's limit. `reason` is one of `unauthorized`, `requests`, `bytes`, `spans`, `log_bytes_day`, `series_per_metric`, `series_total` (the last two count refused *series* in an accepted request, not requests); all seven exist from startup |
-| `ozy.intake.key.requests` | counter | requests | `key_id` | ozyd (auth on) | Requests kept, per API key. One answered 429 or 5xx is not counted: the sender sends it again. The name behind an id is in `GET /api/v1/keys` and on the API keys page. All five end when the key is revoked |
+| `ozy.intake.key.requests` | counter | requests | `key_id` | ozyd (auth on) | Requests accepted, per API key. One answered 429 or 5xx is not counted, since the sender sends it again. The name behind an id is in `GET /api/v1/keys` and on the API keys page. All six end when the key is revoked |
 | `ozy.intake.key.bytes` | counter | bytes | `key_id` | ozyd (auth on) | Body bytes of those requests, as sent (compressed) |
 | `ozy.intake.key.spans` | counter | spans | `key_id` | ozyd (auth on) | Spans in them, as `spans_per_sec` counts |
 | `ozy.intake.key.log_bytes` | counter | bytes | `key_id` | ozyd (auth on) | Log bytes in them, as `log_bytes_per_day` counts |
-| `ozy.intake.key.refused` | counter | refusals | `key_id`, `reason` | ozyd (auth on) | `ozy.intake.rejected` by key; `unauthorized` has no key and is only there |
+| `ozy.intake.key.refused` | counter | refusals | `key_id` | ozyd (auth on) | Requests and series a limit of this key turned away. Which limit: `ozy.intake.rejected{reason}`, for all keys together |
+| `ozy.intake.key.invalid` | counter | requests | `key_id` | ozyd (auth on) | Requests answered with another 4xx (malformed, too large): nothing was stored and the sender will not try again |
 | `ozy.agent.forwarder.unauthorized` | counter | requests | — | agent | Payload sends ozyd answered 401 (missing, wrong or revoked key). The data is kept and retried |
 | `ozy.agent.logs.unauthorized` | counter | batches | — | agent | Log batches ozyd answered 401. The tailer keeps its offset and sends them again once the key is fixed |
 | `ozy.backup.runs` | counter | backups | `result` | ozyd | Backups attempted: `ok` or `error` (one that was refused because another was running does not start and is not counted). Both series exist from startup |

@@ -71,18 +71,26 @@ export function KeysPage() {
         </p>
       ) : null}
       <Panel title={shown.label} label={`${shown.label} per key`} aside={<MetricTabs shown={shown} onChange={setShown} />}>
-        <UsageChart keys={keys.data} metric={shown} result={usage[USAGE_METRICS.indexOf(shown)]?.data} />
+        <UsageChart keys={keys.data} metric={shown} {...pick(usage[USAGE_METRICS.indexOf(shown)])} />
       </Panel>
       <Panel title="Keys">
-        <KeyTable keys={keys.data} results={usage.map((u) => u.data)} />
+        <KeyTable keys={keys.data} results={usage.map(pick)} />
       </Panel>
       <p className="text-xs text-mute">
-        A request ozyd asked to have sent again is counted when it succeeds. “Refused” is requests and series turned away by a limit. “—” means
-        nothing was recorded, which is not the same as 0. The day of the log limit starts at midnight UTC.
+        A request ozyd asked to have sent again is counted when it succeeds. “Refused” is requests and series turned away by a limit;
+        “Invalid” is requests that made no sense, such as malformed JSON. “—” means nothing was recorded, which is not the same as 0. The day of the log limit starts at midnight UTC.
       </p>
     </Frame>
   );
 }
+
+/** One measure's answer. Loading, failed and empty are three different things to say. */
+interface Answer {
+  result: QueryResult | undefined;
+  failed: boolean;
+}
+
+const pick = (q: { data?: QueryResult; error: unknown } | undefined): Answer => ({ result: q?.data, failed: q?.data === undefined && Boolean(q?.error) });
 
 function Frame({ aside, children }: { aside?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -114,12 +122,13 @@ function MetricTabs({ shown, onChange }: { shown: UsageMetric; onChange: (m: Usa
   );
 }
 
-function UsageChart({ keys, metric, result }: { keys: readonly ApiKey[]; metric: UsageMetric; result: QueryResult | undefined }) {
+function UsageChart({ keys, metric, result, failed }: { keys: readonly ApiKey[]; metric: UsageMetric } & Answer) {
   const data = useMemo(() => alignSeries(result?.series ?? []), [result]);
   const labels = useMemo(() => {
     const name = keyNames(keys);
     return (result?.series ?? []).map((s) => name(s.tags.key_id ?? "?"));
   }, [result, keys]);
+  if (failed) return <p className="p-4 text-center text-mute">This could not be read.</p>;
   if (!result) return <p className="p-4 text-mute">Loading…</p>;
   if (result.series.length === 0) return <p className="p-4 text-center text-mute">No usage was recorded in this window.</p>;
   return (
@@ -127,8 +136,8 @@ function UsageChart({ keys, metric, result }: { keys: readonly ApiKey[]; metric:
   );
 }
 
-function KeyTable({ keys, results }: { keys: readonly ApiKey[]; results: readonly (QueryResult | undefined)[] }) {
-  const sums = useMemo(() => results.map((r) => (r ? totals(r.series) : undefined)), [results]);
+function KeyTable({ keys, results }: { keys: readonly ApiKey[]; results: readonly Answer[] }) {
+  const sums = useMemo(() => results.map((r) => (r.result ? totals(r.result.series) : undefined)), [results]);
   const rows = [...keys].sort((a, b) => Number(a.revoked_at !== null) - Number(b.revoked_at !== null) || a.name.localeCompare(b.name) || a.id - b.id);
   return (
     <div className="overflow-x-auto">
@@ -157,8 +166,8 @@ function KeyTable({ keys, results }: { keys: readonly ApiKey[]; results: readonl
               {USAGE_METRICS.map((m, i) => {
                 const n = sums[i]?.get(k.id);
                 return (
-                  <td key={m.id} className={`py-1.5 pr-3 text-right tabular-nums ${m.id === "refused" && n ? "font-medium text-bad" : ""}`}>
-                    {formatUnit(n, m.unit)}
+                  <td key={m.id} className={`py-1.5 pr-3 text-right tabular-nums ${(m.id === "refused" || m.id === "invalid") && n ? "font-medium text-bad" : ""}`}>
+                    {sums[i] ? formatUnit(n, m.unit) : <span className="text-mute">{results[i]?.failed ? "?" : "…"}</span>}
                   </td>
                 );
               })}
