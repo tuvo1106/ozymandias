@@ -152,9 +152,6 @@ var builtinGroks = map[string]struct{ pattern, message string }{
 	"python-basic": {`^(?P<level>` + levels + `):(?P<logger>[\w.\-]+):(?P<message>(?s:.*))$`, ""},
 	// 21:01:00:   1.02s → cron:reap_orphans()    (arq's own clock-stamped line: no date)
 	"arq-clock": {`^(?P<clock>\d{2}:\d{2}:\d{2}): +(?P<message>(?s:.*))$`, ""},
-	// Before version 8 (see sidekiq8 for that one):
-	// 2026-10-04T12:00:00.123Z pid=1 tid=gx0 class=HardWorker jid=abc INFO: start
-	"sidekiq": {`^(?P<timestamp>\S+) pid=(?P<pid_int>\d+) tid=(?P<tid>\S+)(?: class=(?P<class>\S+))?(?: jid=(?P<jid>\S+))?(?: elapsed=(?P<elapsed_float>[0-9.]+))? (?P<level>[A-Z]+): (?P<message>(?s:.*))$`, ""},
 	// 2026-09-24 02:40:45.365 UTC [54] LOG:  checkpoint starting: time
 	"postgres": {`^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?(?: [A-Z]{2,5})?) \[(?P<pid_int>\d+)\](?: (?P<user>[^@\s]+)@(?P<db>\S+))? (?P<level>[A-Z]+[0-9]?):\s+(?P<message>(?s:.*))$`, ""},
 	// 17:C 24 Sep 2026 02:45:46.028 * DB saved on disk
@@ -168,7 +165,7 @@ var builtinParsers = map[string][]string{
 	"winston":  {"json"},
 	"caddy":    {"json"},
 	"python":   {"json", "uvicorn-access", "uvicorn", "python-asctime", "python-logging", "python-basic", "arq-clock"},
-	"sidekiq":  {"json", "sidekiq-8", "sidekiq"},
+	"sidekiq":  {"json", "sidekiq"},
 	"rails":    {"json"}, // plus the request grouper (rails.go)
 	"postgres": {"postgres"},
 	"redis":    {"redis"},
@@ -193,8 +190,8 @@ func buildParsers(source string, custom []GrokSpec) ([]parser, error) {
 			out = append(out, jsonParser{})
 			continue
 		}
-		if n == "sidekiq-8" {
-			out = append(out, sidekiq8{})
+		if n == "sidekiq" {
+			out = append(out, sidekiqParser{})
 			continue
 		}
 		b := builtinGroks[n]

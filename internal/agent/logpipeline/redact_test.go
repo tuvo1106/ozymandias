@@ -37,15 +37,15 @@ func TestRedactor_RedactsSecretsAndKeepsTheRestOfTheLine(t *testing.T) {
 		"ssn=123-45-6789":                                                   "ssn=[REDACTED]",
 		// what Postgres says about a row or key it refused
 		"DETAIL:  Failing row contains (2, Pat (VIP), +15555550123, null).":                     "DETAIL:  Failing row contains ([REDACTED]).",
-		"ERROR: x\nDETAIL:  Failing row contains (2, +15555550123).\napp/a.rb:3 (create)":       "ERROR: x\nDETAIL:  Failing row contains ([REDACTED]).\napp/a.rb:3 (create)",
-		"Failing row contains (2, a note\nline two, +15555550123, null).\nat f (x)":             "Failing row contains ([REDACTED]).\nat f (x)",
+		"x\nDETAIL:  Failing row contains (2, +15555550123).\n\tfrom app/a.rb:3 (create)":       "x\nDETAIL:  Failing row contains ([REDACTED]).\n\tfrom app/a.rb:3 (create)",
+		"Failing row contains (2, a note\nline two, +15555550123, null).\n    at f (x.js:1:2)":  "Failing row contains ([REDACTED]).\n    at f (x.js:1:2)",
 		"Failing row contains (2, Pat (VIP), +15555550123, cut o":                               "Failing row contains ([REDACTED])",
-		"Failing row contains (2, Pat (VIP). x, +15555550123, cut o":                            "Failing row contains ([REDACTED])",
+		"Failing row contains (2, Pat (VIP).\nring twice, +15555550123, cut o":                  "Failing row contains ([REDACTED])",
 		"DETAIL:  Partition key of the failing row contains (phone) = (+15555550123).":          "DETAIL:  Partition key of the failing row contains ([REDACTED]).",
-		"DETAIL:  Key (customer_phone)=(+15555550123) already exists.":                          "DETAIL:  Key (customer_phone)=([REDACTED]) already exists.",
+		"DETAIL:  Key (customer_phone)=(+15555550123) already exists.\nmore":                    "DETAIL:  Key (customer_phone)=([REDACTED]) already exists.\nmore",
 		"Key (store_id)=(9) is not present in table \"stores\".":                                "Key (store_id)=([REDACTED]) is not present in table \"stores\".",
-		"Key (lower((name)::text), day)=(pat, 2026-12-27) conflicts with existing key (x)=(y).": "Key (lower((name)::text), day)=([REDACTED]).",
-		"Key (a)=(Pat (VIP), +15555550123, cut":                                                 "Key (a)=([REDACTED])",
+		"Key (lower((name)::text), day)=(pat, 2026-12-27) conflicts with existing key (x)=(y).": "Key (lower((name)::text), day)=([REDACTED])",
+		"DETAIL:  Key (a)=(Pat (VIP), +15555550123, cut":                                        "DETAIL:  Key (a)=([REDACTED])",
 		// emails
 		"user jane.doe+tag@example.co.uk signed in": "user [REDACTED] signed in",
 	} {
@@ -67,7 +67,7 @@ func TestRedactor_LeavesOrdinaryTextAlone(t *testing.T) {
 		"Exception in ASGI application", "redis_version=7.4.11 mem_usage=1.61M clients_connected=2",
 		"email sent to the queue", "a@b", "50% @ 3pm", "https://example.com/path?page=2&sort=asc",
 		"2026-10-04T12:00:00Z INFO started", "eyJ not a jwt", "x.y.z",
-		"Key (id) not found", "a failing row contains nothing", "press key (a) = (b)",
+		"Key (id) not found", "a failing row contains nothing", "press key (a) = (b)", "cache key (user)=(5) missing, rebuilding\nTraceback x", "Key (a)=(b) pressed",
 	} {
 		if got, changed := r.String(in); changed || got != in {
 			t.Errorf("ordinary text changed: %q -> %q", in, got)
