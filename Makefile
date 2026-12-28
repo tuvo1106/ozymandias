@@ -168,6 +168,10 @@ e2e: build ## Browser e2e (Playwright) against a native ozyd + agent + Vite, see
 smoke: ## End-to-end checks against the running compose stack
 	scripts/smoke.sh
 
+.PHONY: examples
+examples: build ## Run every program in examples/ against a private stack and check its metrics, logs and traces arrive
+	scripts/examples.sh
+
 .PHONY: smoke-auth
 smoke-auth: ## The smoke test with auth on, on a stack of its own (run `make down` first)
 	OZY_VERSION=$(VERSION) scripts/smoke-auth.sh

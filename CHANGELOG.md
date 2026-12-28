@@ -14,6 +14,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **OpenTelemetry metrics** (`/v1/metrics`): gauges, sums and histograms with explicit buckets, which can be queried for percentiles (ADR-0071, ADR-0072).
 - **Both SDKs send and read W3C `traceparent`**, so services on our SDKs and on OpenTelemetry appear in one trace. The trace is the caller's; the
   sampling decision is ours and travels in `tracestate` (ADR-0070).
+- **`examples/otel-app`**, an app on stock OpenTelemetry, and **`make examples`**: CI runs all five examples and checks that each
+  one's metric arrives and its log leads to its trace. The Express, Go and shell examples now send all three.
 - **`make e2e` opens every shipped dashboard in a browser** and fails on a widget with an error, no data or an empty chart. `scripts/seed-dashboards.py` posts the
   synthetic hour of metrics and logs it needs, and is useful for looking at the UI without an app.
 - **A comment policy and its check** (ADR-0068): `scripts/check-comments.py`, in pre-commit, `make comments-check` and CI, rejects history wording, TODOs without a link and

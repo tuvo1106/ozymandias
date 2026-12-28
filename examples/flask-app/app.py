@@ -10,13 +10,17 @@ SDK on the other half of the Python web world, WSGI, through the ``flask`` integ
   and ``tracer.trace`` is the API an integration would use anyway. It is a child of the
   request span because the request span is active while the handler runs.
 - A log line written inside a request carries ``trace_id`` / ``span_id`` (the ``logging``
-  integration), which is how a log line leads to its trace.
+  integration), and ``JSONFormatter`` writes them as fields the agent reads, which is how a
+  log line leads to its trace. In a text format the ids would only be words in the message.
 
 Run it::
 
     OZY_AGENT_HOST=localhost uv run app.py           # serve on :5050
     OZY_AGENT_HOST=localhost uv run app.py --drive   # serve on a free port, send a few
                                                      # requests through it, print the trace id
+
+With ``PRICE_URL`` set, an item's price is asked of the service there, in an ``http.client``
+span whose ids travel with the request (``examples/otel-app`` can be that service).
 
 With ``OZY_AGENT_HOST`` unset the SDK is inert and the app works exactly the same.
 """
@@ -25,6 +29,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import sqlite3
 import sys
 import threading
@@ -35,16 +40,12 @@ import urllib.request
 from flask import Flask, abort, g
 
 import ozy
+from ozy.integrations.logging import JSONFormatter
 
 ozy.init(service="flask-example", env="dev", integrations=["flask", "logging"])
 log = logging.getLogger("flask-example")
 _handler = logging.StreamHandler()
-# The default keeps the format valid when the SDK is inert and nothing stamps the record.
-_handler.setFormatter(
-    logging.Formatter(
-        "%(asctime)s %(levelname)s %(message)s trace_id=%(trace_id)s", defaults={"trace_id": "-"}
-    )
-)
+_handler.setFormatter(JSONFormatter(service="flask-example", env="dev"))
 logging.basicConfig(level=logging.INFO, handlers=[_handler])
 
 app = Flask(__name__)
@@ -75,6 +76,17 @@ def query(sql: str, *params: object) -> list[tuple[object, ...]]:
         return rows
 
 
+def price(item_id: int) -> dict[str, object]:
+    """Ask the price service, carrying the trace: what an HTTP client integration does."""
+    base = os.environ.get("PRICE_URL")
+    if not base:
+        return {}
+    with ozy.tracer.trace("http.client", resource="GET /price", type="http"):
+        request = urllib.request.Request(f"{base}/price/{item_id}", headers=ozy.tracer.inject({}))
+        with urllib.request.urlopen(request, timeout=5) as response:
+            return json.load(response)
+
+
 @app.teardown_appcontext
 def close_db(_exc: BaseException | None) -> None:
     conn = g.pop("db", None)
@@ -93,7 +105,7 @@ def get_item(item_id: int) -> dict[str, object]:
     if not rows:
         abort(404)
     log.info("served item %s", item_id)
-    return {"id": rows[0][0], "name": rows[0][1]}
+    return {"id": rows[0][0], "name": rows[0][1], **price(item_id)}
 
 
 @app.get("/boom")
@@ -151,4 +163,4 @@ if __name__ == "__main__":
     if "--drive" in sys.argv:
         drive()
     else:
-        app.run(host="127.0.0.1", port=5050)
+        app.run(host="127.0.0.1", port=int(os.environ.get("PORT", "5050")))

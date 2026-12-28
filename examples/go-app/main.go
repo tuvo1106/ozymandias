@@ -1,10 +1,12 @@
-// Command go-app posts a three-span trace to a running agent with no SDK at
-// all: only the wire protocol (docs/wire-protocol.md section B). It exists to
-// show that the SDKs are conveniences, not a requirement; anything that can make
-// an HTTP POST can be traced.
+// Command go-app reports a metric, a log line and a two-span trace to a running agent
+// with no SDK at all: only the wire protocol (docs/wire-protocol.md). It exists to show
+// that the SDKs are conveniences, not a requirement; anything that can send a UDP
+// datagram, write a line and make an HTTP POST can be observed.
 //
-//	go run ./examples/go-app            # agent on localhost:8126
-//	OZY_AGENT=http://agent:8126 go run ./examples/go-app
+//	go run ./examples/go-app            # agent on localhost
+//	OZY_AGENT_HOST=agent go run ./examples/go-app
+//
+// Ports other than 8125 and 8126: OZY_STATSD_PORT and OZY_TRACE_PORT.
 package main
 
 import (
@@ -14,6 +16,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"time"
@@ -28,11 +32,27 @@ func id(n int) string {
 	return hex.EncodeToString(b)
 }
 
-func main() {
-	agent := os.Getenv("OZY_AGENT")
-	if agent == "" {
-		agent = "http://localhost:8126"
+func env(name, otherwise string) string {
+	if v := os.Getenv(name); v != "" {
+		return v
 	}
+	return otherwise
+}
+
+// sendMetrics is a whole statsd client. A datagram nobody reads is not an error: metrics
+// must never be able to fail the work they describe.
+func sendMetrics(addr string, took time.Duration) {
+	conn, err := net.Dial("udp", addr)
+	if err != nil {
+		return
+	}
+	defer func() { _ = conn.Close() }()
+	const tags = "service:go-example,env:dev"
+	_, _ = fmt.Fprintf(conn, "example.greetings:1|c|#%s\nexample.greeting.duration:%d|d|#%s", tags, took.Milliseconds(), tags)
+}
+
+func main() {
+	host := env("OZY_AGENT_HOST", "localhost")
 	trace, root, db := id(16), id(8), id(8)
 	// The root span is "the request"; a database child is inside it. Times are unix
 	// microseconds, and the duration is measured, not computed from two wall times.
@@ -42,6 +62,10 @@ func main() {
 	time.Sleep(3 * time.Millisecond)
 	total := time.Since(start)
 	t0 := start.UnixMicro()
+
+	sendMetrics(net.JoinHostPort(host, env("OZY_STATSD_PORT", "8125")), total)
+	// JSON on stdout is a log the agent reads as it is; trace_id leads to the trace.
+	slog.New(slog.NewJSONHandler(os.Stdout, nil)).Info("said hello", "trace_id", trace, "span_id", root, "service", "go-example")
 
 	body, _ := json.Marshal(map[string]any{
 		"tracer": map[string]string{"lang": "go", "version": "example"},
@@ -53,12 +77,15 @@ func main() {
 				"type": "db", "start": t0, "duration": dbDur.Microseconds(), "error": 0},
 		}},
 	})
-	resp, err := http.Post(agent+"/v1/traces", "application/json", bytes.NewReader(body))
+	resp, err := http.Post("http://"+net.JoinHostPort(host, env("OZY_TRACE_PORT", "8126"))+"/v1/traces", "application/json", bytes.NewReader(body))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "is the agent running?", err)
 		os.Exit(1)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	out, _ := io.ReadAll(resp.Body)
-	fmt.Printf("trace %s -> %s %s\n", trace, resp.Status, out)
+	fmt.Fprintf(os.Stderr, "trace %s -> %s %s\n", trace, resp.Status, out)
+	if resp.StatusCode >= 300 {
+		os.Exit(1)
+	}
 }
