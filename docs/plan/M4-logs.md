@@ -57,7 +57,8 @@ logs:
   containers are raw — detect via inspect `Config.Tty`). Frame payloads can
   split lines; reassemble per stream.
 - Registry stores last timestamp per container id; on reconnect use `since`
-  and drop lines with `ts <= last`.
+  and drop the replayed lines with `ts <= last`; on an open stream an older
+  timestamp is not a replay (stdout and stderr are stamped apart).
 - Tags: same container tags as M3; `service` same rule; stderr lines get
   default status `error` only if no parser sets one (uvicorn logs to stderr at
   INFO — hence parsers first).

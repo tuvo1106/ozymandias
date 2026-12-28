@@ -35,8 +35,9 @@
 // ([demuxer]), and a frame is not a line, so lines are reassembled per stream.
 // Every line carries the daemon's timestamp, which is the resume point: on
 // reconnect the agent asks for everything since the last acknowledged
-// timestamp and drops lines at or before it. A container opts in, out, and
-// configures itself with `ozy.logs.*` labels, so an app the agent has never
+// timestamp and drops the replayed lines at or before it. Only those: stdout
+// and stderr are stamped apart, so on a live stream an older line can follow a
+// newer one. A container opts in, out, and configures itself with `ozy.logs.*` labels, so an app the agent has never
 // heard of needs no agent config.
 //
 // Discovery polls the container list on the scan interval instead of sharing
