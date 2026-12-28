@@ -1,0 +1,42 @@
+# The SDK publishing pipeline without the upload (ADR-0014, docs/sdk/publishing.md). It has
+# no credentials and only read access: turning publishing on is a decision, not a setting.
+name: sdk-publish
+
+on:
+  push:
+    tags: ["sdk-python-v*", "sdk-node-v*"]
+  pull_request:
+    paths: ["sdk/**", "scripts/publish-sdk.sh", ".github/workflows/sdk-publish.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sdk-publish-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dry-run:
+    strategy:
+      fail-fast: false
+      matrix:
+        sdk: [python, node]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        if: matrix.sdk == 'node'
+        with:
+          node-version-file: web/.nvmrc
+      - uses: astral-sh/setup-uv@v10.2.0
+        if: matrix.sdk == 'python'
+        with:
+          version-file: sdk/python/.tool-versions
+      - env:
+          SDK: ${{ matrix.sdk }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          if [[ -n $TAG && $TAG != "sdk-$SDK-v"* ]]; then echo "the tag is for the other SDK"; exit 0; fi
+          scripts/publish-sdk.sh "$SDK" "$TAG"

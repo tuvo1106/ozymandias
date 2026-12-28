@@ -21,6 +21,8 @@ adds buffering, sampling, global tags and a guarantee that it cannot hurt the ho
 | Git | — | npm can't install a package from a subdirectory of a git repo, so build a tarball instead. |
 | Built tarball | `cd sdk/node && npm ci && npm pack`, then `npm install ./path/to/ozy-0.1.0.tgz` in the app | **The supported method today.** `npm pack` runs the build through `prepack`. |
 
+With TypeScript, the app needs `@types/node`: the SDK's types name Node's own.
+
 `make sdk-release` (M1) builds the tarball and copies it into each app's `vendor/`
 directory, which the app's `package.json` points at (`"ozy": "file:vendor/ozy-0.1.0.tgz"`).
 

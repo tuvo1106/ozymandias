@@ -16,6 +16,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   sampling decision is ours and travels in `tracestate` (ADR-0070).
 - **`examples/otel-app`**, an app on stock OpenTelemetry, and **`make examples`**: CI runs all five examples and checks that each
   one's metric arrives and its log leads to its trace. The Express, Go and shell examples now send all three.
+- **A dry run of publishing the SDKs** (`scripts/publish-sdk.sh`, and a workflow): build, install into a clean app, use it, and let the
+  registry's own client check it. Nothing is uploaded ([docs/sdk/publishing.md](docs/sdk/publishing.md)).
 - **API keys page** (`/keys`, when auth is on): what each key sent, what was refused, and how near it is to its limits. New metrics
   `ozy.intake.key.*`; `GET /api/v1/keys` gains `effective_limits` and `position` **[api]**.
 - **`deploy/docker-compose.override.yml`**, if you make one, is applied by `make up` and the other compose targets.
