@@ -17,8 +17,9 @@ scripts/publish-sdk.sh python
 scripts/publish-sdk.sh node
 ```
 
-It builds what the registry would get, installs that into an empty environment with nothing else from this repo, uses it (Python: wheel and
-sdist; Node: ESM, CommonJS and types), and has the registry's own client check it (`twine check`, `npm publish --dry-run`). The
+It builds what the registry would get, installs that into an empty environment with nothing else from this repo, checks that a metric and a span
+reach a listener (Python: wheel and sdist; Node: ESM, plus CommonJS and types), and has the registry's own client check it (`twine check`, `npm publish --dry-run`). Neither client knows every rule of its registry, so try the first Python
+upload on TestPyPI. The
 [`sdk-publish`](../../.github/workflows/sdk-publish.yml) workflow runs it on pull requests that touch an SDK, and on a tag.
 
 ## A release, up to the upload
