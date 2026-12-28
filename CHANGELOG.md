@@ -38,6 +38,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Passwords in URLs are redacted from logs** (`postgres://user:pw@localhost/db`), a new default rule, `url-password`. Until now they were only hidden
   when the host looked like an email domain.
 
+### Fixed
+
+- **Container log lines could be lost** when an app wrote to stdout and stderr at almost the same moment. Docker can deliver the two out of
+  order, and the agent took the older line for one it had already read.
+
 ## [0.7.0] - 2026-12-26
 
 The first tagged release. It covers milestones M0 to M7; the earlier ones were not tagged on their own.

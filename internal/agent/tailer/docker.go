@@ -90,8 +90,8 @@ type DockerStats struct {
 // reassemble, join, process, send, commit), so a slow or failing container
 // cannot hold up another. The registry keeps, per container, the timestamp of
 // the last log line the intake acknowledged; reconnecting asks the daemon for
-// everything since then and drops lines at or before it, so a reconnect costs
-// no duplicates and a restart of the agent costs at most the lines in flight.
+// everything since then and drops the lines at or before it that the daemon
+// replays, so a reconnect costs no duplicates and a restart of the agent costs at most the lines in flight.
 type Docker struct {
 	opts    DockerOptions
 	sources []*dockerSource
@@ -457,6 +457,9 @@ func (d *Docker) pump(ctx context.Context, rc io.Reader, tty bool, st *stream, c
 		lines []dockerLine
 		err   error
 	}
+	// Only a replay is dropped by its timestamp, so the bound is where this stream was opened.
+	// The daemon stamps stdout and stderr apart: a line can arrive just after a newer one.
+	resumed := committed
 	ch := make(chan batch, 64)
 	stop := make(chan struct{})
 	defer close(stop) // frees the reader if we return while it is blocked sending
@@ -482,13 +485,13 @@ func (d *Docker) pump(ctx context.Context, rc io.Reader, tty bool, st *stream, c
 
 	commit := func(events []event, now time.Time) error {
 		end, err := st.deliver(ctx, events, committed, now, func(end int64) {
-			committed = end
+			committed = max(committed, end)
 			d.opts.Registry.Set(key, Entry{Path: c.name, TS: committed, LastSeen: now.Unix()})
 			if err := d.opts.Registry.Flush(); err != nil {
 				d.opts.Logger.Warn("tailer: writing registry", "err", err)
 			}
 		})
-		committed = end
+		committed = max(committed, end)
 		d.opts.Registry.Set(key, Entry{Path: c.name, TS: committed, LastSeen: now.Unix()})
 		if err != nil {
 			d.nSendErrors.Add(1)
@@ -504,7 +507,7 @@ func (d *Docker) pump(ctx context.Context, rc io.Reader, tty bool, st *stream, c
 			end, err := st.deliver(sctx, st.ml.flush(d.opts.Clock.Now(), true), committed, d.opts.Clock.Now(), nil)
 			cancel()
 			if err == nil {
-				committed = end
+				committed = max(committed, end)
 			}
 			d.opts.Registry.Set(key, Entry{Path: c.name, TS: committed, LastSeen: d.opts.Clock.Now().Unix()})
 			return committed, false, ctx.Err()
@@ -520,7 +523,7 @@ func (d *Docker) pump(ctx context.Context, rc io.Reader, tty bool, st *stream, c
 			now := d.opts.Clock.Now()
 			var events []event
 			for _, l := range b.lines {
-				if l.ts != 0 && l.ts <= committed {
+				if l.ts != 0 && l.ts <= resumed {
 					continue // replayed by the daemon after a reconnect
 				}
 				if l.truncated {

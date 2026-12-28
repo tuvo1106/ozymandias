@@ -326,6 +326,33 @@ func TestDocker_ReconnectResumesFromTheLastAckAndDropsReplays(t *testing.T) {
 	}
 }
 
+// The daemon stamps stdout and stderr in two goroutines, so their lines can arrive out of order,
+// or with the same timestamp. Neither makes a line a replay.
+func TestDocker_ALineOlderThanTheOneBeforeItIsNotAReplay(t *testing.T) {
+	r := newDockerRig(t, DockerSource{IncludeLabels: []string{"a"}, StartPosition: "beginning"})
+	r.api.add("c1", "x", map[string]string{"a": ""})
+	r.scan()
+	committed := func(ms int) func() bool {
+		return func() bool { e, _ := r.reg.Get("docker:c1"); return e.TS == at(ms).UnixNano() }
+	}
+	waitFor(t, func() bool { return len(r.api.opensOf("c1")) == 1 })
+	r.api.emit("c1", fakeLine{at(5), "stderr first", true})
+	waitFor(t, committed(5))
+	r.api.emit("c1", fakeLine{at(5), "stdout, same instant", false})
+	r.api.emit("c1", fakeLine{at(4), "stdout, older", false})
+	r.wantMessages("stderr first", "stdout, same instant", "stdout, older")
+
+	r.api.breakStream("c1")
+	waitFor(t, func() bool { return r.d.Stats().Reconnects == 1 })
+	waitFor(t, func() bool { return r.clk.Waiters() > 0 })
+	r.api.emit("c1", fakeLine{at(6), "after", false})
+	r.clk.Advance(time.Second)
+	r.wantMessages("stderr first", "stdout, same instant", "stdout, older", "after")
+	if opens := r.api.opensOf("c1"); len(opens) != 2 || !opens[1].since.Equal(at(5)) {
+		t.Fatalf("opens: %+v; an older line must not move the resume point back", opens)
+	}
+}
+
 func TestDocker_TheTimestampIsCommittedOnlyAfterTheSinkAccepts(t *testing.T) {
 	r := newDockerRig(t, DockerSource{IncludeLabels: []string{"a"}, StartPosition: "beginning"})
 	r.api.add("c1", "x", map[string]string{"a": ""})
