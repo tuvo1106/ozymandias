@@ -33,6 +33,7 @@ var fragments = []string{
 	"credentials=c", "cookie: sid=1", "customer_phone=555", "phone: 1", "ssn=123-45-6789", "card_number=4111", "cardnumber: 4", "cvv=123", "CVC: 9",
 	"access_token=t", "csrftoken: c", "authtoken=a", "token_count=3", "microphone=on", "secretary: bob", "x-api-key: abc", "db.password=x",
 	"jane@example.test", "A.B+c@Sub.Example.CO", "name@", "@handle", "user@host", "no secrets here", "GET /orders 200", "key", "token", "", " ", "=", ":", "?", "&",
+	"Failing row contains (1, a@b.test)", "failing row contains (", "Key (phone)=(555) already exists", "key (a)=(b", "KEY (a)=(b)", ")=(",
 	"KEY=v", "Key: v", "ſecret=x", "Key=v", "tоken=x" /* cyrillic o */, "pássword=x", "テスト=token", "émail@example.test",
 }
 

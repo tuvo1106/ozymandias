@@ -35,6 +35,12 @@ func TestRedactor_RedactsSecretsAndKeepsTheRestOfTheLine(t *testing.T) {
 		"access_token=aaa refresh_token=bbb":                                "access_token=[REDACTED] refresh_token=[REDACTED]",
 		"csrftoken=abc authtoken: def":                                      "csrftoken=[REDACTED] authtoken: [REDACTED]",
 		"ssn=123-45-6789":                                                   "ssn=[REDACTED]",
+		// what Postgres says about a row or key it refused
+		"DETAIL:  Failing row contains (2, Pat (VIP), +15555550123, null).":                     "DETAIL:  Failing row contains ([REDACTED]).",
+		"ERROR: x\nDETAIL:  Failing row contains (2, +15555550123).\napp/a.rb:3 (create)":       "ERROR: x\nDETAIL:  Failing row contains ([REDACTED]).\napp/a.rb:3 (create)",
+		"Failing row contains (2, +15555550123, cut o":                                          "Failing row contains ([REDACTED])",
+		"DETAIL:  Key (customer_phone)=(+15555550123) already exists.":                          "DETAIL:  Key (customer_phone)=([REDACTED]) already exists.",
+		"Key (lower((name)::text), day)=(pat, 2026-12-27) conflicts with existing key (x)=(y).": "Key (lower((name)::text), day)=([REDACTED]).",
 		// emails
 		"user jane.doe+tag@example.co.uk signed in": "user [REDACTED] signed in",
 	} {
@@ -56,6 +62,7 @@ func TestRedactor_LeavesOrdinaryTextAlone(t *testing.T) {
 		"Exception in ASGI application", "redis_version=7.4.11 mem_usage=1.61M clients_connected=2",
 		"email sent to the queue", "a@b", "50% @ 3pm", "https://example.com/path?page=2&sort=asc",
 		"2026-10-04T12:00:00Z INFO started", "eyJ not a jwt", "x.y.z",
+		"Key (id) not found", "a failing row contains (nothing", "press key (a) = (b)",
 	} {
 		if got, changed := r.String(in); changed || got != in {
 			t.Errorf("ordinary text changed: %q -> %q", in, got)
@@ -132,7 +139,7 @@ func TestRedactor_Config(t *testing.T) {
 	if _, err := NewRedactor(RedactConfig{Rules: []RuleSpec{{Pattern: "("}}}, nil); err == nil {
 		t.Error("a bad pattern was accepted")
 	}
-	off, _ := NewRedactor(RedactConfig{Disable: []string{"jwt", "url-password", "authorization", "url-secret", "kv-secret", "email"}}, nil)
+	off, _ := NewRedactor(RedactConfig{Disable: []string{"jwt", "url-password", "postgres-row", "authorization", "url-secret", "kv-secret", "email"}}, nil)
 	for _, in := range []string{"password=x", `password="a b"`, `{'secret': 'a b'}`, "a@b.co", "Authorization: Bearer q", "?token=1"} {
 		if got, ch := off.String(in); ch {
 			t.Errorf("with every default off %q became %q", in, got)

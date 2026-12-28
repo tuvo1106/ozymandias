@@ -34,6 +34,10 @@ var defaultTextRules = []textRule{
 	// p@db.example as an address and takes the host too, and does not see p@localhost.
 	// The second form is a password with a bare / ? or #, unless it starts like a port.
 	{"url-password", regexp.MustCompile(`(?i)(\b[a-z][a-z0-9+.-]*://)(?:[^\s/?#"'<>]+|[^\s/?#"'<>:@\[]*:[0-9]*[^\s"'<>@0-9/?#][^\s"'<>@]*)@`), "${1}" + Redacted + "@", needNone},
+	// Postgres quotes the row or key it refused, whatever the columns hold, and frameworks log its
+	// message whole. To the last parenthesis of the line, since a value can contain one, or to the
+	// end if the line was cut.
+	{"postgres-row", regexp.MustCompile(`(Failing row contains |\b[Kk]ey \([^\n]*?\)=)\((?:[^\n]*\)|[^\n]*)`), "${1}(" + Redacted + ")", needNone},
 	{"authorization", regexp.MustCompile(`(?i)\b((?:proxy-)?authorization)(["']?\s*[:=]\s*["']?)(?:(?:bearer|basic|token|digest)\s+)?[^\s"',;]+`), "${1}${2}" + Redacted, needNone},
 	{"url-secret", regexp.MustCompile(`(?i)([?&](?:token|code|key|signature|sig|api_?key|access_token|id_token|refresh_token|password|secret|reset_token|verify_token)=)[^&\s"'#]+`), "${1}" + Redacted, needNone},
 	// key=value, key: value, "key": "value", key=>"value" (Ruby's inspect). The value is
@@ -59,6 +63,7 @@ const (
 	needNone needKind = iota // always run (custom rules)
 	needJWT
 	needURLPassword
+	needPostgresRow
 	needAuthorization
 	needURLSecret
 	needKV
@@ -78,6 +83,8 @@ func prefilter(name string) needKind {
 		return needJWT
 	case "url-password":
 		return needURLPassword
+	case "postgres-row":
+		return needPostgresRow
 	case "authorization":
 		return needAuthorization
 	case "url-secret":
@@ -97,6 +104,8 @@ func (k needKind) ok(low []byte) bool {
 		return bytes.Contains(low, []byte("eyj"))
 	case needURLPassword:
 		return bytes.IndexByte(low, '@') >= 0 && bytes.Contains(low, []byte("://"))
+	case needPostgresRow:
+		return bytes.Contains(low, []byte("failing row contains (")) || bytes.Contains(low, []byte("key ("))
 	case needAuthorization:
 		return bytes.Contains(low, []byte("authorization"))
 	case needURLSecret:
@@ -144,8 +153,8 @@ type textRule struct {
 
 // RedactConfig adds to, or switches off parts of, the default rules.
 type RedactConfig struct {
-	// Disable names default rules to turn off: jwt, url-password, authorization,
-	// url-secret, kv-secret, email.
+	// Disable names default rules to turn off: jwt, url-password, postgres-row,
+	// authorization, url-secret, kv-secret, email.
 	Disable []string `yaml:"disable"`
 	// Rules are extra text patterns, applied after the defaults.
 	Rules []RuleSpec `yaml:"rules"`

@@ -154,6 +154,11 @@ var builtinGroks = map[string]struct{ pattern, message string }{
 	"arq-clock": {`^(?P<clock>\d{2}:\d{2}:\d{2}): +(?P<message>(?s:.*))$`, ""},
 	// 2026-10-04T12:00:00.123Z pid=1 tid=gx0 class=HardWorker jid=abc INFO: start
 	"sidekiq": {`^(?P<timestamp>\S+) pid=(?P<pid_int>\d+) tid=(?P<tid>\S+)(?: class=(?P<class>\S+))?(?: jid=(?P<jid>\S+))?(?: elapsed=(?P<elapsed_float>[0-9.]+))? (?P<level>[A-Z]+): (?P<message>(?s:.*))$`, ""},
+	// INFO  2026-12-28T06:05:01.383Z pid=1 tid=20v jid=abc class=HardWorker trace_id=… elapsed=0.046: done
+	// Sidekiq 8, whose level comes first and is coloured even when nobody is looking. The context is
+	// whatever the app added, so unknown keys are stepped over.
+	"sidekiq-8": {`^(?:\x1b\[[0-9;]*m)?(?P<level>[A-Z]+) *(?:\x1b\[0m)? (?P<timestamp>\d{4}-\S+) pid=(?P<pid_int>\d+) tid=(?P<tid>\w+)` +
+		`(?: jid=(?P<jid>\S+))?(?: class=(?P<class>[\w:]+))?(?: \w+=\S+)*?(?: trace_id=(?P<trace_id>[0-9a-f]{32}))?(?: \w+=\S+)*?(?: elapsed=(?P<elapsed_float>[0-9.]+))?: (?P<message>(?s:.*))$`, ""},
 	// 2026-09-24 02:40:45.365 UTC [54] LOG:  checkpoint starting: time
 	"postgres": {`^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?(?: [A-Z]{2,5})?) \[(?P<pid_int>\d+)\](?: (?P<user>[^@\s]+)@(?P<db>\S+))? (?P<level>[A-Z]+[0-9]?):\s+(?P<message>(?s:.*))$`, ""},
 	// 17:C 24 Sep 2026 02:45:46.028 * DB saved on disk
@@ -167,7 +172,7 @@ var builtinParsers = map[string][]string{
 	"winston":  {"json"},
 	"caddy":    {"json"},
 	"python":   {"json", "uvicorn-access", "uvicorn", "python-asctime", "python-logging", "python-basic", "arq-clock"},
-	"sidekiq":  {"json", "sidekiq"},
+	"sidekiq":  {"json", "sidekiq-8", "sidekiq"},
 	"rails":    {"json"}, // plus the request grouper (rails.go)
 	"postgres": {"postgres"},
 	"redis":    {"redis"},

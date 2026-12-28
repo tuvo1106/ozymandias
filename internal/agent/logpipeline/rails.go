@@ -25,8 +25,12 @@ import (
 // the previous one) fails here, because the previous line is another
 // request's. The lines have to be correlated by the id, which is what
 // railsGrouper does.
+//
+// A second tag, `[trace_id=<32 hex digits>]`, links the request to its trace:
+// OpenTelemetry's Ruby gems do not touch the log, so the app adds it to log_tags.
 var (
 	railsPrefix     = regexp.MustCompile(`^\[(?P<id>[0-9A-Za-z][0-9A-Za-z-]{7,63})\] ?(?P<rest>.*)$`)
+	railsTraceTag   = regexp.MustCompile(`^\[trace_id=(?P<trace_id>[0-9a-f]{32})\] ?(?P<rest>.*)$`)
 	railsStarted    = regexp.MustCompile(`^Started (?P<method>[A-Z]+) "(?P<path>[^"]*)" for (?P<remote_ip>\S+) at (?P<time>.+)$`)
 	railsProcessing = regexp.MustCompile(`^Processing by (?P<controller>[\w:]+)#(?P<action>\w+) as (?P<format>\S+)$`)
 	railsParams     = regexp.MustCompile(`^\s*Parameters: (?P<params>.*)$`)
@@ -82,6 +86,10 @@ func (g *railsGrouper) consume(line string, m Meta) (done []groupedEvent, handle
 		return nil, false
 	}
 	id, rest := pm[1], pm[2]
+	trace := ""
+	if tm := railsTraceTag.FindStringSubmatch(rest); tm != nil {
+		trace, rest = tm[1], tm[2]
+	}
 	grp := g.groups[id]
 	if grp == nil {
 		if len(g.groups) >= maxRailsGroups {
@@ -103,6 +111,9 @@ func (g *railsGrouper) consume(line string, m Meta) (done []groupedEvent, handle
 			clear(g.order[len(live):])
 			g.order = live
 		}
+	}
+	if trace != "" {
+		grp.fields["trace_id"] = trace
 	}
 	grp.lines++
 	// Past the cap only the terminal line is read: a chatty request still ends.

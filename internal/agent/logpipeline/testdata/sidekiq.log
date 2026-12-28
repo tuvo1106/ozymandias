@@ -3,3 +3,6 @@
 2026-10-04T12:00:01.480Z pid=1 tid=gx4 class=OrderWorker jid=2a9bc1e04f7d3a60 elapsed=0.48 INFO: done
 2026-10-04T12:00:02.000Z pid=1 tid=gx8 class=MailWorker jid=77be0c1d9a3f5e21 WARN: retrying after Net::ReadTimeout
 2026-10-04T12:00:03.000Z pid=1 tid=gx8 class=MailWorker jid=77be0c1d9a3f5e21 ERROR: Net::ReadTimeout: Net::ReadTimeout with #<TCPSocket:(closed)>
+[1;34mINFO [0m 2026-12-28T06:05:00.486Z pid=5239 tid=bj: Cron Jobs - added job with name nightly-report in the namespace default
+[1;34mINFO [0m 2026-12-28T06:05:01.337Z pid=5239 tid=20v jid=41b25e54ee06ce3fc1d514dc class=NightlyReportJob: start
+[1;34mINFO [0m 2026-12-28T06:05:01.383Z pid=5239 tid=20v jid=41b25e54ee06ce3fc1d514dc class=NightlyReportJob trace_id=b3ced76b33457da8ab419232f34dd6ce elapsed=0.046: done

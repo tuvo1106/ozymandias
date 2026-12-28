@@ -18,6 +18,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   one's metric arrives and its log leads to its trace. The Express, Go and shell examples now send all three.
 - **A dry run of publishing the SDKs** (`scripts/publish-sdk.sh`, and a workflow): build, install into a clean app, use it, and let the
   registry's own client check it. Nothing is uploaded ([docs/sdk/publishing.md](docs/sdk/publishing.md)).
+- **Rails and Sidekiq logs link to their traces** when the app adds `trace_id=…` to its log tags or job context ([operations](docs/operations.md#opentelemetry)).
 - **API keys page** (`/keys`, when auth is on): what each key sent, what was refused, and how near it is to its limits. New metrics
   `ozy.intake.key.*`; `GET /api/v1/keys` gains `effective_limits` and `position` **[api]**.
 - **`deploy/docker-compose.override.yml`**, if you make one, is applied by `make up` and the other compose targets.
@@ -44,6 +45,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A row Postgres refused was stored with its values.** `DETAIL: Failing row contains (…)` and `Key (…)=(…)` quote the row, and frameworks log
+  them whole; the agent now redacts them everywhere, for new data only.
+- **Sidekiq 8's log lines were not parsed**: its level comes first, in colour. `source: sidekiq` reads both layouts.
 - **Container log lines could be lost** when an app wrote to stdout and stderr at almost the same moment. Docker can deliver the two out of
   order, and the agent took the older line for one it had already read.
 
