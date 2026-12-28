@@ -7,6 +7,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-28
+
+Milestone M8, "Open it up", and the UI remodel. **Upgrading:** `make up` now publishes port 4318 for OpenTelemetry; set `OZY_OTLP_PORT` if something else uses it.
+
 ### Added
 
 - **OpenTelemetry apps can send traces and logs with no ozymandias SDK**: the agent serves OTLP over HTTP on `:4318`, protobuf and JSON, when
@@ -978,5 +982,6 @@ The first tagged release. It covers milestones M0 to M7; the earlier ones were n
   later fragment's list still appends.
 - `testutil.FakeClock`: `Stop` and `Reset` discard an unread fire, matching Go 1.23+ timers.
 
-[Unreleased]: https://github.com/tuvo1106/ozymandias/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/tuvo1106/ozymandias/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/tuvo1106/ozymandias/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/tuvo1106/ozymandias/releases/tag/v0.7.0

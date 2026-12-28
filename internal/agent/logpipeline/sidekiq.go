@@ -30,7 +30,8 @@ var (
 	sidekiqOldValueEnd = regexp.MustCompile(` (?:DEBUG|INFO|WARN|ERROR|FATAL|UNKNOWN|ANY):| [\w.-]+=`)
 	sidekiqOldLevel    = regexp.MustCompile(`^ ([A-Z]+):`)
 	sidekiqPayload     = regexp.MustCompile(` job(?:str)?=`)
-	sidekiqLatePayload = regexp.MustCompile(`(?:^|\W)job(?:str)?=[{\[]`)
+	sidekiqLatePayload = regexp.MustCompile(`(?:^|\W)job(?:str)?=`)
+	sidekiqLateContext = regexp.MustCompile(`(?:^|\W)context=`)
 	sidekiqTraceparent = regexp.MustCompile(`^[0-9a-f]{2}-([0-9a-f]{32})-`)
 )
 
@@ -78,13 +79,17 @@ func (sidekiqParser) parse(line string, p *parsed) bool {
 			}
 			break
 		}
+		if sidekiqLatePayload.MatchString(rest[:at[0]]) {
+			cut = true
+			break
+		}
 		key, val := k[1], any(rest[:at[0]])
 		if key == "elapsed" {
 			key, val = coerce("elapsed_float", rest[:at[0]])
 		}
 		fields[key], rest = val, rest[at[0]:]
 	}
-	message := sidekiqCut
+	message, failed := sidekiqCut, fields["context"] != nil // only the error handler sets context=
 	if !cut && level == "" {
 		if m := sidekiqOldLevel.FindStringSubmatch(rest); m != nil {
 			level, rest = m[1], rest[len(m[0])-1:]
@@ -94,8 +99,10 @@ func (sidekiqParser) parse(line string, p *parsed) bool {
 	case cut:
 	case level != "" && strings.HasPrefix(rest, ":"):
 		message = strings.TrimPrefix(rest[1:], " ")
-		// A context value with ": " in it ends the context early and leaves the payload here.
-		if at := sidekiqLatePayload.FindStringIndex(message); at != nil {
+		// A context value with ": " in it ends the context early and leaves the payload here. Only
+		// that handler writes one; otherwise "job=" is the app's own text.
+		failed = failed || sidekiqLateContext.MatchString(message)
+		if at := sidekiqLatePayload.FindStringIndex(message); failed && at != nil {
 			message = message[:at[0]] + sidekiqCut
 		}
 	case !unread():
@@ -118,8 +125,8 @@ func (sidekiqParser) parse(line string, p *parsed) bool {
 			fields["trace_id"] = tp[1]
 		}
 	}
-	if fields["context"] != nil || level == "" {
-		level = "ERROR" // only Sidekiq's error handler sets context=, and version 8 logs it at INFO
+	if failed || level == "" {
+		level = "ERROR" // version 8 logs it at INFO
 	}
 	fields["level"], fields["timestamp"], fields["tid"], fields["message"] = level, head[2], head[4], message
 	_, fields["pid"] = coerce("pid_int", head[3])

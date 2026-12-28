@@ -152,6 +152,7 @@ Do them in order; each ends with something visible in a real app.
 
 Each completed milestone cuts a release: M1 → `v0.1.0` … M8 → `v0.8.0`.
 The first one actually tagged is `v0.7.0`; it covers M0 to M7.
+`v0.8.0` followed with one M8 criterion postponed by the owner: trying the onboarding guide on a third project.
 
 Stretch (unspecced): browser RUM SDK · continuous profiler ·
 anomaly monitors · synthetic checks · agent as a k8s DaemonSet for app-python's
