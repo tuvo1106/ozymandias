@@ -27,6 +27,10 @@ type keyView struct {
 	LastUsedAt *time.Time `json:"last_used_at"`
 	RevokedAt  *time.Time `json:"revoked_at"`
 	Limits     Limits     `json:"limits"`
+	// EffectiveLimits are Limits with the server's defaults applied, where 0 is unlimited,
+	// and Position is where the key stands against them. Absent for a revoked key.
+	EffectiveLimits *Limits   `json:"effective_limits,omitempty"`
+	Position        *Position `json:"position,omitempty"`
 	// Key is the secret, present only in the response that created it.
 	Key string `json:"key,omitempty"`
 }
@@ -77,8 +81,14 @@ func (k *keyAPI) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := make([]keyView, 0, len(rows))
+	live := k.keys.live()
 	for _, r := range rows {
-		out = append(out, view(r))
+		v := view(r)
+		if p := live[r.ID]; p != nil {
+			pos := p.position()
+			v.EffectiveLimits, v.Position = &p.limits, &pos
+		}
+		out = append(out, v)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"keys": out})
 }

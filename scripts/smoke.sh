@@ -961,4 +961,10 @@ curl -fsS --max-time 5 -X DELETE "$OZY_URL/api/v1/monitors/$MON_ID" >/dev/null |
 kill "$hookpid" 2>/dev/null; wait "$hookpid" 2>/dev/null || true
 rm -f "$hookout"
 
+# --- M8: usage per key ----------------------------------------------------------
+if [[ -n ${OZYMANDIAS_ADMIN_PASSWORD:-} ]]; then
+  check "auth: a key's traffic is counted"     wait_positive 'sum:ozy.intake.key.requests{*}'
+  check "auth: keys say where they stand"      body_has "$OZY_URL/api/v1/keys" '"position":{'
+fi
+
 echo "smoke: $pass checks passed"

@@ -152,7 +152,7 @@ Most of this doc lands inside M1–M7. What remains is its own milestone:
    *(Built: `scripts/publish-sdk.sh`, docs/sdk/publishing.md.)*
 4. `docs/onboarding.md` (with the compatibility matrix), `docs/extending.md` (one
    section per extension point in §3, each with a worked example). *(Built.)*
-5. Per-app API keys (from M7) surfaced in onboarding; per-key usage page.
+5. Per-app API keys (from M7) surfaced in onboarding; per-key usage page. *(Built.)*
 
 **Test plan:** OTLP mapping tables (L1) with payload goldens captured from real
 OTel SDKs (L7); fuzz the OTLP decoders (L4); mixed-propagation test — OTel
