@@ -1,15 +1,12 @@
 # ozymandias — design, as built
 
 How the system works **today**. [PLAN.md](PLAN.md) and [docs/plan/](docs/plan/)
-say what is planned; this file describes what exists. It grows with every
-milestone, and a section still waiting for its milestone says so. Decisions
+say what is planned; this file describes what exists. Decisions
 and the alternatives they beat are in [docs/adr/](docs/adr/).
 
-**Status: M4 (logs).** Metrics flow end to end (a statsd counter from an app reaches
-the agent, is aggregated, forwarded, stored in the real TSDB (§11), and is queried back
-through the UI with metricql and dashboards), and so do logs (§14): files and container
-output are tailed, parsed, redacted, stored in an index-light store and searched or
-live-tailed in the Log Explorer. Traces and monitors are still ahead.
+**Status: `v0.8.0`, milestones M0 to M8 built.** Metrics, percentiles, logs and traces flow end to end: from an SDK, StatsD,
+OpenTelemetry, a scrape or a container's output, through the agent and ozyd's intake (directly, or by way of the durable
+queue) into their stores, and out through dashboards, the explorers and monitors.
 
 ---
 
@@ -83,9 +80,8 @@ web/                    the UI (built into internal/api/ui/dist)
 ```
 
 Dependencies point downward: `cli` → `server`/`agent` → components →
-`httpserve`/`selfmetrics`/`clock`. Packages whose milestone hasn't arrived
-exist as a `doc.go` describing their job, so the architecture reads
-end to end from day one.
+`httpserve`/`selfmetrics`/`clock`. Each package's `doc.go`
+describes its job.
 
 Every component takes its collaborators in a constructor (`Options` with
 production defaults for zero values). Nothing reads the global clock, the
@@ -157,8 +153,7 @@ embedded with `go:embed`. `internal/api.UI` serves it as follows:
 - Without a UI build, the embed holds only a tracked `.gitkeep`, and `/`
   explains how to build it. `go build` never needs Node.
 
-The UI shows every planned section with its milestone, ozyd's live
-health on the home page, and (M1) a working Metrics Explorer at
+The UI shows ozyd's live health on the home page, and a Metrics Explorer at
 `/metrics/explorer`: metric and tag autocomplete, filter chips, group-by,
 aggregator, time range and a uPlot chart, with the whole query state in the
 URL so a graph can be pasted into a message.
@@ -627,11 +622,6 @@ writes and disk). `docs/notes/M4.md` has the measured numbers.
 
 **Retention** deletes whole days (a chunk file is one stream-day), so it is a
 file unlink, not a rewrite. A seal writes one block per day for that reason.
-
----
-
-*Sections added by later milestones: traces (M5), monitors (M6),
-the queued pipeline (M7), OTLP (M8).*
 
 ## 15. Trace path
 

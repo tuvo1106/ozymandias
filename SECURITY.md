@@ -26,8 +26,8 @@ Out of scope, because they are known and documented rather than accidental:
 - **Authentication is off by default.** Until `auth.enabled` is set, ozyd's HTTP
   API is open to anyone who can reach the port
   ([how to turn it on](docs/operations.md#securing-ozyd)).
-- **No TLS**, and no authentication on the agent: its StatsD and trace listeners
-  accept anyone who can reach them.
+- **No TLS**, and no authentication on the agent: its StatsD, trace and
+  OpenTelemetry (`:4318`) listeners accept anyone who can reach them.
 - **No multi-tenancy.** Anyone who may read can read every series.
 - **Resource exhaustion by design.** Series and cardinality limits are
   configurable and default to generous; a determined writer can fill the disk.

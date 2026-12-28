@@ -2,15 +2,14 @@
 
 An observability platform built from scratch as a learning project — agent, ingestion pipeline,
 time-series and log storage engines, distributed tracing, a query language, dashboards and
-alerting. Built to be app-agnostic, and proved against three real applications as the
-milestones land — a Next.js app on the Node SDK, a FastAPI service on the Python SDK, and a
+alerting. Built to be app-agnostic, and proved against three real applications — a Next.js app on the Node SDK, a FastAPI service on the Python SDK, and a
 Rails API with no SDK at all (Prometheus scrape, stdout logs, stock OpenTelemetry), covering
 the three adoption styles.
 
-**Status: v0.7.0, milestones M0 to M7 done.** Metrics, percentiles, logs and traces flow end to end, from an app
+**Status: v0.8.0, every planned milestone (M0 to M8) built.** Metrics, percentiles, logs and traces flow end to end, from an app
 through the agent into storage (the metric and log engines are written here, traces and percentiles sit on Pebble), and
 out through dashboards, a metrics explorer, log search, a trace view and monitors that alert by webhook, Discord or email. A durable queue between intake and storage, API keys, online
-backups and scripted failure drills came with M7. M8, the last milestone, adds an OpenTelemetry receiver. It is a
+backups and scripted failure drills came with M7, and an OpenTelemetry receiver and example apps with M8. It is a
 learning project and pre-1.0: APIs and on-disk formats may still change. The
 design as built is in [DESIGN.md](DESIGN.md), and the plan in [PLAN.md](PLAN.md).
 
