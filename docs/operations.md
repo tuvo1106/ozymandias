@@ -497,6 +497,7 @@ own with auth on.
 - Enabled with no password set is a startup error, so a missing variable cannot leave it open.
 - Revoke with `DELETE /api/v1/keys/{id}`; it takes effect at once. `GET /api/v1/keys` lists
   keys with their last use and limits, never a secret. A lost key cannot be recovered: make a new one.
+- **Who sends what:** the UI's API keys page (`/keys`) shows each key's traffic, refusals and how near it is to its limits.
 - A key's limits (`requests_per_sec`, `bytes_per_sec`, `spans_per_sec`, `log_bytes_per_day`)
   refuse with `429` and `Retry-After`. In a key, zero takes `auth.defaults` and a negative value
   (`-1`) means unlimited, to opt out of a default. Watch

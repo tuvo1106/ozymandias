@@ -819,7 +819,7 @@ Without it these routes do not exist (404).
 | `POST /api/v1/auth/logout` | — | Ends the session and clears the cookie; `204`, also for a stale cookie |
 | `GET /api/v1/auth/session` | — | `{"enabled":true,"authenticated":bool}` (the UI's probe); answers for the cookie only, never a bearer password |
 | `POST /api/v1/keys` `{"name","limits":{…}}` | admin | `201` with the key (`"key"`, shown once) and its row; `400` for a blank name or a negative limit |
-| `GET /api/v1/keys` | admin | `{"keys":[{id,name,created_at,last_used_at,revoked_at,limits}]}`; never a secret |
+| `GET /api/v1/keys` | admin | `{"keys":[{id,name,created_at,last_used_at,revoked_at,limits,effective_limits,position}]}`; never a secret. `effective_limits` has the server's defaults applied, and 0 there is unlimited. `position` is `{log_bytes_today, active_series}`, each `null` when the key has no such limit. Both are absent for a revoked key. What a key sent over time: `ozy.intake.key.*` (metrics-catalog.md) |
 | `DELETE /api/v1/keys/{id}` | admin | Revokes; `204`, `404` unknown id |
 
 "admin" is the session cookie or `Authorization: Bearer <admin password>`. Every other `/api/*`

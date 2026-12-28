@@ -167,7 +167,7 @@ func (a *Auth) serveIngest(w http.ResponseWriter, r *http.Request, next http.Han
 		size = wire.MaxBodyBytes // unknown length is charged as the largest body
 	}
 	if ok, reason, retry := p.Allow(size); !ok {
-		a.rej.Inc(reason)
+		p.refuse(reason)
 		r.Pattern = "auth-limit"
 		Refuse(w, retry)
 		return
@@ -175,10 +175,20 @@ func (a *Auth) serveIngest(w http.ResponseWriter, r *http.Request, next http.Han
 	c := &charge{size: size}
 	ctx := context.WithValue(context.WithValue(r.Context(), ctxKey{}, p), chargeKey{}, c)
 	r2 := r.WithContext(ctx)
+	var counted *countingBody
+	if r.ContentLength < 0 {
+		counted = &countingBody{ReadCloser: r.Body}
+		r2.Body = counted
+	}
 	sw := &statusRecorder{ResponseWriter: w}
 	next.ServeHTTP(sw, r2)
 	if sw.status == http.StatusTooManyRequests || sw.status >= 500 {
 		p.release(c)
+	} else {
+		if counted != nil {
+			size = counted.n
+		}
+		p.use.add(c, size)
 	}
 	// The mux names the route on the copy it was given; the request counter
 	// reads the original, and would file every authenticated request as
