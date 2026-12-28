@@ -49,9 +49,11 @@ func TestSidekiq_AnUnreadablePayloadIsNotKept(t *testing.T) {
 		` context=Invalid JSON for job jobstr=Card`,
 		` tags=a job=Card: x`,
 		` weird job=Card`,
+		` tags=a: job={"args" => ["Card"]}: boom`,
+		` context=Failed: twice job={"args" => ["Card"]}: boom`,
 	} {
 		f := parseSidekiq(t, sidekiqPrefix+rest)
-		if f["message"] != sidekiqCut || strings.Contains(fmt.Sprint(f), "Card") {
+		if !strings.HasSuffix(f["message"].(string), sidekiqCut) || strings.Contains(fmt.Sprint(f), "Card") {
 			t.Errorf("%s: %v", rest, f)
 		}
 		if strings.Contains(rest, "context=") && f["level"] != "ERROR" {
@@ -77,7 +79,7 @@ func TestSidekiq_TheJobsOwnTraceWinsOverItsEnqueuers(t *testing.T) {
 }
 
 func FuzzSidekiq(f *testing.F) {
-	for _, s := range []string{": start", " jid=a class=B: done", ` job={"a" => "}"}: x`, " k=", " tags=a b: m", ` job={"\`, ":", " jid=a INFO: x"} {
+	for _, s := range []string{": start", " jid=a class=B: done", ` job={"a" => "}"}: x`, " k=", " tags=a b: m", ` job={"\`, ":", " jid=a INFO: x", ` tags=a: job={"args"}: x`} {
 		f.Add(s, true)
 		f.Add(s, false)
 	}
@@ -93,8 +95,14 @@ func FuzzSidekiq(f *testing.F) {
 			}
 			return
 		}
-		if msg, ok := p.fields["message"].(string); !ok || msg != sidekiqCut && !strings.HasSuffix(rest, msg) {
+		msg, ok := p.fields["message"].(string)
+		if !ok || !strings.HasSuffix(msg, sidekiqCut) && !strings.HasSuffix(rest, msg) {
 			t.Fatalf("%q: the message %q is not the end of the line", rest, msg)
+		}
+		for k, v := range p.fields {
+			if s, _ := v.(string); strings.Contains(" "+s, " job={") || strings.Contains(" "+s, " jobstr={") {
+				t.Fatalf("%q: %s keeps a payload: %q", rest, k, s)
+			}
 		}
 	})
 }
