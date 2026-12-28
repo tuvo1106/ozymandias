@@ -1,0 +1,21 @@
+# 2026/12/27 22:50:04.503972 [TestRedactor_NeverKeepsAValueFromARefusedRow] [rapid] draw columns: 2
+# 2026/12/27 22:50:04.503974 [TestRedactor_NeverKeepsAValueFromARefusedRow] [rapid] draw value: "Pat (VIP)"
+# 2026/12/27 22:50:04.503975 [TestRedactor_NeverKeepsAValueFromARefusedRow] [rapid] draw value: "(x).\n\tfrom home"
+# 2026/12/27 22:50:04.503976 [TestRedactor_NeverKeepsAValueFromARefusedRow] [rapid] draw cut: 97
+# 2026/12/27 22:50:04.503977 [TestRedactor_NeverKeepsAValueFromARefusedRow] [rapid] draw then: ""
+# 2026/12/27 22:50:04.504012 [TestRedactor_NeverKeepsAValueFromARefusedRow] "ERROR:  refused\nDETAIL:  Failing row contains (SECRETPat (VIP)SECRET, SECRET(x).\n\tfrom homeSECRET"
+# kept a value: "ERROR:  refused\nDETAIL:  Failing row contains ([REDACTED]).\n\tfrom homeSECRET"
+# 
+v0.4.8#2671181791809803221
+0x0
+0x0
+0x1
+0x0
+0x0
+0x6b74f03291620
+0x4
+0x0
+0x103721724ea319
+0x61
+0x0
+0x0

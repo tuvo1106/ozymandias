@@ -30,6 +30,7 @@ var (
 	sidekiqOldValueEnd = regexp.MustCompile(` (?:DEBUG|INFO|WARN|ERROR|FATAL|UNKNOWN|ANY):| [\w.-]+=`)
 	sidekiqOldLevel    = regexp.MustCompile(`^ ([A-Z]+):`)
 	sidekiqPayload     = regexp.MustCompile(` job(?:str)?=`)
+	sidekiqLatePayload = regexp.MustCompile(`(?:^|\W)job(?:str)?=[{\[]`)
 	sidekiqTraceparent = regexp.MustCompile(`^[0-9a-f]{2}-([0-9a-f]{32})-`)
 )
 
@@ -93,6 +94,10 @@ func (sidekiqParser) parse(line string, p *parsed) bool {
 	case cut:
 	case level != "" && strings.HasPrefix(rest, ":"):
 		message = strings.TrimPrefix(rest[1:], " ")
+		// A context value with ": " in it ends the context early and leaves the payload here.
+		if at := sidekiqLatePayload.FindStringIndex(message); at != nil {
+			message = message[:at[0]] + sidekiqCut
+		}
 	case !unread():
 		return false
 	}

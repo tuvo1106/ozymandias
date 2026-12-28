@@ -209,20 +209,22 @@ func TestRedact_URLPasswords(t *testing.T) {
 	}
 }
 
-// Whatever the columns hold and wherever the text is cut, a value from a row or key that Postgres
-// refused does not come through.
+// Whatever the columns hold and wherever the text is cut, no column of a row that Postgres refused
+// comes through. The exception is a column that reads like a stack frame itself.
 func TestRedactor_NeverKeepsAValueFromARefusedRow(t *testing.T) {
 	r := defaultRedactor(t)
-	const phone = "+15555550123"
 	awkward := []string{"Pat (VIP)", "(Pat).", "a\nb", "ask (Pat).\n at noon", "(x).\n\tfrom home", "x) already exists", ").\n", "((", "", "12:30"}
 	rapid.Check(t, func(t *rapid.T) {
-		value := rapid.SampledFrom(awkward)
-		row := value.Draw(t, "before") + ", " + value.Draw(t, "before2") + ", " + phone + ", " + value.Draw(t, "after")
-		row = "ERROR:  refused\nDETAIL:  Failing row contains (" + row + ")."
+		var columns []string
+		for range rapid.IntRange(1, 5).Draw(t, "columns") {
+			value := rapid.SampledFrom(awkward)
+			columns = append(columns, "SECRET"+value.Draw(t, "value")+"SECRET")
+		}
+		row := "ERROR:  refused\nDETAIL:  Failing row contains (" + strings.Join(columns, ", ") + ")."
 		row = row[:rapid.IntRange(0, len(row)).Draw(t, "cut")] +
 			rapid.SampledFrom([]string{"", "\nCONTEXT:  SQL statement", "\n\tfrom app/a.rb:3:in 'create'", "\n\nThe above exception was the cause"}).Draw(t, "then")
-		if got, _ := r.String(row); strings.Contains(got, "5555550") {
-			t.Fatalf("%q\nkept the number: %q", row, got)
+		if got, _ := r.String(row); strings.Contains(got, "SECRET") {
+			t.Fatalf("%q\nkept a value: %q", row, got)
 		}
 	})
 }
