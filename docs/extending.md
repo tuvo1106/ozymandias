@@ -30,6 +30,9 @@ func newDirSize(inst collector.Instance) (collector.Collector, error) {
 	if err := inst.Decode(&cfg); err != nil { // refuses a misspelt setting
 		return nil, err
 	}
+	if inst.Discovered { // from a container's labels, but the path would be the agent's
+		return nil, errors.New(inst.Name + ": configure dir_size in agent.d, not with labels")
+	}
 	if cfg.Path == "" {
 		return nil, errors.New(inst.Name + ": path is required")
 	}
@@ -51,7 +54,7 @@ func (d *dirSize) Collect(_ context.Context, emit collector.Emit) error {
 
 1. Put it in `internal/agent/check/<name>/`.
 2. Add a line to `DefaultChecks` in [`internal/agent/checks.go`](../internal/agent/checks.go).
-3. Configure it. Container labels (`ozy.check.dir_size.path`) work with no more code:
+3. Configure it. The path is the agent's own, so for the compose stack mount the directory into the agent:
 
 ```yaml
 collectors:
@@ -60,6 +63,10 @@ collectors:
       instances:
         - {name: spool, path: /var/spool/jobs}
 ```
+
+A check that talks to its target over the network can be configured by the target container's labels as well, with no more code
+(`ozy.check.<name>.<setting>`, with `%%host%%` for the address). This one reads the agent's own disk, so it refuses that: `inst.Discovered`
+says that an instance came from labels.
 
 A returned error is counted and logged, and the check runs again next time. Honour `ctx`: it carries the timeout. Send a counter
 that only grows as a rate, with `collector.Rates`.
@@ -90,7 +97,9 @@ hidden without either.
 
 `message`, `level`, `timestamp`, `trace_id` and `span_id` fill the log's own fields; other groups become attributes,
 as numbers if the name ends in `_int` or `_float`. Every key is in the commented `logs:` section of
-[`deploy/agent.yaml`](../deploy/agent.yaml). Containers can say the same with [labels](operations.md#what-gets-collected).
+[`deploy/agent.yaml`](../deploy/agent.yaml). **A container's labels cannot do this.** They set only `ozy.logs.enabled`, `source`, `service`, `multiline_start` and `tags`. For a pattern or
+redaction of its own, a container needs a source here too, with `type: docker` and `include_labels: ["com.docker.compose.service=shop"]` in
+place of the path. Its labels, where it has any, win over that source.
 
 ## An SDK integration
 
@@ -114,6 +123,18 @@ notifiers:
     headers_env: {Authorization: PAGER_AUTH}
 ```
 
+```yaml
+# deploy/docker-compose.override.yml: ozyd sees only the variables compose passes on
+services:
+  ozyd:
+    environment:
+      PAGER_URL: ${PAGER_URL}       # the values go in deploy/.env, which is gitignored
+      PAGER_AUTH: ${PAGER_AUTH}
+```
+
+Run `make up`: it rebuilds the image, which holds `ozyd.yaml`, and applies the override. `GET /api/v1/notifiers` says whether each notifier is
+ready, and if not, why.
+
 A monitor whose message has `@pager` then posts [this payload](operations.md#webhook-payload). If the receiver wants another
 shape, put a small translator in between, or add a type:
 
@@ -126,14 +147,14 @@ shape, put a small translator in between, or add a type:
 
 ## Dashboards and monitors as code
 
-JSON files, read at startup and matched by `uid`. An app can keep its own in its own repo:
+JSON files, read at startup and matched by `uid`. An app can keep its own in its own repo, here `shop`, next to `ozymandias`:
 
 ```yaml
-# compose override
+# deploy/docker-compose.override.yml, applied by `make up`; paths start at deploy/
 services:
   ozyd:
     volumes:
-      - ../shop/ozymandias/dashboards:/etc/ozy/shop-dashboards:ro
+      - ../../shop/ozymandias/dashboards:/etc/ozy/shop-dashboards:ro
     environment:
       OZY_PROVISIONING_PATHS: /etc/ozy/dashboards,/etc/ozy/shop-dashboards
 ```

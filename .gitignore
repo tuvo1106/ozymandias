@@ -50,3 +50,6 @@ docs/private/
 deploy/app-logs/*
 !deploy/app-logs/.gitkeep
 web/test-results/
+
+# Your own additions to the compose stack; `make up` applies it (docs/operations.md)
+/deploy/docker-compose.override.yml

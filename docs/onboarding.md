@@ -14,7 +14,8 @@ You need the stack running (`make up`), and its UI at <http://localhost:9400>.
 | Anything else that can open a socket | [the wire protocol](#c-no-sdk) | Whatever you send |
 | A program you cannot change | [its container, its log, its `/metrics`](#d-from-the-outside) | Container metrics, logs, checks |
 
-They mix: a trace that passes from an OpenTelemetry service to one on our SDK and back is one trace.
+They mix: a trace that passes from an OpenTelemetry service to one on our SDK and back is one trace, once
+the SDK is told [which hosts to send trace headers to](#calls-to-your-other-services).
 
 **Where is the agent?** It listens on `:8125/udp` (statsd), `:8126` (traces) and `:4318` (OpenTelemetry).
 
@@ -49,7 +50,13 @@ OZY_VERSION=1.4.0
 
 ```python
 import ozy
+import logging
+from ozy.integrations.logging import JSONFormatter
+
 ozy.init(integrations=["flask", "logging"])   # before the app is created
+handler = logging.StreamHandler()
+handler.setFormatter(JSONFormatter())         # writes trace_id as a field the agent can read
+logging.basicConfig(level=logging.INFO, handlers=[handler])
 ```
 
 ```js
@@ -57,6 +64,26 @@ import { init, traceRequests, traceErrors } from "ozy";
 init();
 app.use(traceRequests());    // first
 app.use(traceErrors());      // after the routes
+```
+
+In Node, write each log as a line of JSON with `level`, `message`, `service` and, from `tracer.scope().active()?.context()`, `trace_id`
+and `span_id`: see `log` in [`express-app`](../examples/express-app/server.mjs).
+
+**Then have the logs collected:** the agent reads a container only if you ask, with the label `ozy.logs.enabled: "true"`
+([below](#d-from-the-outside)).
+
+#### Calls to your other services
+
+The SDKs send trace headers to no host until you name it, so that ids do not leak to strangers. Without this, the service
+you call starts a trace of its own:
+
+```python
+from ozy.integrations import httpx                      # and add "httpx" to integrations
+httpx.INTEGRATION.inject_hosts = {"payments.internal"}
+```
+
+```js
+instrumentFetch({ propagateTo: ["payments.internal"] });
 ```
 
 Integrations: [Python](sdk/python.md#integrations), [Node](sdk/node.md#105-integrations).
@@ -82,7 +109,7 @@ Leave sampling at "always on": the agent samples, after counting every request. 
 printf 'orders.placed:1|c|#service:shop,env:dev' | nc -u -w1 agent 8125
 ```
 
-A log is a line of JSON on stdout. A trace is a `POST` to `:8126/v1/traces`.
+A log is a line of JSON on stdout, from a container labelled `ozy.logs.enabled: "true"`. A trace is a `POST` to `:8126/v1/traces`.
 Complete programs: [`cron-script.sh`](../examples/cron-script.sh), [`go-app`](../examples/go-app/main.go).
 Every field: [wire-protocol.md](wire-protocol.md). Any extended StatsD client works too.
 
@@ -100,8 +127,9 @@ Container CPU, memory and network arrive without any setup. The rest is labels:
 ```
 
 Other checks (redis, postgres, http, process): [operations.md](operations.md#checks-and-autodiscovery).
-A log that is a file, not a container: put it in `deploy/app-logs/`, or set `OZY_APP_LOGS` to its directory
-([operations.md](operations.md#logs)).
+**A log that is a file:** set `OZY_APP_LOGS` to its directory. Files named `*.log` there are read as one JSON object per line, and each line has
+to carry its own `service`. For any other name or format, or to name the service yourself, add
+[a source](extending.md#a-log-source).
 
 ## 3. Check that it arrived
 
@@ -121,7 +149,9 @@ Send your app a few requests and wait 20 seconds.
 2. Nothing received: the address is wrong, or the container is not on the network.
 3. Received but not in the UI: `ozy.agent.forwarder.*`, then
    [Troubleshooting](operations.md#troubleshooting).
-4. Logs without a trace link: the id has to be a field, not a word in the message. Write JSON.
+4. No logs at all: the container lacks the label `ozy.logs.enabled: "true"`. Logs under `service:unknown`: the lines do not say their service.
+5. Logs without a trace link: the id has to be a field, not a word in the message. Write JSON.
+6. Two traces where you expected one: [name the host](#calls-to-your-other-services) being called.
 
 **One rule about tags: never a value with no limit** (a user id, a URL, an email). Each new value is a new
 series, stored and queried for as long as it is kept.

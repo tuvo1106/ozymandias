@@ -25,6 +25,9 @@ func newDirSize(inst collector.Instance) (collector.Collector, error) {
 	if err := inst.Decode(&cfg); err != nil {
 		return nil, err
 	}
+	if inst.Discovered { // from a container's labels, but the path would be the agent's
+		return nil, errors.New(inst.Name + ": configure dir_size in agent.d, not with labels")
+	}
 	if cfg.Path == "" {
 		return nil, errors.New(inst.Name + ": path is required")
 	}
@@ -58,7 +61,10 @@ func Example_customCheck() {
 
 	_, err = checks["dir_size"](collector.Instance{Name: "dir_size", Settings: map[string]any{"pth": dir}})
 	fmt.Println(err != nil)
+	_, err = checks["dir_size"](collector.Instance{Name: "dir_size", Discovered: true, Settings: map[string]any{"path": dir}})
+	fmt.Println(err)
 	// Output:
 	// dir_size:spool dir.files gauge 1
 	// true
+	// dir_size: configure dir_size in agent.d, not with labels
 }
