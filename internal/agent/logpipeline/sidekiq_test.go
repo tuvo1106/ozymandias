@@ -24,10 +24,12 @@ func parseSidekiq(t *testing.T, line string) map[string]any {
 func TestSidekiq_AFailedJobIsIdentifiedByItsOwnKeysAndItsArgumentsAreNotKept(t *testing.T) {
 	args := `"args" => [{"class" => "Card", "jid" => "x", "wrapped" => "gift", "traceparent" => "00-` + traceB + `-1-01", "note" => "a \"}\": b"}]`
 	for name, tc := range map[string]struct{ line, class, message string }{
-		"ActiveJob":   {` context=Job raised exception job={"wrapped" => "SmsJob", ` + args + `, "class" => "Wrapper", "jid" => "abc"}: declined: no funds`, "SmsJob", "declined: no funds"},
-		"class first": {` context=Job raised exception job={"class" => "SmsJob", ` + args + `, "retry" => true, "jid" => "abc"}: boom`, "SmsJob", "boom"},
-		"jobstr":      {` context=Job raised exception job={"class" => "SmsJob", "jid" => "abc"} jobstr={"class":"SmsJob","args":["Card"]}: boom`, "SmsJob", "boom"},
-		"cut short":   {` context=Job raised exception job={"class" => "SmsJob", "jid" => "abc", ` + args[:len(args)-9], "SmsJob", sidekiqCut},
+		"ActiveJob":    {` context=Job raised exception job={"wrapped" => "SmsJob", ` + args + `, "class" => "Wrapper", "jid" => "abc"}: declined: no funds`, "SmsJob", "declined: no funds"},
+		"class first":  {` context=Job raised exception job={"class" => "SmsJob", ` + args + `, "retry" => true, "jid" => "abc"}: boom`, "SmsJob", "boom"},
+		"jobstr":       {` context=Job raised exception job={"class" => "SmsJob", "jid" => "abc"} jobstr={"class":"SmsJob","args":["Card"]}: boom`, "SmsJob", "boom"},
+		"after a cut":  {` context=Job raised exception job={"class" => "SmsJob", ` + args + `, "jid" => "abc"}`, "SmsJob", sidekiqCut},
+		"next key cut": {` context=Job raised exception job={"class" => "SmsJob", ` + args + `, "jid" => "abc"} jobs`, "SmsJob", sidekiqCut},
+		"cut short":    {` context=Job raised exception job={"class" => "SmsJob", "jid" => "abc", ` + args[:len(args)-9], "SmsJob", sidekiqCut},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := parseSidekiq(t, sidekiqPrefix+tc.line)
@@ -41,9 +43,32 @@ func TestSidekiq_AFailedJobIsIdentifiedByItsOwnKeysAndItsArgumentsAreNotKept(t *
 	}
 }
 
+func TestSidekiq_AnUnreadablePayloadIsNotKept(t *testing.T) {
+	for _, rest := range []string{
+		` context=Invalid JSON for job jobstr=["Card","+15555550123": unexpected end of input`,
+		` context=Invalid JSON for job jobstr=Card`,
+		` tags=a job=Card: x`,
+		` weird job=Card`,
+	} {
+		f := parseSidekiq(t, sidekiqPrefix+rest)
+		if f["message"] != sidekiqCut || strings.Contains(fmt.Sprint(f), "Card") {
+			t.Errorf("%s: %v", rest, f)
+		}
+		if strings.Contains(rest, "context=") && f["level"] != "ERROR" {
+			t.Errorf("%s: level %v", rest, f["level"])
+		}
+	}
+}
+
 func TestSidekiq_TheJobsOwnTraceWinsOverItsEnqueuers(t *testing.T) {
 	job := ` context=Job raised exception job={"class" => "A", "traceparent" => "00-` + traceB + `-638d936897963cb7-01"}: boom`
 	if f := parseSidekiq(t, sidekiqPrefix+job); f["trace_id"] != traceB {
+		t.Fatalf("%v", f)
+	}
+	if f := parseSidekiq(t, sidekiqPrefix+" dd.trace_id=1234567890"+job); f["trace_id"] != nil {
+		t.Fatalf("%v", f)
+	}
+	if f := parseSidekiq(t, sidekiqPrefix+" trace_id="+strings.Repeat("0", 32)+job); f["trace_id"] != traceB {
 		t.Fatalf("%v", f)
 	}
 	if f := parseSidekiq(t, sidekiqPrefix+" trace_id="+traceA+job); f["trace_id"] != traceA {
@@ -63,6 +88,9 @@ func FuzzSidekiq(f *testing.F) {
 		}
 		var p parsed
 		if !(sidekiqParser{}).parse(prefix+rest, &p) {
+			if strings.Contains(rest, " job=") {
+				t.Fatalf("%q would be stored as it came", rest)
+			}
 			return
 		}
 		if msg, ok := p.fields["message"].(string); !ok || msg != sidekiqCut && !strings.HasSuffix(rest, msg) {

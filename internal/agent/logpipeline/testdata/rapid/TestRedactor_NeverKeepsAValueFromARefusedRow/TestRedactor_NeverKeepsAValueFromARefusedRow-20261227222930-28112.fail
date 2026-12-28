@@ -1,0 +1,20 @@
+# 2026/12/27 22:29:30.654458 [TestRedactor_NeverKeepsAValueFromARefusedRow] [rapid] draw before: "Pat (VIP)"
+# 2026/12/27 22:29:30.654460 [TestRedactor_NeverKeepsAValueFromARefusedRow] [rapid] draw before2: "ask (Pat).\n at noon"
+# 2026/12/27 22:29:30.654461 [TestRedactor_NeverKeepsAValueFromARefusedRow] [rapid] draw after: "Pat (VIP)"
+# 2026/12/27 22:29:30.654461 [TestRedactor_NeverKeepsAValueFromARefusedRow] [rapid] draw cut: 88
+# 2026/12/27 22:29:30.654462 [TestRedactor_NeverKeepsAValueFromARefusedRow] [rapid] draw then: ""
+# 2026/12/27 22:29:30.654465 [TestRedactor_NeverKeepsAValueFromARefusedRow] "ERROR:  refused\nDETAIL:  Failing row contains (Pat (VIP), ask (Pat).\n at noon, +15555550"
+# kept the number: "ERROR:  refused\nDETAIL:  Failing row contains ([REDACTED]).\n at noon, +15555550"
+# 
+v0.4.8#11105511384303957483
+0x0
+0x0
+0x38e38e38e38e4
+0x3
+0x0
+0x0
+0x0
+0x103721724ea319
+0x58
+0x0
+0x0

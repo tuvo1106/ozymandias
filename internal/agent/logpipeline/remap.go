@@ -182,6 +182,8 @@ func normalizeTraceID(v any, decimal bool) (string, bool) {
 		return decimalID(s, 32)
 	}
 	switch {
+	case strings.Trim(s, "0") == "": // what OpenTelemetry prints when nothing is being traced
+		return "", false
 	case len(s) == 32 && isHex(s):
 		return strings.ToLower(s), true
 	case len(s) == 16 && isHex(s):
@@ -199,7 +201,7 @@ func normalizeSpanID(v any, decimal bool) (string, bool) {
 	if decimal {
 		return decimalID(s, 16)
 	}
-	if len(s) == 16 && isHex(s) {
+	if len(s) == 16 && isHex(s) && strings.Trim(s, "0") != "" {
 		return strings.ToLower(s), true
 	}
 	return "", false

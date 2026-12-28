@@ -17,7 +17,8 @@ import (
 // know or takes the start of the message for one.
 //
 // A failed job is logged with its whole payload. Its arguments are the app's data, so the payload
-// is never kept, only what identifies the job.
+// is never kept, only what identifies the job. That includes a payload that cannot be read: such a
+// line is reported as cut short, not handed back to be stored as it came.
 type sidekiqParser struct{}
 
 const sidekiqCut = "(line cut short inside the job's payload, which is not kept)"
@@ -26,8 +27,9 @@ var (
 	sidekiqHead        = regexp.MustCompile(`^(?:(?:\x1b\[[0-9;]*m)?([A-Z]+) *(?:\x1b\[0m)? )?(\d{4}-\S+) pid=(\d+) tid=(\w+)`)
 	sidekiqKey         = regexp.MustCompile(`^ ([\w.-]+)=`)
 	sidekiqValueEnd    = regexp.MustCompile(`: |:$| [\w.-]+=`)
-	sidekiqOldValueEnd = regexp.MustCompile(` (?:DEBUG|INFO|WARN|ERROR|FATAL|UNKNOWN):| [\w.-]+=`)
+	sidekiqOldValueEnd = regexp.MustCompile(` (?:DEBUG|INFO|WARN|ERROR|FATAL|UNKNOWN|ANY):| [\w.-]+=`)
 	sidekiqOldLevel    = regexp.MustCompile(`^ ([A-Z]+):`)
+	sidekiqPayload     = regexp.MustCompile(` job(?:str)?=`)
 	sidekiqTraceparent = regexp.MustCompile(`^[0-9a-f]{2}-([0-9a-f]{32})-`)
 )
 
@@ -46,14 +48,22 @@ func (sidekiqParser) parse(line string, p *parsed) bool {
 	fields := map[string]any{}
 	var job map[string]string
 	cut := false
+	// unread is the answer for a line that does not parse from here on.
+	unread := func() bool {
+		cut = sidekiqPayload.MatchString(line)
+		return cut
+	}
 	for !cut {
 		k := sidekiqKey.FindStringSubmatch(rest)
 		if k == nil {
 			break
 		}
 		rest = rest[len(k[0]):]
-		if (k[1] == "job" || k[1] == "jobstr") && strings.HasPrefix(rest, "{") {
-			own, end := topLevelStrings(rest)
+		if k[1] == "job" || k[1] == "jobstr" {
+			own, end := map[string]string(nil), -1
+			if strings.HasPrefix(rest, "{") {
+				own, end = topLevelStrings(rest)
+			}
 			if k[1] == "job" {
 				job = own
 			}
@@ -62,7 +72,10 @@ func (sidekiqParser) parse(line string, p *parsed) bool {
 		}
 		at := valueEnd.FindStringIndex(rest)
 		if at == nil {
-			return false
+			if !unread() {
+				return false
+			}
+			break
 		}
 		key, val := k[1], any(rest[:at[0]])
 		if key == "elapsed" {
@@ -71,18 +84,17 @@ func (sidekiqParser) parse(line string, p *parsed) bool {
 		fields[key], rest = val, rest[at[0]:]
 	}
 	message := sidekiqCut
-	if !cut {
-		if head[1] == "" {
-			m := sidekiqOldLevel.FindStringSubmatch(rest)
-			if m == nil {
-				return false
-			}
+	if !cut && level == "" {
+		if m := sidekiqOldLevel.FindStringSubmatch(rest); m != nil {
 			level, rest = m[1], rest[len(m[0])-1:]
 		}
-		if !strings.HasPrefix(rest, ":") {
-			return false
-		}
+	}
+	switch {
+	case cut:
+	case level != "" && strings.HasPrefix(rest, ":"):
 		message = strings.TrimPrefix(rest[1:], " ")
+	case !unread():
+		return false
 	}
 
 	for _, k := range []string{"jid", "class"} {
@@ -94,13 +106,15 @@ func (sidekiqParser) parse(line string, p *parsed) bool {
 		fields["class"] = v
 	}
 	// The payload has the enqueuer's trace. The context, if it has one, has the job's.
-	if _, ok := normalizeTraceID(fields["trace_id"], false); !ok {
+	_, own := normalizeTraceID(fields["trace_id"], false)
+	_, ownDD := normalizeTraceID(fields["dd.trace_id"], true)
+	if !own && !ownDD {
 		if tp := sidekiqTraceparent.FindStringSubmatch(job["traceparent"]); tp != nil {
 			fields["trace_id"] = tp[1]
 		}
 	}
-	if fields["context"] == "Job raised exception" || level == "" {
-		level = "ERROR" // Sidekiq 8 logs a failed job at INFO
+	if fields["context"] != nil || level == "" {
+		level = "ERROR" // only Sidekiq's error handler sets context=, and version 8 logs it at INFO
 	}
 	fields["level"], fields["timestamp"], fields["tid"], fields["message"] = level, head[2], head[4], message
 	_, fields["pid"] = coerce("pid_int", head[3])

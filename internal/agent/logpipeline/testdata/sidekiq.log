@@ -10,3 +10,4 @@
 [1;34mINFO [0m 2026-12-28T06:14:38.000Z pid=13060 tid=93g jid=32356b1dea08c3ee2ed50d43 class=Reports::Nightly bid=x9 tags=a b,c trace_id=7a83d7a4dd1c032f7253c5fba69a0af9: user_id=5 amount=10: charged
 2026-10-04T12:00:01.480Z pid=1 tid=gx4 class=OrderWorker jid=2a9bc1e04f7d3a60 trace_id=7a83d7a4dd1c032f7253c5fba69a0af9 elapsed=0.48 INFO: done
 [1;34mINFO [0m 2026-12-28T06:14:39.000Z pid=1 tid=93g dd.trace_id=1234567890 jid=ab class=HardWorker: start
+2026-10-04T12:00:02.480Z pid=1 tid=gx4 class=OrderWorker jid=2a9b ANY: audit entry
