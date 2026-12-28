@@ -764,13 +764,13 @@ empty but present.
 ### Pipeline order and redaction
 
 Per line: exclude, rate-limit (off unless you set `rate_limit`: it drops the excess for good, and a backlog read after an outage would look like a flood), parse, remap, **redact**. Redaction is last and on by default: JWTs,
-`Authorization`/`Bearer` values, secrets in URLs (`?token=…`, `//user:password@`), `password=`/`token=`-style pairs and email
-addresses become `[REDACTED]` in the message and in every string attribute, and the values of attributes
+`Authorization`/`Bearer` values, secrets in URLs (`?token=…`, `//user:password@`), `password=`/`token=`-style pairs, the row or key Postgres quotes when it refuses one
+(`Failing row contains (…)`, except the rest of a value with a line break in it when each line is read on its own), and email addresses become `[REDACTED]` in the message and in every string attribute, and the values of attributes
 whose key contains one of a few secret words (`password`, `passwd`, `secret`, `api_key`, `private_key`,
 `credential`, `cookie`, `authorization`, `phone`, `ssn`, `card_number`, `cvv`, `cvc`, and `token` or
 `access_key` at the end of the key, so `csrftoken` counts and `token_count` does not), plus any
 `redact.keys` you add, are replaced whatever they contain. Turn a default off with `redact.disable`, add
-patterns with `redact.rules`. Each rule has a cheap necessary condition (the literal it cannot match without): `@` for email, `eyJ` for a JWT, `://` and `@` for a URL's password, `authorization`, a `=` and a `?` or `&` for URL secrets, and for key/value secrets a `=` or `:` *and* a secret word, each anywhere in the line (not near each other). A line that fails a rule's condition skips its regular expression. A typical JSON line with none of those costs about 3.5 µs against 14 µs before, the same as with redaction off; a line that mentions a common word (`key`, `token`, `number`) and has any `:` runs the key/value rules and costs more. The conditions read a lowercased copy built in a stack buffer, which also maps the two non-ASCII runes (the Kelvin sign and the long s) that the rules' case-insensitive matching treats as `k` and `s`. The conditions are tested against the unfiltered rules over generated strings (`TestRedactPrefilter_*`). Verify with
+patterns with `redact.rules`. Each rule has a cheap necessary condition (the literal it cannot match without): `@` for email, `eyJ` for a JWT, `://` and `@` for a URL's password, `failing row contains (` and `key (` for Postgres, `authorization`, a `=` and a `?` or `&` for URL secrets, and for key/value secrets a `=` or `:` *and* a secret word, each anywhere in the line (not near each other). A line that fails a rule's condition skips its regular expression. A typical JSON line with none of those costs about 3.5 µs against 14 µs before, the same as with redaction off; a line that mentions a common word (`key`, `token`, `number`) and has any `:` runs the key/value rules and costs more. The conditions read a lowercased copy built in a stack buffer, which also maps the two non-ASCII runes (the Kelvin sign and the long s) that the rules' case-insensitive matching treats as `k` and `s`. The conditions are tested against the unfiltered rules over generated strings (`TestRedactPrefilter_*`). Verify with
 `make smoke` (it plants a token and an email and searches for them) and `TestAcceptance_NoSecretIsFindable…`.
 
 ### Delivery guarantee
@@ -830,6 +830,8 @@ OTEL_METRIC_EXPORT_INTERVAL=10000                   # every 10s, as the other me
   can lack the spans of its busiest service.
 - **Jobs in their own trace:** some queue instrumentations *link* the job to the request instead of continuing its trace. Links are not
   shown. For Sidekiq, set the instrumentation's `propagation_style: :child`.
+- **Linking logs (Ruby):** the gems do not touch the log. Tag Rails' lines with the request id, then `trace_id=<32 hex digits>`
+  (`config.log_tags`), and add `trace_id` to Sidekiq's context from a server middleware; `source: rails` and `source: sidekiq` read both.
 - **Metrics:** every attribute is a tag, so keep ids out of them. Replicas' gauges
   are one series unless an attribute tells them apart; `service.instance.id` is not a tag. Exponential histograms and summaries are refused; the reason is in the answer
   and the agent's debug log.

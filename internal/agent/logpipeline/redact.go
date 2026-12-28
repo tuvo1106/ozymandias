@@ -25,6 +25,10 @@ const (
 	wordsAtEnd    = `token|access[_-]?key`
 )
 
+// postgresEnd is what follows a quoted row that is complete: the end of the text, or a stack trace.
+// A frame has a line number and no comma before it, which the next column of a row would have.
+const postgresEnd = `(\.\s*\z|\.\n[ \t]+(?:at|from) [^\n,]*:\d+|\.\n+(?:Traceback \(most recent|The above exception was|During handling of the above))`
+
 // Patterns are in the order they are applied. Each keeps what is not secret
 // (the key, the separator, the URL up to the value) and replaces only the
 // value, so a redacted line still reads as the line it was.
@@ -34,6 +38,14 @@ var defaultTextRules = []textRule{
 	// p@db.example as an address and takes the host too, and does not see p@localhost.
 	// The second form is a password with a bare / ? or #, unless it starts like a port.
 	{"url-password", regexp.MustCompile(`(?i)(\b[a-z][a-z0-9+.-]*://)(?:[^\s/?#"'<>]+|[^\s/?#"'<>:@\[]*:[0-9]*[^\s"'<>@0-9/?#][^\s"'<>@]*)@`), "${1}" + Redacted + "@", needNone},
+	// Postgres quotes the row or key it refused, whatever the columns hold, and frameworks log its
+	// message whole. A value can hold anything, `).` and a line break included, so the redaction ends
+	// only at the end of the text or before a stack trace. Without either, the rest of the text goes.
+	{"postgres-row", regexp.MustCompile(`(?s)(\b[Ff]ailing row contains )\((?:.*\)` + postgresEnd + `|.*)`), "${1}(" + Redacted + ")${2}", needNone},
+	// A key is followed by one of a few phrases. Without one it is redacted only where Postgres
+	// would start a sentence, since other programs write "key (x)=(y)" too.
+	{"postgres-key", regexp.MustCompile(`(?s)((?:DETAIL:\s+)?\bKey \([^\n]*?\)=)\(.*\)( already exists| is duplicated| is not present in table| is still referenced from table)` +
+		`|((?:DETAIL:\s+)?\bKey \([^\n]*?\)=)\(.*\) conflicts with (?:.*\)` + postgresEnd + `|.*)|((?:DETAIL:\s+|\A)Key \([^\n]*?\)=)\(.*`), "${1}${3}${5}(" + Redacted + ")${2}${4}", needNone},
 	{"authorization", regexp.MustCompile(`(?i)\b((?:proxy-)?authorization)(["']?\s*[:=]\s*["']?)(?:(?:bearer|basic|token|digest)\s+)?[^\s"',;]+`), "${1}${2}" + Redacted, needNone},
 	{"url-secret", regexp.MustCompile(`(?i)([?&](?:token|code|key|signature|sig|api_?key|access_token|id_token|refresh_token|password|secret|reset_token|verify_token)=)[^&\s"'#]+`), "${1}" + Redacted, needNone},
 	// key=value, key: value, "key": "value", key=>"value" (Ruby's inspect). The value is
@@ -59,6 +71,8 @@ const (
 	needNone needKind = iota // always run (custom rules)
 	needJWT
 	needURLPassword
+	needPostgresRow
+	needPostgresKey
 	needAuthorization
 	needURLSecret
 	needKV
@@ -78,6 +92,10 @@ func prefilter(name string) needKind {
 		return needJWT
 	case "url-password":
 		return needURLPassword
+	case "postgres-row":
+		return needPostgresRow
+	case "postgres-key":
+		return needPostgresKey
 	case "authorization":
 		return needAuthorization
 	case "url-secret":
@@ -97,6 +115,10 @@ func (k needKind) ok(low []byte) bool {
 		return bytes.Contains(low, []byte("eyj"))
 	case needURLPassword:
 		return bytes.IndexByte(low, '@') >= 0 && bytes.Contains(low, []byte("://"))
+	case needPostgresRow:
+		return bytes.Contains(low, []byte("failing row contains ("))
+	case needPostgresKey:
+		return bytes.Contains(low, []byte("key ("))
 	case needAuthorization:
 		return bytes.Contains(low, []byte("authorization"))
 	case needURLSecret:
@@ -144,8 +166,8 @@ type textRule struct {
 
 // RedactConfig adds to, or switches off parts of, the default rules.
 type RedactConfig struct {
-	// Disable names default rules to turn off: jwt, url-password, authorization,
-	// url-secret, kv-secret, email.
+	// Disable names default rules to turn off: jwt, url-password, postgres-row,
+	// postgres-key, authorization, url-secret, kv-secret, email.
 	Disable []string `yaml:"disable"`
 	// Rules are extra text patterns, applied after the defaults.
 	Rules []RuleSpec `yaml:"rules"`
