@@ -168,6 +168,9 @@ ozymandias code change; the Go example does so with no ozymandias SDK; a fresh
 reader can follow `docs/onboarding.md` end to end (owner tries it on a third
 project of theirs).
 
+**Status (2026-12-27):** everything is built, and every criterion is met but the last, which is the
+owner's. Evidence for each is in [docs/notes/M8.md](../notes/M8.md#acceptance).
+
 ## 8. Explicit non-goals
 Multi-tenant organisations/RBAC, a plugin binary ABI (extension = compile-in
 registry or config, not dynamic loading), custom agent checks in an embedded

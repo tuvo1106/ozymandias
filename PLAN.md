@@ -148,7 +148,7 @@ Do them in order; each ends with something visible in a real app.
 | M6 | [Monitors and alerting](docs/plan/M6-monitors.md) | M | Discord/webhook alert when judge queue backs up |
 | M7 | [Pipeline hardening](docs/plan/M7-hardening.md) | M | Queue between intake and storage; chaos drills pass |
 | UI | [UI remodel](docs/plan/ui-remodel.md) | M | Between M7 and M8, no release of its own: one compact design and one colour scheme for every page |
-| M8 | [Open it up](docs/plan/extensibility.md#7-milestone-m8--open-it-up) | M | OTLP receiver; app-ruby traced end to end (Rails → Sidekiq) by stock OpenTelemetry Ruby (not yet onboarded, ADR-0037); example apps onboard with zero ozymandias changes |
+| M8 | [Open it up](docs/plan/extensibility.md#7-milestone-m8--open-it-up) | M | OTLP receiver; app-ruby traced end to end (Rails → Sidekiq) by stock OpenTelemetry Ruby; example apps onboard with zero ozymandias changes |
 
 Each completed milestone cuts a release: M1 → `v0.1.0` … M8 → `v0.8.0`.
 The first one actually tagged is `v0.7.0`; it covers M0 to M7.
