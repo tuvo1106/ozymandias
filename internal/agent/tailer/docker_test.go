@@ -398,6 +398,23 @@ func TestDocker_MultilineTracebacksAreOneEventAndFlushOnTheTimer(t *testing.T) {
 	r.wantMessages("ERROR boom\nTraceback (most recent call last):\nValueError: no")
 }
 
+func TestDocker_AnEventPendingWhenTheStreamBreaksIsDeliveredOnce(t *testing.T) {
+	r := newDockerRig(t, DockerSource{IncludeLabels: []string{"a"}, StartPosition: "beginning", MultilineStart: `^(INFO|ERROR)`, Source: "python"})
+	r.api.add("c1", "x", map[string]string{"a": ""})
+	r.scan()
+	waitFor(t, func() bool { return len(r.api.opensOf("c1")) == 1 })
+	r.api.emit("c1", fakeLine{at(2), "ERROR boom", true})
+	r.api.emit("c1", fakeLine{at(3), "ValueError: no", true})
+	r.api.breakStream("c1")
+	waitFor(t, func() bool { return r.d.Stats().Reconnects == 1 })
+	waitFor(t, func() bool { return r.clk.Waiters() > 0 })
+	r.clk.Advance(time.Second)
+	waitFor(t, func() bool { return len(r.api.opensOf("c1")) == 2 })
+	r.api.emit("c1", fakeLine{at(4), "INFO next", false})
+	r.api.emit("c1", fakeLine{at(5), "INFO last", false})
+	r.wantMessages("ERROR boom\nValueError: no", "INFO next")
+}
+
 func TestDocker_TTYContainersAreReadRaw(t *testing.T) {
 	r := newDockerRig(t, DockerSource{IncludeLabels: []string{"a"}, StartPosition: "beginning"})
 	r.api.add("c1", "x", map[string]string{"a": ""})

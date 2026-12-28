@@ -542,6 +542,7 @@ func (d *Docker) pump(ctx context.Context, rc io.Reader, tty bool, st *stream, c
 					}
 					return committed, true, nil
 				}
+				st.ml.reset() // uncommitted, so the daemon replays these lines
 				return committed, false, b.err
 			}
 		}
