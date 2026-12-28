@@ -68,6 +68,8 @@ full size every night. `make smoke` and `fuzz-long` stay manual, once per milest
 - [PLAN.md](PLAN.md) — architecture, decisions, milestone map
 - [AGENTS.md](AGENTS.md) — how to work in this repo
 - [CONTRIBUTING.md](CONTRIBUTING.md) — commits, PRs, ADRs
+- [docs/onboarding.md](docs/onboarding.md) — connect an app in 15 minutes, and what works with what
+- [docs/extending.md](docs/extending.md) — add a check, log format, integration, notifier, widget
 - [docs/wire-protocol.md](docs/wire-protocol.md) — every payload on every hop
 - [docs/adr/](docs/adr/) — decision log
 - [docs/operations.md](docs/operations.md) — running and configuring it

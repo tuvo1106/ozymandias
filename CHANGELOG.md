@@ -16,6 +16,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   sampling decision is ours and travels in `tracestate` (ADR-0070).
 - **`examples/otel-app`**, an app on stock OpenTelemetry, and **`make examples`**: CI runs all five examples and checks that each
   one's metric arrives and its log leads to its trace. The Express, Go and shell examples now send all three.
+- **`deploy/docker-compose.override.yml`**, if you make one, is applied by `make up` and the other compose targets.
+- **Two guides:** [onboarding](docs/onboarding.md) (connect an app, and what works with what) and [extending](docs/extending.md).
 - **`make e2e` opens every shipped dashboard in a browser** and fails on a widget with an error, no data or an empty chart. `scripts/seed-dashboards.py` posts the
   synthetic hour of metrics and logs it needs, and is useful for looking at the UI without an app.
 - **A comment policy and its check** (ADR-0068): `scripts/check-comments.py`, in pre-commit, `make comments-check` and CI, rejects history wording, TODOs without a link and

@@ -22,7 +22,8 @@ OZY_HOSTNAME = $(shell scripts/hostname.sh)
 # (ADR-0028); see the script. Recursive, and passed only to `up`, so no other
 # target starts the probe container.
 OZY_DOCKER_GID = $(shell scripts/docker-gid.sh)
-COMPOSE  = OZY_VERSION=$(VERSION) OZY_HOSTNAME=$(OZY_HOSTNAME) docker compose -f deploy/docker-compose.yml
+COMPOSE  = OZY_VERSION=$(VERSION) OZY_HOSTNAME=$(OZY_HOSTNAME) docker compose -f deploy/docker-compose.yml \
+  $(if $(wildcard deploy/docker-compose.override.yml),-f deploy/docker-compose.override.yml)
 FUZZTIME ?= 30s
 CI_FUZZTIME ?= 10s
 
