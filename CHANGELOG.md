@@ -46,7 +46,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - **A row Postgres refused was stored with its values.** `DETAIL: Failing row contains (…)` and `Key (…)=(…)` quote the row, and frameworks log
-  them whole; the agent now redacts them everywhere, for new data only.
+  them whole; the agent now redacts them, for new data only.
 - **Sidekiq 8's log lines were not parsed**: its level comes first, in colour. `source: sidekiq` reads both layouts.
 - **Container log lines could be lost** when an app wrote to stdout and stderr at almost the same moment. Docker can deliver the two out of
   order, and the agent took the older line for one it had already read.

@@ -35,9 +35,10 @@ var defaultTextRules = []textRule{
 	// The second form is a password with a bare / ? or #, unless it starts like a port.
 	{"url-password", regexp.MustCompile(`(?i)(\b[a-z][a-z0-9+.-]*://)(?:[^\s/?#"'<>]+|[^\s/?#"'<>:@\[]*:[0-9]*[^\s"'<>@0-9/?#][^\s"'<>@]*)@`), "${1}" + Redacted + "@", needNone},
 	// Postgres quotes the row or key it refused, whatever the columns hold, and frameworks log its
-	// message whole. To the last parenthesis of the line, since a value can contain one, or to the
-	// end if the line was cut.
-	{"postgres-row", regexp.MustCompile(`(Failing row contains |\b[Kk]ey \([^\n]*?\)=)\((?:[^\n]*\)|[^\n]*)`), "${1}(" + Redacted + ")", needNone},
+	// message whole. A value can hold a parenthesis or a line break, so only the end of Postgres's
+	// own sentence ends the match. Without one, as in a line cut short, the rest of the text goes.
+	{"postgres-row", regexp.MustCompile(`(?s)(\b[Ff]ailing row contains )\((?:.*\)(\.\n|\.\z)|.*)`), "${1}(" + Redacted + ")${2}", needNone},
+	{"postgres-key", regexp.MustCompile(`(?s)(\b[Kk]ey \([^\n]*?\)=)\((?:.*\)( already exists| is duplicated| is not present in table| is still referenced from table|\.\n|\.\z)|.*)`), "${1}(" + Redacted + ")${2}", needNone},
 	{"authorization", regexp.MustCompile(`(?i)\b((?:proxy-)?authorization)(["']?\s*[:=]\s*["']?)(?:(?:bearer|basic|token|digest)\s+)?[^\s"',;]+`), "${1}${2}" + Redacted, needNone},
 	{"url-secret", regexp.MustCompile(`(?i)([?&](?:token|code|key|signature|sig|api_?key|access_token|id_token|refresh_token|password|secret|reset_token|verify_token)=)[^&\s"'#]+`), "${1}" + Redacted, needNone},
 	// key=value, key: value, "key": "value", key=>"value" (Ruby's inspect). The value is
@@ -64,6 +65,7 @@ const (
 	needJWT
 	needURLPassword
 	needPostgresRow
+	needPostgresKey
 	needAuthorization
 	needURLSecret
 	needKV
@@ -85,6 +87,8 @@ func prefilter(name string) needKind {
 		return needURLPassword
 	case "postgres-row":
 		return needPostgresRow
+	case "postgres-key":
+		return needPostgresKey
 	case "authorization":
 		return needAuthorization
 	case "url-secret":
@@ -105,7 +109,9 @@ func (k needKind) ok(low []byte) bool {
 	case needURLPassword:
 		return bytes.IndexByte(low, '@') >= 0 && bytes.Contains(low, []byte("://"))
 	case needPostgresRow:
-		return bytes.Contains(low, []byte("failing row contains (")) || bytes.Contains(low, []byte("key ("))
+		return bytes.Contains(low, []byte("failing row contains ("))
+	case needPostgresKey:
+		return bytes.Contains(low, []byte("key ("))
 	case needAuthorization:
 		return bytes.Contains(low, []byte("authorization"))
 	case needURLSecret:
@@ -154,7 +160,7 @@ type textRule struct {
 // RedactConfig adds to, or switches off parts of, the default rules.
 type RedactConfig struct {
 	// Disable names default rules to turn off: jwt, url-password, postgres-row,
-	// authorization, url-secret, kv-secret, email.
+	// postgres-key, authorization, url-secret, kv-secret, email.
 	Disable []string `yaml:"disable"`
 	// Rules are extra text patterns, applied after the defaults.
 	Rules []RuleSpec `yaml:"rules"`

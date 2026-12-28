@@ -30,7 +30,7 @@ import (
 // OpenTelemetry's Ruby gems do not touch the log, so the app adds it to log_tags.
 var (
 	railsPrefix     = regexp.MustCompile(`^\[(?P<id>[0-9A-Za-z][0-9A-Za-z-]{7,63})\] ?(?P<rest>.*)$`)
-	railsTraceTag   = regexp.MustCompile(`^\[trace_id=(?P<trace_id>[0-9a-f]{32})\] ?(?P<rest>.*)$`)
+	railsTraceTag   = regexp.MustCompile(`^\[trace_id=(?P<trace_id>[^\]]*)\] ?(?P<rest>.*)$`)
 	railsStarted    = regexp.MustCompile(`^Started (?P<method>[A-Z]+) "(?P<path>[^"]*)" for (?P<remote_ip>\S+) at (?P<time>.+)$`)
 	railsProcessing = regexp.MustCompile(`^Processing by (?P<controller>[\w:]+)#(?P<action>\w+) as (?P<format>\S+)$`)
 	railsParams     = regexp.MustCompile(`^\s*Parameters: (?P<params>.*)$`)
@@ -112,8 +112,8 @@ func (g *railsGrouper) consume(line string, m Meta) (done []groupedEvent, handle
 			g.order = live
 		}
 	}
-	if trace != "" {
-		grp.fields["trace_id"] = trace
+	if id, ok := normalizeTraceID(trace, false); ok {
+		grp.fields["trace_id"] = id
 	}
 	grp.lines++
 	// Past the cap only the terminal line is read: a chatty request still ends.

@@ -41,7 +41,7 @@ func BenchmarkPipeline_PlainPythonLine(b *testing.B) {
 func BenchmarkPipeline_JSONLineNoRedaction(b *testing.B) {
 	var spec Spec
 	spec.Source, spec.RateLimit = "json", -1
-	spec.Redact.Disable = []string{"jwt", "url-password", "postgres-row", "authorization", "url-secret", "kv-secret", "email"}
+	spec.Redact.Disable = []string{"jwt", "url-password", "postgres-row", "postgres-key", "authorization", "url-secret", "kv-secret", "email"}
 	benchLines(b, spec, []string{
 		`{"level":"info","message":"GET /api/orders 200","timestamp":"2026-10-04T12:00:00.123Z","route":"/api/orders","status":200,"ms":12,"user":"bob"}`,
 	})

@@ -11,6 +11,7 @@ set -euo pipefail
 : "${APP_DIR:?a checkout of app-ruby}" "${POSTGRES_HOST:?}" "${POSTGRES_PORT:?}" "${REDIS_URL:?}"
 cd "$(dirname "$0")/../.."
 source scripts/chaos/lib.sh
+unset DATABASE_URL # Rails would take it over POSTGRES_*, and this script drops its database
 OTLP_PORT=$((PORT_BASE + 3)) WEB_PORT=$((PORT_BASE + 4))
 mkdir -p "$WORK/logs" "$WORK/conf.d"
 cat >"$WORK/conf.d/logs.yaml" <<YAML
@@ -29,7 +30,9 @@ wait_ready "$AGENT_URL/healthz" || fail "the agent did not start"
 export RAILS_ENV=production SECRET_KEY_BASE=not-a-real-secret-throwaway-stack SEED_ADMIN_PASSWORD=throwaway-only
 export POSTGRES_DB=ozy_demo_$$ OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:$OTLP_PORT OTEL_BSP_SCHEDULE_DELAY=500
 app() { (cd "$APP_DIR" && exec "$@"); }
-detach() { (cd "$APP_DIR" && DISABLE_DATABASE_ENVIRONMENT_CHECK=1 OTEL_EXPORTER_OTLP_ENDPOINT='' bin/rails db:drop >/dev/null 2>&1) || true; }
+detach() { (cd "$APP_DIR" && DISABLE_DATABASE_ENVIRONMENT_CHECK=1 OTEL_EXPORTER_OTLP_ENDPOINT='' bin/rails runner \
+  'c = ActiveRecord::Base.connection; exit!(1) unless c.current_database == ENV["POSTGRES_DB"] && c.current_database.start_with?("ozy_demo_")' >/dev/null 2>&1 &&
+  cd "$APP_DIR" && DISABLE_DATABASE_ENVIRONMENT_CHECK=1 OTEL_EXPORTER_OTLP_ENDPOINT='' bin/rails db:drop >/dev/null 2>&1) || true; }
 OTEL_EXPORTER_OTLP_ENDPOINT='' app bin/rails db:prepare >"$WORK/prepare.log" 2>&1 || { cat "$WORK/prepare.log"; fail "db:prepare"; }
 # Refuses one customer name, so that Postgres quotes the row, phone number and all, in its error.
 OTEL_EXPORTER_OTLP_ENDPOINT='' app bin/rails runner \
