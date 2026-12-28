@@ -168,6 +168,14 @@ are selected and bucketized once for the whole batch
 endpoint exists for; a dashboard past 50 queries is split into several batches
 and loses some of it, which is an argument for smaller dashboards.
 
+### API keys (`/keys`)
+
+What each key sent over a window (requests, data, spans, log data), what its limits refused, how many requests were invalid, and how full the two limits are that fill up
+rather than refill: log bytes per day and active series. They turn amber at 80% and red when full. One chart shows the chosen measure per key.
+
+The section is in the sidebar only when ozyd has auth on. It is read only: keys are made and revoked with the
+[API](api.md#auth-and-keys), whose answer is the one time a secret is shown.
+
 ## 3. Widgets, and what they show when they cannot draw
 
 | Widget | Draws |

@@ -1,5 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
 import { NavLink, Outlet } from "react-router";
-import { NAV_ITEMS } from "../lib/nav";
+import { fetchSession } from "../lib/authApi";
+import { KEYS_ITEM, NAV_ITEMS } from "../lib/nav";
 import { MonitorsBadge, StallBanner } from "./MonitorStatus";
 
 const HOME = { label: "Home", path: "/", icon: "M3 10l7-6 7 6v8H3z" };
@@ -15,6 +17,8 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
 
 /** The app shell: a sidebar with every section, and the routed page to its right. */
 export function Layout() {
+  const session = useQuery({ queryKey: ["session"], queryFn: fetchSession, staleTime: Infinity, retry: false });
+  const items = [HOME, ...NAV_ITEMS, ...(session.data?.enabled ? [KEYS_ITEM] : [])];
   return (
     <div className="flex min-h-screen bg-page text-sm text-ink">
       <aside className="w-49 shrink-0 bg-nav p-2.5 max-md:w-14 max-md:p-1.5">
@@ -27,7 +31,7 @@ export function Layout() {
             <span className="max-md:sr-only">ozymandias</span>
           </NavLink>
           <nav aria-label="Main" className="flex flex-col gap-0.5">
-            {[HOME, ...NAV_ITEMS].map((item) => (
+            {items.map((item) => (
               <NavLink key={item.path} to={item.path} end={item === HOME} className={linkClass}>
                 <svg viewBox="0 0 20 20" aria-hidden className="h-4.5 w-4.5 shrink-0">
                   <path d={item.icon} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />

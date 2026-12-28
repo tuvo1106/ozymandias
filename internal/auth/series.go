@@ -122,6 +122,15 @@ func (t *seriesTracker) sweepLocked(now time.Time, every time.Duration) {
 	}
 }
 
+// active is how many series the key has sent within the window. The sweep that makes it
+// exact runs at most once a minute, so asking often costs nothing.
+func (t *seriesTracker) active(now time.Time) int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.sweepLocked(now, time.Minute)
+	return len(t.seen)
+}
+
 // AdmitSeries decides whether this key may send a series, counting a refusal under
 // ozy.intake.rejected{reason}. why is the message for the sender. Safe on a nil
 // Principal (auth off), which admits everything.
@@ -131,7 +140,7 @@ func (p *Principal) AdmitSeries(metric string, tags []string) (ok bool, why stri
 	}
 	ok, reason, why := p.series.admit(metric, tags, p.clk.Now())
 	if !ok {
-		p.rej.Inc(reason)
+		p.refuse(reason)
 	}
 	return ok, why
 }

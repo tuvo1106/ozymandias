@@ -163,7 +163,7 @@ series, stored and queried for as long as it is kept.
   ([extending.md](extending.md#dashboards-and-monitors-as-code)).
 - **A key of its own,** when auth is on. The agent holds one key for everything it forwards. A program that posts to
   ozyd itself should have its own, so that it can be limited and revoked alone
-  ([operations.md](operations.md#securing-ozyd)).
+  ([operations.md](operations.md#securing-ozyd)), and watched: `/keys` shows what each key sends.
 
 ## What works with what
 

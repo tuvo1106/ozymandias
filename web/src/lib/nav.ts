@@ -46,6 +46,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
 ];
 
+/** Shown only when ozyd has auth on: without it there are no keys. */
+export const KEYS_ITEM: NavItem = {
+  label: "API keys",
+  path: "/keys",
+  icon: "M8 12a4 4 0 1 1 3-1.4L17 16v2h-3v-2h-2l-2-2",
+  description: "What each API key sent, what it was refused, and how near it is to its limits.",
+};
+
 /**
  * Returns the section a pathname belongs to, or undefined for paths outside
  * every section. Matches whole path segments: "/logs/x" is in Logs,

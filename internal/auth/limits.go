@@ -131,6 +131,16 @@ func newDayCounter(limit int64) *dayCounter {
 	return &dayCounter{limit: limit}
 }
 
+// today is what has been counted since midnight UTC.
+func (c *dayCounter) today(now time.Time) int64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.day != now.UTC().Format("2006-01-02") {
+		return 0
+	}
+	return c.used
+}
+
 // add counts n units, or refuses and says how long until the day turns over.
 // A refused request counts nothing: the sender will resend it.
 func (c *dayCounter) add(n int64, now time.Time) (bool, time.Duration) {
@@ -181,7 +191,9 @@ type Principal struct {
 	spans    *bucket
 	logBytes *dayCounter
 	series   *seriesTracker
-	rej      *Rejections // set per request by the middleware; nil counts nothing
+	limits   Limits      // with the defaults applied
+	rej      *Rejections // set by the keyring; nil counts nothing
+	use      *usage      // likewise
 }
 
 // NewPrincipal builds a principal with live limiters, for tests of code that charges one.
@@ -192,7 +204,7 @@ func NewPrincipal(id int64, name string, l Limits, clk clock.Clock) *Principal {
 func newPrincipal(id int64, name string, l Limits, clk clock.Clock) *Principal {
 	now := clk.Now()
 	return &Principal{
-		ID: id, Name: name, clk: clk,
+		ID: id, Name: name, clk: clk, limits: l,
 		requests: newBucket(l.RequestsPerSec, 1, now),
 		bytes:    newBucket(l.BytesPerSec, wire.MaxBodyBytes, now),
 		spans:    newBucket(l.SpansPerSec, wire.MaxSpansPerRequest, now),
@@ -224,7 +236,7 @@ func (p *Principal) AllowSpans(n int) (bool, time.Duration) {
 	}
 	ok, w := p.spans.take(float64(n), p.clk.Now())
 	if !ok {
-		p.rej.Inc(ReasonSpans)
+		p.refuse(ReasonSpans)
 	}
 	return ok, w
 }
@@ -236,7 +248,7 @@ func (p *Principal) AllowLogBytes(n int) (bool, time.Duration) {
 	}
 	ok, w := p.logBytes.add(int64(n), p.clk.Now())
 	if !ok {
-		p.rej.Inc(ReasonLogBytesDay)
+		p.refuse(ReasonLogBytesDay)
 	}
 	return ok, w
 }

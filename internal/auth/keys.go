@@ -81,6 +81,9 @@ func (k *Keyring) SetRejections(r *Rejections) {
 	k.rej = r
 	for _, e := range k.byHash {
 		e.principal.rej = r
+		if !e.revoked {
+			e.principal.use = newUsage(r.reg, e.principal.ID)
+		}
 	}
 }
 
@@ -108,6 +111,9 @@ func (k *Keyring) add(r meta.APIKey) {
 	defer k.mu.Unlock()
 	p := newPrincipal(r.ID, r.Name, l.withDefaults(k.defaults), k.clk)
 	p.rej = k.rej
+	if k.rej != nil && r.Active() {
+		p.use = newUsage(k.rej.reg, r.ID)
+	}
 	var h [sha256.Size]byte
 	copy(h[:], raw)
 	e := &entry{revoked: !r.Active(), principal: p}
@@ -197,6 +203,9 @@ func (k *Keyring) Revoke(ctx context.Context, id int64) error {
 	for _, e := range k.byHash {
 		if e.principal.ID == id {
 			e.revoked = true
+			if k.rej != nil {
+				releaseUsage(k.rej.reg, id)
+			}
 		}
 	}
 	return nil
