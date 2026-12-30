@@ -347,3 +347,10 @@ class TestFailuresStayInsideTheSdk:
         del client
         gc.collect()
         assert ref() is None, "the flusher thread is still holding the client"
+
+
+def test_a_numeric_tag_is_sent_as_text(make_client: ClientFactory, agent: FakeAgent) -> None:
+    client = make_client()
+    client.increment("a", tags=["ok:1", 7, 1.5])  # type: ignore[list-item]
+    client.flush()
+    assert agent.recv() == "a:1|c|#ok:1,7,1.5"

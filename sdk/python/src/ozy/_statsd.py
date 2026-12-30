@@ -340,9 +340,7 @@ class StatsdClient:
         if sample_rate < 1 and not self._random() < sample_rate:
             return
         if tags:
-            call_tags = (
-                [sanitize_tag(tags)] if isinstance(tags, str) else [sanitize_tag(t) for t in tags]
-            )
+            call_tags = [_tag(t) for t in ([tags] if isinstance(tags, str) else tags)]
             all_tags: Sequence[str] = call_tags + list(self._global_tags)
         else:
             all_tags = self._global_tags
@@ -520,6 +518,11 @@ class StatsdClient:
         return Stats(
             sent=self._sent, packets=self._packets, dropped=self._dropped, errors=self._errors
         )
+
+
+def _tag(tag: object) -> str:
+    # Numbers only: the text of any other object may hold its address, a new series every call.
+    return sanitize_tag(str(tag) if isinstance(tag, int | float) else cast(str, tag))
 
 
 class Timed:

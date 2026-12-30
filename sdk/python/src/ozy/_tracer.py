@@ -74,6 +74,7 @@ MAX_METRIC_ENTRIES = 50
 MAX_NAME_BYTES = 100
 MAX_SERVICE_BYTES = 100
 
+_ZERO_TRACE_ID = "0" * 32
 _RESERVED_METRICS = ("_sampling_priority", "_top_level", "_measured")
 
 F = TypeVar("F", bound=Callable[..., Any])
@@ -297,7 +298,7 @@ class NoopSpan(Span):
         super().__init__(
             None,
             None,
-            trace_id="0" * 32,
+            trace_id=_ZERO_TRACE_ID,
             span_id="0" * 16,
             parent_id=None,
             name="",
@@ -313,7 +314,7 @@ class NoopSpan(Span):
     @property
     def context(self) -> Context:
         """A zero context: never propagated (``inject`` skips it)."""
-        return Context("0" * 32, "0" * 16, PRIORITY_AUTO_DROP)
+        return Context(_ZERO_TRACE_ID, "0" * 16, PRIORITY_AUTO_DROP)
 
     def set_tag(self, key: str, value: Any) -> None:
         """Do nothing."""
@@ -562,7 +563,7 @@ class Tracer:
             parent = _active()
         elif isinstance(child_of, Span):
             parent = child_of if child_of._buf is not None else None
-        elif isinstance(child_of, Context):
+        elif isinstance(child_of, Context) and child_of.trace_id != _ZERO_TRACE_ID:
             remote = child_of
 
         cfg = self._config
@@ -625,24 +626,25 @@ class Tracer:
         buf = span._buf
         if buf is None:
             return
-        wire = self._to_wire(span)
-        chunk: list[dict[str, Any]] | None = None
+        wire: dict[str, Any] | None = None
+        try:
+            wire = self._to_wire(span)
+        except Exception:
+            # Go on: a root that cannot be encoded must still send the spans waiting for it.
+            _log.debug("ozy: encoding a span failed", exc_info=True)
+        chunk: list[dict[str, Any]] = []
         with self._lock:
+            if wire is not None:
+                buf.spans.append(wire)
             if span._is_root:
-                buf.spans.append(wire)
-                chunk, buf.spans = buf.spans, []
                 buf.root_finished = True
-            elif buf.root_finished:
-                chunk = [wire]  # a late chunk: a detached task outlived the root
-                _stamp_priority(wire, buf.priority)
-            else:
-                buf.spans.append(wire)
-                if len(buf.spans) > PARTIAL_FLUSH_SPANS:
-                    chunk, buf.spans = buf.spans, []
-                    # A partial chunk has no root, and the agent reads the first span.
-                    _stamp_priority(chunk[0], buf.priority)
+            if buf.root_finished or len(buf.spans) > PARTIAL_FLUSH_SPANS:
+                chunk, buf.spans = buf.spans, []
         writer = self._writer
-        if chunk is not None and writer is not None:
+        if chunk and writer is not None:
+            if not span._is_root or wire is None:
+                # The chunk has no root, and the agent reads the priority off its first span.
+                chunk[0]["metrics"].setdefault("_sampling_priority", float(buf.priority))
             writer.submit(chunk)
 
     @staticmethod
@@ -662,7 +664,7 @@ class Tracer:
             meta["env"] = cfg.env
         if cfg.version and "version" not in meta:
             meta["version"] = cfg.version
-        span_type = span.type if span.type in SPAN_TYPES else "custom"
+        span_type = str(span.type)
         return {
             "trace_id": span.trace_id,
             "span_id": span.span_id,
@@ -670,7 +672,7 @@ class Tracer:
             "service": _clip(span.service, MAX_SERVICE_BYTES) or "unknown",
             "name": _clip(span.name, MAX_NAME_BYTES) or "unnamed",
             "resource": _clip(span.resource, MAX_RESOURCE_BYTES),
-            "type": span_type,
+            "type": span_type if span_type in SPAN_TYPES else "custom",
             "start": span._start_us,
             "duration": span.duration_us or 0,
             "error": 1 if span.error else 0,
@@ -864,10 +866,6 @@ def _active() -> Span | None:
 # -- normalization helpers ---------------------------------------------------------
 
 
-def _stamp_priority(wire: dict[str, Any], priority: int) -> None:
-    wire["metrics"].setdefault("_sampling_priority", float(priority))
-
-
 def _meta_value(value: Any) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
@@ -886,8 +884,9 @@ def _qualified_name(cls: type) -> str:
     return cls.__qualname__ if module == "builtins" else f"{module}.{cls.__qualname__}"
 
 
-def _clip(text: str, limit: int) -> str:
-    """Cut ``text`` to ``limit`` bytes of UTF-8 without splitting a character."""
+def _clip(value: object, limit: int) -> str:
+    """``value`` as text, cut to ``limit`` bytes of UTF-8 without splitting a character."""
+    text = value if isinstance(value, str) else str(value)
     if len(text) * 4 <= limit:
         return text  # even at 4 bytes a character it fits
     raw = text.encode("utf-8", "replace")
@@ -908,7 +907,7 @@ def _limit[V](
     ``protected`` keys (the ``_top_level`` family) survive the count limit: they are
     how the agent knows what to do with the span.
     """
-    keep = {k: v for k, v in items.items() if k and len(k) <= MAX_KEY_BYTES}
+    keep = {k: v for k, v in items.items() if k and _clip(k, MAX_KEY_BYTES) == k}
     if len(keep) > max_entries:
         keys = [k for k in sorted(keep) if k not in protected]
         kept_protected = [k for k in protected if k in keep]

@@ -134,6 +134,11 @@ describe("config", () => {
     expect(c.service).toBe("fromenv");
   });
 
+  it("trims the environment, so a blank host is unset", () => {
+    expect(resolveConfig({}, { OZY_AGENT_HOST: "  " }).enabled).toBe(false);
+    expect(resolveConfig({}, { OZY_AGENT_HOST: " agent ", OZY_SERVICE: " " })).toMatchObject({ agentHost: "agent", service: undefined });
+  });
+
   it("falls back to defaults for invalid numbers instead of throwing", () => {
     const c = resolveConfig(
       { statsdPort: 70000, maxPayloadBytes: -1, flushIntervalMs: 1.5 },

@@ -173,23 +173,14 @@ def _wrap_enqueue(original: Callable[..., Any]) -> Callable[..., Any]:
             tags={"span.kind": "producer"},
             activate=False,
         )
-        try:
-            if span.span_id.strip("0"):
-                kwargs[CARRIER_KWARG] = _carrier(span.context)
-        except Exception:
-            _log.debug("ozy: injecting job kwargs failed", exc_info=True)
-        try:
+        with span:
+            try:
+                if span.span_id.strip("0"):
+                    kwargs[CARRIER_KWARG] = _carrier(span.context)
+            except Exception:
+                _log.debug("ozy: injecting job kwargs failed", exc_info=True)
             job = await original(self, function, *args, **kwargs)
-        except Exception as exc:
-            span.set_error(exc)
-            span.finish()
-            raise
-        try:
-            job_id = getattr(job, "job_id", None)
-            if job_id:
-                span.set_tag("job.id", job_id)
-        finally:
-            span.finish()
+            span.set_tag("job.id", getattr(job, "job_id", None))
         return job
 
     return enqueue_job

@@ -187,3 +187,44 @@ def test_by_default_no_host_receives_the_propagation_headers(traced: FakeTraceAg
             client.get("https://third-party.example/b")
     assert not any(k.startswith("x-ozy-") for k in seen[0].headers)
     assert len(client_spans(traced)) == 1
+
+
+def test_a_cancelled_request_still_has_its_span(traced: FakeTraceAgent) -> None:
+    INTEGRATION.patch()
+
+    async def never(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(30)
+        return httpx.Response(200)
+
+    async def run() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(never)) as client:
+            with ozy.tracer.trace("request"), pytest.raises(asyncio.TimeoutError):
+                await asyncio.wait_for(client.get("http://slow.internal/"), 0.05)
+
+    asyncio.run(run())
+    (span,) = client_spans(traced)
+    assert span["resource"] == "GET slow.internal"
+    assert span["duration"] >= 40_000
+    assert span["error"] == 0
+
+
+@pytest.mark.parametrize("hosts", [None, 7])
+def test_a_bad_inject_hosts_never_breaks_the_request(traced: FakeTraceAgent, hosts: Any) -> None:
+    INTEGRATION.patch()
+    INTEGRATION.inject_hosts = hosts
+    seen: list[httpx.Request] = []
+    with httpx.Client(transport=httpx.MockTransport(make_handler(seen))) as client:
+        with ozy.tracer.trace("request"):
+            assert client.get("http://a.internal/").status_code == 200
+    assert "x-ozy-trace-id" not in seen[0].headers
+
+
+def test_a_bare_string_in_inject_hosts_is_one_host(traced: FakeTraceAgent) -> None:
+    INTEGRATION.patch()
+    INTEGRATION.inject_hosts = "payments.internal"
+    seen: list[httpx.Request] = []
+    with httpx.Client(transport=httpx.MockTransport(make_handler(seen))) as client:
+        with ozy.tracer.trace("request"):
+            client.get("http://payments.internal/")
+            client.get("http://internal/")
+    assert ["x-ozy-trace-id" in r.headers for r in seen] == [True, False]

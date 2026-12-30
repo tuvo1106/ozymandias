@@ -191,9 +191,17 @@ export function truncBytes(s: string, n: number): string {
   return buf.subarray(0, cut).toString("utf8");
 }
 
-function limitRecord<V>(src: Record<string, V>, maxEntries: number, fix: (v: V) => V | undefined): Record<string, V> {
+/** The metrics that tell the agent what to do with a span: never the ones dropped for room. */
+const RESERVED_METRICS = ["_sampling_priority", "_top_level", "_measured"];
+
+function limitRecord<V>(
+  src: Record<string, V>,
+  maxEntries: number,
+  fix: (v: V) => V | undefined,
+  reserved: readonly string[] = [],
+): Record<string, V> {
   const keys = Object.keys(src).filter((k) => k !== "" && Buffer.byteLength(k) <= LIMITS.maxMetaKeyBytes);
-  keys.sort();
+  keys.sort((a, b) => Number(reserved.includes(b)) - Number(reserved.includes(a)) || (a < b ? -1 : 1));
   const out: Record<string, V> = {};
   let n = 0;
   for (const k of keys) {
@@ -212,18 +220,18 @@ function limitRecord<V>(src: Record<string, V>, maxEntries: number, fix: (v: V) 
  */
 export function normalizeWireSpan(sp: WireSpan): WireSpan {
   if (!SPAN_TYPES.has(sp.type)) sp.type = "custom";
-  sp.service = truncBytes(sp.service, LIMITS.maxServiceBytes);
-  sp.name = truncBytes(sp.name, LIMITS.maxNameBytes);
+  sp.service = truncBytes(String(sp.service), LIMITS.maxServiceBytes);
+  sp.name = truncBytes(String(sp.name), LIMITS.maxNameBytes);
   if (sp.service === "") sp.service = "unknown";
   if (sp.name === "") sp.name = "unnamed";
-  sp.resource = truncBytes(sp.resource, LIMITS.maxResourceBytes);
+  sp.resource = truncBytes(String(sp.resource), LIMITS.maxResourceBytes);
   if (sp.error !== 1) sp.error = 0;
   if (!(sp.duration >= 0)) sp.duration = 0;
   if (Object.keys(sp.meta).length > 0) {
     sp.meta = limitRecord(sp.meta, LIMITS.maxMetaEntries, (v) => truncBytes(String(v), LIMITS.maxMetaValueBytes));
   }
   if (Object.keys(sp.metrics).length > 0) {
-    sp.metrics = limitRecord(sp.metrics, LIMITS.maxMetricEntries, (v) => (Number.isFinite(v) ? v : undefined));
+    sp.metrics = limitRecord(sp.metrics, LIMITS.maxMetricEntries, (v) => (Number.isFinite(v) ? v : undefined), RESERVED_METRICS);
   }
   return sp;
 }

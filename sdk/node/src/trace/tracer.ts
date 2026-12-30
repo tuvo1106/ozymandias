@@ -114,6 +114,20 @@ interface TraceBuffer {
 
 const noopContext: SpanContext = { traceId: "0".repeat(32), spanId: "0".repeat(16), priority: 0 };
 
+/** Whether `ctx` is an inert span's. By value: another copy of the package has its own `noopContext`. */
+function isNoop(ctx: SpanContext): boolean {
+  return ctx.traceId === noopContext.traceId;
+}
+
+/** `value` as text, or undefined if it has none: null, or an object whose `toString` throws. */
+function textOf(value: unknown): string | undefined {
+  try {
+    return value === undefined || value === null ? undefined : String(value);
+  } catch {
+    return undefined;
+  }
+}
+
 /** The span returned when tracing is off or bookkeeping failed; every method is inert. */
 class NoopSpan implements Span {
   readonly traceId = noopContext.traceId;
@@ -212,7 +226,6 @@ function decide(rt: TraceRuntime, traceId: string, service: string): 0 | 1 {
 
 // ---- spans ----------------------------------------------------------------
 
-/** The real span implementation. Created only through the tracer. */
 /**
  * Brand checked instead of `instanceof`: Next dev can load this module twice, and a span made by one
  * copy sits in the shared AsyncLocalStorage where the other must still recognise it as a span. An
@@ -254,7 +267,7 @@ class SpanImpl implements Span {
     this.meta = {};
     if (rt.config.env) this.meta["env"] = rt.config.env;
     if (rt.config.version) this.meta["version"] = rt.config.version;
-    if (opts.tags) for (const k of Object.keys(opts.tags)) this.meta[k] = String(opts.tags[k]);
+    if (opts.tags) for (const k of Object.keys(opts.tags)) this.setTag(k, opts.tags[k]!);
 
     let parentService: string | undefined;
     if (isSpanImpl(parent)) {
@@ -284,7 +297,8 @@ class SpanImpl implements Span {
   }
 
   setTag(key: string, value: string | number | boolean): this {
-    if (!this.done) this.meta[key] = String(value);
+    const text = textOf(value);
+    if (!this.done && text !== undefined) this.meta[key] = text;
     return this;
   }
 
@@ -294,7 +308,7 @@ class SpanImpl implements Span {
   }
 
   setResource(resource: string): this {
-    if (!this.done) this.resource = String(resource);
+    if (!this.done) this.resource = textOf(resource) ?? this.resource;
     return this;
   }
 
@@ -323,9 +337,10 @@ class SpanImpl implements Span {
   finish(): void {
     if (this.done) return;
     this.done = true;
+    let wire: WireSpan | null = null;
     try {
       const elapsed = Number((process.hrtime.bigint() - this.startHr) / 1000n);
-      const wire: WireSpan = normalizeWireSpan({
+      wire = normalizeWireSpan({
         trace_id: this.traceId,
         span_id: this.spanId,
         parent_id: this.parentId,
@@ -339,6 +354,10 @@ class SpanImpl implements Span {
         meta: this.meta,
         metrics: this.metrics,
       });
+    } catch {
+      // Go on: a root that cannot be encoded must still send the spans waiting for it.
+    }
+    try {
       onFinish(this.buffer, wire, this.isLocalRoot);
     } catch {
       // Bookkeeping must never reach the host.
@@ -350,9 +369,9 @@ class SpanImpl implements Span {
  * The local root's finish flushes the chunk, a later span goes out at once, and {@link
  * PARTIAL_FLUSH_SPANS} finished spans flush early, which bounds one long trace's memory.
  */
-function onFinish(buf: TraceBuffer, wire: WireSpan, isLocalRoot: boolean): void {
+function onFinish(buf: TraceBuffer, wire: WireSpan | null, isLocalRoot: boolean): void {
   buf.runtime.spans++;
-  buf.finished.push(wire);
+  if (wire) buf.finished.push(wire);
   if (isLocalRoot) buf.rootDone = true;
   if (buf.rootDone || buf.finished.length >= PARTIAL_FLUSH_SPANS) flushBuffer(buf);
 }
@@ -454,9 +473,8 @@ function resolveParent(opts: SpanOptions): SpanImpl | SpanContext | null {
     const c = opts.childOf;
     if (c === null) return null;
     if (isSpanImpl(c)) return c;
-    if (c === NOOP_SPAN) return null;
     const ctx = c as SpanContext;
-    return typeof ctx.traceId === "string" && typeof ctx.spanId === "string" ? ctx : null;
+    return typeof ctx.traceId === "string" && typeof ctx.spanId === "string" && !isNoop(ctx) ? ctx : null;
   }
   const active = als(globalState()).getStore();
   return isSpanImpl(active) ? active : null;
@@ -535,7 +553,7 @@ export const tracer: Tracer = {
       const rt = runtime();
       if (!c || !rt) return carrier;
       const context: SpanContext = typeof (c as Span).context === "function" ? (c as Span).context() : (c as SpanContext);
-      if (context === noopContext) return carrier;
+      if (isNoop(context)) return carrier;
       const priority = context.priority ?? decide(rt, context.traceId, rt.config.service);
       const values: Array<[string, string]> = [
         [HEADER_TRACE_ID, context.traceId],

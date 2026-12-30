@@ -1087,3 +1087,60 @@ def test_after_fork_the_child_gets_fresh_state(make_tracer: TracerFactory) -> No
     with tracer.trace("b"):  # and the child's first finished trace restarts a flusher
         pass
     assert writer._thread is not None
+
+
+# -- bad values from the host ------------------------------------------------------
+
+
+class Unprintable:
+    def __str__(self) -> str:
+        raise RuntimeError("no text")
+
+
+def test_a_span_with_text_fields_that_are_not_text_is_still_sent(
+    make_tracer: TracerFactory, trace_agent: FakeTraceAgent
+) -> None:
+    tracer = make_tracer()
+    with tracer.trace("root", resource=123) as root:  # type: ignore[arg-type]
+        root.type = ["web"]  # type: ignore[assignment]
+        with tracer.trace("child", service=7):  # type: ignore[arg-type]
+            pass
+    spans = by_name(sent(trace_agent, tracer))
+    assert (spans["root"]["resource"], spans["root"]["type"]) == ("123", "custom")
+    assert spans["child"]["service"] == "7"
+
+
+def test_a_span_that_cannot_be_encoded_loses_only_itself(
+    make_tracer: TracerFactory, trace_agent: FakeTraceAgent
+) -> None:
+    tracer = make_tracer(trace_sample_rate=0.0)
+    with tracer.trace("root") as root:
+        with tracer.trace("child"):
+            pass
+        root.resource = Unprintable()  # type: ignore[assignment]
+    (span,) = sent(trace_agent, tracer)
+    assert span["name"] == "child"
+    assert span["metrics"]["_sampling_priority"] == 0  # the agent reads it off the first span
+
+
+def test_a_tag_key_is_limited_in_bytes_as_the_agent_does(
+    make_tracer: TracerFactory, trace_agent: FakeTraceAgent
+) -> None:
+    tracer = make_tracer()
+    with tracer.trace("op", tags={"é" * 50: "100 bytes", "é" * 51: "102 bytes"}):
+        pass
+    (span,) = sent(trace_agent, tracer)
+    assert "é" * 50 in span["meta"]
+    assert "é" * 51 not in span["meta"]
+
+
+def test_the_inert_span_is_nobodys_parent(
+    make_tracer: TracerFactory, trace_agent: FakeTraceAgent
+) -> None:
+    inert = Tracer().trace("off")
+    tracer = make_tracer()
+    with tracer.trace("op", child_of=inert.context):
+        pass
+    (span,) = sent(trace_agent, tracer)
+    assert span["parent_id"] is None
+    assert span["trace_id"].strip("0")

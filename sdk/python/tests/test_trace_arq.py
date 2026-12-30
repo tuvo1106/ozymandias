@@ -456,7 +456,10 @@ def test_patched_enqueue_with_a_broken_tracer_still_enqueues(
         def context(self) -> Any:
             raise RuntimeError("no context for you")
 
-        def finish(self) -> None:
+        def __enter__(self) -> Any:
+            return self
+
+        def __exit__(self, *a: Any) -> None:
             pass
 
         def set_tag(self, *a: Any) -> None:
@@ -485,3 +488,21 @@ def test_unavailable_library_is_a_noop(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(builtins, "__import__", fake)
     assert INTEGRATION.is_available() is False
     INTEGRATION.patch()
+
+
+def test_a_cancelled_enqueue_still_has_its_span(
+    traced: FakeTraceAgent, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def never(self: Any, function: str, *args: Any, **kwargs: Any) -> None:
+        await asyncio.sleep(30)
+
+    monkeypatch.setattr(ArqRedis, "enqueue_job", never)
+    INTEGRATION.patch()
+
+    async def run() -> None:
+        with ozy.tracer.trace("request"), pytest.raises(asyncio.TimeoutError):
+            await asyncio.wait_for(ArqRedis.enqueue_job(None, "judge"), 0.05)  # type: ignore[arg-type]
+
+    asyncio.run(run())
+    INTEGRATION.unpatch()
+    assert by_name(traced)["arq.enqueue"]["resource"] == "judge"

@@ -78,7 +78,7 @@ export function formatLine(
   global: readonly string[],
 ): string {
   let line = `${sanitizeName(name)}:${value}|${type}`;
-  if (sampleRate < 1) line += `|@${String(sampleRate)}`;
+  if (sampleRate < 1) line += `|@${formatNumber(sampleRate)}`;
   // An untyped caller may pass one bare string.
   const call = typeof callTags === "string" ? [callTags] : Array.isArray(callTags) ? callTags : [];
   const tags = call.length > 0 ? call.map((t) => sanitizeTag(String(t))).concat(global) : global;

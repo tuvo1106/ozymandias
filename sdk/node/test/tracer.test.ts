@@ -582,3 +582,57 @@ describe("shared state", () => {
     }
   });
 });
+
+describe("bad values from the host", () => {
+  const hostile = { toString: () => { throw new Error("no text"); } } as unknown as string;
+
+  it("sends a span whose text fields are not text", async () => {
+    tracer.trace("root", { resource: 123 as unknown as string }, () => {
+      tracer.trace("child", { service: 7 as unknown as string }, () => {});
+    });
+    await tracer.flush();
+    expect(agent.spans().map((s) => [s.name, s.resource, s.service])).toEqual([
+      ["child", "child", "7"],
+      ["root", "123", "svc"],
+    ]);
+  });
+
+  it("loses only the span that cannot be encoded", async () => {
+    init({ service: "svc", agentHost: "127.0.0.1", tracePort: agent.port, traceSampleRate: 0 });
+    tracer.trace("root", { resource: hostile }, () => tracer.trace("child", () => {}));
+    await tracer.flush();
+    expect(agent.spans().map((s) => s.name)).toEqual(["child"]);
+    expect(agent.spans()[0]!.metrics["_sampling_priority"]).toBe(0);
+  });
+
+  it("never throws on a value without text, and skips an undefined tag", async () => {
+    const none = undefined as unknown as string;
+    tracer.trace("op", { tags: { a: none, b: hostile, c: "kept" } }, (span) => {
+      span.setTag("d", none).setTag("e", hostile).setResource(hostile);
+    });
+    await tracer.flush();
+    expect(agent.spans()[0]!.meta).toEqual({ env: "test", version: "1.2.3", c: "kept" });
+    expect(agent.spans()[0]!.resource).toBe("op");
+  });
+
+  it("keeps the metrics the agent reads when there are too many", async () => {
+    tracer.trace("op", (span) => {
+      for (let i = 0; i < 60; i++) span.setMetric(`M${i}`, i);
+    });
+    await tracer.flush();
+    const metrics = agent.spans()[0]!.metrics;
+    expect(metrics).toMatchObject({ _top_level: 1, _sampling_priority: 1 });
+    expect(Object.keys(metrics)).toHaveLength(50);
+  });
+
+  it("treats another copy's inert span as no span", async () => {
+    vi.resetModules();
+    const other = await import("../src/index.js");
+    expect(other.NOOP_SPAN).not.toBe(NOOP_SPAN);
+    expect(tracer.inject(other.NOOP_SPAN, {})).toEqual({});
+    tracer.trace("op", { childOf: other.NOOP_SPAN }, () => {});
+    await tracer.flush();
+    expect(agent.spans()[0]!.parent_id).toBeNull();
+    expect(agent.spans()[0]!.trace_id).not.toMatch(/^0+$/);
+  });
+});

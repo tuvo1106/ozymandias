@@ -32,6 +32,7 @@ from collections.abc import Callable, Iterable
 from typing import Any
 
 from .. import tracer as _tracer
+from .._tracer import NOOP_SPAN
 from . import register_integration
 from ._patching import PatchSet, active_span
 
@@ -69,43 +70,48 @@ class HttpxIntegration:
         return True
 
     def _begin(self, request: Any) -> Any:
-        span = _tracer.start_span(
-            "http.client",
-            resource=f"{request.method} {request.url.host}",
-            type="http",
-            tags={
-                "http.method": request.method,
-                "http.url": _safe_url(request),
-                "span.kind": "client",
-            },
-            activate=False,
-        )
-        hosts = self.inject_hosts
-        if request.url.host in hosts:
-            _tracer.inject(request.headers, span.context)
+        try:
+            span = _tracer.start_span(
+                "http.client",
+                resource=f"{request.method} {request.url.host}",
+                type="http",
+                tags={
+                    "http.method": request.method,
+                    "http.url": _safe_url(request),
+                    "span.kind": "client",
+                },
+                activate=False,
+            )
+        except Exception:
+            _log.debug("ozy: starting an http client span failed", exc_info=True)
+            return NOOP_SPAN
+        try:
+            hosts = self.inject_hosts
+            # A bare string is one host, not a substring search.
+            if request.url.host in ((hosts,) if isinstance(hosts, str) else hosts):
+                _tracer.inject(request.headers, span.context)
+        except Exception:
+            _log.debug("ozy: injecting the trace headers failed", exc_info=True)
         return span
 
     @staticmethod
     def _end(span: Any, response: Any) -> None:
-        code = response.status_code
-        span.set_tag("http.status_code", code)
-        if code >= 500:
-            span.set_error()
+        try:
+            code = response.status_code
+            span.set_tag("http.status_code", code)
+            if code >= 500:
+                span.set_error()
+        except Exception:
+            _log.debug("ozy: reading an http response failed", exc_info=True)
 
     def _wrap_async(self, original: Callable[..., Any]) -> Callable[..., Any]:
         @functools.wraps(original)
         async def send(client: Any, request: Any, *args: Any, **kwargs: Any) -> Any:
             if active_span() is None:
                 return await original(client, request, *args, **kwargs)
-            span = self._begin(request)
-            try:
+            with self._begin(request) as span:
                 response = await original(client, request, *args, **kwargs)
-            except Exception as exc:
-                span.set_error(exc)
-                span.finish()
-                raise
-            self._end(span, response)
-            span.finish()
+                self._end(span, response)
             return response
 
         return send
@@ -115,15 +121,9 @@ class HttpxIntegration:
         def send(client: Any, request: Any, *args: Any, **kwargs: Any) -> Any:
             if active_span() is None:
                 return original(client, request, *args, **kwargs)
-            span = self._begin(request)
-            try:
+            with self._begin(request) as span:
                 response = original(client, request, *args, **kwargs)
-            except Exception as exc:
-                span.set_error(exc)
-                span.finish()
-                raise
-            self._end(span, response)
-            span.finish()
+                self._end(span, response)
             return response
 
         return send
