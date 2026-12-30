@@ -335,7 +335,7 @@ func (s *Store) append(ctx context.Context, spans []wire.Span) error {
 			continue
 		}
 		env := sp.Meta["env"]
-		sum := Summary{Name: sp.Name, Resource: truncate(sp.Resource, summaryResource), Duration: sp.Duration, Error: sp.Error}
+		sum := Summary{Name: sp.Name, Resource: wire.Truncate(sp.Resource, summaryResource), Duration: sp.Duration, Error: sp.Error}
 		if traceErr[sp.TraceID] {
 			sum.TraceError = 1
 		}
@@ -471,16 +471,6 @@ func (s *Store) exists(key []byte) bool {
 	}
 	_ = closer.Close()
 	return true
-}
-
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	for n > 0 && s[n]&0xC0 == 0x80 {
-		n--
-	}
-	return s[:n]
 }
 
 // Trace returns every stored span of a trace, oldest first, or nil if there are none.

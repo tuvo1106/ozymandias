@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/tuvo1106/ozymandias/internal/httpserve"
 	"github.com/tuvo1106/ozymandias/internal/query/metricql"
 	"github.com/tuvo1106/ozymandias/internal/query/metricql/eval"
 )
@@ -62,7 +63,7 @@ func (m *Metrics) querySketch(w http.ResponseWriter, r *http.Request) {
 		res.Series = []eval.DistSeries{}
 	}
 	// A stored value may not encode, and the log must say which.
-	if err := writeJSONErr(w, http.StatusOK, struct {
+	if err := httpserve.WriteJSON(w, http.StatusOK, struct {
 		Status string `json:"status"`
 		Query  string `json:"query"`
 		eval.Distribution

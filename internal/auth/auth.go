@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/tuvo1106/ozymandias/internal/clock"
+	"github.com/tuvo1106/ozymandias/internal/httpserve"
 	"github.com/tuvo1106/ozymandias/internal/selfmetrics"
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
@@ -140,7 +141,7 @@ func (a *Auth) Wrap(next http.Handler) http.Handler {
 			case http.StatusTooManyRequests:
 				r.Pattern = "auth-reject"
 				w.Header().Set("Retry-After", "1")
-				writeError(w, http.StatusTooManyRequests, "too many password attempts")
+				httpserve.WriteError(w, http.StatusTooManyRequests, "too many password attempts")
 				return
 			default:
 				a.refuse(w, r, http.StatusUnauthorized, "login required")
@@ -331,7 +332,7 @@ func (a *Auth) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/auth/logout", a.logout)
 	mux.HandleFunc("GET /api/v1/auth/session", func(w http.ResponseWriter, r *http.Request) {
 		// Cookie only: answering for a bearer password would make this a free oracle for guesses.
-		writeJSON(w, http.StatusOK, map[string]any{"enabled": true, "authenticated": a.hasSession(r)})
+		_ = httpserve.WriteJSON(w, http.StatusOK, map[string]any{"enabled": true, "authenticated": a.hasSession(r)})
 	})
 	(&keyAPI{keys: a.opts.Keys}).register(mux)
 }
@@ -341,28 +342,28 @@ func (a *Auth) login(w http.ResponseWriter, r *http.Request) {
 		Password string `json:"password"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "expected {\"password\": ...}")
+		httpserve.WriteError(w, http.StatusBadRequest, "expected {\"password\": ...}")
 		return
 	}
 	switch a.tryPassword(r.Context(), body.Password) {
 	case guessBusy:
 		w.Header().Set("Retry-After", "1")
-		writeError(w, http.StatusTooManyRequests, "too many login attempts")
+		httpserve.WriteError(w, http.StatusTooManyRequests, "too many login attempts")
 		return
 	case guessRight:
 		tok, exp, err := a.newSession()
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, "could not start a session")
+			httpserve.WriteError(w, http.StatusInternalServerError, "could not start a session")
 			return
 		}
 		http.SetCookie(w, &http.Cookie{
 			Name: SessionCookie, Value: tok, Path: "/", Expires: exp, HttpOnly: true,
 			Secure: a.opts.Secure, SameSite: http.SameSiteStrictMode,
 		})
-		writeJSON(w, http.StatusOK, map[string]any{"authenticated": true})
+		_ = httpserve.WriteJSON(w, http.StatusOK, map[string]any{"authenticated": true})
 		return
 	}
-	writeError(w, http.StatusUnauthorized, "wrong password")
+	httpserve.WriteError(w, http.StatusUnauthorized, "wrong password")
 }
 
 func (a *Auth) logout(w http.ResponseWriter, r *http.Request) {
@@ -373,14 +374,4 @@ func (a *Auth) logout(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, &http.Cookie{Name: SessionCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true})
 	w.WriteHeader(http.StatusNoContent)
-}
-
-func writeJSON(w http.ResponseWriter, code int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(v)
-}
-
-func writeError(w http.ResponseWriter, code int, msg string) {
-	writeJSON(w, code, wire.ErrorResponse{Status: "error", Error: msg})
 }

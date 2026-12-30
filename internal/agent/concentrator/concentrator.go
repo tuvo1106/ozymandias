@@ -5,7 +5,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"github.com/tuvo1106/ozymandias/internal/agent/aggregator"
 	"github.com/tuvo1106/ozymandias/internal/clock"
@@ -162,18 +161,10 @@ func StatusClass(code string) string {
 // tagValue makes s legal in a tag: no commas or newlines (which ValidTag
 // refuses), at most maxResourceTag bytes cut on a rune boundary.
 func tagValue(s string) string {
-	s = strings.Map(func(r rune) rune {
+	return wire.Truncate(strings.Map(func(r rune) rune {
 		if r == ',' || r == '\n' || r == '\r' {
 			return ' '
 		}
 		return r
-	}, s)
-	if len(s) > maxResourceTag {
-		cut := maxResourceTag
-		for cut > 0 && !utf8.RuneStart(s[cut]) {
-			cut--
-		}
-		s = s[:cut]
-	}
-	return s
+	}, s), maxResourceTag)
 }

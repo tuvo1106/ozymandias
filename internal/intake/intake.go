@@ -3,7 +3,6 @@ package intake
 import (
 	"compress/gzip"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/tuvo1106/ozymandias/internal/auth"
 	"github.com/tuvo1106/ozymandias/internal/clock"
+	"github.com/tuvo1106/ozymandias/internal/httpserve"
 	"github.com/tuvo1106/ozymandias/internal/meta"
 	"github.com/tuvo1106/ozymandias/internal/selfmetrics"
 	"github.com/tuvo1106/ozymandias/internal/tsdb"
@@ -158,17 +158,17 @@ func (in *Intake) series(w http.ResponseWriter, r *http.Request) {
 	}
 	data, err := readBody(w, r)
 	if errors.Is(err, errTooLarge) {
-		writeError(w, http.StatusRequestEntityTooLarge, err.Error())
+		httpserve.WriteError(w, http.StatusRequestEntityTooLarge, err.Error())
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		httpserve.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	now := in.opts.Clock.Now()
 	valid, rejects, err := wire.DecodeSeries(data, wire.DecodeOptions{Now: now, MaxAge: in.opts.MaxAge})
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		httpserve.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	errs := make([]string, 0, len(rejects))
@@ -178,7 +178,7 @@ func (in *Intake) series(w http.ResponseWriter, r *http.Request) {
 	if in.queued() {
 		kept, errs, err := in.admitSeries(r.Context(), valid, now, errs)
 		if err != nil {
-			writeError(w, http.StatusServiceUnavailable, err.Error())
+			httpserve.WriteError(w, http.StatusServiceUnavailable, err.Error())
 			return
 		}
 		if len(kept) > 0 && !in.enqueue(w, r, TopicSeries, kept) {
@@ -186,15 +186,15 @@ func (in *Intake) series(w http.ResponseWriter, r *http.Request) {
 		}
 		in.accepted.Add(int64(len(kept)))
 		in.rejected.Add(int64(len(errs)))
-		writeJSON(w, http.StatusAccepted, queuedResponse(len(kept), errs))
+		_ = httpserve.WriteJSON(w, http.StatusAccepted, queuedResponse(len(kept), errs))
 		return
 	}
 	resp, err := in.ingest(r.Context(), valid, now, errs)
 	if err != nil {
-		writeError(w, http.StatusServiceUnavailable, err.Error())
+		httpserve.WriteError(w, http.StatusServiceUnavailable, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusAccepted, resp)
+	_ = httpserve.WriteJSON(w, http.StatusAccepted, resp)
 }
 
 // Ingest stores already-validated series (canonical tags) the way the HTTP
@@ -284,16 +284,6 @@ func (in *Intake) storeSeries(ctx context.Context, valid []wire.Series, errs []s
 		resp.Errors = []string{}
 	}
 	return resp, nil
-}
-
-func writeJSON(w http.ResponseWriter, code int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(v)
-}
-
-func writeError(w http.ResponseWriter, code int, msg string) {
-	writeJSON(w, code, wire.ErrorResponse{Status: "error", Error: msg})
 }
 
 // TagFilter applies the saved per-metric tag rules (internal/tagcfg.Config).

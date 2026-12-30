@@ -211,11 +211,7 @@ func TruncateMessage(l *Log) {
 	if len(l.Message) <= MaxMessageBytes {
 		return
 	}
-	cut := MaxMessageBytes
-	for cut > 0 && !utf8.RuneStart(l.Message[cut]) {
-		cut--
-	}
-	l.Message = l.Message[:cut]
+	l.Message = Truncate(l.Message, MaxMessageBytes)
 	if l.Attrs == nil {
 		l.Attrs = map[string]any{}
 	}

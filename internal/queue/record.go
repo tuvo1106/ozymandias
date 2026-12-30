@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/tuvo1106/ozymandias/internal/fsutil"
 	"github.com/tuvo1106/ozymandias/internal/tsdb/wal"
 )
 
@@ -130,17 +131,5 @@ func writeOffsetFile(path string, next uint64) error {
 		_ = os.Remove(tmp)
 		return fmt.Errorf("queue: publishing %s: %w", path, err)
 	}
-	return syncDir(filepath.Dir(path))
-}
-
-func syncDir(dir string) error {
-	d, err := os.Open(dir)
-	if err != nil {
-		return fmt.Errorf("queue: opening dir %s: %w", dir, err)
-	}
-	defer func() { _ = d.Close() }()
-	if err := d.Sync(); err != nil {
-		return fmt.Errorf("queue: syncing dir %s: %w", dir, err)
-	}
-	return nil
+	return fsutil.SyncDir(filepath.Dir(path))
 }

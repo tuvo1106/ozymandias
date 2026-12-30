@@ -295,9 +295,9 @@ func NormalizeSpan(sp *Span) {
 	if !spanTypes[sp.Type] {
 		sp.Type = SpanTypeCustom
 	}
-	sp.Resource = truncRunes(sp.Resource, MaxResourceLen)
+	sp.Resource = Truncate(sp.Resource, MaxResourceLen)
 	if len(sp.Meta) > 0 {
-		sp.Meta = limitMap(sp.Meta, MaxMetaEntries, func(v string) string { return truncRunes(v, MaxMetaValueLen) })
+		sp.Meta = limitMap(sp.Meta, MaxMetaEntries, func(v string) string { return Truncate(v, MaxMetaValueLen) })
 	}
 	if len(sp.Metrics) > 0 {
 		sp.Metrics = limitMap(sp.Metrics, MaxMetricEntries, func(v float64) float64 { return v })
@@ -322,12 +322,12 @@ func limitMap[V any](m map[string]V, maxEntries int, fix func(V) V) map[string]V
 	return out
 }
 
-// truncRunes cuts s to at most n bytes without splitting a rune.
-func truncRunes(s string, n int) string {
+// Truncate cuts s to at most n bytes without splitting a rune.
+func Truncate(s string, n int) string {
 	if len(s) <= n {
 		return s
 	}
-	cut := n
+	cut := max(n, 0)
 	for cut > 0 && !utf8.RuneStart(s[cut]) {
 		cut--
 	}

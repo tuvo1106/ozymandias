@@ -71,7 +71,8 @@ internal/agent          wires the agent's pipeline stages
 internal/agent/<stage>  statsd, aggregator, collector, … (M1+)
 internal/api            HTTP API and the embedded SPA handler
 internal/config         layered config loader + ozyd's settings
-internal/httpserve      graceful serve, request metrics, health, probe
+internal/fsutil         directory fsync, listing provisioned files
+internal/httpserve      graceful serve, JSON replies, request metrics, health, probe
 internal/selfmetrics    the ozy.* registry
 internal/clock          time as a dependency
 internal/testutil       fake clock, Eventually, goroutine-leak check

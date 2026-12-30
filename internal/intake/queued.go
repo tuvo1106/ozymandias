@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/tuvo1106/ozymandias/internal/httpserve"
 	"github.com/tuvo1106/ozymandias/internal/queue"
 	"github.com/tuvo1106/ozymandias/internal/selfmetrics"
 	"github.com/tuvo1106/ozymandias/internal/sketchstore"
@@ -67,27 +68,27 @@ func (in *Intake) enqueue(w http.ResponseWriter, r *http.Request, topic string, 
 	payload, err := json.Marshal(v)
 	if err != nil {
 		in.opts.Logger.Error("intake: encoding queue record", "topic", topic, "err", err)
-		writeError(w, http.StatusInternalServerError, "encoding the request")
+		httpserve.WriteError(w, http.StatusInternalServerError, "encoding the request")
 		return false
 	}
 	prod := in.opts.Queue[topic]
 	if prod == nil {
 		in.opts.Logger.Error("intake: no queue for topic", "topic", topic)
-		writeError(w, http.StatusServiceUnavailable, "the "+topic+" queue is not configured")
+		httpserve.WriteError(w, http.StatusServiceUnavailable, "the "+topic+" queue is not configured")
 		return false
 	}
 	if _, err := prod.Produce(r.Context(), payload); err != nil {
 		switch {
 		case errors.Is(err, queue.ErrFull):
 			w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter/time.Second)))
-			writeError(w, http.StatusTooManyRequests, "the "+topic+" queue is full")
+			httpserve.WriteError(w, http.StatusTooManyRequests, "the "+topic+" queue is full")
 		case errors.Is(err, queue.ErrClosed):
-			writeError(w, http.StatusServiceUnavailable, "the server is shutting down")
+			httpserve.WriteError(w, http.StatusServiceUnavailable, "the server is shutting down")
 		case errors.Is(err, context.Canceled):
-			writeError(w, http.StatusServiceUnavailable, "request cancelled")
+			httpserve.WriteError(w, http.StatusServiceUnavailable, "request cancelled")
 		default:
 			in.opts.Logger.Error("intake: queueing", "topic", topic, "err", err)
-			writeError(w, http.StatusServiceUnavailable, "the "+topic+" queue is unavailable")
+			httpserve.WriteError(w, http.StatusServiceUnavailable, "the "+topic+" queue is unavailable")
 		}
 		return false
 	}
@@ -108,7 +109,7 @@ func (in *Intake) shedding(w http.ResponseWriter, topic string) bool {
 	}
 	in.shed(topic).Add(1)
 	w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter/time.Second)))
-	writeError(w, http.StatusTooManyRequests, "shedding "+topic+": the queue is nearly full")
+	httpserve.WriteError(w, http.StatusTooManyRequests, "shedding "+topic+": the queue is nearly full")
 	return true
 }
 

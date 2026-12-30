@@ -7,10 +7,9 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
-	"path/filepath"
-	"sort"
-	"strings"
 	"time"
+
+	"github.com/tuvo1106/ozymandias/internal/fsutil"
 )
 
 // Row is a definition on its way into storage: the columns, and the bytes the database will not
@@ -52,7 +51,7 @@ func Provision(ctx context.Context, store Store, paths []string, now time.Time, 
 	}
 	var res ProvisionResult
 	for _, dir := range paths {
-		files, err := jsonFiles(dir)
+		files, err := fsutil.JSONFiles(dir)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 			log.Info("provisioning: no such directory, skipping", "path", dir)
@@ -103,22 +102,4 @@ func provisionFile(ctx context.Context, store Store, file string, now time.Time,
 		res.Changed++
 	}
 	return nil
-}
-
-// jsonFiles lists the .json files directly in dir, sorted. Not recursive, so that a
-// subdirectory can hold drafts.
-func jsonFiles(dir string) ([]string, error) {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, err
-	}
-	var out []string
-	for _, e := range entries {
-		if e.IsDir() || !strings.EqualFold(filepath.Ext(e.Name()), ".json") {
-			continue
-		}
-		out = append(out, filepath.Join(dir, e.Name()))
-	}
-	sort.Strings(out)
-	return out, nil
 }

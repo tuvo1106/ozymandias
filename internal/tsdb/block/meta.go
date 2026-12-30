@@ -2,7 +2,6 @@ package block
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math/rand"
 	"os"
@@ -138,22 +137,4 @@ func writeFileSync(path string, b []byte) error {
 		return fmt.Errorf("block: syncing %s: %w", path, err)
 	}
 	return f.Close()
-}
-
-// syncDir fsyncs a directory so that a rename or create in it is durable. On
-// most filesystems the entry is otherwise only in the page cache, and a crash
-// can lose a file that was itself safely synced.
-func syncDir(dir string) error {
-	f, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	err = f.Sync()
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil && errors.Is(err, os.ErrInvalid) {
-		return nil // some filesystems refuse to sync a directory; not fatal
-	}
-	return err
 }

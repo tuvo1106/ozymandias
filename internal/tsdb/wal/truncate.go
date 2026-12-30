@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/tuvo1106/ozymandias/internal/fsutil"
 )
 
 // TruncateTail cuts the log back to pos, discarding a torn tail found by a Reader. It must be
@@ -38,7 +40,7 @@ func TruncateTail(dir string, pos Position) error {
 			}
 		}
 	}
-	return syncDir(dir)
+	return fsutil.SyncDir(dir)
 }
 
 // Repair cuts a torn record off the end of the log, and reports whether it cut anything. It must
@@ -112,7 +114,7 @@ func Truncate(dir string, before int, keep func(Record) bool) error {
 			}
 		}
 	}
-	return syncDir(dir)
+	return fsutil.SyncDir(dir)
 }
 
 func writeCheckpoint(dir string, doomed []int, before int, keep func(Record) bool) error {
@@ -158,7 +160,7 @@ func writeCheckpoint(dir string, doomed []int, before int, keep func(Record) boo
 	if err := os.Rename(tmp, final); err != nil {
 		return fmt.Errorf("wal: publishing checkpoint: %w", err)
 	}
-	return syncDir(dir)
+	return fsutil.SyncDir(dir)
 }
 
 // copyKept replays one file and appends the records keep accepts.

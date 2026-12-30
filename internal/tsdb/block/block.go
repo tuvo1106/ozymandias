@@ -13,6 +13,7 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
+	"github.com/tuvo1106/ozymandias/internal/fsutil"
 	"github.com/tuvo1106/ozymandias/internal/tsdb"
 	"github.com/tuvo1106/ozymandias/internal/tsdb/chunkenc"
 	"github.com/tuvo1106/ozymandias/internal/tsdb/index"
@@ -169,7 +170,7 @@ func Quarantine(dir string, cause error, now time.Time) (Quarantined, error) {
 	}
 	q.MovedTo = to
 	// The next start would find the same damage and move it again.
-	q.SyncErr = syncDir(filepath.Dir(dir))
+	q.SyncErr = fsutil.SyncDir(filepath.Dir(dir))
 	return q, nil
 }
 
@@ -402,13 +403,13 @@ func Delete(dir string) error {
 	}
 	// Without this a crash can keep the unlinks and lose the tombstone, and then ozyd does not
 	// start.
-	if err := syncDir(dir); err != nil && !os.IsNotExist(err) {
+	if err := fsutil.SyncDir(dir); err != nil && !os.IsNotExist(err) {
 		return err
 	}
-	if err := removeCondemned(dir, os.RemoveAll, syncDir); err != nil {
+	if err := removeCondemned(dir, os.RemoveAll, fsutil.SyncDir); err != nil {
 		return fmt.Errorf("block: deleting %s: %w", dir, err)
 	}
-	return syncDir(filepath.Dir(dir))
+	return fsutil.SyncDir(filepath.Dir(dir))
 }
 
 // removeCondemned removes a tombstoned block: meta.json first, the tombstone last, with the
@@ -418,7 +419,7 @@ func Delete(dir string) error {
 // with files reads as damage and is quarantined (ADR-0064). os.RemoveAll alone unlinks in
 // listing order and can leave either state.
 //
-// remove and sync are os.RemoveAll and syncDir outside tests. An entry that will not go keeps
+// remove and sync are os.RemoveAll and fsutil.SyncDir outside tests. An entry that will not go keeps
 // the tombstone, and startup finishes the job.
 func removeCondemned(dir string, remove, sync func(string) error) error {
 	if err := remove(filepath.Join(dir, MetaFilename)); err != nil && !os.IsNotExist(err) {
@@ -481,13 +482,13 @@ func CleanCondemned(parent string) (removed []string, err error) {
 		if !e.IsDir() || !Condemned(dir) {
 			continue
 		}
-		if err := removeCondemned(dir, os.RemoveAll, syncDir); err != nil {
+		if err := removeCondemned(dir, os.RemoveAll, fsutil.SyncDir); err != nil {
 			return removed, errors.Join(fmt.Errorf("block: finishing deletion of %s", dir), err)
 		}
 		removed = append(removed, e.Name())
 	}
 	if len(removed) > 0 {
-		return removed, syncDir(parent)
+		return removed, fsutil.SyncDir(parent)
 	}
 	return removed, nil
 }
