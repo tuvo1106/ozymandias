@@ -7,8 +7,8 @@ import (
 	"strings"
 )
 
-// SyncDir makes the creations, renames and deletions in dir survive a power cut. Its error is the
-// one from os, unwrapped: a caller may ask os.IsNotExist of it.
+// SyncDir makes the creations, renames and deletions in dir survive a power cut. Its error is not
+// wrapped, for os.IsNotExist.
 func SyncDir(dir string) error {
 	d, err := os.Open(dir)
 	if err != nil {

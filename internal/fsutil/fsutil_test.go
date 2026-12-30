@@ -14,7 +14,6 @@ func TestSyncDir_AMissingDirectoryIsReportedAsMissing(t *testing.T) {
 	if err := SyncDir(dir); err != nil {
 		t.Fatal(err)
 	}
-	// Not errors.Is: the block store asks os.IsNotExist, which does not unwrap.
 	if err := SyncDir(filepath.Join(dir, "gone")); !os.IsNotExist(err) {
 		t.Fatalf("SyncDir of a missing directory: %v, want an error os.IsNotExist knows", err)
 	}
