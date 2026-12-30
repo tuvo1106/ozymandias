@@ -183,7 +183,6 @@ func TestCollect_RatesAcrossRuns(t *testing.T) {
 		t.Errorf("a hit ratio for a database with no reads: %v", g["postgresql.buffer_hit"])
 	}
 
-	// pg_stat_reset(): counters fall; no rate, no spike.
 	fc.Advance(10 * time.Second)
 	cn.dbs[0].Commits = 3
 	g, _ = run(c)
@@ -234,7 +233,6 @@ func TestCollect_Relations(t *testing.T) {
 		g.one(t, "postgresql.index_size", "table:orders") != 2048 {
 		t.Fatalf("emitted %v", g)
 	}
-	// Without relations configured, the query is not run.
 	cn.gotRelations = nil
 	c = newFake(t, map[string]any{"host": "db"}, testutil.NewFakeClock(t0), cn, nil)
 	_, _ = run(c)

@@ -184,12 +184,10 @@ func TestSeries_MalformedBodies(t *testing.T) {
 
 func TestSeries_SizeLimits(t *testing.T) {
 	e := newEnv(t, Options{})
-	// Over 4 MiB as sent.
 	big := bytes.Repeat([]byte("x"), wire.MaxBodyBytes+1)
 	if rec, _ := e.post(big, false); rec.Code != http.StatusRequestEntityTooLarge {
 		t.Errorf("big plain body: %d", rec.Code)
 	}
-	// A zip bomb: small compressed, over 16 MiB once decompressed.
 	bomb := gz(t, strings.Repeat(" ", wire.MaxDecompressedBytes+10))
 	if len(bomb) > wire.MaxBodyBytes {
 		t.Fatalf("bomb is %d bytes compressed; test is wrong", len(bomb))
@@ -197,7 +195,6 @@ func TestSeries_SizeLimits(t *testing.T) {
 	if rec, _ := e.post(bomb, true); rec.Code != http.StatusRequestEntityTooLarge {
 		t.Errorf("zip bomb: %d", rec.Code)
 	}
-	// Over 4 MiB of gzip: the limit trips while reading the gzip stream.
 	noise := make([]byte, wire.MaxBodyBytes+1024)
 	for i := range noise {
 		noise[i] = byte(i*7919 + i/13)

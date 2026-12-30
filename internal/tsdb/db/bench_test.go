@@ -41,7 +41,6 @@ func BenchmarkDB_Append(b *testing.B) {
 	shapes := []shape{
 		{true, 100, 1}, {true, 1000, 1}, {true, 10_000, 1},
 		{true, 1000, 8}, {true, 1000, 64},
-		// Many small concurrent senders: the shape group commit is for.
 		{true, 1, 1}, {true, 1, 8}, {true, 1, 64},
 		{false, 1000, 1}, {false, 1000, 8}, {false, 1000, 64},
 	}
@@ -76,8 +75,6 @@ func BenchmarkDB_Append(b *testing.B) {
 				}
 			})
 			b.StopTimer()
-			// One iteration is a whole batch; per-sample is the number that
-			// compares to anything else.
 			b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N*sh.batch), "ns/sample")
 			b.ReportMetric(float64(b.N*sh.batch)/b.Elapsed().Seconds(), "samples/sec")
 		})
@@ -135,11 +132,7 @@ func walBytes(tb testing.TB, dir string) int64 {
 	}
 	for _, e := range entries {
 		info, err := e.Info()
-		// ReadDir names the directory's contents, then Info lstats each one.
-		// Between the two, the maintenance loop can remove a checkpoint it has
-		// just superseded, and the entry is gone before we ask its size. That
-		// is the log working, not the log broken: skip it. On a fast disk the
-		// window never opens, which is why this only ever failed on CI.
+		// The maintenance loop can remove a checkpoint between ReadDir and Info.
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}

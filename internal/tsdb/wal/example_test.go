@@ -20,8 +20,6 @@ func ExampleWAL() {
 	if err != nil {
 		panic(err)
 	}
-	// One call, so one fsync covers both records. That is the whole
-	// performance story of a write-ahead log.
 	if err := w.Log(
 		wal.Record{Type: 1, Data: []byte("series 7 = http.request.count{env:prod}")},
 		wal.Record{Type: 2, Data: []byte("series 7 @ t=1600000000000 v=42")},

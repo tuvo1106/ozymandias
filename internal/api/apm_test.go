@@ -164,7 +164,6 @@ func TestMatcher_RefusesWhatTheGrammarCannotExpress(t *testing.T) {
 
 func TestRedTable_BadServiceNameIs400(t *testing.T) {
 	mux := apmServer(&fakeTraces{})
-	// No metric store is needed: the value is refused before any query runs.
 	if code, _ := call(mux, "/api/v1/services/a%2Cb/resources"); code != 400 {
 		t.Errorf("%d", code)
 	}

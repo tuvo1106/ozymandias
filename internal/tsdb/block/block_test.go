@@ -63,7 +63,6 @@ func TestBlock_RoundTrip(t *testing.T) {
 	if m.MinTime != 0 || m.MaxTime != 249*10_000 {
 		t.Errorf("meta time range is [%d, %d]", m.MinTime, m.MaxTime)
 	}
-	// 250 samples per series is three chunks: 120, 120, 10.
 	if want := len(want) * 3; m.Stats.Chunks != want {
 		t.Errorf("Chunks = %d, want %d", m.Stats.Chunks, want)
 	}
@@ -78,7 +77,6 @@ func TestBlock_RoundTrip(t *testing.T) {
 	if len(got) != len(want) {
 		t.Fatalf("read %d series, wrote %d", len(got), len(want))
 	}
-	// All() is in key order; sort the input the same way to compare.
 	byKey := map[string][]tsdb.Sample{}
 	for _, s := range want {
 		byKey[s.Series.Key()] = s.Samples
@@ -91,8 +89,6 @@ func TestBlock_RoundTrip(t *testing.T) {
 }
 
 func TestBlock_SelectMatchesTheReferenceSemantics(t *testing.T) {
-	// The block index is an optimization of tsdb.Selector.Matches, exactly as
-	// the head's index is. Where they disagree, the block is wrong.
 	_, b, want := writeFixture(t, 5)
 
 	cases := []tsdb.Selector{
@@ -138,7 +134,6 @@ func TestBlock_SelectReadsOnlyTheOverlappingChunks(t *testing.T) {
 		{Key: "route", Value: "/api/comics", Type: tsdb.Equal},
 	}}
 
-	// A window inside the third chunk only.
 	got, err := b.Select(sel, 2_400_000, 2_450_000)
 	if err != nil {
 		t.Fatal(err)
@@ -154,7 +149,6 @@ func TestBlock_SelectReadsOnlyTheOverlappingChunks(t *testing.T) {
 	if n := len(got[0].Samples); n != 6 {
 		t.Errorf("window holds %d samples, want 6", n)
 	}
-	// Outside the block entirely: no work, no error.
 	if got, err := b.Select(sel, 9_000_000, 9_100_000); err != nil || got != nil {
 		t.Errorf("a window past the block gave %v, %v", got, err)
 	}
@@ -164,9 +158,6 @@ func TestBlock_SelectReadsOnlyTheOverlappingChunks(t *testing.T) {
 }
 
 func TestBlock_MetadataMatchesTheHeadIndex(t *testing.T) {
-	// The same three queries the UI's autocomplete makes, asked of a block and
-	// of an in-memory index built from the same series. They must agree, or an
-	// aging series would disappear from autocomplete.
 	_, b, want := writeFixture(t, 3)
 	mem := index.NewMemPostings()
 	for i, s := range want {
@@ -193,13 +184,6 @@ func TestBlock_MetadataMatchesTheHeadIndex(t *testing.T) {
 }
 
 func TestBlock_SymbolTableEarnsItsKeep(t *testing.T) {
-	// The claim the format rests on: tag strings repeat across series, so
-	// storing each distinct string once and referring to it by ordinal makes
-	// the index a fraction of what the strings alone would cost. Measured,
-	// not asserted in prose.
-	//
-	// The shape is the realistic one: a long metric name and a long
-	// environment value shared by every series, plus one value that varies.
 	parent := t.TempDir()
 	var series []tsdb.SeriesSamples
 	for i := 0; i < 200; i++ {
@@ -215,8 +199,6 @@ func TestBlock_SymbolTableEarnsItsKeep(t *testing.T) {
 	}
 	dir := filepath.Join(parent, m.ULID.String())
 
-	// The counterfactual is storing each series' strings inside its own
-	// record, which is what the symbol table replaces.
 	var inline int
 	for _, s := range series {
 		inline += len(s.Series.Metric)
@@ -262,7 +244,6 @@ func TestWriter_AHalfWrittenBlockIsNeverVisible(t *testing.T) {
 	if err := w.AddSeries(ref("m", "env:prod"), []tsdb.Sample{{T: 1, V: 1}}); err != nil {
 		t.Fatal(err)
 	}
-	// The process dies here: the temp directory exists, meta.json does not.
 	blocks, _, err := OpenAll(parent, epoch)
 	if err != nil || len(blocks) != 0 {
 		t.Fatalf("OpenAll saw %d blocks mid-write, err %v", len(blocks), err)
@@ -280,10 +261,6 @@ func TestWriter_AHalfWrittenBlockIsNeverVisible(t *testing.T) {
 }
 
 func TestWriter_ABlockThatLostItsMetaIsQuarantinedNotDeleted(t *testing.T) {
-	// Not a crashed write: those are ".tmp" until the rename that publishes them, and a crashed
-	// deletion is tombstoned and finished by CleanCondemned. A directory that is not .tmp, has
-	// files in it and no meta.json is a block that lost its meta, which is damage: it is set
-	// aside, with its files as they were.
 	parent, _, _ := writeFixture(t, 2)
 	broken := filepath.Join(parent, "01JXXXXXXXXXXXXXXXXXXXXXXX")
 	if err := os.MkdirAll(broken, 0o755); err != nil {
@@ -321,12 +298,7 @@ func TestWriter_AnEmptyDirectoryWithoutMetaIsStillRemoved(t *testing.T) {
 }
 
 func TestWriter_ACompleteTempDirectoryIsStillGarbage(t *testing.T) {
-	// The nastiest of the three, and the one TestDB_CrashLoop caught: the
-	// process died in the window between meta.json and the rename, so the
-	// .tmp directory is a complete, valid, readable block. It is still not a
-	// block, because it was never renamed into place — OpenAll will never look
-	// at it, so keeping it would leak the disk it occupies forever while the
-	// size cap went on charging for it.
+	// Died between meta.json and the rename: complete and readable, and still not a block.
 	parent := t.TempDir()
 	meta, err := Write(parent, []tsdb.SeriesSamples{
 		{Series: ref("m", "env:prod"), Samples: []tsdb.Sample{{T: 1, V: 1}}},
@@ -334,7 +306,6 @@ func TestWriter_ACompleteTempDirectoryIsStillGarbage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Undo the rename: exactly the state a crash one instruction earlier left.
 	live := filepath.Join(parent, meta.ULID.String())
 	orphan := live + tmpSuffix
 	if err := os.Rename(live, orphan); err != nil {
@@ -369,8 +340,6 @@ func TestWriter_AnEmptyBlockIsNotWritten(t *testing.T) {
 
 func TestWriter_RejectsANonCanonicalSeries(t *testing.T) {
 	parent := t.TempDir()
-	// Tags out of order: the store rejects rather than fixes, so a caller bug
-	// cannot create two spellings of one series.
 	bad := tsdb.SeriesRef{Metric: "m", Tags: []tsdb.Tag{{Key: "z", Value: "1"}, {Key: "a", Value: "2"}}}
 	_, err := Write(parent, []tsdb.SeriesSamples{{Series: bad, Samples: []tsdb.Sample{{T: 1}}}},
 		WriterOptions{Now: epoch})
@@ -387,7 +356,6 @@ func TestBlock_DeleteIsCrashSafe(t *testing.T) {
 	dir := b.Dir()
 	_ = b.Close()
 
-	// Simulate dying after the tombstone is written but before the files go.
 	if err := writeFileSync(filepath.Join(dir, tombstoneFilename), []byte("deleted\n")); err != nil {
 		t.Fatal(err)
 	}
@@ -401,7 +369,6 @@ func TestBlock_DeleteIsCrashSafe(t *testing.T) {
 	if blocks, _, err := OpenAll(parent, epoch); err != nil || len(blocks) != 0 {
 		t.Errorf("OpenAll gave %d blocks after the cleanup, err %v", len(blocks), err)
 	}
-	// And the ordinary path works too.
 	if _, err := Write(parent, fixture(2), WriterOptions{Now: epoch}); err != nil {
 		t.Fatal(err)
 	}
@@ -515,7 +482,6 @@ func TestBlock_ADeletionKeepsGoingPastAnEntryItCannotRemove(t *testing.T) {
 	if !Condemned(dir) {
 		t.Fatal("what is left is not marked as a deletion")
 	}
-	// A start finishes it, and does not take it for a damaged block.
 	if removed, err := CleanCondemned(parent); err != nil || len(removed) != 1 {
 		t.Fatalf("CleanCondemned removed %v, err %v", removed, err)
 	}
@@ -572,7 +538,6 @@ func TestBlock_CorruptionIsDetected(t *testing.T) {
 			t.Fatalf("the block should still open: %v", err)
 		}
 		defer func() { _ = reopened.Close() }()
-		// The damage is caught when the chunk is read, not silently decoded.
 		if _, err := reopened.All(); err == nil {
 			t.Error("a corrupt chunk was read without complaint")
 		}
@@ -645,10 +610,7 @@ func flip(t *testing.T, path string, at int64) {
 }
 
 func TestMeta_SameMillisecondIDsAreStillDistinct(t *testing.T) {
-	// Two blocks can be written inside one millisecond — a compaction
-	// finishing right after a head cut, or any test on a fake clock. If the
-	// entropy came from the timestamp the ids would be equal and the second
-	// block would collide with the first's directory.
+	// The ids must differ even within one millisecond.
 	seen := map[string]bool{}
 	var prev string
 	for i := 0; i < 100; i++ {
@@ -664,8 +626,6 @@ func TestMeta_SameMillisecondIDsAreStillDistinct(t *testing.T) {
 }
 
 func TestMeta_ULIDsSortByTime(t *testing.T) {
-	// `ls blocks/` in creation order is what lets compaction find adjacent
-	// blocks without opening every meta.json.
 	a := NewULID(epoch)
 	b := NewULID(epoch.Add(time.Second))
 	if a.String() >= b.String() {
@@ -728,7 +688,6 @@ func TestWriter_RecordsProvenance(t *testing.T) {
 	if m.ResolutionS != 60 {
 		t.Errorf("ResolutionS = %d", m.ResolutionS)
 	}
-	// And it survives a round trip through JSON.
 	got, err := ReadMeta(filepath.Join(parent, m.ULID.String()))
 	if err != nil {
 		t.Fatal(err)
@@ -742,8 +701,6 @@ func TestWriter_RecordsProvenance(t *testing.T) {
 }
 
 func TestBlock_SeriesAndSamplesFor(t *testing.T) {
-	// The streaming read compaction uses: ask what a block holds without
-	// touching the chunks file, then pull one series at a time.
 	_, b, want := writeFixture(t, 250)
 
 	got := b.Series()
@@ -765,8 +722,6 @@ func TestBlock_SeriesAndSamplesFor(t *testing.T) {
 	if len(samples) != 250 {
 		t.Errorf("SamplesFor(%s) returned %d samples, want 250", key, len(samples))
 	}
-	// It agrees with the whole-block read, which is the one that is already
-	// checked against what was written.
 	all, err := b.All()
 	if err != nil {
 		t.Fatal(err)
@@ -781,8 +736,6 @@ func TestBlock_SeriesAndSamplesFor(t *testing.T) {
 		}
 	}
 
-	// A series the block does not hold is absent, not an error: compaction
-	// asks every source for every key in the union.
 	for _, missing := range []string{"nope|", "http.request.count|env:nope", ""} {
 		got, err := b.SamplesFor(missing)
 		if err != nil || got != nil {
@@ -810,11 +763,6 @@ func TestBlock_SamplesForReportsACorruptChunk(t *testing.T) {
 }
 
 func TestBlock_AReaderKeepsTheFilesOpenPastClose(t *testing.T) {
-	// Compaction and retention close a block the moment it leaves the
-	// database's list, and a query that started a moment earlier is still
-	// reading chunks.dat. Before the reader count existed, that query failed
-	// with "file already closed" — an error returned to a user for a block
-	// that was merged, not lost. The close has to wait its turn.
 	_, b, _ := writeFixture(t, 4)
 
 	if !b.Acquire() {
@@ -877,8 +825,6 @@ func TestBlock_SeriesOf(t *testing.T) {
 	if refs, err := b.SeriesOf("missing"); err != nil || len(refs) != 0 {
 		t.Errorf("SeriesOf(missing) = %v, %v", refs, err)
 	}
-	// A posting past the series table is corruption, refused as Select
-	// refuses it rather than read out of range.
 	b.ix.series = b.ix.series[:1]
 	if _, err := b.SeriesOf("http.request.duration"); err == nil {
 		t.Error("SeriesOf over a truncated series table did not fail")

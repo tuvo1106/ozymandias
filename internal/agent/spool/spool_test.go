@@ -56,7 +56,6 @@ func TestSpool_IsFIFOAcrossSegmentsAndReopens(t *testing.T) {
 	if st := s.Stats(); st.Segments < 3 || st.Payloads != 40 || st.Series != 40*41/2 {
 		t.Fatalf("stats %+v", st)
 	}
-	// Deliver ten, restart, deliver the rest: the cursor must survive.
 	for i := range 10 {
 		it, ok, _, _ := s.Peek()
 		if !ok || !bytes.Equal(it.Body, body(i)) || it.Series != i+1 {
@@ -116,7 +115,6 @@ func TestSpool_OverTheCapDropsTheOldestAndCountsIt(t *testing.T) {
 	if dropped == 0 || dropped+st.Series != 200 {
 		t.Fatalf("dropped %d + held %d != 200 put: every payload must be delivered, held or counted", dropped, st.Series)
 	}
-	// What is left is the newest, in order.
 	first, _, _, _ := s.Peek()
 	if bytes.Equal(first.Body, body(0)) {
 		t.Fatal("the oldest payload survived a drop-oldest")
@@ -414,7 +412,6 @@ func TestSpool_ACursorThatCannotBeWrittenOnlyCostsRepeats(t *testing.T) {
 	if _, err := s.Put(1, body(0)); err != nil {
 		t.Fatal(err)
 	}
-	// A directory where the cursor's temp file goes makes the write fail.
 	if err := os.Mkdir(filepath.Join(dir, headFile+".tmp"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -560,7 +557,6 @@ func TestSpool_AKillBetweenCursorWritesRepeatsAtMostAFewPayloads(t *testing.T) {
 		it, _, _, _ := s.Peek()
 		s.Ack(it)
 	}
-	// No Close: a kill. A second spool reads the directory as it is.
 	s2 := open(t, dir, 1<<20, 8<<20)
 	defer func() { _ = s2.Close(); _ = s.Close() }()
 	got := drain(t, s2)

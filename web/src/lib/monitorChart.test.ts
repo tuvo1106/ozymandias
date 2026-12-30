@@ -10,8 +10,6 @@ describe("levelAnnotations", () => {
     const [alert, warn] = a.bands!;
     expect(clipBand(alert!.from, alert!.to, 0, 100)).toEqual([20, 100]);
     expect(clipBand(warn!.from, warn!.to, 0, 100)).toEqual([10, 20]);
-    // The critical recovery differs from critical: a dashed line. The warning
-    // recovery is the warning itself: no line on top of the band's edge.
     expect(a.hlines!.filter((l) => l.dash).map((l) => l.y)).toEqual([15]);
     expect(a.yInclude).toEqual([20, 10, 15]);
   });

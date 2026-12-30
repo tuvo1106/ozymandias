@@ -37,7 +37,6 @@ func TestLogGroupCapIsAnError(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "distinct values") {
 		t.Fatalf("err %v", err)
 	}
-	// A log whose value really is "(other)" is a group like any other.
 	vals, _, err := (&Evaluator{Logs: countsLogs{"u1": 3, logstore.OtherGroup: 2}}).Evaluate(context.Background(), c, t0)
 	if err != nil || len(vals) != 2 {
 		t.Fatal(vals, err)

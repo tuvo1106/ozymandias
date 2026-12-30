@@ -228,8 +228,7 @@ func TestVerify_AnUnreadableSubtreeFails(t *testing.T) {
 	if _, err := Finish(src, "v", time.Unix(1, 0)); err != nil {
 		t.Fatal(err)
 	}
-	// The manifest lists sub/f, whose hash is read before the scan; make the
-	// directory unreadable only for the scan by adding an unreadable sibling.
+	// The hash is read before the scan, so only the scan may fail.
 	if err := os.MkdirAll(filepath.Join(src, "locked"), 0o000); err != nil {
 		t.Fatal(err)
 	}

@@ -41,9 +41,6 @@ func loadPre(t *testing.T, name string) Stats {
 func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
 
 func TestCPUPercent_FromCannedPayloads(t *testing.T) {
-	// v2: 0.5s of CPU over 4s of machine time on 4 cores = half a core.
-	// v1: no online_cpus (an old daemon), so the per-CPU list counts the
-	// cores: 0.1s over 2s on 2 cores = a tenth of a core.
 	for _, tc := range []struct {
 		file string
 		want float64
@@ -85,7 +82,6 @@ func TestCPUPercent_NoAnswerIsNotZero(t *testing.T) {
 			t.Errorf("%s: CPUPercentBetween = %v, want no answer", name, got)
 		}
 	}
-	// And an idle container is an answer: 0%, ok.
 	s := base
 	s.CPUStats.CPUUsage.TotalUsage = pre.CPUStats.CPUUsage.TotalUsage
 	if got, ok := CPUPercentBetween(pre, s); !ok || got != 0 {
@@ -112,14 +108,10 @@ func TestMemoryBreakdown_EdgeCases(t *testing.T) {
 	if m, ok := loadStats(t, "stats-stopped.json").MemoryStats.Breakdown(); ok {
 		t.Errorf("stopped container: %+v, want no answer rather than zero bytes", m)
 	}
-	// Inactive cache sampled a moment after usage can exceed it; unsigned
-	// subtraction would wrap to ~1.8e19 bytes.
 	m, _ := MemoryStats{Usage: 100, Stats: map[string]uint64{"anon": 50, "inactive_file": 200}}.Breakdown()
 	if m.Usage != 100 {
 		t.Errorf("inactive > usage: Usage = %d, want 100 unchanged", m.Usage)
 	}
-	// v1 fallbacks: total_rss when rss is absent, inactive_file when
-	// total_inactive_file is.
 	m, _ = MemoryStats{Usage: 100, Stats: map[string]uint64{"total_rss": 40, "inactive_file": 30}}.Breakdown()
 	if m.RSS != 40 || m.Usage != 70 {
 		t.Errorf("v1 fallbacks: %+v", m)
@@ -133,7 +125,6 @@ func TestBlockIOAndNetwork(t *testing.T) {
 		pids, throttledCount uint64
 	}{
 		{"stats-cgroupv2.json", 10485760 + 1048576, 4194304, 1234567 + 1000, 7654321 + 2000, 23, 6},
-		// v1 also reports Sync/Async/Total; counting them would double.
 		{"stats-cgroupv1.json", 2048, 4096, 500, 700, 5, 0},
 	} {
 		s := loadStats(t, tc.file)

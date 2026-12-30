@@ -143,7 +143,6 @@ func TestPowerCut_SyncCoversSegmentsTheLogRolledPast(t *testing.T) {
 		t.Fatal(err)
 	}
 	pcAppend(t, s, 12, 2)
-	// More than the 24 synced may come back: rolling into a new segment fsynced the old one.
 	pcPrefixOf(t, pcSurvivors(t, st.PowerCut(t, dir, filepath.Join(dir, "wal"), 0)), pcMessages(14), 24)
 }
 

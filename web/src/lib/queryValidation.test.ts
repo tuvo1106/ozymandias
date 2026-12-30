@@ -65,13 +65,11 @@ describe("byteColumnToIndex", () => {
   });
 
   it("counts a multi-byte character as the bytes it is", () => {
-    // é is bytes 12–13, so the brace after it is byte column 14 and string
-    // index 12; counting characters would put column 14 on the second brace.
+    // é is two bytes, so byte column 14 is string index 12.
     const q = "sum:m{a:café}x";
     expect(byteColumnToIndex(q, 14)).toBe(12);
     expect(byteColumnToIndex(q, 15)).toBe(13);
     expect(q[13]).toBe("x");
-    // An astral character is four bytes and two UTF-16 units.
     const astral = "sum:m{a:😀}x";
     expect(astral[byteColumnToIndex(astral, 14) as number]).toBe("x");
   });
@@ -107,7 +105,6 @@ describe("validationState", () => {
   it("never draws an answer onto text it was not about", () => {
     const stale = { asked: "sum:x{a:b by {k}", answer: { kind: "invalid" as const, msg: "m", col: 14 } };
     expect(validationState("sum:x{a:b} by {k}", stale)).toEqual({ kind: "checking" });
-    // Not even a trailing space: the column is computed against the text.
     expect(validationState("sum:x{*} ", { asked: "sum:x{*}", answer: ok })).toEqual({ kind: "checking" });
   });
 

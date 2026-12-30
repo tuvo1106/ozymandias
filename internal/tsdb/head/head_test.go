@@ -60,7 +60,6 @@ func appendOne(h *Head, r tsdb.SeriesRef, t int64, v float64) error {
 func TestHead_SelectReportsACorruptChunkInsteadOfAShortRead(t *testing.T) {
 	h := New(Options{BlockRange: 1000})
 	r := ref("m", "env:prod")
-	// Two chunks: BlockRange is 1000ms, and a chunk never spans a boundary.
 	for i := int64(0); i < 20; i++ {
 		if err := appendOne(h, r, i*100, float64(i)); err != nil {
 			t.Fatal(err)
@@ -70,8 +69,6 @@ func TestHead_SelectReportsACorruptChunkInsteadOfAShortRead(t *testing.T) {
 	if len(ms.chunks) < 2 {
 		t.Fatalf("want at least two chunks, so the read has more to lose than the bad one: got %d", len(ms.chunks))
 	}
-	// Truncate the first chunk's bytes. Its header still promises the full
-	// sample count, so the iterator runs off the end of the stream.
 	full := ms.chunks[0].chunk.Bytes()
 	damaged, err := chunkenc.FromBytes(append([]byte{}, full[:len(full)-1]...))
 	if err != nil {
@@ -106,14 +103,12 @@ func TestHead_AppendAndSelect(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("selected %d series, want 2", len(got))
 	}
-	// Sorted by series key, so results are deterministic.
 	if got[0].Series.Key() > got[1].Series.Key() {
 		t.Error("results are not sorted by series key")
 	}
 	if n := len(got[0].Samples); n != 5 {
 		t.Errorf("series 0 has %d samples, want 5", n)
 	}
-	// Tag selection goes through the index.
 	only := mustSelect(t, h, tsdb.Selector{
 		Metric:   "http.request.count",
 		Matchers: []tsdb.Matcher{{Key: "env", Value: "prod", Type: tsdb.Equal}},
@@ -121,7 +116,6 @@ func TestHead_AppendAndSelect(t *testing.T) {
 	if len(only) != 1 || only[0].Series.Key() != a.Key() {
 		t.Errorf("tag selection returned %d series", len(only))
 	}
-	// Time bounds are inclusive and exclude what falls outside.
 	window := mustSelect(t, h, tsdb.Selector{Metric: "http.request.count"}, 100, 200)
 	if n := len(window[0].Samples); n != 2 {
 		t.Errorf("window returned %d samples, want 2", n)
@@ -141,8 +135,6 @@ func TestHead_OrderingRules(t *testing.T) {
 		}
 	})
 	t.Run("a repeat of the newest sample is idempotent", func(t *testing.T) {
-		// An agent retry resends what it already sent; accepting it as a
-		// no-op is what makes at-least-once delivery safe.
 		if err := appendOne(h, r, 1000, 1); err != nil {
 			t.Errorf("duplicate (t,v) should be accepted as a no-op, got %v", err)
 		}
@@ -172,7 +164,6 @@ func TestHead_CutsChunksAtTheCapAndAtBlockBoundaries(t *testing.T) {
 	h := New(Options{BlockRange: blockRange})
 	r := ref("m")
 
-	// 200 samples one ms apart: more than a chunk holds, all inside one block.
 	for i := int64(0); i < 200; i++ {
 		if err := appendOne(h, r, i, float64(i)); err != nil {
 			t.Fatal(err)
@@ -181,8 +172,6 @@ func TestHead_CutsChunksAtTheCapAndAtBlockBoundaries(t *testing.T) {
 	if st := h.Stats(); st.Chunks != 2 {
 		t.Errorf("after 200 samples there are %d chunks, want 2 (cut at 120)", st.Chunks)
 	}
-	// Crossing a block boundary must start a new chunk even though the
-	// current one has room — otherwise cutting a block would have to split it.
 	if err := appendOne(h, r, blockRange+1, 1); err != nil {
 		t.Fatal(err)
 	}
@@ -206,8 +195,6 @@ func TestHead_SeriesLimitIsPerMetric(t *testing.T) {
 	if !errors.Is(err, ErrSeriesLimit) {
 		t.Errorf("err = %v, want ErrSeriesLimit", err)
 	}
-	// Another metric has its own budget — the limit protects against one
-	// runaway metric, not against the database having many metrics.
 	if err := appendOne(h, ref("other", "host:x"), 1, 1); err != nil {
 		t.Errorf("a different metric should not be limited: %v", err)
 	}
@@ -234,8 +221,6 @@ func TestHead_OneBadSeriesDoesNotDiscardTheBatch(t *testing.T) {
 	if len(rejected) != 1 || !errors.Is(rejected[0].Err, ErrSeriesLimit) {
 		t.Fatalf("rejected = %v, want one ErrSeriesLimit", rejected)
 	}
-	// The index is what lets a caller attribute the refusal without parsing
-	// an error message.
 	if rejected[0].Index != 1 {
 		t.Errorf("rejection points at entry %d, want 1", rejected[0].Index)
 	}
@@ -262,15 +247,12 @@ func TestHead_TruncateDropsOldChunksAndForgetsEmptySeries(t *testing.T) {
 	if chunks == 0 {
 		t.Error("expected some chunks to be dropped")
 	}
-	// The forgotten series must be gone from the index too, or it would still
-	// match queries and leak memory.
 	if got := mustSelect(t, h, tsdb.Selector{Metric: "m"}, 0, math.MaxInt64); len(got) != 1 {
 		t.Errorf("after truncation %d series are selectable, want 1", len(got))
 	}
 	if got := h.Postings().Values("m", "host"); len(got) != 1 || got[0] != "live" {
 		t.Errorf("postings still hold %v", got)
 	}
-	// And its slot is reusable: appending it again is a fresh series.
 	if err := appendOne(h, stale, 900, 1); err != nil {
 		t.Errorf("re-appending a forgotten series failed: %v", err)
 	}
@@ -323,9 +305,6 @@ func (l *failingLog) Log(...wal.Record) error {
 func (l *failingLog) Sync() error { l.synced++; return nil }
 
 func TestHead_AWALFailureKeepsSamplesInvisible(t *testing.T) {
-	// The whole point of writing ahead: if the record did not make it, the
-	// sample must not be readable, or a crash would lose data a query already
-	// returned.
 	lg := &failingLog{ok: 1}
 	h := New(Options{WAL: lg, BlockRange: 1 << 40, SyncOnAppend: true})
 	r := ref("m", "host:a")
@@ -339,7 +318,6 @@ func TestHead_AWALFailureKeepsSamplesInvisible(t *testing.T) {
 	if countTrue(stored) != 0 || len(rejected) == 0 {
 		t.Fatalf("stored %v with %v; a failed log must store nothing", stored, rejected)
 	}
-	// A log failure is not about one series, so it carries no index.
 	if rejected[len(rejected)-1].Index != -1 {
 		t.Errorf("a log failure was attributed to entry %d", rejected[len(rejected)-1].Index)
 	}
@@ -367,8 +345,6 @@ func TestHead_AppendRejectsAMalformedBatch(t *testing.T) {
 func TestKeepForCheckpoint(t *testing.T) {
 	keep := KeepForCheckpoint(1000)
 
-	// Series records always survive: a sample record names its series by an id
-	// that only a series record defines.
 	if !keep(wal.Record{Type: RecordSeries}) {
 		t.Error("series records must be kept")
 	}
@@ -383,26 +359,20 @@ func TestKeepForCheckpoint(t *testing.T) {
 		}
 		return wal.Record{Type: RecordSamples, Data: encodeSamples(nil, batch)}
 	}
-	// Entirely below the head's window: a block holds these now.
 	if keep(samples(1, 500, 999)) {
 		t.Error("a record whose samples are all in a block must not be carried forward")
 	}
-	// The case the old policy got wrong. These samples are in the head and
-	// nowhere else on disk, so dropping the segment loses them outright —
-	// which is exactly what happened once the log rolled a segment.
+	// These samples are in the head and nowhere else on disk.
 	if !keep(samples(1000, 1500)) {
 		t.Error("a record still holding live samples must be kept")
 	}
 	if !keep(samples(1_000_000)) {
 		t.Error("a record ahead of the window must be kept")
 	}
-	// Straddling: kept whole, dead samples and all. Replay refuses those by
-	// the same bounds check that refuses anything a block already covers.
 	if !keep(samples(1, 2000)) {
 		t.Error("a record straddling the boundary must be kept")
 	}
 
-	// Undecodable but correctly framed: keep the bytes and let replay judge.
 	if !keep(wal.Record{Type: RecordSamples, Data: []byte{0xff}}) {
 		t.Error("an undecodable sample record must be kept, not silently dropped")
 	}
@@ -434,7 +404,6 @@ func TestHead_ReplayRebuildsTheHead(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// A fresh process: nothing but the log on disk.
 	restored := New(Options{BlockRange: 1000})
 	st, err := Replay(restored, dir)
 	if err != nil {
@@ -463,24 +432,18 @@ func TestHead_ReplayRebuildsTheHead(t *testing.T) {
 			}
 		}
 	}
-	// Ids must survive, or a sample record would point at the wrong series.
 	for _, id := range restored.Postings().Select(tsdb.Selector{Metric: "m"}) {
 		r, _ := restored.Series(id)
 		if wantIDs[r.Key()] != id {
 			t.Errorf("series %s came back as id %d, want %d", r.Key(), id, wantIDs[r.Key()])
 		}
 	}
-	// And a new series gets an id above everything the log used.
 	if err := appendOne(restored, ref("m", "host:new"), 10_000, 1); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestHead_ReplayMatchesTheHeadUnderConcurrentWriters(t *testing.T) {
-	// The invariant Append's logMu buys: WAL order is apply order, so replay
-	// applies exactly the samples the head accepted. Racing writers on one
-	// series exercise it — whoever loses the race is rejected identically by
-	// the head and by replay.
 	dir := t.TempDir()
 	w, err := wal.Open(wal.Options{Dir: dir})
 	if err != nil {
@@ -495,7 +458,6 @@ func TestHead_ReplayMatchesTheHeadUnderConcurrentWriters(t *testing.T) {
 		go func(g int) {
 			defer wg.Done()
 			for i := 0; i < 100; i++ {
-				// Deliberately overlapping timestamps: most of these lose.
 				_, _ = h.Append([]tsdb.SeriesRef{shared}, []Sample{{T: int64(i), V: float64(g)}})
 			}
 		}(g)
@@ -525,8 +487,6 @@ func TestHead_ReplayMatchesTheHeadUnderConcurrentWriters(t *testing.T) {
 }
 
 func TestHead_ReplayAfterATornTailKeepsWhatWasAcknowledged(t *testing.T) {
-	// The crash case: the process died mid-write. Everything synced before
-	// that must come back, and the partial record must not stop replay.
 	dir := t.TempDir()
 	w, err := wal.Open(wal.Options{Dir: dir})
 	if err != nil {
@@ -556,7 +516,6 @@ func TestHead_ReplayAfterATornTailKeepsWhatWasAcknowledged(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("replayed %d series", len(got))
 	}
-	// Whatever survived must be a prefix: no gaps, no reordering.
 	for i, s := range got[0].Samples {
 		if s.T != int64(i) {
 			t.Fatalf("sample %d has t=%d; replay is not a prefix of what was written", i, s.T)
@@ -565,8 +524,6 @@ func TestHead_ReplayAfterATornTailKeepsWhatWasAcknowledged(t *testing.T) {
 }
 
 func TestHead_ReplayRejectsTheSamplesTheHeadWouldReject(t *testing.T) {
-	// Replay is not a second chance: a log record that violates the ordering
-	// rules is skipped and counted, not applied.
 	dir := t.TempDir()
 	w, err := wal.Open(wal.Options{Dir: dir})
 	if err != nil {
@@ -599,8 +556,6 @@ func TestHead_ReplayRejectsTheSamplesTheHeadWouldReject(t *testing.T) {
 }
 
 func TestHead_ReplayIgnoresUnknownRecordTypes(t *testing.T) {
-	// Forward compatibility: a newer ozyd may write records this one
-	// does not know. Skipping them is why the format has a type byte.
 	dir := t.TempDir()
 	w, err := wal.Open(wal.Options{Dir: dir})
 	if err != nil {
@@ -632,8 +587,6 @@ func TestHead_ReplayReportsCorruptRecords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A series record whose tag count is absurd: the CRC is valid (we encode
-	// it ourselves), so only the decoder can catch it.
 	bad := append([]byte{}, encodeSeries(nil, 1, ref("m"))...)
 	bad[len(bad)-1] = 0x7f
 	if err := w.Log(wal.Record{Type: RecordSeries, Data: bad}); err != nil {
@@ -656,7 +609,6 @@ func TestRecords_RoundTrip(t *testing.T) {
 	if id != 4242 || got.Key() != r.Key() {
 		t.Errorf("series round trip: id=%d key=%s", id, got.Key())
 	}
-	// A series with no tags, and one with an empty tag value.
 	for _, r := range []tsdb.SeriesRef{ref("m"), {Metric: "m", Tags: []tsdb.Tag{{Key: "k"}}}} {
 		_, got, err := decodeSeries(encodeSeries(nil, 1, r))
 		if err != nil {
@@ -724,13 +676,7 @@ func (f *flakyLogger) Log(recs ...wal.Record) error {
 func (f *flakyLogger) Sync() error { return f.inner.Sync() }
 
 func TestHead_ASeriesRecordIsWrittenUntilItLands(t *testing.T) {
-	// The deterministic half of the bug that
-	// TestHead_ReplayMatchesTheHeadUnderConcurrentWriters catches by racing:
-	// a series exists in memory but its definition never reached the log.
-	// Here the first log write fails, so the series is in the head with
-	// nothing on disk to say what id 1 means. The next append has to declare
-	// it again — if "new series" meant "the caller who created it", that
-	// caller is gone and the sample is orphaned forever.
+	// The first log write fails, so nothing on disk says what id 1 means.
 	dir := t.TempDir()
 	w, err := wal.Open(wal.Options{Dir: dir})
 	if err != nil {
@@ -761,7 +707,6 @@ func TestHead_ASeriesRecordIsWrittenUntilItLands(t *testing.T) {
 	if len(got) != 1 || len(got[0].Samples) != 1 || got[0].Samples[0].V != 20 {
 		t.Fatalf("restored %+v, want the single sample at t=2", got)
 	}
-	// And the failed batch left nothing behind: t=1 was never visible.
 	if head := mustSelect(t, h, tsdb.Selector{Metric: "m"}, 0, math.MaxInt64); len(head[0].Samples) != 1 {
 		t.Fatalf("head holds %+v, want only the sample that was logged", head[0].Samples)
 	}
@@ -788,7 +733,6 @@ func TestHead_OutOfBoundsSampleCreatesNoSeries(t *testing.T) {
 	if st := h.Stats(); st.Series != 1 || st.OOORejected != 1 {
 		t.Errorf("Stats: series %d, rejected %d; want 1, 1", st.Series, st.OOORejected)
 	}
-	// The limit is 2 and one real series exists: a second must fit.
 	if err := appendOne(h, ref("m", "id:second"), 7000, 1); err != nil {
 		t.Errorf("second real series: %v", err)
 	}
@@ -838,7 +782,6 @@ func TestHead_ReplayedDormantSeriesAreKeptButNotCounted(t *testing.T) {
 	if err := w.Close(); err != nil {
 		t.Fatal(err)
 	}
-	// As the DB opens it: everything below 5000 is in a block already.
 	restored := New(Options{BlockRange: 1 << 40})
 	restored.Truncate(5000)
 	if _, err := Replay(restored, dir); err != nil {
@@ -914,7 +857,6 @@ func TestHead_RejectionsAreInIndexOrder(t *testing.T) {
 	if st := h.Stats(); st.OOORejected != 2 {
 		t.Errorf("OOORejected = %d, want 2", st.OOORejected)
 	}
-	// A batch-wide failure stays last, after the per-sample rejections.
 	lg := &failingLog{}
 	f := New(Options{WAL: lg, BlockRange: 1 << 40})
 	f.Truncate(5000)

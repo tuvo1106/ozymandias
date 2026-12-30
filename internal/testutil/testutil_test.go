@@ -73,7 +73,6 @@ func TestTempDirWith_WritesNestedFiles(t *testing.T) {
 func TestWriteFiles_FailsWhenPathIsBlocked(t *testing.T) {
 	r := newRecorder(t)
 	dir := t.TempDir()
-	// A regular file where a directory is needed makes MkdirAll fail.
 	if err := os.WriteFile(filepath.Join(dir, "blocker"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +85,6 @@ func TestWriteFiles_FailsWhenPathIsBlocked(t *testing.T) {
 func TestWriteFiles_FailsWhenFileIsUnwritable(t *testing.T) {
 	r := newRecorder(t)
 	dir := t.TempDir()
-	// The target name already exists as a directory, so WriteFile fails.
 	if err := os.Mkdir(filepath.Join(dir, "taken"), 0o755); err != nil {
 		t.Fatal(err)
 	}

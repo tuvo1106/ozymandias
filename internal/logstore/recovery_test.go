@@ -94,13 +94,11 @@ func TestRecovery_UnsealedLogsComeBackFromTheWAL(t *testing.T) {
 	if err := s.Append(context.Background(), batchOf("m", 0, 30, base)); err != nil {
 		t.Fatal(err)
 	}
-	// No flush, no close: the logs are only in the WAL and the head.
 	crashed := openSynced(t, crashCopy(t, dir))
 	defer func() { _ = crashed.Close() }()
 	if got := everything(t, crashed); !equal(got, wantMessages("m", 30)) {
 		t.Fatalf("after a crash with everything unsealed: %d logs, want 30 exactly once", len(got))
 	}
-	// And the recovered store carries on: new appends work and are not mixed up with old ones.
 	if err := crashed.Append(context.Background(), batchOf("n", 0, 5, base+1000)); err != nil {
 		t.Fatal(err)
 	}
@@ -132,8 +130,6 @@ func TestRecovery_CrashBetweenBlockAndWALTruncateDoesNotDuplicate(t *testing.T) 
 		r := openSynced(t, snap)
 		got := everything(t, r)
 		_ = r.Close()
-		// The snapshot was taken mid-run, so it holds a prefix of what was appended; the property
-		// is that it holds each of its logs exactly once.
 		seen := map[string]int{}
 		for _, m := range got {
 			seen[m]++
@@ -149,7 +145,6 @@ func TestRecovery_CrashBetweenBlockAndWALTruncateDoesNotDuplicate(t *testing.T) 
 	}
 	last := openSynced(t, snapshots[len(snapshots)-1])
 	defer func() { _ = last.Close() }()
-	// The snapshot is taken inside an Append, after everything before it was acknowledged.
 	if got := len(everything(t, last)); got < 25*3 {
 		t.Fatalf("the last snapshot recovered %d logs; everything acknowledged before the final Append is 75", got)
 	}
@@ -199,7 +194,6 @@ func TestRecovery_TornChunkTailIsReplayedFromTheWAL(t *testing.T) {
 			t.Fatalf("%q appears %d times", m, n)
 		}
 	}
-	// The first block's entries were in the WAL (not yet truncated) when the snapshot was taken.
 	if len(got) < 25 {
 		t.Fatalf("recovered %d logs; the torn block's entries should have come back from the WAL", len(got))
 	}
@@ -225,7 +219,6 @@ func TestRecovery_TornWALTailKeepsEverythingBeforeIt(t *testing.T) {
 	if !equal(got, wantMessages("a", 10)) {
 		t.Fatalf("recovered %v; want exactly the first batch (the torn second batch was never complete)", got)
 	}
-	// The cut tail was removed, so new writes are not stranded behind it.
 	if err := r.Append(context.Background(), batchOf("c", 0, 3, base+200)); err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +248,6 @@ func TestRecovery_ADamagedChunkDoesNotStopTheStore(t *testing.T) {
 	base := t0.UnixMilli()
 	_ = s.Append(context.Background(), batchOf("a", 0, 5, base))
 	_ = s.Flush()
-	// A second stream, on its own chunk file.
 	other := mkLog(base, "web", "info", "web-line", 1)
 	_ = s.Append(context.Background(), []Log{other})
 	_ = s.Close()
@@ -266,8 +258,7 @@ func TestRecovery_ADamagedChunkDoesNotStopTheStore(t *testing.T) {
 	if err := os.WriteFile(chunks[0], []byte("this is not a chunk"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// The WAL still holds the sealed entries (it is truncated by segment); drop it,
-	// so this tests what the chunks alone say.
+	// Dropped, so that this tests what the chunks alone say.
 	if err := os.RemoveAll(filepath.Join(dir, "wal")); err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +287,6 @@ func TestStore_FlushTruncatesTheWAL(t *testing.T) {
 	if after := len(findFiles(t, filepath.Join(dir, "wal"), ".wal")); after != 1 {
 		t.Fatalf("%d WAL segments before the flush, %d after; sealed entries must not pin the WAL", before, after)
 	}
-	// And an unsealed stream pins its segments: the oldest unsealed entry's segment survives.
 	_ = s.Append(context.Background(), batchOf("x", 0, 5, base))
 	for i := 0; i < 20; i++ {
 		_ = s.Append(context.Background(), []Log{mkLog(base, "web", "info", fmt.Sprint("w", i), 1)}) // other stream, sealed below
@@ -373,7 +363,6 @@ func TestStore_ExpiresWholeDaysPastRetention(t *testing.T) {
 	if len(got) != 5 {
 		t.Fatalf("%d logs left, want the 5 from today", len(got))
 	}
-	// The expired day's directory goes with its last chunk.
 	days, _ := os.ReadDir(dir)
 	n := 0
 	for _, d := range days {
@@ -453,7 +442,6 @@ func TestBackup_RestoresWhatWasAcknowledgedExactlyOnceDuringWrites(t *testing.T)
 			t.Fatalf("%q, acknowledged before the backup, is missing from it", m)
 		}
 	}
-	// And the restored store carries on.
 	if err := r.Append(context.Background(), batchOf("z", 0, 5, base+20_000)); err != nil {
 		t.Fatal(err)
 	}

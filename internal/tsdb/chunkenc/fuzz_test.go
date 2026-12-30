@@ -41,9 +41,6 @@ func FuzzChunk(f *testing.F) {
 		if err != nil {
 			return
 		}
-		// NumSamples is attacker-controlled: it must never be used as an
-		// allocation size anywhere, and the iterator must stop at the end of
-		// the data rather than at the count the header claims.
 		n := c.NumSamples()
 		it := c.Iterator()
 		read := 0
@@ -56,9 +53,6 @@ func FuzzChunk(f *testing.F) {
 			}
 		}
 		_ = it.Err()
-		// Appending to a decoded chunk is the resume path, which re-reads the
-		// whole stream to find the tail. A corrupt chunk must fail it, not
-		// crash it.
 		if a, err := c.Appender(); err == nil {
 			_ = a.Append(math.MaxInt64, math.NaN())
 		}

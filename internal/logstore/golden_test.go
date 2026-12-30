@@ -83,7 +83,6 @@ func TestGolden_LayoutBytes(t *testing.T) {
 	if !bytes.Equal(data[len(data)-4:], []byte("OZYF")) {
 		t.Errorf("trailer magic = %q", data[len(data)-4:])
 	}
-	// Two index entries (44 bytes each) and the 20-byte trailer end the file.
 	if data[len(data)-trailerSize+3] != 2 { // count is a big-endian u32 whose low byte is 2
 		t.Errorf("footer count byte = %d, want 2", data[len(data)-trailerSize+3])
 	}

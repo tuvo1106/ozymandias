@@ -63,12 +63,9 @@ def test_hooks_registered_once_and_only_when_enabled(monkeypatch: pytest.MonkeyP
     assert len(fork_hooks) == 1
     assert set(fork_hooks[0]) == {"after_in_child"}
 
-    # The at-exit hook closes the client.
     exit_hooks[0]()
     assert not client.enabled
 
-    # Hooks hold only a weak reference: a discarded client is collectable
-    # and its hooks become no-ops.
     del client
     gc.collect()
     exit_hooks[0]()

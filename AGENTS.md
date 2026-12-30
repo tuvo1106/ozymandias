@@ -39,6 +39,8 @@ template's policy, adapted to a repo that teaches ([ADR-0068](docs/adr/0068-comm
 
 - **Allowed:** package docs and docs on exported names (required, `revive`); docs on unexported
   names that say more than the name; a short *why* for a non-obvious constraint; config reference comments.
+- **The test for keeping one:** without it, someone would plausibly break locking, durability,
+  security or an edge case. If not, delete it. Two lines are usually enough.
 - **Not allowed:** narrating what the code does; telling its history (that is what commits and
   ADRs are for); justifying a workaround. Fix the root cause, or open an issue and link it.
 - Reasoning that needs more than five lines inside a function belongs in the doc comment or an ADR.

@@ -30,7 +30,6 @@ PATHS = load("normalize-path.json")
 
 
 def test_vector_files_are_nonempty() -> None:
-    # Guards against a silently empty parametrization (a renamed key).
     assert len(SAMPLING) > 100
     assert len(PATHS) >= 20
     assert {c["keep"] for c in SAMPLING} == {True, False}
@@ -65,7 +64,6 @@ def test_sampling_rate_is_roughly_honoured() -> None:
 
 
 def test_path_normalizer_is_ascii_only_for_digits() -> None:
-    # Arabic-Indic digits are str.isdigit() but not what the Go twin treats as digits.
     assert normalize_path("/x/١٢٣") == "/x/١٢٣"
     assert (
         normalize_path("/x/\n") == "/x/\n"

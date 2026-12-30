@@ -207,7 +207,6 @@ describe("LogExplorer", () => {
     await screen.findByRole("list", { name: "Logs" });
     await user.click(screen.getByRole("button", { name: "Save view" }));
     await user.click(await screen.findByRole("button", { name: "Delete a saved view" }));
-    // (the delete prompt answers "my errors" too: the view is gone)
     await waitFor(() => expect(screen.queryByRole("option", { name: "my errors" })).not.toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Save view" }));
     await user.selectOptions(screen.getByRole("combobox", { name: "Saved views" }), "my errors");

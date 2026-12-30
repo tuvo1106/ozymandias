@@ -29,15 +29,11 @@ func testConfig(t *testing.T) config.Ozyd {
 	cfg.DataDir = filepath.Join(t.TempDir(), "nested", "data")
 	cfg.HTTP.ShutdownTimeout = 2 * time.Second
 	if os.Getenv("OZY_TEST_PIPELINE") == config.PipelineQueued {
-		// The whole suite again with intake in front of a queue (`make test-queued`):
-		// the same end-to-end assertions are the evidence that the two modes
-		// answer alike. Negative sync: the group-commit timer runs on the server
-		// clock, which most of these tests fake.
+		// Negative sync: the group-commit timer would run on the fake clock.
 		cfg.Pipeline.Mode = config.PipelineQueued
 		cfg.Pipeline.Queue.SyncInterval = -1
 	} else {
-		// Pinned, not inherited: the shipped default is queued, and a test that meant
-		// "direct" must not change meaning when the default does.
+		// Pinned: a test that means "direct" must not follow the shipped default.
 		cfg.Pipeline.Mode = config.PipelineDirect
 	}
 	return cfg
@@ -125,7 +121,6 @@ func TestHandler_ServesUIAtRootWhenProvided(t *testing.T) {
 	if rec := get(t, s.Handler(), "/dashboards/abc"); rec.Body.String() != "ui" {
 		t.Fatalf("GET /dashboards/abc = %q, want the UI", rec.Body)
 	}
-	// Specific routes still win over the UI catch-all.
 	if rec := get(t, s.Handler(), "/healthz"); !strings.Contains(rec.Body.String(), `"status":"ok"`) {
 		t.Fatalf("healthz shadowed by UI: %q", rec.Body)
 	}
@@ -205,9 +200,6 @@ func TestNew_DefaultsDependencies(t *testing.T) {
 }
 
 func TestNew_BothStoreEnginesServeTheSameRoundTrip(t *testing.T) {
-	// The config switch is only worth having if the two engines are
-	// interchangeable from outside. This is that claim at the HTTP layer,
-	// where the rest of ozymandias meets them.
 	body := `{"series":[{"metric":"http.request.count","type":"count","points":[[1758372000,3]],` +
 		`"tags":["env:prod"],"host":"h1","interval":10}]}`
 
@@ -274,8 +266,6 @@ func TestNew_TSDBPublishesItsOwnCounters(t *testing.T) {
 	defer func() { _ = s.Close() }()
 
 	vars := get(t, s.Handler(), "/debug/vars").Body.String()
-	// The rejection counters especially: a drop nobody can see is the failure
-	// mode this whole store is written to avoid.
 	for _, want := range []string{
 		"ozy.tsdb.ooo_rejected", "ozy.tsdb.series_limit_rejected",
 		"ozy.tsdb.blocks", "ozy.tsdb.disk_bytes", "store:tsdb",
@@ -287,8 +277,6 @@ func TestNew_TSDBPublishesItsOwnCounters(t *testing.T) {
 }
 
 func TestNew_SelfMetricsHostTag(t *testing.T) {
-	// The config wins over the OS: in a container the OS answer is the
-	// container id, and every recreate would add a host value.
 	osName := func() (string, error) { return "0a1b2c3d4e5f", nil }
 	for _, tc := range []struct {
 		name, cfg string
@@ -321,9 +309,6 @@ func TestNew_SelfMetricsHostTag(t *testing.T) {
 }
 
 func TestNew_RefusesAConfiguredHostnameThatCannotBeATag(t *testing.T) {
-	// Only an absent name falls back to host:ozyd. A configured one the
-	// operator mistyped must not be replaced silently, even for a caller that
-	// skipped config.Load's validation.
 	cfg := testConfig(t)
 	cfg.Hostname = "mac,mini"
 	s, err := New(cfg, Options{Logger: quiet})

@@ -78,7 +78,6 @@ def test_a_failing_statement_marks_the_span_and_still_leaks_no_parameter(
     with ozy.tracer.trace("request"), pytest.raises(IntegrityError) as raised:
         with engine.begin() as conn:
             conn.execute(text("INSERT INTO users (email) VALUES (:e)"), {"e": SENTINEL})
-    # SQLAlchemy's own message quotes the parameters; that is exactly why the span does not use it.
     assert SENTINEL in str(raised.value)
     failed = [s for s in db_spans(traced) if s["error"] == 1]
     assert len(failed) == 1
@@ -89,7 +88,6 @@ def test_a_failing_statement_marks_the_span_and_still_leaks_no_parameter(
 
 
 def test_only_the_first_line_of_a_driver_error_is_kept() -> None:
-    # PostgreSQL appends "DETAIL: Key (email)=(<value>) already exists": the value is user data.
     ctx = SimpleNamespace()
     tags: dict[str, Any] = {}
     span: Any = SimpleNamespace(tags=tags, error=0, finished=False, set_tag=tags.__setitem__)
@@ -169,7 +167,6 @@ def test_an_async_engine_is_instrumented_through_its_sync_engine(engine: Engine)
 
 
 def test_listeners_swallow_their_own_failures(traced: FakeTraceAgent) -> None:
-    # Hostile arguments: the host's query must run whatever our listeners make of them.
     ozy_sa._before(object(), object(), "SELECT 1", (), None, False)
     ozy_sa._before(object(), object(), "SELECT 1", (), SimpleNamespace(), False)
     ozy_sa._after(object(), object(), "SELECT 1", (), object(), False)

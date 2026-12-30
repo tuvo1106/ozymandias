@@ -220,7 +220,6 @@ func TestIngest_ByteLimitUsesTheDeclaredLength(t *testing.T) {
 	if w := e.do("POST", "/v1/series", big, hdr); w.Code != 202 {
 		t.Fatalf("first: %d", w.Code)
 	}
-	// The bucket holds a burst of at least one max body, so drain it first.
 	n := 0
 	for e.do("POST", "/v1/series", big, hdr).Code == 202 && n < 100000 {
 		n++
@@ -300,7 +299,6 @@ func TestAdmin_RoutesAreClosedByDefault(t *testing.T) {
 			t.Errorf("GET %s should be reachable without a login", path)
 		}
 	}
-	// An ingest key is not an admin credential.
 	key := e.newKey(t, Limits{})
 	if w := e.do("GET", "/api/v1/things", "", map[string]string{wire.HeaderKey: key}); w.Code != 401 {
 		t.Errorf("an ingest key opened the admin API: %d", w.Code)
@@ -338,7 +336,6 @@ func TestLogin_SessionCookieAndBearer(t *testing.T) {
 	if w := e.do("GET", "/api/v1/things", "", map[string]string{"Authorization": "Bearer hunter3"}); w.Code != 401 {
 		t.Fatalf("wrong bearer: %d", w.Code)
 	}
-	// Sessions expire.
 	e.clk.Advance(13 * time.Hour)
 	rec = httptest.NewRecorder()
 	e.h.ServeHTTP(rec, r)
@@ -381,7 +378,6 @@ func TestLogin_WrongGuessesAreSerialisedAndBounded(t *testing.T) {
 	if got[401] > loginWaiters+2 {
 		t.Fatalf("%d guesses were compared at once, the bound is %d: %v", got[401], loginWaiters, got)
 	}
-	// And the owner still gets in afterwards.
 	if w := e.do("POST", "/api/v1/auth/login", `{"password":"hunter2"}`, nil); w.Code != 200 {
 		t.Fatalf("the owner was locked out: %d", w.Code)
 	}
@@ -477,7 +473,6 @@ func TestIngest_ARefusedBodyDoesNotCostARequestToken(t *testing.T) {
 	e := newEnv(t, Limits{})
 	key := e.newKey(t, Limits{RequestsPerSec: 100, BytesPerSec: 10})
 	p, _ := e.keys.Authenticate(key)
-	// Drain the byte bucket; its capacity is one full body, far over 10 B/s.
 	for ok, _, _ := p.Allow(wire.MaxBodyBytes); ok; ok, _, _ = p.Allow(wire.MaxBodyBytes) {
 	}
 	before := p.requests.tokens
@@ -508,7 +503,6 @@ func TestKeys_LastUsedIsWrittenAtMostOncePerMinute(t *testing.T) {
 		rows, _ := e.keys.List(context.Background())
 		return rows[len(rows)-1].LastUsedAt
 	}
-	// The write happens off the request path, so wait for it.
 	e.keys.Authenticate(key)
 	testutil.Eventually(t, 2*time.Second, func() bool { return !used().IsZero() }, "last_used_at was never written")
 	first := used()
@@ -687,7 +681,6 @@ func TestIngest_ASpansOrLogRefusalDoesNotDrainTheOtherBuckets(t *testing.T) {
 	if got := e.counter(ReasonSpans); got != 10 {
 		t.Fatalf("spans refusals = %d, want 10", got)
 	}
-	// Same for the day's log bytes.
 	if w := e.do("POST", "/v1/logs", "{}", hdr); w.Code != 202 {
 		t.Fatalf("first logs: %d", w.Code)
 	}
@@ -723,8 +716,6 @@ func TestKeys_ALiveKeyIsFoundAmongManyRevokedOnes(t *testing.T) {
 	if _, ok := e.keys.Authenticate(live); !ok {
 		t.Fatal("a live key was not found among revoked ones")
 	}
-	// The lookup is by hash, so its cost does not grow with the revoked keys; that
-	// is by construction (a map), not something this test measures.
 }
 
 func TestIngest_ASpansRefusalGivesBackTheBytesToo(t *testing.T) {

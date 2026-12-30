@@ -53,7 +53,6 @@ describe("MonitorSummaryWidget", () => {
     await screen.findByRole("link", { name: "red" });
     const items = within(screen.getByRole("list")).getAllByRole("listitem").map((li) => within(li).getByRole("link").textContent);
     expect(items).toEqual(["red", "warned"]);
-    // One list for every feed widget on the page: filtered here, not by the server.
     expect(calls.every((c) => c.path === "/api/v1/monitors" && c.search.get("states") === "1" && !c.search.has("tag"))).toBe(true);
     expect(screen.getByRole("link", { name: "red" })).toHaveAttribute("href", "/monitors/3");
   });
@@ -190,15 +189,12 @@ describe("ServiceSummaryWidget", () => {
     expect(prod).toHaveTextContent("2.00");
     expect(prod).toHaveTextContent("1.0%");
     expect(prod).toHaveTextContent("120 ms");
-    // A staging alert does not turn the prod card red.
     expect(within(prod!).getByTitle("Monitors: OK")).toBeInTheDocument();
     expect(within(staging!).getByTitle("Monitors: ALERT")).toBeInTheDocument();
-    // The card opens the service in its env and the widget's window.
     const href = new URL(within(prod!).getByRole("link", { name: "api" }).getAttribute("href")!, "http://x");
     expect(href.pathname).toBe("/apm/services/api");
     expect(href.searchParams.get("env")).toBe("prod");
     const worker = screen.getByRole("link", { name: "worker" }).closest("li")!;
-    // No latency recorded is "—", not 0 ms; no tagged monitor is said, not green.
     expect(worker).toHaveTextContent("—");
     expect(worker).toHaveTextContent("no monitors");
     expect(calls.some((c) => c.path === "/api/v1/services" && c.search.get("env") === null)).toBe(true);

@@ -82,8 +82,6 @@ func TestProperty_MergeEqualsSketchOfTheConcatenation(t *testing.T) {
 			t.Fatalf("range [%v,%v], want [%v,%v]",
 				merged.Min(), merged.Max(), whole.Min(), whole.Max())
 		}
-		// Sums are added in a different order, so they may differ in the last
-		// bits; everything else must match exactly.
 		if d := math.Abs(merged.Sum() - whole.Sum()); d > 1e-6*math.Max(1, math.Abs(whole.Sum())) {
 			t.Fatalf("sum %v, want %v", merged.Sum(), whole.Sum())
 		}
@@ -109,12 +107,10 @@ func TestProperty_MergeIsCommutativeAndAssociative(t *testing.T) {
 			return
 		}
 
-		// (a ∪ b) ∪ c
 		left := sketchOf(t, a)
 		_ = left.Merge(sketchOf(t, b))
 		_ = left.Merge(sketchOf(t, c))
 
-		// c ∪ (b ∪ a) — different order, different association
 		right := sketchOf(t, c)
 		bc := sketchOf(t, b)
 		_ = bc.Merge(sketchOf(t, a))

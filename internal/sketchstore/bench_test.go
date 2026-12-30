@@ -37,8 +37,6 @@ func BenchmarkEncodeValue(b *testing.B) {
 				}
 			}
 			b.StopTimer()
-			// What one sketch costs on disk, which is the number that
-			// decides whether distributions are affordable at cardinality.
 			b.ReportMetric(float64(len(v)), "stored_bytes")
 			b.ReportMetric(float64(len(s.PositiveBins())), "buckets")
 		})

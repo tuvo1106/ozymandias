@@ -44,8 +44,6 @@ func TestHead_WhatWentInComesOut(t *testing.T) {
 			t.Fatalf("selected %d series, accepted samples for %d", len(got), len(want))
 		}
 		for key, expect := range want {
-			// The head stores in append order, which for accepted samples is
-			// ascending by construction — a sample out of order is refused.
 			sort.Slice(expect, func(i, j int) bool { return expect[i].T < expect[j].T })
 			g := got[key]
 			if len(g) != len(expect) {

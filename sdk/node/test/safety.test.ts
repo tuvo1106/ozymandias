@@ -76,8 +76,6 @@ describe("safety", () => {
     });
 
     it("an explicit empty agentHost opts out, even when the environment sets one", async () => {
-      // How an app on an instrumented host turns metrics off for itself. Falling
-      // through to the environment would silently *enable* the SDK.
       process.env.OZY_AGENT_HOST = "127.0.0.1";
       process.env.OZY_STATSD_PORT = String(agent.port);
       init({ agentHost: "", service: "optout" });
@@ -133,7 +131,6 @@ describe("safety", () => {
         }).not.toThrow();
         await new Promise((r) => setTimeout(r, 10));
       }
-      // The kernel reports ICMP port-unreachable on the connected socket.
       await eventually(() => statsd.stats().errors > 0);
     });
 
@@ -159,19 +156,12 @@ describe("safety", () => {
       expect(() => statsd.set("s", hostile)).not.toThrow();
       expect(() => statsd.gauge("g", 1, { tags: [hostile] })).not.toThrow();
       expect(statsd.stats().errors).toBe(2);
-      // A bare string where an array belongs is the one hostile argument that
-      // is *recoverable*: it is unambiguously one tag, so the metric is kept
-      // rather than turned into a swallowed error.
       expect(() => statsd.gauge("g", 1, { tags: "one:tag" as unknown as string[] })).not.toThrow();
       expect(statsd.stats().errors).toBe(2);
       expect(() => init(null as unknown as undefined)).not.toThrow();
     });
 
     it("refuses a value that is not a number instead of coercing it", async () => {
-      // The CJS build ships to untyped callers. Number(null) and Number([])
-      // are both 0 and Number("5") is 5, so coercion turns a caller's mistake
-      // into a metric that reads plausibly and is wrong. The Python SDK
-      // refuses all three.
       init({ agentHost: "127.0.0.1", statsdPort: agent.port });
       for (const bad of [null, undefined, [], "5", {}, NaN, Infinity]) {
         expect(() => statsd.gauge("queue.depth", bad as unknown as number)).not.toThrow();

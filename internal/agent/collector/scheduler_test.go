@@ -142,8 +142,6 @@ func TestScheduler_RunsOnItsIntervalAfterJitter(t *testing.T) {
 // source does not stop another from running on time.
 func TestScheduler_ASlowCollectorDoesNotDelayAnother(t *testing.T) {
 	release := make(chan struct{})
-	// Stuck for good: it ignores its context, so even its timeout (its
-	// interval, 1s) does not free it.
 	slow := &fake{name: "slow", iv: time.Second, collect: func(context.Context, Emit) error {
 		<-release
 		return nil
@@ -155,7 +153,6 @@ func TestScheduler_ASlowCollectorDoesNotDelayAnother(t *testing.T) {
 	fc.Advance(time.Second)
 	testutil.Eventually(t, time.Second, func() bool { return slow.calls.Load() == 1 && quick.calls.Load() == 1 }, "first runs")
 	for want := int32(2); want <= 5; want++ {
-		// slow holds its goroutine, so only quick's ticker is waiting.
 		testutil.Eventually(t, time.Second, func() bool { return fc.Waiters() >= 2 }, "quick's ticker")
 		fc.Advance(time.Second)
 		testutil.Eventually(t, time.Second, func() bool { return quick.calls.Load() == want }, "quick run %d", want)
@@ -175,7 +172,6 @@ func TestScheduler_TimeoutCancelsTheRunAndKeepsWhatWasEmitted(t *testing.T) {
 	fc, sk, reg := start(t, Options{Collectors: []Collector{c}, Timeout: 20 * time.Millisecond, Logger: slog.New(slog.NewTextHandler(&logs, nil))})
 	testutil.Eventually(t, time.Second, func() bool { return fc.Waiters() == 1 }, "not armed")
 	fc.Advance(time.Second)
-	// Running: the ticker and the run's timeout, both on the fake clock.
 	testutil.Eventually(t, time.Second, func() bool { return c.calls.Load() == 1 && fc.Waiters() == 2 }, "run not started")
 	fc.Advance(19 * time.Millisecond)
 	time.Sleep(20 * time.Millisecond)
@@ -188,7 +184,6 @@ func TestScheduler_TimeoutCancelsTheRunAndKeepsWhatWasEmitted(t *testing.T) {
 	if n := counter(reg, "ozy.agent.collector.errors", "hang"); n != 1 {
 		t.Fatalf("errors = %d, want 1", n)
 	}
-	// The collector returned context.Canceled; the report says what it was.
 	if !strings.Contains(logs.String(), "timed out after 20ms: context deadline exceeded") {
 		t.Errorf("log:\n%s", logs.String())
 	}
@@ -262,7 +257,6 @@ func TestScheduler_DropsWhatCannotBeSent(t *testing.T) {
 	testutil.Eventually(t, time.Second, func() bool { return fc.Waiters() == 1 }, "armed")
 	fc.Advance(time.Second)
 	testutil.Eventually(t, time.Second, func() bool { return len(sk.all()) == 1 }, "batch")
-	// Called after Collect returned: its batch has gone.
 	(<-leaked)(Metric{Name: "late", Value: 1})
 	if n := counter(reg, "ozy.agent.collector.dropped", "bad"); n != 5 {
 		t.Fatalf("dropped = %d, want 5 (4 unsendable + 1 late)", n)
@@ -312,8 +306,6 @@ func TestScheduler_StopsCleanly(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("Run did not return: a collector in Collect or waiting on jitter held it")
 	}
-	// The run shutdown cut short returned ctx's error; that is not a failure,
-	// and counting it would chart an error at every restart.
 	if n := counter(reg, "ozy.agent.collector.errors", "block"); n != 0 || counter(reg, "ozy.agent.collector.runs", "block") != 1 {
 		t.Errorf("errors = %d after a run cancelled by shutdown, want 0", n)
 	}
@@ -381,7 +373,6 @@ func TestScheduler_AbandonsACollectorThatIgnoresCancellation(t *testing.T) {
 	fc.Advance(time.Second)
 	testutil.Eventually(t, time.Second, func() bool { return stuck.calls.Load() == 1 }, "running")
 	cancel()
-	// The bound is on the injected clock: nothing returns until it moves.
 	testutil.Eventually(t, time.Second, func() bool { return fc.Waiters() >= 1 }, "shutdown timer")
 	select {
 	case <-done:
@@ -397,8 +388,6 @@ func TestScheduler_AbandonsACollectorThatIgnoresCancellation(t *testing.T) {
 	if !strings.Contains(buf.String(), "abandoning") || !strings.Contains(buf.String(), "stuck") {
 		t.Errorf("abandonment not logged: %s", buf.String())
 	}
-	// When the stuck collector finally returns, its batch is dropped, not
-	// handed to a sink that is shutting down.
 	release <- struct{}{}
 	testutil.Eventually(t, time.Second, func() bool { return counter(reg, "ozy.agent.collector.dropped", "stuck") == 1 }, "late batch not dropped")
 	if n := sent.Load(); n != 0 {
@@ -514,7 +503,6 @@ func TestScheduler_Distributions(t *testing.T) {
 		t.Errorf("dropped = %d, want the empty and the missing sketch", n)
 	}
 
-	// No sketch sink: counted as dropped, not lost silently.
 	fc2, _, reg2 := start(t, Options{Collectors: []Collector{&fake{name: "h2", iv: time.Second, collect: func(_ context.Context, emit Emit) error {
 		emit(Metric{Name: "x", Kind: Distribution, Sketch: sk})
 		return nil
@@ -649,9 +637,7 @@ func TestScheduler_OnlyAChecksClashingTagsAreExported(t *testing.T) {
 	for _, se := range sk.all() {
 		switch {
 		case slices.Contains(se.Tags, "service:infra") && slices.Contains(se.Tags, "env:prod") && slices.Contains(se.Tags, "service:shop-api"):
-			// the built-in, decorated as before: both service values
 		case slices.Contains(se.Tags, "exported_env:staging") && !slices.Contains(se.Tags, "env:staging"):
-			// the lone check: its clashing tag exported
 		default:
 			t.Errorf("tags %v", se.Tags)
 		}

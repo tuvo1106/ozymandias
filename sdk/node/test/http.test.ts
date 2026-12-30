@@ -324,12 +324,10 @@ describe("traceRequests with Express", () => {
     initBoth();
     const app = build({ maxRoutes: 3 });
     await serve(app, async (base) => {
-      // Methods Node's parser knows but no one should get a series for (it rejects unknown tokens itself).
       for (const method of ["PROPFIND", "MKCOL", "PURGE"])
         await fetch(`${base}/items/1`, { method });
       for (let i = 0; i < 20; i++)
         await fetch(`${base}/scan/${i}/${i * 7919}/x`);
-      // Four distinct matched routes against a cap of three.
       for (const p of [
         "/items/1",
         "/health",
@@ -496,9 +494,6 @@ describe("traceRequests with Express", () => {
   });
 
   it("runs a throwing plain handler once, on every pass-through path", async () => {
-    // `next()` is called outside the setup `try`. Inside it, a handler that throws synchronously
-    // would land in the `catch` and run a second time (on a Connect-style chain that does not
-    // catch its own errors, which a bare node:http handler is).
     const cases: Array<[string, () => void, TraceRequestsOptions, string]> = [
       ["integration unpatched", () => unpatchIntegrations(["http"]), {}, "/a"],
       ["excluded path", () => initBoth(), { excludePaths: ["/a"] }, "/a"],
@@ -615,7 +610,6 @@ describe("traceRequests on a plain node:http server", () => {
       (req, res) => {
         mw(req, res, () => {
           res.end("ok");
-          // After the response went out a buggy handler scribbles on statusCode.
           (res as { statusCode: number }).statusCode = 999;
         });
       },

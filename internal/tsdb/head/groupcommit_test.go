@@ -104,7 +104,6 @@ func TestHead_AFailedFsyncFailsTheBatchAndAnUnloggedOneOwesNone(t *testing.T) {
 		t.Fatalf("the samples are applied before the fsync (visible first): got %v", got)
 	}
 
-	// A retry logs again and syncs again, and a success is a success.
 	l.mu.Lock()
 	l.failing = false
 	logsBefore, syncsBefore := l.logs, l.syncs

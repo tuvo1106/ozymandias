@@ -40,9 +40,6 @@ func TestPoint_JSON(t *testing.T) {
 			}
 		})
 	}
-	// A third element is ignored rather than refused: that is what unmarshalling
-	// into a Go array does, and a Point is read from this server's own
-	// responses, not from untrusted input.
 	var p Point
 	for _, bad := range []string{`[]`, `[null,1]`, `"x"`, `{}`} {
 		if err := json.Unmarshal([]byte(bad), &p); err == nil {
@@ -275,9 +272,6 @@ func TestParseBound_RejectsTrailingGarbage(t *testing.T) {
 	}{
 		{"10", 10}, {"-0.5", -0.5}, {"1e3", 1000},
 		{"+Inf", math.Inf(1)}, {"inf", math.Inf(1)}, {"-Inf", math.Inf(-1)},
-		// Go's own float syntax allows underscores, and "1_000" is an
-		// unambiguous 1000. Accepting it costs nothing; what mattered was
-		// refusing a boundary with anything left over after the number.
 		{"1_000", 1000},
 	} {
 		v, err := parseBound(good.in)
@@ -292,8 +286,6 @@ func TestParseBound_RejectsTrailingGarbage(t *testing.T) {
 // the window, a large enough shift overflows and hands the store a range that
 // may be inverted.
 func TestEval_TimeshiftCannotMoveTheWindowOutOfRange(t *testing.T) {
-	// Whole multiples of the 60s interval, so the alignment check passes and
-	// the range check is the one under test.
 	for _, offset := range []string{"6e17", "-6e17", "9e18", "253402300860"} {
 		q := "timeshift(sum:req.count{*}, " + offset + ")"
 		_, err := runErr(fixture(), q, 0, 59, 60, nil)
@@ -308,7 +300,6 @@ func TestEval_TimeshiftCannotMoveTheWindowOutOfRange(t *testing.T) {
 func TestEval_HistogramsAreKeyedUnambiguously(t *testing.T) {
 	e := &Evaluator{
 		Store: &memStore{series: []tsdb.SeriesSamples{
-			// Rendered as "a:x,b:y,upper_bound:…" both ways.
 			series("h", []string{"a:x,b:y", "upper_bound:1"}, sec(0, 10)),
 			series("h", []string{"a:x", "b:y", "upper_bound:1"}, sec(0, 10)),
 			series("h", []string{"a:x,b:y", "upper_bound:+Inf"}, sec(0, 10)),

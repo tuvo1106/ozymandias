@@ -80,7 +80,6 @@ describe("useExplorerQuery", () => {
     expect(f).toHaveBeenCalledTimes(1);
   });
 
-  // The pairing the page relies on: an answer names the text it answers.
   it("says which query each answer is for, including the one kept while the next loads", async () => {
     let release: (() => void) | undefined;
     vi.stubGlobal(

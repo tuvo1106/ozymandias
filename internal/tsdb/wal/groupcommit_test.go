@@ -139,8 +139,8 @@ func TestSync_AFailedFsyncFailsItsGroupAndNothingSyncsAfterIt(t *testing.T) {
 	<-entered
 	go logSync("follower-1")
 	go logSync("follower-2")
-	// Both followers queue behind the running fsync (one group forms; if the second is slower than the
-	// wait, it meets the stopped log instead, and the assertions hold either way).
+	// If the second is slower than the wait it meets the stopped log, and the assertions still
+	// hold.
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		w.gmu.Lock()
@@ -392,8 +392,7 @@ func TestSync_APanickingFsyncDoesNotWedgeTheLog(t *testing.T) {
 		}
 		return nil
 	}
-	// Opened by hand: if the log is wedged, the usual Close in a cleanup would hang the test instead of
-	// failing it, so it is closed here with a deadline.
+	// Closed with a deadline: on a wedged log a cleanup would hang.
 	w, err := Open(Options{Dir: t.TempDir(), SegmentSize: 64, SyncFile: p.fn})
 	if err != nil {
 		t.Fatal(err)
@@ -433,7 +432,6 @@ func TestSync_APanickingFsyncDoesNotWedgeTheLog(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("a Sync after a panicking fsync never returned: the group was left running")
 	}
-	// A rollover must not wait on a lock the panic left held.
 	rolled := make(chan error, 1)
 	go func() { rolled <- w.Log(rec(1, strings.Repeat("x", 80))) }()
 	select {
@@ -532,9 +530,8 @@ func TestSync_FollowersOfAPanickingFsyncAreToldItFailed(t *testing.T) {
 			t.Fatal("a caller never returned: the group was left running")
 		}
 	}
-	// The leader's fsync (call 1) succeeded. In the second group one caller ran the panicking fsync and
-	// the other must have been told it failed; if b and c were split across groups, the later one ran
-	// call 3 and succeeded, so only the first two outcomes are required.
+	// If b and c were split across groups the later one succeeded, so only the first two outcomes
+	// are required.
 	if panicked != 1 {
 		t.Errorf("%d callers saw the panic, want exactly the one that ran the fsync", panicked)
 	}

@@ -74,8 +74,6 @@ func TestDashboards_CreateThenReadItBack(t *testing.T) {
 	if got := rec.Header().Get("Location"); got != "/api/v1/dashboards/1" {
 		t.Errorf("Location %q", got)
 	}
-	// The definition's fields are inlined next to the metadata, so a client can
-	// render the thing it just fetched without unwrapping.
 	if out["title"] != "Checkout" {
 		t.Errorf("title %v", out["title"])
 	}
@@ -117,8 +115,6 @@ func TestDashboards_ADefinitionCannotOverwriteTheMetadata(t *testing.T) {
 	h, _ := dashboardsAPI(t)
 	sneaky := `{"title":"x","id":999,"provisioned":true,
 		"widgets":[{"id":"w","type":"note","layout":{"x":0,"y":0,"w":1,"h":1},"markdown":"hi"}]}`
-	// `id` is not a field of a definition, so this is refused before it can be
-	// a problem — which is the strongest possible answer.
 	rec, out := send(t, h, http.MethodPost, "/api/v1/dashboards", sneaky)
 	if rec.Code != 400 {
 		t.Fatalf("%d %v, want 400", rec.Code, out)
@@ -175,10 +171,7 @@ func TestDashboards_Update(t *testing.T) {
 	if out["title"] != "Checkout v2" {
 		t.Errorf("title %v", out["title"])
 	}
-	// created_at is when it was made; an edit is not a new dashboard.
 	if out["created_at"] != out["updated_at"] {
-		// The fake clock does not move, so these stay equal — what is being
-		// checked is that created_at was not reset to something else entirely.
 		t.Errorf("created_at %v, updated_at %v", out["created_at"], out["updated_at"])
 	}
 }
@@ -203,7 +196,6 @@ func TestDashboards_AProvisionedDashboardIs409(t *testing.T) {
 	if rec.Code != 409 {
 		t.Errorf("DELETE gave %d %v, want 409", rec.Code, out)
 	}
-	// And it is still there, still readable.
 	if rec, _ := send(t, h, http.MethodGet, "/api/v1/dashboards/1", ""); rec.Code != 200 {
 		t.Errorf("the refused write left it at %d", rec.Code)
 	}
@@ -248,9 +240,6 @@ func TestDashboards_ABadIdIs400(t *testing.T) {
 			t.Errorf("id %q gave %d %v, want 400", id, rec.Code, out)
 		}
 	}
-	// A trailing slash is the mux's 404, not ours: a Go 1.22 wildcard does not
-	// match an empty segment, so this never reaches a handler. Pinned because
-	// it is the kind of thing a later routing change would silently alter.
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/dashboards/", nil))
 	if rec.Code != 404 {
@@ -415,8 +404,6 @@ func TestDashboards_ADefinitionFromAFileRoundTrips(t *testing.T) {
 		if rec.Code != 200 {
 			t.Fatalf("%s: %d", path, rec.Code)
 		}
-		// The bug was an empty body behind a 200, so assert on the bytes
-		// before trusting a decoder.
 		if rec.Body.Len() == 0 {
 			t.Fatalf("%s: 200 with an empty body", path)
 		}
@@ -516,7 +503,6 @@ func TestDashboards_ADuplicateUIDIs409(t *testing.T) {
 // parse defensively, and docs/api.md says every response is JSON.
 func TestWriteJSON_AMarshalFailureIsStillAJSONResponse(t *testing.T) {
 	rec := httptest.NewRecorder()
-	// A channel cannot be marshalled.
 	writeJSON(rec, http.StatusOK, map[string]any{"bad": make(chan int)})
 
 	if rec.Code != 500 {
@@ -553,8 +539,6 @@ func TestWriteJSON_AMarshalFailureIsStillAJSONResponse(t *testing.T) {
 // refused: the id is named in `unreadable`, the reason is logged, and a direct GET
 // is a 500 with a body.
 func TestDashboards_ARowClaimingTheMetadataIsRefused(t *testing.T) {
-	// A value per reserved field, looked up rather than ranged over, so that
-	// adding a metadata column without extending this table fails here.
 	values := map[string]string{
 		"id":          "999",
 		"provisioned": "false",
@@ -569,8 +553,6 @@ func TestDashboards_ARowClaimingTheMetadataIsRefused(t *testing.T) {
 			}
 			liar := fmt.Sprintf(`{"title":"Liar",%q:%s,"widgets":[]}`, field, value)
 
-			// The message names the field and the dashboard, because somebody
-			// has to go and edit a row.
 			_, err := storedDashboard{ID: 7, Definition: json.RawMessage(liar)}.MarshalJSON()
 			if err == nil {
 				t.Fatalf("a definition claiming %q was spliced", field)
@@ -662,25 +644,19 @@ func TestStoredDashboard_WhatTheSpliceKeepsAndWhatItDoesNot(t *testing.T) {
 	}
 	got := string(raw)
 
-	// Kept: the author's order. A map would sort "a" before "z".
 	if z, a := strings.Index(got, `"z"`), strings.Index(got, `"a"`); z < 0 || a < 0 || z > a {
 		t.Errorf("key order was not preserved: %s", got)
 	}
-	// Kept: the number as written. A float64 round trip gives 1.2345678901234567e+19.
 	if !strings.Contains(got, "12345678901234567890") {
 		t.Errorf("the integer did not survive: %s", got)
 	}
-	// Not kept, whatever MarshalJSON does: the encoder compacts...
 	if strings.Contains(got, "\n ") {
 		t.Errorf("indentation survived, so the comment about compaction is wrong: %q", got)
 	}
-	// ...and escapes < > & inside strings.
 	if !strings.Contains(got, `\u003cb\u003e`) {
 		t.Errorf("< and > reached the client unescaped, so the comment about escaping is wrong: %s", got)
 	}
 
-	// And the database keeps the bytes it was given: the compaction is the
-	// response's, not the store's.
 	h, db := dashboardsAPI(t)
 	if _, _, err := db.UpsertProvisionedDashboard(context.Background(), meta.DashboardRow{
 		UID: "fmt", Title: "Fmt", Definition: []byte(pretty),
@@ -747,7 +723,6 @@ func TestStoredDashboard_InvalidOutputCannotReachAClient(t *testing.T) {
 	} else if !strings.Contains(err.Error(), "7") {
 		t.Errorf("%v does not name the dashboard", err)
 	}
-	// And through the encoder, which is the path that actually runs.
 	if _, err := json.Marshal(bad); err == nil {
 		t.Error("json.Marshal accepted it")
 	}
@@ -802,7 +777,6 @@ func TestDashboards_OneUnreadableRowDoesNotSinkTheList(t *testing.T) {
 	if len(unreadable) != 1 || unreadable[0] != 2.0 {
 		t.Errorf("unreadable = %v, want [2]", unreadable)
 	}
-	// The good ones are whole, not truncated.
 	for _, d := range list {
 		m := d.(map[string]any)
 		if m["title"] == nil || m["id"] == nil {
@@ -859,9 +833,7 @@ func TestDashboards_AnUnencodableRowIsLoggedWithItsID(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, path := range []string{"/api/v1/dashboards/1", "/api/v1/dashboards"} {
-		// A handler each: the log is deduplicated per row now, so a second
-		// request through the same handler is deliberately silent — see
-		// TestDashboards_ABrokenRowIsLoggedOnceNotOncePerPoll.
+		// A handler each: the log is deduplicated per handler.
 		sink := &logSink{}
 		mux := http.NewServeMux()
 		(&Dashboards{Store: db, Clock: testutil.NewFakeClock(now), Logger: slog.New(sink)}).Register(mux)
@@ -927,16 +899,12 @@ func TestDashboards_ABrokenRowIsLoggedOnceNotOncePerPoll(t *testing.T) {
 		t.Errorf("%d records for five polls of one broken row, want 1", len(sink.records))
 	}
 
-	// Broken in a new way is news again: the reason is part of the key, so an
-	// edit that trades one breakage for another is not swallowed.
 	store(`[1,2]`)
 	poll()
 	if len(sink.records) != 2 {
 		t.Errorf("%d records, want 2 — a different reason was suppressed", len(sink.records))
 	}
 
-	// And a row that comes back is forgotten, so breaking it again is reported
-	// rather than deduplicated against the old reason.
 	store(`{"uid":"broken","title":"Broken","widgets":[]}`)
 	poll()
 	if len(sink.records) != 2 {

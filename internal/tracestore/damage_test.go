@@ -52,7 +52,6 @@ func TestStore_DamageStopsEveryWriteUntilARestart(t *testing.T) {
 			t.Errorf("%s = %v, want ErrBroken", name, err)
 		}
 	}
-	// The backup of the whole ozyd would fail with it otherwise.
 	if err := s.Backup(filepath.Join(t.TempDir(), "copy")); err != nil {
 		t.Errorf("Backup of a store that damage stopped = %v, want a copy", err)
 	}

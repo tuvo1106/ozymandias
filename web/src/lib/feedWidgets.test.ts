@@ -81,7 +81,6 @@ describe("serviceEnvStatus", () => {
   it("says no monitors (undefined) and no group for this env (null) apart", () => {
     expect(serviceEnvStatus([byEnv], "worker", "prod")).toBeUndefined();
     expect(serviceEnvStatus([byEnv], "api", "dev")).toBeNull();
-    // A disabled monitor comes with no group_states: tagged, but no claim.
     expect(serviceEnvStatus([mon("off", null, { tags: ["service:api"] })], "api", "prod")).toBeNull();
   });
 });

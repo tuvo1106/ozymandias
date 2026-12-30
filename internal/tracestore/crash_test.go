@@ -84,7 +84,6 @@ func BenchmarkAppend(b *testing.B) {
 			i := 0
 			for b.Loop() {
 				i++
-				// A realistic request: an entry span, a few children, one cross-service.
 				spans := []wire.Span{sp(i, 1, "api", 0, time.Millisecond),
 					sp(i, 2, "api", 0, time.Microsecond*300, child(1), inner), sp(i, 3, "api", 0, time.Microsecond*200, child(1), inner),
 					sp(i, 4, "worker", 0, time.Millisecond, child(1))}

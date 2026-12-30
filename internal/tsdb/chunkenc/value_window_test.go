@@ -68,9 +68,6 @@ func TestChunk_ValueWindowLeadingZeroClamp(t *testing.T) {
 			if len(got) != 2 {
 				t.Fatalf("decoded %d samples, want 2", len(got))
 			}
-			// Compared as bits: these are exact values, and the failure this
-			// guards against corrupts the exponent, which == would also catch
-			// but %v would print confusingly.
 			if math.Float64bits(got[0]) != base || math.Float64bits(got[1]) != base^tc.xor {
 				t.Errorf("round-tripped %#x, %#x; want %#x, %#x",
 					math.Float64bits(got[0]), math.Float64bits(got[1]), base, base^tc.xor)

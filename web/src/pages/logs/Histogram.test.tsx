@@ -19,7 +19,6 @@ describe("Histogram", () => {
   it("lays bars out over the queried window, not over the data's own span", () => {
     render(<Histogram data={data()} onSelect={() => {}} />);
     const bar = screen.getByRole("button");
-    // One minute of a one-hour window: a thin bar at the right edge, not a full-width block.
     expect(width(bar)).toBeLessThan(5);
     expect(left(bar)).toBeGreaterThan(95);
   });
@@ -40,7 +39,6 @@ describe("Histogram", () => {
   it.each([[30_000, "30 s"], [300_000, "5 min"], [5_400_000, "90 min"], [hour, "1 h"], [24 * hour, "1 day"], [48 * hour, "2 days"], [250, "250 ms"]])("writes a bar of %d ms as %s", (ms, text) => {
     expect(barWidth(ms)).toBe(text);
   });
-  // The peak of a partial scan is not the range's peak, and an empty one is not an empty range.
   it("claims nothing about the whole range when the scan ran out of budget", () => {
     const { rerender } = render(<Histogram data={data({ truncated: true })} onSelect={() => {}} />);
     expect(screen.getByText(/only part of the range/)).toBeInTheDocument();

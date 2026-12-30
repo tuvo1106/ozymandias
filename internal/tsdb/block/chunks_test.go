@@ -44,8 +44,7 @@ func writeChunksFile(t *testing.T, body []byte) *chunkReader {
 // out of bounds.
 func TestChunkReader_ALengthPrefixCannotWrapPastTheRecord(t *testing.T) {
 	for recLen := uint64(10); recLen <= 13; recLen++ {
-		// The length that makes used+length+4 wrap back onto recLen, given
-		// the ten bytes the uvarint itself occupies.
+		// The length that makes used+length+4 wrap back onto recLen.
 		claimed := -(14 - recLen) // i.e. 2^64 - (14 - recLen), unsigned
 		body := binary.AppendUvarint(nil, claimed)
 		if len(body) != 10 {
@@ -100,11 +99,6 @@ func FuzzChunkReader(f *testing.F) {
 			if err != nil {
 				continue
 			}
-			// It parsed, which means the crc agreed with the body — the
-			// writer's own shape. Then the record must account for itself
-			// exactly: the uvarint, one encoding byte, the payload and the
-			// crc, and nothing left over. An accepted record that does not
-			// add up is how the overflow above presented.
 			_, used := binary.Uvarint(body)
 			if got := uint64(used) + 1 + uint64(len(data)) + 4; got != l {
 				t.Fatalf("accepted a %d-byte record that accounts for %d bytes "+

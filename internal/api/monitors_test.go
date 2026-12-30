@@ -95,7 +95,6 @@ func TestMonitors_CRUD(t *testing.T) {
 	if rec, _ := send(t, h, "POST", "/api/v1/monitors", monitorBody); rec.Code != http.StatusConflict {
 		t.Errorf("duplicate uid: %d", rec.Code)
 	}
-	// A state appears; the list reports the worst.
 	if _, err := db.Commit(context.Background(), meta.Commit{MonitorID: 1, Upsert: []meta.StateRow{
 		{GroupKey: "queue:a", Group: map[string]string{"queue": "a"}, Status: "WARN", Since: now, LastValue: 12},
 		{GroupKey: "queue:b", Group: map[string]string{"queue": "b"}, Status: "ALERT", Since: now, LastValue: 30},

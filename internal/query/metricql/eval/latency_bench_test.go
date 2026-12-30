@@ -100,8 +100,6 @@ func BenchmarkQueryLatency(b *testing.B) {
 				if err != nil {
 					b.Fatal(err)
 				}
-				// The benchmark times an answer, so check there is one: ten lines, each
-				// with a point per bucket and a real, non-zero value somewhere in it.
 				if len(res.Series) != groups {
 					b.Fatalf("got %d lines, want %d", len(res.Series), groups)
 				}

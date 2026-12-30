@@ -172,7 +172,6 @@ func TestCheck_TwoScrapes(t *testing.T) {
 	if post := second.one(t, "http_requests_total", "method:POST"); post.Value != 0 {
 		t.Errorf("POST rate = %v", post.Value)
 	}
-	// Per-bucket, not cumulative: 4 in (0,0.1], 0 in (0.1,0.5], 1 above.
 	for bound, want := range map[string]float64{"0.1": 4, "0.5": 0, "+Inf": 1} {
 		b := second.one(t, "latency_seconds.bucket", "upper_bound:"+bound, "route:/a")
 		if b.Kind != collector.Count || b.Value != want {
@@ -245,10 +244,7 @@ func TestCheck_AllowExcludeRenameNamespaceLabels(t *testing.T) {
 		slices.Contains(names, "shop.untyped_thing") || slices.Contains(names, "shop.http_requests_total") {
 		t.Fatalf("names %v", names)
 	}
-	// The health metrics are not the target's and are never renamed.
 	g.one(t, "openmetrics.up")
-	// quantile is special for a summary: its tag stays even if the label is
-	// excluded from the rest; the check sets it itself.
 	g.one(t, "shop.rpc_seconds", "quantile:0.5")
 }
 
@@ -329,7 +325,6 @@ func TestCheck_FailedScrapes(t *testing.T) {
 		}
 		g.one(t, "openmetrics.scrape_duration")
 	}
-	// Nothing listening.
 	c, _ := check(t, map[string]any{"url": "http://127.0.0.1:1/metrics"})
 	if g, err := scrape(t, c); err == nil || g.one(t, "openmetrics.up").Value != 0 {
 		t.Error("an unreachable target is not up=0 and an error")
@@ -477,8 +472,6 @@ func TestCheck_ErrorsHideSecrets(t *testing.T) {
 		w.WriteHeader(http.StatusServiceUnavailable)
 	}))
 	defer unavailable.Close()
-	// A redirect to a dead address: net/http's *url.Error then names the
-	// redirect target, password stripped but query kept.
 	redirect := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "http://u:secret@"+closed+"/cb?token=abc", http.StatusFound)
 	}))
@@ -528,7 +521,6 @@ func TestCheck_ASumThatFallsIsNotARestart(t *testing.T) {
 	if n := g.one(t, "skew.count"); n.Value != 5 {
 		t.Errorf("count = %v, want 5", n.Value)
 	}
-	// Now the count falls: a restart, so both are what happened since.
 	fc.Advance(15 * time.Second)
 	g, err = scrape(t, c)
 	if err != nil {
@@ -553,7 +545,6 @@ func TestCheck_GaugeHistogramBoundsAndChecks(t *testing.T) {
 	}
 	g.one(t, "q.bucket", "upper_bound:1")
 	g.one(t, "q.bucket", "upper_bound:2.5")
-	// No +Inf on the page: rebuilt from gcount, as for a histogram.
 	if b := g.one(t, "q.bucket", "upper_bound:+Inf"); b.Value != 6 {
 		t.Errorf("+Inf = %v, want gcount 6", b.Value)
 	}

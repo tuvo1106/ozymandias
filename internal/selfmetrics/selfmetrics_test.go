@@ -154,8 +154,6 @@ func TestRegisterRuntime(t *testing.T) {
 	for _, p := range r.Snapshot() {
 		seen[p.Name], types[p.Name] = p.Value, p.Type
 	}
-	// Cumulative since start, so a counter: reported as each interval's
-	// increase, which a restart cannot make negative.
 	if types["ozy.runtime.gc_runs"] != TypeCounter {
 		t.Errorf("gc_runs is a %v, want a counter", types["ozy.runtime.gc_runs"])
 	}

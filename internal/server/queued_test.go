@@ -18,7 +18,7 @@ import (
 func queuedConfig(t *testing.T) config.Ozyd {
 	cfg := testConfig(t)
 	cfg.Pipeline.Mode = config.PipelineQueued
-	// Negative: no batching window. The group-commit timer runs on the server clock, which these tests fake.
+	// Negative: the group-commit timer would run on the fake clock.
 	cfg.Pipeline.Queue.SyncInterval = -1
 	return cfg
 }
@@ -60,7 +60,6 @@ func TestQueued_AcceptedDataSurvivesARestartBeforeItIsStored(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Not running: no consumer, so this is "acknowledged, not yet stored".
 	body := `{"series":[{"metric":"q.count","type":"count","interval":10,"tags":["env:t"],"points":[[1790000000,3]]}]}`
 	if rec := post(t, s.Handler(), "/v1/series", body); rec.Code != http.StatusAccepted {
 		t.Fatalf("%d %s", rec.Code, rec.Body)

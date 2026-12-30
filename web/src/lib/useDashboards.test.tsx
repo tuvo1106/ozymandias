@@ -51,11 +51,6 @@ describe("useDashboardData", () => {
     expect(valueFor(result.current, "b")).toBe(22);
   });
 
-  // `keepPreviousData` serves the previous key's results while a new key is in
-  // flight. Pairing those against the chunk the *current* render holds gives
-  // widget b the number that belonged to widget a — one widget showing
-  // another's, which is the worst failure a dashboard has. The slots travel
-  // with the answer so that cannot happen.
   it("never attributes a kept answer to a widget that moved into its slot", async () => {
     const fetchMock = vi.fn(async () => answer([11, 22]));
     vi.stubGlobal("fetch", fetchMock);
@@ -65,18 +60,12 @@ describe("useDashboardData", () => {
     });
     await waitFor(() => expect(valueFor(result.current, "b")).toBe(22));
 
-    // Widget a is deleted, so b is now slot 0 — and the next answer never
-    // arrives, which is exactly when the kept one is on screen.
     fetchMock.mockImplementation(() => new Promise<Response>(() => {}));
     rerender({ r: requests(slot("b", "qb")) });
 
-    // Widget b keeps its *own* number, never widget a's.
     expect(valueFor(result.current, "b")).toBe(22);
   });
 
-  // `placeholderData: keepPreviousData` does nothing for useQueries (5.103.1),
-  // so without the hook's own keeping, changing the range blanks every widget
-  // on the page until the new answer lands.
   it("keeps the last answer on screen while a new window is in flight", async () => {
     const fetchMock = vi.fn(async () => answer([11]));
     vi.stubGlobal("fetch", fetchMock);
@@ -92,9 +81,6 @@ describe("useDashboardData", () => {
     expect(valueFor(result.current, "a")).toBe(11);
   });
 
-  // A dashboard past 50 queries is several requests. One of them failing is
-  // not the others' problem, for the same reason one query failing is not the
-  // other queries' (ADR-0017).
   it("draws the chunks that answered when one of several fails", async () => {
     let call = 0;
     vi.stubGlobal(
@@ -111,17 +97,8 @@ describe("useDashboardData", () => {
     expect(result.current.byWidget.has("b")).toBe(false);
   });
 
-  // The cached value is keyed by widget id, so two dashboards holding the same
-  // queries in the same order under different ids must not share an entry —
-  // a saved copy of another dashboard, which this build invites by making a
-  // template instance storable. Sharing files the answer under the first
-  // one's ids and every widget on the second draws nothing at all, with
-  // nothing to correct it: fresh for five seconds, and no interval on an
-  // absolute range.
   it("does not hand one dashboard's answer to another with the same queries", async () => {
-    // The app's own client, not a bare one: its `staleTime` is what makes a
-    // shared entry stick instead of being refetched on the second mount, so a
-    // test without it would pass whether the key is right or wrong.
+    // The app's own client: its staleTime is what makes a shared entry stick.
     const client = createQueryClient();
     const shared = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
     vi.stubGlobal("fetch", vi.fn(async () => answer([11])));
@@ -149,12 +126,6 @@ describe("useDashboardData", () => {
     await waitFor(() => expect(b.result.current.sketches.get("b-widget")?.data).toBeDefined());
   });
 
-  // The observer outlives a change of dashboard — one route match, and the
-  // second definition is usually already cached, so nothing unmounts — and
-  // plain `keepPreviousData` would hand dashboard 1's answer to dashboard 2's
-  // widgets. Two dashboards share widget ids far more often than they should:
-  // the same template instantiated for two services has identical ids by
-  // construction.
   it("does not stand one dashboard's answer in for another's", async () => {
     let value = 11;
     vi.stubGlobal("fetch", vi.fn(async () => answer([value])));
@@ -165,8 +136,6 @@ describe("useDashboardData", () => {
     });
     await waitFor(() => expect(valueFor(result.current, "shared-id")).toBe(11));
 
-    // The second dashboard's answer never arrives, which is exactly when a
-    // placeholder is on screen.
     value = 22;
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
     rerender({ id: "dashboard-2" });
@@ -187,9 +156,6 @@ describe("useDashboardData", () => {
     expect(result.current.isRefreshing).toBe(true);
   });
 
-  // A dashboard of nothing but heatmaps has no batch at all, so a dim that
-  // read only the batch would leave it undimmed with nothing to say it is
-  // showing the previous window.
   it("dims a dashboard whose only widgets are heatmaps", async () => {
     vi.stubGlobal(
       "fetch",
@@ -208,9 +174,6 @@ describe("useDashboardData", () => {
     expect(result.current.isRefreshing).toBe(true);
   });
 
-  // `enabled: false` does not stop a placeholder being computed, so a dashboard
-  // that loses its last heatmap keeps the old map as one and dims forever with
-  // nothing in flight.
   it("does not dim forever when a dashboard loses its last heatmap", async () => {
     vi.stubGlobal(
       "fetch",

@@ -57,14 +57,12 @@ func TestDefaults(t *testing.T) {
 		c.MinFailures != 1 || c.Renotify != 0 {
 		t.Errorf("defaults %v %v %d %v", c.Interval, c.Delay, c.MinFailures, c.Renotify)
 	}
-	// No-data timeframe defaults to twice the window.
 	if c.NoDataTimeframe != 10*time.Minute {
 		t.Errorf("no-data timeframe %v", c.NoDataTimeframe)
 	}
 	if c.Levels != (Levels{Op: OpGT, Critical: 1, CriticalRecovery: 1}) {
 		t.Errorf("levels %+v", c.Levels)
 	}
-	// A delay of zero is a choice, not "unset".
 	c, err = Compile(Monitor{Name: "n", Type: TypeMetric, Query: "avg(last_5m):avg:x{*} > 1",
 		Options: Options{EvaluationDelayS: i(0)}})
 	if err != nil || c.Delay != 0 || c.NoDataTimeframe != 0 {
@@ -90,12 +88,10 @@ func TestThresholdValidation(t *testing.T) {
 		{"> 20", th{Warning: f(10), WarningRecovery: f(12)}, "recover while still breaching"},
 		{"> 20", th{WarningRecovery: f(5)}, "needs a thresholds.warning"},
 		{">= 20", th{Warning: f(10), WarningRecovery: f(10)}, ""},
-		// Mirrored: a low-value monitor's levels sit above it.
 		{"< 3", th{Warning: f(5), CriticalRecovery: f(4), WarningRecovery: f(7)}, ""},
 		{"< 3", th{Warning: f(1)}, "must be above critical"},
 		{"< 3", th{CriticalRecovery: f(2)}, "recover while still breaching"},
 		{"<= 3", th{Warning: f(5), WarningRecovery: f(4)}, "recover while still breaching"},
-		// No direction, no other levels.
 		{"== 0", th{}, ""},
 		{"!= 0", th{Warning: f(1)}, "no direction"},
 		{"== 0", th{CriticalRecovery: f(1)}, "no direction"},
@@ -238,7 +234,6 @@ func TestRecipients(t *testing.T) {
 	if got := strings.Join(tm.Recipients(), " "); got != "ops log cap" {
 		t.Fatalf("recipients %q", got)
 	}
-	// Data is not escaped: it renders, and compares, as it is.
 	text, err := tm.Render(Data{Group: Group{"user": "a@b @pager"}, Value: 1, Status: "OK"})
 	if err != nil || text != "@ops a@b @pager oncall@example.com @log 1 @cap" {
 		t.Fatalf("%q %v", text, err)
@@ -305,7 +300,6 @@ func TestMentionAfterAnAction(t *testing.T) {
 			t.Errorf("%q: %v", tmpl, err)
 		}
 	}
-	// In a condition, an address written with the escape is fine.
 	if _, err := CompileTemplate(`{{if .IsAlert}}mail {{.Group.owner}}{{"@"}}example.com{{end}} @log`); err != nil {
 		t.Errorf("address in a condition: %v", err)
 	}

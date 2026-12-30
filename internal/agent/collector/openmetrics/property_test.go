@@ -92,7 +92,6 @@ func genFamilies(t *rapid.T) []Family {
 		typ := rapid.SampledFrom([]Type{TypeGauge, TypeCounter, TypeUnknown, TypeHistogram}).Draw(t, "type")
 		f := Family{Name: name, Type: typ, Help: genHelp.Draw(t, "help")}
 		if typ == TypeHistogram {
-			// Its sample names must not collide with another family's.
 			if taken[name+"_bucket"] || taken[name+"_sum"] || taken[name+"_count"] {
 				continue
 			}
@@ -165,9 +164,6 @@ func TestProperty_DeltasAndSketchConserveCounts(t *testing.T) {
 		}
 		prev, cur := cumulative("prev"), cumulative("cur")
 		deltas, reset := BucketDeltas(prev, cur)
-		// The largest cumulative delta: with a torn read (a lower bucket
-		// ahead of a higher one) that exceeds the +Inf bucket's delta, and
-		// the deltas must neither go negative nor lose it.
 		want := 0.0
 		for i := range cur {
 			d := cur[i].Count

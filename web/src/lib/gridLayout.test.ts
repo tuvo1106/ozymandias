@@ -80,7 +80,6 @@ describe("pushDown", () => {
       for (let i = 0; i < out.length; i++) {
         const before = ws[i] as Widget;
         const after = out[i] as Widget;
-        // Only y changes, and only downward; the fixed widget not at all.
         expect(after.layout.x, ctx).toBe(before.layout.x);
         expect(after.layout.w, ctx).toBe(before.layout.w);
         expect(after.layout.h, ctx).toBe(before.layout.h);

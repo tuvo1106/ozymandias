@@ -46,7 +46,6 @@ func TestMonitors_CRUD(t *testing.T) {
 	if err != nil || !muted.MutedUntil.Equal(t0.Add(2*time.Hour)) {
 		t.Fatalf("mute %+v %v", muted, err)
 	}
-	// An update keeps the mute: it is operational state, not definition.
 	if after, _ := d.UpdateMonitor(ctx, m.ID, mon("b3"), t0); !after.MutedUntil.Equal(t0.Add(2 * time.Hour)) {
 		t.Fatalf("update dropped the mute: %v", after.MutedUntil)
 	}
@@ -72,7 +71,6 @@ func TestMonitors_UIDs(t *testing.T) {
 	if _, err := d.CreateMonitor(ctx, a, t0); !errors.Is(err, ErrDuplicateUID) {
 		t.Fatalf("duplicate: %v", err)
 	}
-	// Provisioning will not take an API-created monitor's uid.
 	if _, _, err := d.UpsertProvisionedMonitor(ctx, a, t0); !errors.Is(err, ErrDuplicateUID) {
 		t.Fatalf("provision over API row: %v", err)
 	}
@@ -104,7 +102,6 @@ func TestMonitors_Provisioning(t *testing.T) {
 	if err := d.DeleteMonitor(ctx, created.ID); !errors.Is(err, ErrProvisioned) {
 		t.Fatalf("API delete of provisioned: %v", err)
 	}
-	// Muting a provisioned monitor is allowed, and survives re-provisioning.
 	if _, err := d.SetMute(ctx, created.ID, t0.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +162,6 @@ func TestMonitors_CommitAndStates(t *testing.T) {
 	if evs, _ := d.Events(ctx, EventQuery{From: t0.Add(time.Second)}); len(evs) != 0 {
 		t.Fatalf("from filter %v", evs)
 	}
-	// Delete a group.
 	if _, err := d.Commit(ctx, Commit{MonitorID: m.ID, Delete: []string{"*"}}); err != nil {
 		t.Fatal(err)
 	}

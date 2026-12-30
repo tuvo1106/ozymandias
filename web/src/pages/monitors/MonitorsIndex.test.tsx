@@ -38,7 +38,6 @@ describe("MonitorsIndex", () => {
     expect(row("c broken")).toHaveTextContent("not running");
     expect(row("c broken")).toHaveTextContent("query: unknown aggregator");
     expect(row("e new")).toHaveTextContent("no data yet");
-    // None of the three is shown as OK.
     for (const n of ["b off", "c broken", "e new"]) expect(within(row(n)).queryByText("OK")).toBeNull();
     expect(within(row("d red")).getByLabelText("groups by status")).toHaveTextContent("1 ALERT3 OK");
   });

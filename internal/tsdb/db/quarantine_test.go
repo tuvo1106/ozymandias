@@ -107,19 +107,16 @@ func TestDB_StartsWithoutADamagedBlockAndServesTheRest(t *testing.T) {
 	if n := len(db.Blocks()); n != 2 {
 		t.Fatalf("%d blocks open, want the 2 that are whole", n)
 	}
-	// Everything but the minute the damaged block held, exactly: no sample invented, none lost beside it.
 	want := append(seconds(0, 59), seconds(120, 300)...)
 	if got := secondsOf(t, db, 0, 300); !equalSeconds(got, want) {
 		t.Fatalf("a query over 0..300 s returned %d samples, want the %d outside 60..119: %v", len(got), len(want), got)
 	}
-	// Loud: an Error line that says which block, where it went, and what time is missing.
 	log := journal.all()
 	for _, must := range []string{"level=ERROR", "block quarantined", "block=" + filepath.Base(victim), "moved_to=", ".corrupt-", "min_time=1970-01-01T00:01:00Z", "max_time=1970-01-01T00:01:59Z"} {
 		if !strings.Contains(log, must) {
 			t.Errorf("the log lacks %q:\n%s", must, log)
 		}
 	}
-	// Not deleted: the files are where the log says, and the block is not at its own name.
 	if _, err := os.Stat(victim); !os.IsNotExist(err) {
 		t.Errorf("the damaged block is still at its own name: %v", err)
 	}
@@ -136,7 +133,6 @@ func TestDB_StartsWithoutADamagedBlockAndServesTheRest(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Restart: the set-aside block is still counted, not moved again, and not logged as a new event.
 	db, journal = openLogged(t, dir)
 	if n := db.QuarantinedBlocks(); n != 1 {
 		t.Errorf("after a restart QuarantinedBlocks = %d, want it still 1", n)
@@ -151,7 +147,6 @@ func TestDB_StartsWithoutADamagedBlockAndServesTheRest(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Restoring it is a rename and a restart: put the good index back, take the mark off the name.
 	if err := os.WriteFile(filepath.Join(set[0], block.IndexFilename), original, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +200,6 @@ func TestDB_ADamagedChunkFailsTheQueryLoudlyNotWithAWrongAnswer(t *testing.T) {
 	if n := strings.Count(journal.all(), "a read found a damaged block"); n != 1 {
 		t.Errorf("the damaged block was logged %d times for 3 queries, want once:\n%s", n, journal.all())
 	}
-	// A range that never touches the damaged block is unaffected, and does not count.
 	if got := secondsOf(t, db, 120, 300); !equalSeconds(got, seconds(120, 300)) {
 		t.Errorf("a query outside the damaged block returned %d samples", len(got))
 	}
@@ -239,7 +233,6 @@ func TestDB_OnlyDamageIsCountedAsCorruptRead(t *testing.T) {
 	if n := strings.Count(log, "a read found a damaged block"); n != 1 || !strings.Contains(log, "dir=/x/blocks/y") || !strings.Contains(log, "block="+named.Block.String()) {
 		t.Errorf("want one line naming the block and its directory:\n%s", log)
 	}
-	// Damage with no block named is still counted, and reported under a name that says so.
 	db.noteCorruptRead(fmt.Errorf("elsewhere: %w", block.ErrCorrupt))
 	if n := db.CorruptReads(); n != 3 || !strings.Contains(journal.all(), "block=unknown") {
 		t.Errorf("an unnamed damaged read: CorruptReads %d, log:\n%s", n, journal.all())
@@ -323,7 +316,6 @@ func TestDB_QuarantinedBytesDoNotCountAgainstTheSizeCap(t *testing.T) {
 	if err := os.WriteFile(flip, b, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// A large file in the damaged block, so that its bytes dwarf what the healthy ones weigh.
 	if err := os.WriteFile(filepath.Join(blocks[1], "evidence"), make([]byte, 1<<20), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -339,7 +331,6 @@ func TestDB_QuarantinedBytesDoNotCountAgainstTheSizeCap(t *testing.T) {
 	if total-capped < 1<<20 {
 		t.Fatalf("DiskUsage %d and capUsage %d: the quarantined megabyte is still counted against the cap", total, capped)
 	}
-	// A cap the healthy data fits in deletes nothing, however much sits in quarantine.
 	db.opts.MaxBytes = capped + 1
 	before := len(db.Blocks())
 	if err := db.applySizeCap(); err != nil {

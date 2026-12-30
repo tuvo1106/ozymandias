@@ -350,7 +350,6 @@ describe("sqlite (real in-memory better-sqlite3)", () => {
     });
     await tracer.flush();
     expect(byName("sqlite.query")).toHaveLength(1);
-    // Leave the prototype restored for other tests.
     unpatchIntegrations(["sqlite"]);
   });
 
@@ -435,7 +434,6 @@ describe("fetch", () => {
     await tracer.trace("req", {}, async () => {
       const r = await fetch(`http://127.0.0.1:${port}/a/b?token=secret`, { method: "post", body: "x" });
       expect(await r.text()).toBe("hello");
-      // Credentials in a URL: undici refuses them, so check the span builder against a stub.
     });
     await tracer.flush();
     const [c] = byName("http.client");
@@ -481,7 +479,6 @@ describe("fetch", () => {
     expect(h["x-ozy-trace-id"]).toBe(client.trace_id);
     expect(h["x-ozy-parent-id"]).toBe(client.span_id);
     expect(h["x-ozy-sampling-priority"]).toBe("1");
-    // A host that is not on the list gets nothing even though another is.
     seen.length = 0;
     await tracer.trace("req", {}, async () => {
       await fetch(`http://localhost:${port}/other`).catch(() => {});
@@ -500,7 +497,6 @@ describe("fetch", () => {
   });
 
   it("host-only entries ignore the port, wildcard entries match subdomains only", async () => {
-    // A stub records what the wrapper hands to the next layer: no DNS involved.
     const real = globalThis.fetch;
     const got: Array<string | null> = [];
     globalThis.fetch = (async (_i: unknown, init?: RequestInit) => {
@@ -563,7 +559,6 @@ describe("fetch", () => {
     await expect(p).rejects.toMatchObject({ name: "AbortError" });
     await tracer.flush();
     expect(byName("http.client")[0]).toMatchObject({ error: 1 });
-    // An already-aborted signal rejects too.
     await expect(tracer.trace("req", {}, async () => fetch(`http://127.0.0.1:${port}/a`, { signal: AbortSignal.abort() }))).rejects.toMatchObject({ name: "AbortError" });
   });
 

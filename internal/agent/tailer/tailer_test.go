@@ -200,7 +200,6 @@ func TestFiles_ALongLineIsTruncatedNotBuffered(t *testing.T) {
 	if r.f.Stats().TruncatedLines != 1 {
 		t.Fatalf("%+v", r.f.Stats())
 	}
-	// A long line arriving in pieces, with no newline yet, is capped as well.
 	r2 := newRig(t, FileSource{StartPosition: "beginning"})
 	r2.write("a.log", strings.Repeat("y", MaxLineBytes+5))
 	r2.poll(time.Second)
@@ -228,8 +227,6 @@ func TestFiles_RotationByRenameKeepsReadingTheOldFileThenTheNew(t *testing.T) {
 	r.poll(time.Second)
 	r.write("app.log", "before\n")
 	r.poll(time.Second)
-	// logrotate: rename, then the app writes the last bits to the old handle's
-	// file and creates a new one at the old path.
 	if err := os.Rename(r.path("app.log"), r.path("app.log.1")); err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +235,6 @@ func TestFiles_RotationByRenameKeepsReadingTheOldFileThenTheNew(t *testing.T) {
 	r.poll(DefaultScanInterval)
 	r.poll(time.Second)
 	eq(t, r.sink.messages(), "before", "late write to the rotated file", "after")
-	// The old file is closed once idle for IdleClose, and its registry entry goes.
 	r.poll(DefaultIdleClose)
 	r.poll(time.Second)
 	if n := r.f.Stats().Files; n != 1 {
@@ -271,7 +267,6 @@ func TestFiles_ADeletedFileIsFinishedThenForgotten(t *testing.T) {
 	if err := os.Remove(r.path("a.log")); err != nil {
 		t.Fatal(err)
 	}
-	// The open handle still reads what was written before the delete.
 	r.poll(DefaultScanInterval)
 	eq(t, r.sink.messages(), "last words")
 	r.poll(DefaultIdleClose)
@@ -329,7 +324,6 @@ func TestFiles_ARestartResumesFromTheRegistry(t *testing.T) {
 	if err := r.reg.Flush(); err != nil {
 		t.Fatal(err)
 	}
-	// While the agent is down the app writes more.
 	r.write("a.log", "while down\n")
 
 	reg2, err := OpenRegistry(filepath.Join(r.dir, "registry", "registry.json"))
@@ -403,7 +397,6 @@ func TestFiles_RunPollsOnTheTickerAndFlushesOnShutdown(t *testing.T) {
 	go func() { r.f.Run(ctx, time.Second); close(done) }()
 	waitFor(t, func() bool { return r.clk.Waiters() > 0 })
 	r.clk.Advance(time.Second)
-	// The event is pending (multiline); shutdown must deliver it.
 	cancel()
 	<-done
 	eq(t, r.sink.messages(), "S pending")
@@ -522,8 +515,6 @@ func TestFiles_MidnightRotationOfADailyFileLosesNothing(t *testing.T) {
 		appendLine(day1, fmt.Sprintf("late evening %d", i))
 	}
 	r.poll(time.Second)
-	// Midnight: the new file appears and the logger writes to it, while a straggler
-	// still lands in yesterday's, and the agent has not rescanned yet.
 	appendLine(day2, "00:00:00 first line of the new day")
 	appendLine(day1, "23:59:59 straggler to the old file")
 	r.poll(time.Second) // no scan yet: only day1 is open
@@ -543,7 +534,6 @@ func TestFiles_MidnightRotationOfADailyFileLosesNothing(t *testing.T) {
 	if len(got) != len(want) {
 		t.Errorf("%d delivered for %d written: %q", len(got), len(want), got)
 	}
-	// Within one file, order is preserved.
 	var d2 []string
 	for _, m := range got {
 		if strings.HasPrefix(m, "00:00") {

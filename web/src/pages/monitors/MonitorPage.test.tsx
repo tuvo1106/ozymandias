@@ -57,16 +57,12 @@ describe("MonitorPage", () => {
     await waitFor(() => expect(within(log).getAllByRole("row")).toHaveLength(2));
     expect(log).toHaveTextContent("delivery failed: hook: HTTP 500");
     expect(within(screen.getByRole("region", { name: "History" })).getAllByRole("row")).toHaveLength(3);
-    // The timeline: unknown before the state began? No: a transition explains it.
     expect(screen.getByRole("img", { name: "OK, ALERT" })).toBeInTheDocument();
-    // The events asked for are this monitor's, over the last day.
     const asked = calls.find((c) => c.path === "/api/v1/events")!.search;
     expect(asked.get("monitor_id")).toBe("1");
     expect(Number(asked.get("to")) - Number(asked.get("from"))).toBeGreaterThanOrEqual(86_399);
   });
 
-  // The chart replays the last day; the markers are what was recorded, not
-  // what the replay found, so a difference between them is visible.
   it("marks the recorded transitions over the replayed line", async () => {
     renderAt("/monitors/1");
     await screen.findByTestId("chart");
@@ -103,11 +99,9 @@ describe("MonitorPage", () => {
     await user.click(screen.getByRole("button", { name: "Delete, with its history" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/monitors"));
     expect(calls.filter((c) => c.method === "DELETE")).toHaveLength(1);
-    // Nothing asks about the deleted monitor again: each would be a 404.
     await screen.findByRole("heading", { name: "Monitors" });
     const after = calls.slice(before).filter((c) => c.method === "GET" && /\/monitors\/1(\/|$)/.test(c.path));
     expect(after).toEqual([]);
-    // The badge and the rest of the monitor answers are refreshed.
     expect(calls.slice(before).some((c) => c.path === "/api/v1/monitors/status")).toBe(true);
   });
 
@@ -132,7 +126,6 @@ describe("MonitorPage", () => {
     expect(calls.find((c) => c.path.endsWith("/mute"))!.body).toEqual({});
   });
 
-  // A failed refetch keeps the page: it is read during incidents.
   it("keeps showing the monitor when a refresh fails", async () => {
     const user = userEvent.setup();
     let fail = false;
@@ -154,8 +147,6 @@ describe("MonitorPage", () => {
     expect(drawn.at(-1)!.annotations!.markers).toEqual([]);
   });
 
-  // From the newest 1000 of every kind, deliveries could crowd out the
-  // transitions and resets the timeline reads.
   it("asks for the timeline's events on their own", async () => {
     const { calls } = renderAt("/monitors/1");
     await screen.findByRole("region", { name: "Timeline" });
@@ -185,9 +176,6 @@ describe("MonitorPage", () => {
     await waitFor(() => expect(calls.some((c) => c.path === "/api/v1/events" && c.search.get("kind") === "notify_ok,notify_failed,test_notification")).toBe(true));
   });
 
-  // An edit elsewhere changes the definition under a poll: the previous
-  // definition's levels and line must not be drawn while the new answers are
-  // in flight (the queries keep their previous answer as a placeholder).
   it("does not draw the previous definition's answers for a new one", async () => {
     const user = userEvent.setup();
     let query = monitor().query;
@@ -231,7 +219,6 @@ describe("MonitorPage", () => {
       "GET /api/v1/events": (_b, url) => ({ body: { events: url.searchParams.get("kind")?.includes("reset") ? many : [] } }),
     });
     expect(await screen.findByText(/More than 5000 changes in the last day/)).toBeInTheDocument();
-    // One segment per transition kept, and nothing read back before the oldest.
     const bar = within(screen.getByRole("region", { name: "Timeline" })).getByRole("img");
     expect(bar.getAttribute("aria-label")!.split(", ")).toHaveLength(TIMELINE_LIMIT);
   });

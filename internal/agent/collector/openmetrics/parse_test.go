@@ -107,8 +107,6 @@ func TestParse_Productions(t *testing.T) {
 			{Name: "i", Type: TypeInfo, Samples: []Sample{{Name: "i_info", Labels: []Label{{"v", "1"}}, Value: 1}}},
 			{Name: "st", Type: TypeStateset, Samples: []Sample{{Name: "st", Labels: []Label{{"st", "a"}}, Value: 1}}},
 		}},
-		// A gauge whose name ends in _count is its own family, not part of a
-		// histogram — suffixes only bind to a base of the right type.
 		{"suffix binds only to a family of the right type", "# TYPE foo gauge\nfoo 1\nfoo_count 2\n", Options{}, []Family{
 			{Name: "foo", Type: TypeGauge, Samples: []Sample{{Name: "foo", Value: 1}}},
 			{Name: "foo_count", Type: TypeUnknown, Samples: []Sample{{Name: "foo_count", Value: 2}}},
@@ -218,7 +216,6 @@ func TestParse_BodyLimit(t *testing.T) {
 	if !errors.Is(err, ErrTooLarge) {
 		t.Fatalf("err = %v, want ErrTooLarge", err)
 	}
-	// Exactly at the limit is fine.
 	if _, err := Parse(strings.NewReader(strings.Repeat("x 1\n", 10)), Options{Limits: Limits{MaxBytes: 40}}); err != nil {
 		t.Fatal(err)
 	}

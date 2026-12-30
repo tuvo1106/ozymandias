@@ -148,8 +148,6 @@ func TestAggregator_DistributionEmitsASketchAndNoDerivedSeries(t *testing.T) {
 			len(ss.Points), ss.Points, want)
 	}
 
-	// The sample rate is 0.5, so 100 observations describe 200, and the
-	// aggregates are exact rather than estimated.
 	sk := ss.Points[0].Sketch
 	if sk.Count != 200 {
 		t.Errorf("count = %v, want 200 — the weight is 1/rate", sk.Count)
@@ -161,7 +159,6 @@ func TestAggregator_DistributionEmitsASketchAndNoDerivedSeries(t *testing.T) {
 		t.Errorf("sum = %v, want %v", sk.Sum, want)
 	}
 
-	// And it is a payload the intake would accept.
 	if err := wire.ValidateSketchSeries(&ss, wire.DecodeOptions{Now: at(10)}); err != nil {
 		t.Errorf("the flushed sketch series is not a valid payload: %v", err)
 	}
@@ -186,7 +183,6 @@ func TestAggregator_ADistributionIsBoundedByBucketsNotSamples(t *testing.T) {
 	if len(sk.Bins) > wire.MaxBinsPerSketch {
 		t.Errorf("%d buckets, past the cap of %d", len(sk.Bins), wire.MaxBinsPerSketch)
 	}
-	// p95 of 0..999 repeated is about 950, within the sketch's 1%.
 	restored, err := sketch.FromWire(sk)
 	if err != nil {
 		t.Fatalf("the flushed sketch does not decode: %v", err)
@@ -223,7 +219,6 @@ func TestAggregator_BucketBoundaries(t *testing.T) {
 	a := newAgg(t, Options{})
 	a.Add(Sample{Name: "hits", Kind: Counter, Value: 1}, at(9.999))
 	a.Add(Sample{Name: "hits", Kind: Counter, Value: 10}, at(10))
-	// At 19.9 only the first bucket has closed.
 	if got := points(find(flushSeries(a, at(19.9), false), "hits")); got != "0:1" {
 		t.Fatalf("first flush %s, want 0:1", got)
 	}
@@ -241,7 +236,6 @@ func TestAggregator_CounterZeroFillThenExpiry(t *testing.T) {
 	if a.Contexts() != 1 {
 		t.Fatalf("contexts = %d, want 1 (idle 19s, expiry 30s)", a.Contexts())
 	}
-	// Zeros continue through the bucket 30s after the last data (0), then stop.
 	if got := points(find(flushSeries(a, at(40), false), "errors")); got != "20:0 30:0" {
 		t.Fatalf("got %s", got)
 	}
@@ -259,7 +253,6 @@ func TestAggregator_CounterZeroFillThenExpiry(t *testing.T) {
 func TestAggregator_CounterLongGapJumpsToNextData(t *testing.T) {
 	a := newAgg(t, Options{ContextExpiry: 20 * time.Second})
 	a.Add(Sample{Name: "c", Kind: Counter, Value: 1}, at(1))
-	// Never flushed in between; data again much later.
 	a.Add(Sample{Name: "c", Kind: Counter, Value: 5}, at(10_001))
 	got := points(find(flushSeries(a, at(10_010), false), "c"))
 	if got != "0:1 10:0 20:0 10000:5" {
@@ -286,7 +279,6 @@ func TestAggregator_LateSampleCountsInTheOldestOpenBucket(t *testing.T) {
 	a := newAgg(t, Options{Registry: reg})
 	a.Add(Sample{Name: "c", Kind: Counter, Value: 1}, at(1))
 	flushSeries(a, at(10), false) // bucket 0 emitted
-	// Claims t=5 (within tolerance of now=12), but bucket 0 is gone.
 	a.Add(Sample{Name: "c", Kind: Counter, Value: 4, Timestamp: at(5).Unix()}, at(12))
 	if got := points(find(flushSeries(a, at(20), false), "c")); got != "10:4" {
 		t.Fatalf("got %s, want the late 4 in bucket 10", got)
@@ -506,9 +498,6 @@ func TestAggregator_NeverEmitsATimestampTwice(t *testing.T) {
 			if rapid.Bool().Draw(t, "hasTS") {
 				ts = now.Unix() + int64(rapid.IntRange(-60, 60).Draw(t, "skew"))
 			}
-			// One name per kind: a counter and a gauge sharing a name are two
-			// contexts that collide downstream by design (intake rejects the
-			// second type), which is not what this property is about.
 			a.Add(Sample{Name: fmt.Sprintf("m%d", kind), Kind: kind, Value: 1, SetMember: "x", Timestamp: ts}, now)
 			if rapid.Bool().Draw(t, "flush") {
 				check(flushSeries(a, now, false))
@@ -632,8 +621,6 @@ func TestAggregator_NothingBeforeTheFirstWholeBucket(t *testing.T) {
 		t.Fatalf("got %s, want 10:7: the early sample counted, a bucket late", points(s))
 	}
 
-	// Started on a boundary, to the second: the agent before may have
-	// stopped in that second and flushed bucket 10, so the first is 20.
 	b := newAgg(t, Options{Started: at(10)})
 	b.Add(Sample{Name: "hits", Kind: Counter, Value: 1}, at(10))
 	if s := find(flushSeries(b, at(20), false), "hits"); s != nil {
@@ -658,16 +645,12 @@ func TestAggregator_FinalFlushWritesNoFutureBucket(t *testing.T) {
 		t.Errorf("HeldBack = %d, want 2 (one bucket per context)", n)
 	}
 
-	// A client clock running ahead puts a sample in a later bucket. That is
-	// held back too: the next agent, started at 31, would begin in bucket 40
-	// — but one started at 25 begins in 30, and would be refused.
 	c := newAgg(t, Options{Started: at(-100)})
 	c.Add(Sample{Name: "depth", Kind: Gauge, Value: 5, Timestamp: at(35).Unix()}, at(6))
 	if s := find(flushSeries(c, at(6), true), "depth"); s != nil {
 		t.Fatalf("final flush at 6 wrote %s, a bucket the next agent may write", points(s))
 	}
 
-	// Past the floor, the final flush writes the open bucket as before.
 	b := newAgg(t, Options{Started: at(3)})
 	b.Add(Sample{Name: "depth", Kind: Gauge, Value: 2}, at(12))
 	if s := find(flushSeries(b, at(15), true), "depth"); points(s) != "10:2" {

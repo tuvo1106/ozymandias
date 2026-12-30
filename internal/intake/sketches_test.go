@@ -98,8 +98,6 @@ func TestSketches_StoresTheSketchAndItsScalars(t *testing.T) {
 		}
 	}
 
-	// And the metric's type is recorded, which is what tells the query layer
-	// it answers percentiles.
 	if m, ok := e.meta.Metric("http.request.duration"); !ok || m.Type != wire.KindDistribution {
 		t.Errorf("metadata: %+v %v, want a distribution", m, ok)
 	}
@@ -181,7 +179,6 @@ func TestSketches_ABucketTheTSDBRefusesGetsNoSketch(t *testing.T) {
 	if rec, out := e.postSketches(sketchPayload(t, "d", tags, 1790000010, 5, 6)); rec.Code != http.StatusAccepted || out["accepted"] != 1.0 {
 		t.Fatalf("setup: %d %v", rec.Code, out)
 	}
-	// Older than what is already stored: append-only refuses it.
 	rec, out := e.postSketches(sketchPayload(t, "d", tags, 1790000000, 1, 2))
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("%d %v", rec.Code, out)
@@ -265,13 +262,10 @@ func TestSketches_APartiallyRefusedSeriesKeepsTheBucketsThatLanded(t *testing.T)
 	e, sk := newSketchEnv(t, Options{})
 	tags := []string{"route:/a"}
 
-	// Establish the series at t=20, so anything at or before it is refused.
 	if rec, out := e.postSketches(sketchPayload(t, "d", tags, 1790000020, 5)); rec.Code != http.StatusAccepted || out["accepted"] != 1.0 {
 		t.Fatalf("setup: %d %v", rec.Code, out)
 	}
 
-	// Now a catch-up batch: t=10 is too old, t=30 and t=40 are fine. One
-	// series, three points, one rejection.
 	s := sketch.NewDefault()
 	if err := s.Add(1); err != nil {
 		t.Fatal(err)
@@ -291,8 +285,6 @@ func TestSketches_APartiallyRefusedSeriesKeepsTheBucketsThatLanded(t *testing.T)
 		t.Fatalf("%d %v", rec.Code, out)
 	}
 
-	// The store is the arbiter: whatever timestamps `.count` holds, the
-	// sketches must hold exactly those.
 	counts := storedTimestamps(t, e, "d.count")
 	got := map[int64]bool{}
 	sketches, err := sk.Read(context.Background(), tsdb.NewSeriesRef("d", tags), 0, 1<<42)
@@ -315,8 +307,6 @@ func TestSketches_APartiallyRefusedSeriesKeepsTheBucketsThatLanded(t *testing.T)
 			t.Errorf("bucket %d has a sketch but no count, so nothing can ever select it", ts)
 		}
 	}
-	// And the case is the interesting one: the rejected bucket is absent and
-	// the two that followed it are present.
 	if got[1790000010*1000] {
 		t.Error("the out-of-order bucket was stored")
 	}

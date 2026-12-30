@@ -87,9 +87,7 @@ func TestEndToEnd_MonitorFiresAndRecovers(t *testing.T) {
 			t.Fatalf("ingest: %v %+v", err, resp)
 		}
 	}
-	// Advance in ten-second steps, pushing v each step, until the receiver
-	// has n notifications. Each step waits briefly for the evaluation and the
-	// delivery it may have caused, both of which run on their own goroutines.
+	// The evaluation and the delivery run on their own goroutines, so each step waits briefly.
 	drive := func(v float64, n int, what string) {
 		t.Helper()
 		for range 30 {
@@ -103,7 +101,6 @@ func TestEndToEnd_MonitorFiresAndRecovers(t *testing.T) {
 	}
 	drive(10, 1, "ALERT delivered")
 	drive(0, 2, "recovery delivered")
-	// A few more evaluations at 0: no further messages.
 	for range 6 {
 		push(0)
 		clk.Advance(10 * time.Second)
@@ -119,8 +116,6 @@ func TestEndToEnd_MonitorFiresAndRecovers(t *testing.T) {
 	if first.MonitorUID != "smoke-gauge" || first.Value == nil || *first.Value != 10 || first.Message != "smoke.gauge is 10 @hook" {
 		t.Fatalf("payload %+v", first)
 	}
-	// The API agrees: the monitor is OK, and its event log has both
-	// transitions and both deliveries.
 	rec := get(t, srv.Handler(), "/api/v1/monitors")
 	var list struct {
 		Monitors []struct {

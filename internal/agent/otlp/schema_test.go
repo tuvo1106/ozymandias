@@ -270,7 +270,6 @@ func (e encoder) traces(in []batch[span]) []byte {
 			set(m, "start_time_unix_nano", s.start)
 			set(m, "end_time_unix_nano", s.end)
 			set(m, "flags", s.flags)
-			// Fields this decoder does not read must not disturb it.
 			set(m, "trace_state", s.state)
 			set(m, "dropped_attributes_count", uint32(3))
 			link := e.new("trace.v1.Span.Link")

@@ -179,7 +179,6 @@ describe("ids", () => {
     let calls = 0;
     setEntropyForTest((n) => {
       calls++;
-      // First pool is all zero; the second is random.
       return calls === 1 ? Buffer.alloc(n) : Buffer.alloc(n, 0xab);
     });
     const t = newId(16);
@@ -218,10 +217,8 @@ describe("context and nesting", () => {
     expect(by["child"]!.parent_id).toBe(by["root"]!.span_id);
     expect(by["grandchild"]!.parent_id).toBe(by["child"]!.span_id);
     expect(by["root"]!.parent_id).toBeNull();
-    // Only the entry span is `_top_level`: same-service children are not.
     expect(by["root"]!.metrics["_top_level"]).toBe(1);
     expect(by["child"]!.metrics["_top_level"]).toBeUndefined();
-    // The sampling verdict is on the root only (and on the first span of a chunk without it).
     expect(by["root"]!.metrics["_sampling_priority"]).toBe(1);
   });
 
@@ -298,7 +295,6 @@ describe("context and nesting", () => {
 
   it("shares the active span between two copies of the package through global state", () => {
     tracer.trace("outer", {}, (span) => {
-      // A second copy of the module reads the same ALS from the same global state.
       expect(globalState().als?.getStore()).toBe(span);
     });
   });
@@ -414,7 +410,6 @@ describe("head sampling", () => {
     tracer.trace("first", {}, () => {});
     await tracer.flush();
     expect(agent.spans()[0]!.metrics["_sampling_priority"]).toBe(1);
-    // The answer to that request carried the new rates.
     agent.clear();
     for (let i = 0; i < 10; i++) tracer.trace("after", {}, () => {});
     tracer.trace("other-svc", { service: "other" }, () => {});
@@ -422,7 +417,6 @@ describe("head sampling", () => {
     const spans = agent.spans();
     expect(spans.filter((s) => s.name === "after").every((s) => s.metrics["_sampling_priority"] === 0)).toBe(true);
     expect(spans.find((s) => s.name === "other-svc")!.metrics["_sampling_priority"]).toBe(1);
-    // A rate that disappears from the agent's table reverts to the local default.
     agent.rates = {};
     tracer.trace("trigger", {}, () => {});
     await tracer.flush();
@@ -453,7 +447,6 @@ describe("propagation", () => {
       const h = tracer.inject(span, new Headers());
       expect(tracer.extract(h)).toEqual(expected);
       expect(tracer.extract(new Request("http://x/", { headers: h }))).toEqual(expected);
-      // inject() with no context uses the active span; contexts work too.
       expect(tracer.inject(undefined, {})).toEqual(plain);
       expect(tracer.extract(tracer.inject(span.context(), {}))).toEqual(expected);
     });
@@ -477,7 +470,6 @@ describe("propagation", () => {
       expect(tracer.extract(new Headers({ traceparent: w3c(flags) }))).toEqual(want);
     }
     expect(tracer.extract({ traceparent: "nonsense" })).toBeNull();
-    // The rate is that of the span's own service, not the process's.
     globalState().trace!.rates.set("service:worker,env:test", 0);
     const ctx = tracer.extract({ traceparent: w3c("00") });
     expect(tracer.startSpan("job", { childOf: ctx, service: "worker" }).context()).toMatchObject({ traceId: "a".repeat(32), priority: 0 });

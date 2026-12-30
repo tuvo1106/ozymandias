@@ -22,12 +22,10 @@ func TestPercentiles_PicksTheRankedValueAndSurvivesEmptyInput(t *testing.T) {
 	for i := 1; i <= 100; i++ {
 		d = append(d, time.Duration(i)*time.Millisecond)
 	}
-	// Shuffle-proof: the function sorts, so feed it reversed.
 	for i, j := 0, len(d)-1; i < j; i, j = i+1, j-1 {
 		d[i], d[j] = d[j], d[i]
 	}
 	p50, p95, p99, max := percentiles(d)
-	// Nearest rank: of 100 samples 1..100ms, half are at or below 50.
 	if p50 != 50 || p95 != 95 || p99 != 99 || max != 100 {
 		t.Fatalf("got p50=%v p95=%v p99=%v max=%v, want 50 95 99 100", p50, p95, p99, max)
 	}
@@ -103,8 +101,6 @@ func (f *fakeIntake) handler() http.Handler {
 		w.WriteHeader(http.StatusAccepted)
 		ack(w, r, len(body.Logs))
 	})
-	// Spans are judged by the real rules, and one seen before is refused: ozyd would store it
-	// once, and the run would count work the store never did.
 	mux.HandleFunc("/v1/traces", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Spans []wire.Span `json:"spans"`
@@ -204,7 +200,6 @@ func TestIntakeThroughput_CountsOnlyAcknowledgedItemsAndHonoursTheSignal(t *test
 		if !strings.Contains(out, "0 requests refused or failed") {
 			t.Errorf("%s: report:\n%s", signal, out)
 		}
-		// The reported rate is what the server took over the seconds the run reports it took.
 		var secs, reqs, rate float64
 		for _, l := range strings.Split(out, "\n") {
 			if strings.HasPrefix(l, "throughput,") {
@@ -312,7 +307,6 @@ func TestIntakeThroughput_BacksOffFromAServerThatRefuses(t *testing.T) {
 	if err := intakeThroughput(io.Discard, srv.URL, "series", 2, 5, 200*time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
-	// Two workers at one request per 10ms for 200ms is about 40; unthrottled it is thousands.
 	if n := hits.Load(); n > 100 {
 		t.Fatalf("%d requests in 200ms to a server that refuses every one", n)
 	}
@@ -326,9 +320,7 @@ func TestIntakeThroughput_RatesAreOverTheMeasuredTimeNotTheRequestedOne(t *testi
 	if err := intakeThroughput(&buf, srv.URL, "series", 1, 3, 100*time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
-	// One worker, 120ms per request: the first request starts at 0, before the 100ms deadline, and
-	// ends after it, so the run took 120ms. Dividing by the requested 100ms would report 1.2x the
-	// rate the server gave.
+	// The request starts before the 100ms deadline and ends after it, so the run took 120ms.
 	var secs float64
 	for _, l := range strings.Split(buf.String(), "\n") {
 		if strings.HasPrefix(l, "throughput,") {
@@ -428,7 +420,6 @@ func TestStatsdLatency_TimesEachPacketToItsFirstValue(t *testing.T) {
 	if _, err := fmt.Sscanf(rest, "%f p95 %f p99 %f max %f", &p50, &p95, &p99, &mx); err != nil {
 		t.Fatalf("unreadable report: %v\n%s", err, buf.String())
 	}
-	// Timed from its own send, not the first packet's or the run's start.
 	if p50 < 300 || p50 > mx {
 		t.Fatalf("p50 %v, max %v for packets queryable after 300ms", p50, mx)
 	}

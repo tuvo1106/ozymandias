@@ -445,5 +445,4 @@ def test_a_streamed_response_is_one_request_and_its_duration_includes_the_stream
     assert sum(line.startswith("http.request.count:1|c") for line in lines) == 1
     assert any("status:200,status_class:2xx" in line for line in lines)
     duration = next(line for line in lines if line.startswith("http.request.duration:"))
-    # Three sleeps of 60 ms: a lower bound only, so a slow machine cannot flake it.
     assert float(duration.split(":", 1)[1].split("|", 1)[0]) >= 150.0

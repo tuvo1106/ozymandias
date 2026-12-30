@@ -23,8 +23,6 @@ describe("createDashboard / updateDashboard", () => {
     expect([purl, pinit.method]).toEqual(["/api/v1/dashboards/7", "PUT"]);
   });
 
-  // A 2xx means the row is written. Calling an unreadable answer a failure
-  // invites a second save, which for a create is a second dashboard.
   it("reports a success it cannot read as a success", async () => {
     await expect(createDashboard(definition, answering(201, { odd: true }))).resolves.toEqual({ kind: "unreadable" });
   });
@@ -54,7 +52,6 @@ describe("saveFailure", () => {
 
 describe("problemsOf", () => {
   it("splits the validator's joined errors into a list", () => {
-    // The shape internal/dashboard's Validate produces, captured from it.
     const msg =
       "invalid dashboard: title is required\ninvalid dashboard: widgets[0] (a): layout x+w is 14, past the 12-column grid\ninvalid dashboard: widgets[0] (a) query[0]: col 7: expected a tag key but found the end of the query";
     expect(problemsOf(msg)).toEqual([

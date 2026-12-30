@@ -13,7 +13,6 @@ describe("localCompletions", () => {
   it("offers aggregators and functions at the start of a term", () => {
     expect(labels(localCompletions(ctxAt("p9|"), []))).toEqual(["p90", "p95", "p99"]);
     expect(labels(localCompletions(ctxAt("ti|"), []))).toEqual(["timeshift"]);
-    // Aggregators are case-insensitive in the grammar, so matching is too.
     expect(labels(localCompletions(ctxAt("SU|"), []))).toEqual(["sum"]);
   });
 

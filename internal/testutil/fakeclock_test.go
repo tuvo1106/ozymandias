@@ -80,8 +80,6 @@ func TestFakeClock_AdvancingFarIsNotProportionalToTheSpan(t *testing.T) {
 		t.Errorf("Advance took %v; it is iterating per period, not skipping", elapsed)
 	}
 
-	// Semantics are unchanged: the first missed deadline is delivered, the
-	// rest are dropped, and the ticker is re-armed after the new Now.
 	if got := recv(t, tk.C()); !got.Equal(t0.Add(time.Second)) {
 		t.Errorf("tick = %v, want the first deadline %v", got, t0.Add(time.Second))
 	}

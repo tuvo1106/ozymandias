@@ -179,8 +179,6 @@ func TestAckIngest_ASecondRunNeverSendsALaneAnOldTimestamp(t *testing.T) {
 		_, _ = w.Write([]byte(`{"accepted":1,"rejected":0}`))
 	}))
 	defer srv.Close()
-	// A first run that left lane 1 far ahead of the clock. Its last sequence number is 64, so
-	// this run starts at 65, which is lane 1 again: the lane that must not go backwards.
 	future := time.Now().Unix() + 1000
 	p := writeAcks(t, fmt.Sprintf("s 1 a %d", future), fmt.Sprintf("l 64 a %d", future))
 	if err := ackIngest(srv.URL, p, 100, 200*time.Millisecond); err != nil {

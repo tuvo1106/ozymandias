@@ -35,7 +35,6 @@ test("create a monitor, trigger it, see it alert and recover", async ({ page, re
   await page.getByLabel("Query").fill(`last(last_1m):avg:${metric}{run:${run}} > 5`);
   await page.getByLabel("Evaluation interval").fill("10");
   await page.getByLabel("Evaluation delay").fill("10");
-  // The preview answers before anything is saved.
   await expect(page.getByText(/Reads as last\(last_1m\)/)).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Create monitor" }).click();
   await expect(page).toHaveURL(/\/monitors\/\d+$/);

@@ -77,7 +77,6 @@ func TestNext_WaitsForThreeAdjacentBlocksOfOneLevel(t *testing.T) {
 func TestNext_DoesNotMixLevelsOrResolutions(t *testing.T) {
 	parent := t.TempDir()
 	r := ref("m", "env:prod")
-	// Two level-0 and one level-1: no level has three, so nothing to do.
 	blocks := []*block.Block{
 		writeBlock(t, parent, 0, 60_000, 0, r),
 		writeBlock(t, parent, 60_000, 60_000, 0, r),
@@ -87,8 +86,6 @@ func TestNext_DoesNotMixLevelsOrResolutions(t *testing.T) {
 		t.Errorf("planned across levels: %d sources at level %d", len(p.Sources), p.Level)
 	}
 
-	// A rollup sits at the same time range as its source but must never be
-	// merged with it: the samples mean different things.
 	rollup, err := block.Write(parent, []tsdb.SeriesSamples{{
 		Series: r, Samples: []tsdb.Sample{{T: 0, V: 1}},
 	}}, block.WriterOptions{Now: epoch, ResolutionS: 60})
@@ -113,7 +110,6 @@ func TestNext_RefusesToExceedTheMaxBlockRange(t *testing.T) {
 	for i := int64(0); i < 3; i++ {
 		blocks = append(blocks, writeBlock(t, parent, i*60_000, 60_000, 0, r))
 	}
-	// Three blocks spanning 180s, capped at 100s: the run cannot be formed.
 	if p := Next(blocks, Options{MaxBlockRange: 100 * time.Second}); p != nil {
 		t.Errorf("planned a %d-block merge past the range cap", len(p.Sources))
 	}
@@ -123,8 +119,6 @@ func TestNext_RefusesToExceedTheMaxBlockRange(t *testing.T) {
 }
 
 func TestRun_MergeIsInvisibleToAReader(t *testing.T) {
-	// The property compaction lives or dies by: it rewrites every byte of its
-	// inputs, and a reader must not be able to tell.
 	parent := t.TempDir()
 	a := ref("m", "env:prod")
 	b := ref("m", "env:dev")
@@ -183,16 +177,12 @@ func TestRun_MergeIsInvisibleToAReader(t *testing.T) {
 		t.Fatalf("the merge changed the data (%d series out, %d in)", len(got), len(want))
 	}
 
-	// Provenance, so a human can trace the block back.
 	if meta.Compaction.Level != 1 || len(meta.Compaction.Sources) != 3 {
 		t.Errorf("compaction meta = %+v", meta.Compaction)
 	}
 	if meta.MinTime != 0 || meta.MaxTime != 179_000 {
 		t.Errorf("merged block spans [%d, %d]", meta.MinTime, meta.MaxTime)
 	}
-	// The sources outlive Run: they are the only readable copy until the
-	// caller has the merged block open and serving, which is the whole reason
-	// deleting them is a separate call.
 	for _, dir := range sourceDirs {
 		if _, err := os.Stat(dir); err != nil {
 			t.Errorf("Run deleted source %s: %v", filepath.Base(dir), err)
@@ -209,9 +199,6 @@ func TestRun_MergeIsInvisibleToAReader(t *testing.T) {
 }
 
 func TestRun_PacksChunksThatTheSourcesLeftShort(t *testing.T) {
-	// Head cuts leave chunks short wherever a block boundary fell. Compaction
-	// re-encodes, so the merged block holds the same samples in fewer chunks —
-	// which is most of why compacting is worth the rewrite.
 	parent := t.TempDir()
 	r := ref("m", "env:prod")
 	var blocks []*block.Block
@@ -229,7 +216,6 @@ func TestRun_PacksChunksThatTheSourcesLeftShort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 180 samples repack into two chunks (120 + 60) instead of three.
 	if meta.Stats.Chunks != 2 {
 		t.Errorf("merged into %d chunks, want 2", meta.Stats.Chunks)
 	}
@@ -239,10 +225,6 @@ func TestRun_PacksChunksThatTheSourcesLeftShort(t *testing.T) {
 }
 
 func TestRun_ToleratesSourcesThatOverlap(t *testing.T) {
-	// A crash between writing a merged block and deleting its sources leaves
-	// two blocks covering the same instant. The next compaction must not
-	// encode that timestamp twice — chunkenc would reject it and the whole
-	// compaction would fail.
 	parent := t.TempDir()
 	r := ref("m", "env:prod")
 	blocks := []*block.Block{
@@ -277,7 +259,6 @@ func TestRun_ToleratesSourcesThatOverlap(t *testing.T) {
 		}
 		last = s.T
 	}
-	// 0..149s once each, not 150 plus the 30 duplicated seconds.
 	if n := len(all[0].Samples); n != 150 {
 		t.Errorf("merged block holds %d samples, want 150 with the overlap collapsed", n)
 	}
@@ -308,7 +289,6 @@ func TestRun_ReportsAnUnreadableSource(t *testing.T) {
 		blocks = append(blocks, writeBlock(t, parent, i*60_000, 60_000, 0, r))
 	}
 	p := Next(blocks, Options{})
-	// Corrupt a chunk in the middle source, checksum and all.
 	victim := filepath.Join(p.Sources[1].Dir(), block.ChunksFilename)
 	data, err := os.ReadFile(victim)
 	if err != nil {
@@ -321,13 +301,11 @@ func TestRun_ReportsAnUnreadableSource(t *testing.T) {
 	if _, err := Run(parent, p, epoch.Add(time.Hour)); err == nil {
 		t.Fatal("a compaction over a corrupt source succeeded")
 	}
-	// The sources must all still be there: a failed compaction deletes nothing.
 	for i, s := range p.Sources {
 		if _, err := os.Stat(s.Dir()); err != nil {
 			t.Errorf("source %d was deleted by a failed compaction: %v", i, err)
 		}
 	}
-	// And no half-built output was left behind.
 	entries, err := os.ReadDir(parent)
 	if err != nil {
 		t.Fatal(err)
@@ -364,7 +342,6 @@ func TestNext_PicksTheOldestEligibleRun(t *testing.T) {
 	for i := int64(0); i < 6; i++ {
 		blocks = append(blocks, writeBlock(t, parent, i*60_000, 60_000, 0, r))
 	}
-	// Shuffled input: the planner sorts, so the answer must not depend on it.
 	blocks[0], blocks[5] = blocks[5], blocks[0]
 	p := Next(blocks, Options{})
 	if p == nil {
@@ -412,7 +389,6 @@ func TestNext_FindsARunThatRollupBlocksAreInterleavedWith(t *testing.T) {
 	if len(p.Sources) != 3 {
 		t.Fatalf("planned %d sources, want 3", len(p.Sources))
 	}
-	// And it must still be one resolution — the samples mean different things.
 	want := p.Sources[0].Meta().ResolutionS
 	for _, b := range p.Sources {
 		if got := b.Meta().ResolutionS; got != want {

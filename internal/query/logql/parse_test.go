@@ -33,28 +33,22 @@ func TestParse_Valid(t *testing.T) {
 		{"@ms:[ 100   TO 500 ]", Attr{Path: "ms", Op: OpRange, Num: 100, Hi: 500}, "@ms:[100 TO 500]"},
 		{`@msg:">5"`, Attr{Path: "msg", Value: ">5"}, ""},
 		{"@x:*", Attr{Path: "x", Value: "*"}, ""},
-		// Juxtaposition and AND are the same node.
 		{"a b", And{[]Node{Text{"a"}, Text{"b"}}}, ""},
 		{"a AND b", And{[]Node{Text{"a"}, Text{"b"}}}, "a b"},
 		{"a b c", And{[]Node{Text{"a"}, Text{"b"}, Text{"c"}}}, ""},
 		{"a OR b", Or{[]Node{Text{"a"}, Text{"b"}}}, ""},
-		// AND binds tighter than OR.
 		{"a b OR c", Or{[]Node{And{[]Node{Text{"a"}, Text{"b"}}}, Text{"c"}}}, ""},
 		{"a OR b c", Or{[]Node{Text{"a"}, And{[]Node{Text{"b"}, Text{"c"}}}}}, ""},
 		{"(a OR b) c", And{[]Node{Or{[]Node{Text{"a"}, Text{"b"}}}, Text{"c"}}}, ""},
-		// Parens are kept as written, so printing puts them back.
 		{"a (b c)", And{[]Node{Text{"a"}, And{[]Node{Text{"b"}, Text{"c"}}}}}, ""},
 		{"((a))", Text{"a"}, "a"},
-		// Negation.
 		{"-a", Not{Text{"a"}}, ""},
 		{"NOT a", Not{Text{"a"}}, "-a"},
 		{"-service:api", Not{Label{"service", "api"}}, ""},
 		{"-(a OR b)", Not{Or{[]Node{Text{"a"}, Text{"b"}}}}, ""},
 		{"--a", Not{Not{Text{"a"}}}, ""},
 		{"a -b", And{[]Node{Text{"a"}, Not{Text{"b"}}}}, ""},
-		// A hyphen inside a word is just a hyphen.
 		{"web-api", Text{"web-api"}, ""},
-		// Quoting what would otherwise be syntax.
 		{`"AND"`, Text{"AND"}, ""},
 		{`"-x"`, Text{"-x"}, ""},
 		{`"a:b"`, Text{"a:b"}, ""},
@@ -62,10 +56,7 @@ func TestParse_Valid(t *testing.T) {
 		{"ANDROID", Text{"ANDROID"}, ""},
 		{`"say \"hi\""`, Text{`say "hi"`}, ""},
 		{`"a\nb"`, Text{"a\nb"}, ""},
-		// A colon after a name that is not a reserved key is only an error
-		// at the start of a term; later in a word it is text.
 		{"a.b:c", Text{"a.b:c"}, `"a.b:c"`},
-		// A name may not start with a digit, so this is text, not an unknown key.
 		{"9lives:x", Text{"9lives:x"}, `"9lives:x"`},
 	} {
 		got, err := Parse(c.in)
@@ -173,7 +164,6 @@ func TestParse_DepthIsBounded(t *testing.T) {
 	if _, err := Parse(strings.Repeat("-", MaxDepth+5) + "a"); err == nil {
 		t.Error("deep negation accepted")
 	}
-	// The boundary is exact: MaxDepth-1 nested levels parse, MaxDepth do not.
 	nest := func(k int) string { return strings.Repeat("(", k) + "a" + strings.Repeat(")", k) }
 	if _, err := Parse(nest(MaxDepth - 1)); err != nil {
 		t.Errorf("a query one inside the limit: %v", err)

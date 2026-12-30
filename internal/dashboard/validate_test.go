@@ -55,13 +55,10 @@ func TestValidate_AnUndeclaredVariableIsRefused(t *testing.T) {
 	if !strings.Contains(err.Error(), "$region") {
 		t.Errorf("%v does not name the variable", err)
 	}
-	// And the declared one is not also complained about.
 	if strings.Contains(err.Error(), "$env") {
 		t.Errorf("%v complains about the declared variable too", err)
 	}
 
-	// Declaring it fixes it, and case does not matter — the lexer lower-cases
-	// a variable as it reads one.
 	d.TemplateVars = append(d.TemplateVars, TemplateVar{Name: "Region", Tag: "region"})
 	if err := d.Validate(); err != nil {
 		t.Errorf("declaring $Region did not satisfy $region: %v", err)
@@ -110,9 +107,6 @@ func TestValidate_FieldsBelongToTheirType(t *testing.T) {
 		{"limit on a chart", func(w *Widget) { w.Limit = 5 }, "limit belongs to a toplist"},
 		{"precision on a chart", func(w *Widget) { w.Precision = &three }, "precision belongs to a query_value"},
 		{"a reducer on a chart", func(w *Widget) { w.Queries[0].Reducer = ReducerLast }, "draws every bucket"},
-		// Refused only on a note until the editor mirrored these rules and the
-		// timeseries case turned out to be accepted — and then drawn by
-		// nothing, which is the "setting nobody can find the effect of" above.
 		{"conditional formats on a chart", func(w *Widget) {
 			w.ConditionalFormats = []ConditionalFormat{{Op: OpGT, Value: 1, Color: "red"}}
 		}, "conditional_formats belong to a query_value or a table"},
@@ -258,7 +252,6 @@ func TestValidate_TemplateVars(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			d := good()
 			d.TemplateVars = tc.vars
-			// Keep the widget's query referencing only what is declared.
 			d.Widgets[0].Queries[0].Q = "sum:http.request.count{*} by {route}"
 			err := d.Validate()
 			switch {
@@ -549,7 +542,6 @@ func TestValidVarName_MatchesTheLexersIdent(t *testing.T) {
 		if got := validVarName(tc.name); got != tc.ok {
 			t.Errorf("validVarName(%q) = %v, want %v", tc.name, got, tc.ok)
 		}
-		// Whatever this accepts, the parser must accept as a variable.
 		if tc.ok {
 			if _, err := metricql.Parse("sum:m{$" + tc.name + "}"); err != nil {
 				t.Errorf("validVarName accepts %q but the parser does not: %v", tc.name, err)
@@ -575,14 +567,10 @@ func TestDocsExampleIsValid(t *testing.T) {
 	if len(blocks) == 0 {
 		t.Fatalf("%s has no ```json block; this test has stopped checking anything", doc)
 	}
-	// The first block is the complete example; the rest are fragments of one
-	// field, which are not whole definitions.
 	d, err := Parse([]byte(blocks[0]))
 	if err != nil {
 		t.Fatalf("%s's worked example does not validate: %v", doc, err)
 	}
-	// And it is the example it claims to be, so that trimming it to "{}" some
-	// day does not leave this test passing on nothing.
 	if len(d.Widgets) < 5 {
 		t.Errorf("the example has %d widgets; it is supposed to show every type", len(d.Widgets))
 	}
@@ -652,7 +640,6 @@ func TestValidate_ANoteCannotCarryAnotherTypesFields(t *testing.T) {
 			t.Errorf("%q missing from:\n%v", want, err)
 		}
 	}
-	// A plain note is still fine.
 	d.Widgets[0] = Widget{ID: "n", Type: TypeNote, Layout: Layout{W: 12, H: 1}, Markdown: "hi"}
 	if err := d.Validate(); err != nil {
 		t.Errorf("a plain note: %v", err)
@@ -704,7 +691,6 @@ func TestValidate_TheAggregatorHasToMatchTheWidget(t *testing.T) {
 		})
 	}
 
-	// And the spellings that can be drawn are accepted.
 	d := good()
 	w := &d.Widgets[0]
 	w.Type = TypeHeatmap
@@ -766,7 +752,6 @@ func TestValidate_FeedWidgets(t *testing.T) {
 			t.Errorf("%s %+v: got %v, want %q", tc.w.Type, tc.w, err, tc.want)
 		}
 	}
-	// And their fields on the types that existed before them.
 	for _, mut := range []func(*Widget){
 		func(w *Widget) { w.MonitorFilter = &MonitorFilter{} },
 		func(w *Widget) { w.MonitorUID = "m" },

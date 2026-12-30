@@ -44,15 +44,12 @@ func TestDistribution_BinsSpanTheValues(t *testing.T) {
 	}
 
 	first := s.Buckets[0]
-	// The aggregates are exact — they are carried, not estimated from bins.
 	if first.Count != 4 || first.Sum != 15 || first.Min != 1 || first.Max != 8 {
 		t.Errorf("aggregates are not exact: %+v", first)
 	}
 	if len(first.Bins) != 4 {
 		t.Errorf("%d bins for four distinct values: %+v", len(first.Bins), first.Bins)
 	}
-	// Every value must fall inside the bin that claims it, and the bins must
-	// ascend. A mirrored or mis-ordered axis is the failure this catches.
 	total := 0.0
 	for i, b := range first.Bins {
 		if b.Lower > b.Upper {
@@ -77,8 +74,6 @@ func TestDistribution_BinsSpanTheValues(t *testing.T) {
 			t.Errorf("%g falls in no bin: %v", v, first.Bins)
 		}
 	}
-	// Gamma describes the sketches that merged into *this bucket*, and is the
-	// error bar on its bins.
 	if first.Gamma <= 1 {
 		t.Errorf("gamma = %v", first.Gamma)
 	}
@@ -104,8 +99,6 @@ func TestDistribution_NegativesAndZeroAreInValueOrder(t *testing.T) {
 			t.Fatalf("bins are not in value order: %v", bins)
 		}
 	}
-	// Zero has a bin of its own: log of zero is undefined, so it cannot live
-	// in a bucket with anything else.
 	zeros := 0
 	for _, b := range bins {
 		if b.Lower == 0 && b.Upper == 0 {
@@ -118,7 +111,6 @@ func TestDistribution_NegativesAndZeroAreInValueOrder(t *testing.T) {
 	if zeros != 1 {
 		t.Errorf("%d zero bins, want exactly 1: %v", zeros, bins)
 	}
-	// And each value is inside the bin claiming it, on both sides of zero.
 	for _, v := range []float64{-8, -2, 3, 9} {
 		found := false
 		for _, b := range bins {
@@ -152,7 +144,6 @@ func TestDistribution_MergesAcrossSeries(t *testing.T) {
 		t.Errorf("the merge lost observations: %+v", b)
 	}
 
-	// Grouped, the two are separate distributions again.
 	res, err = dist(t, e, "dist:lat{*} by {host}", 0, 10, 10)
 	if err != nil {
 		t.Fatal(err)
@@ -185,7 +176,6 @@ func TestDistribution_EmptyBucketsAreAbsent(t *testing.T) {
 	if buckets[0].T >= buckets[1].T {
 		t.Errorf("buckets are not in time order: %v", buckets)
 	}
-	// The timestamps are what make the gap unambiguous.
 	if buckets[1].T-buckets[0].T != 30_000 {
 		t.Errorf("the gap is %dms, want 30000", buckets[1].T-buckets[0].T)
 	}
@@ -216,7 +206,6 @@ func TestDistribution_RefusesWhatItCannotAnswer(t *testing.T) {
 		})
 	}
 
-	// And the other way: a distribution has no place on the numeric path.
 	_, err := runErr(e, "dist:lat{*}", 0, 10, 10, nil)
 	if err == nil {
 		t.Fatal("dist: was evaluated as a number")
@@ -231,19 +220,7 @@ func TestDistribution_RefusesWhatItCannotAnswer(t *testing.T) {
 // enormous answer nobody asked for — and the error names both dials, because
 // neither is visible from outside.
 func TestDistribution_RefusesAnUnboundedAnswer(t *testing.T) {
-	// A sketch only holds bins it has observations for, so a wide *range* is
-	// not enough — the values have to be spaced finely enough to land in
-	// different buckets. Stepping by just over γ does that: twelve orders of
-	// magnitude at γ ≈ 1.0202 is about 1300 bins, and two hundred output
-	// buckets of them is past the limit.
-	//
-	// That is the point of the limit. The size of this answer is set by the
-	// *ratio* between the smallest and largest value, not by how many
-	// observations there were, and nothing about the query shows it.
-	//
-	// One sketch, referenced from every bucket: the merge clones before it
-	// writes, so nothing here is shared mutably, and building 200 copies of it
-	// would only make the test slower.
+	// Spaced just over γ apart, so that each value has a bin of its own.
 	wide := map[int64]*sketch.Sketch{}
 	one := sketch.NewDefault()
 	for v := 1.0; v < 1e12; v *= 1.021 {
@@ -303,7 +280,6 @@ func TestBin_RoundTrips(t *testing.T) {
 			t.Errorf("%s decoded to %+v, want %+v", raw, got, b)
 		}
 	}
-	// A non-finite bound cannot reach a client as bare NaN, which is not JSON.
 	raw, err := Bin{Lower: math.NaN(), Upper: math.Inf(1), Count: 1}.MarshalJSON()
 	if err != nil {
 		t.Fatal(err)
@@ -346,8 +322,6 @@ func TestDistribution_ACountZeroBucketIsNotAnUnservableResponse(t *testing.T) {
 		t.Errorf("a sentinel reached the wire: %s", raw)
 	}
 
-	// And the guard behind the skip: a non-finite aggregate leaves as null
-	// rather than as a body that is not JSON.
 	b, err := json.Marshal(DistBucket{T: 1, Min: jsonFloat(math.Inf(1)), Max: jsonFloat(math.Inf(-1))})
 	if err != nil {
 		t.Fatalf("a bucket with sentinels does not marshal: %v", err)
@@ -412,15 +386,11 @@ func TestDistribution_ModifiersAreRefusedNotIgnored(t *testing.T) {
 			if !errors.Is(err, ErrBadQuery) {
 				t.Errorf("%v is not the caller's fault", err)
 			}
-			// The message says what to do instead, because the bucket width is
-			// the one thing somebody might really have meant.
 			if !strings.Contains(err.Error(), "interval") {
 				t.Errorf("%v does not point at the interval parameter", err)
 			}
 		})
 	}
-	// Without a modifier the same query is fine, so the refusal is about the
-	// modifier and not about the query.
 	if _, err := dist(t, e, "dist:lat{*}", 0, 120, 0); err != nil {
 		t.Errorf("the plain query was refused: %v", err)
 	}
@@ -430,8 +400,7 @@ func TestDistribution_ModifiersAreRefusedNotIgnored(t *testing.T) {
 // shipped decoder has to accept what the encoder emits. It did not: the bounds
 // were called unreachable, they are not, and the round trip failed on them.
 func TestBin_AnUnrepresentableBoundRoundTrips(t *testing.T) {
-	// A bin index large enough that γ^k overflows. Reachable: sketch.Add clamps
-	// to ±2^31 and the wire format accepts anything inside that.
+	// sketch.Add clamps to ±2^31, so this index is reachable.
 	s := sketch.NewDefault()
 	if err := s.AddBin(sketch.Bin{Index: 40000, Count: 1}, false); err != nil {
 		t.Fatal(err)
@@ -459,8 +428,6 @@ func TestBin_AnUnrepresentableBoundRoundTrips(t *testing.T) {
 		t.Errorf("%s decoded to %+v", raw, back)
 	}
 
-	// A null *count* is still refused: a bin whose count is unknown is not a
-	// bin, and accepting one puts a NaN into whatever the client sums.
 	if err := back.UnmarshalJSON([]byte(`[1,2,null]`)); err == nil {
 		t.Error("a null count was accepted")
 	}

@@ -88,9 +88,6 @@ describe("wantsLogAxis", () => {
     expect(wantsLogAxis({ scale: "log", min: 0.001 })).toBe(true);
   });
 
-  // Data reaching zero does not turn the axis linear. One zero-valued
-  // observation would otherwise flatten a three-decade latency chart into a
-  // line along the bottom, silently.
   it("does not depend on the data", () => {
     const zeroed = [bucket(0, [[0, 0, 7], [1, 10, 3]])];
     expect(wantsLogAxis({ scale: "log" })).toBe(true);
@@ -108,8 +105,6 @@ describe("cellsFor", () => {
   });
 
   it("takes a column's width from the interval, not from the gap to the next bucket", () => {
-    // Two buckets 10 minutes apart on a 60s interval: nothing was recorded in
-    // between, and the gap is the point.
     const { cells } = cellsFor([bucket(0, [[1, 2, 1]]), bucket(600_000, [[1, 2, 1]])], 60_000, toX, linearY);
     expect(cells.map((c) => [c.x, c.w])).toEqual([
       [0, 60],
@@ -124,8 +119,6 @@ describe("cellsFor", () => {
   });
 
   it("adds up the bins that collapse onto one band instead of overdrawing them", () => {
-    // Three disjoint ranges, all within a pixel of each other. Drawing them
-    // one over the other would show the last one's 4 and lose the 3 and the 2.
     const flat = (v: number) => 100 - v * 0.1;
     const { cells, max } = cellsFor([bucket(0, [[1, 2, 3], [2, 3, 4], [3, 4, 2]])], 60_000, toX, flat);
     expect(cells).toHaveLength(1);
@@ -134,9 +127,6 @@ describe("cellsFor", () => {
   });
 
   it("keeps contiguous bins apart, however many of them there are", () => {
-    // A floor of two pixels instead of one made every bin's rectangle reach a
-    // pixel into the one below it, so the merge cascaded and thirty bins came
-    // back as one cell holding the whole bucket. This is that regression.
     const bins: SketchBin[] = Array.from({ length: 30 }, (_, i) => [i, i + 1, i + 1]);
     const { cells } = cellsFor([bucket(0, bins)], 60_000, toX, linearY);
     expect(cells).toHaveLength(30);
@@ -190,11 +180,6 @@ describe("offAxisCount", () => {
 });
 
 describe("a bin whose bounds are past what a number can hold", () => {
-  // The server writes such a bound as null and the client reads it as NaN,
-  // which is reachable: a bucket index near the wire format's limit overflows
-  // gamma^k. Refusing the bin would have thrown away the whole distribution.
-  // Either bound, not just the lower one — and the upper is the realistic
-  // case, since gamma^k overflows at the top of the index range first.
   const buckets = [bucket(0, [[1, 10, 4], [1e307, NaN, 3], [NaN, NaN, 2]])];
 
   it("cannot widen the axis, on either scale", () => {
@@ -209,8 +194,6 @@ describe("a bin whose bounds are past what a number can hold", () => {
   });
 
   it("is not confused with a zero a log axis cannot show", () => {
-    // Different reasons, different sentences: one is a shape the axis cannot
-    // hold, the other a number the format cannot hold.
     expect(offAxisCount(buckets, true)).toBe(0);
     expect(unboundedCount([bucket(0, [[0, 0, 9]])])).toBe(0);
   });
@@ -236,8 +219,6 @@ describe("heatColor", () => {
   });
 
   it("separates the tail from the mode, which a linear ramp would not", () => {
-    // One observation against a mode of a million: on a linear scale that is
-    // 0.0001% of the way up the ramp and indistinguishable from empty.
     expect(heatColor(1, 1_000_000)).not.toBe(heatColor(0, 1_000_000));
   });
 
@@ -253,8 +234,7 @@ describe("heatColor", () => {
 
 describe("relativeAccuracy", () => {
   it("is the worst bucket's, whichever order they arrive in", () => {
-    // Both orders, because with the worst last "the largest" and "the last
-    // one" are the same number and the test would pin neither.
+    // Both orders, or "the largest" and "the last" are the same number.
     expect(relativeAccuracy([bucket(0, [], 1.02), bucket(1, [], 1.5)])).toBeCloseTo(0.2, 10);
     expect(relativeAccuracy([bucket(0, [], 1.5), bucket(1, [], 1.02)])).toBeCloseTo(0.2, 10);
   });

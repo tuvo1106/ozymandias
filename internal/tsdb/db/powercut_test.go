@@ -171,8 +171,7 @@ func TestPowerCut_SyncCoversSegmentsTheLogRolledPast(t *testing.T) {
 	}
 	appendN(t, db, 12, 2)
 	cut := cutOf(t, st, dir, 0)
-	// More than the 12 synced may come back: rolling into a new segment fsynced the old one. What
-	// came back must be a prefix of what was appended.
+	// Rolling into a new segment synced the old one, so more than 12 may come back.
 	got := survivors(t, cut, 14)
 	if len(got) < 12 || !slices.Equal(got, upTo(len(got))) {
 		t.Fatalf("after a power cut, series %v came back, want a prefix with the 12 appended before the Sync", got)

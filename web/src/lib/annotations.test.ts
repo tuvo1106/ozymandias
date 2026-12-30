@@ -17,7 +17,6 @@ describe("clipBand", () => {
 });
 
 describe("yRangeIncluding", () => {
-  // The case the editor exists for: a line well below its threshold.
   it("stretches to a threshold far from the data, padded", () => {
     const [lo, hi] = yRangeIncluding(4, 6, [20]);
     expect(lo).toBeCloseTo(4 - 0.8);

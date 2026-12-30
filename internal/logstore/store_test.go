@@ -203,7 +203,6 @@ func TestStore_PagingStaysStableWhileIngestContinues(t *testing.T) {
 		for _, l := range res.Logs {
 			seen[l.Message]++
 		}
-		// Between pages: newer logs, older logs, a flush.
 		_ = s.Append(context.Background(), []wire.Log{
 			mkLog(base+100000+int64(page), "api", "info", fmt.Sprintf("newer %d", page), 0),
 			mkLog(base-1000-int64(page), "api", "info", fmt.Sprintf("older %d", page), 0),
@@ -250,9 +249,8 @@ func randLog(t *rapid.T, base int64, label string) wire.Log {
 		Host:    rapid.SampledFrom(pHost).Draw(t, label+"host"),
 		Message: rapid.SampledFrom(pWords).Draw(t, label+"w1") + " " + rapid.SampledFrom(pWords).Draw(t, label+"w2"),
 		Attrs: map[string]any{
-			"ms":   json.Number(fmt.Sprint(rapid.IntRange(0, 4).Draw(t, label+"ms") * 100)),
-			"code": json.Number(fmt.Sprint(rapid.SampledFrom([]int{200, 404, 500}).Draw(t, label+"code"))),
-			// Words that are rare per block, so a bloom filter has something to rule out.
+			"ms":    json.Number(fmt.Sprint(rapid.IntRange(0, 4).Draw(t, label+"ms") * 100)),
+			"code":  json.Number(fmt.Sprint(rapid.SampledFrom([]int{200, 404, 500}).Draw(t, label+"code"))),
 			"user":  rapid.SampledFrom(pUsers).Draw(t, label+"user"),
 			"flags": []any{rapid.SampledFrom(pUsers).Draw(t, label+"f1"), true},
 		},
@@ -320,7 +318,6 @@ func expected(t tb, logs []oracleLog, q string, from, to int64, order Order) []s
 func TestProperty_SearchEqualsBruteForce(t *testing.T) {
 	skipped, read := 0, 0
 	t.Cleanup(func() {
-		// Agreeing while never skipping would prove nothing about the filters.
 		if !t.Failed() && skipped == 0 {
 			t.Errorf("no block was ever ruled out by a bloom filter (%d read): the generators never exercise them", read)
 		}
@@ -443,7 +440,6 @@ func TestStore_StreamsAreBoundedWhateverServicesArrive(t *testing.T) {
 	if u.Folded != 480 {
 		t.Fatalf("folded %d, want 480", u.Folded)
 	}
-	// Nothing is lost: every log is still found, by text, and the first ones by their service.
 	if got := all(t, s, "hello", wideFrom, wideTo, SearchOpts{Limit: 1000}); len(got) != 500 {
 		t.Fatalf("%d of 500 logs found", len(got))
 	}
@@ -453,7 +449,6 @@ func TestStore_StreamsAreBoundedWhateverServicesArrive(t *testing.T) {
 	if got := all(t, s, "service:_overflow", wideFrom, wideTo, SearchOpts{Limit: 1000}); len(got) != 480 {
 		t.Fatalf("%d logs under _overflow", len(got))
 	}
-	// And a restart keeps them where they were.
 	_ = s.Flush()
 }
 

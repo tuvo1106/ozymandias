@@ -87,8 +87,7 @@ def test_address_change_opens_new_socket(agent: FakeAgent) -> None:
 
 
 def test_real_resolver_and_socket_by_default(agent: FakeAgent) -> None:
-    # "localhost" may resolve to ::1 first (no listener there), so only
-    # require that the real getaddrinfo path raises nothing but OSError.
+    # localhost may resolve to ::1 first, where nothing listens.
     t = UdpTransport("localhost", agent.port, clock=ManualClock())
     with contextlib.suppress(OSError):
         t.send(b"via-localhost")

@@ -104,8 +104,7 @@ func TestTemplates_ServicesAreTheTagValuesOfTheTemplatesOwnMetrics(t *testing.T)
 	vals := &tagValues{values: map[string][]string{
 		"http.request.count/service":          {"web", "checkout"},
 		"http.request.duration.count/service": {"checkout", "billing"},
-		// A metric no template queries. Nothing should look here.
-		"queue.depth/service": {"worker"},
+		"queue.depth/service":                 {"worker"},
 	}}
 	h, _, _ := templatesAPI(t, vals, types{"http.request.duration": wire.KindDistribution}, serviceTemplate)
 
@@ -124,9 +123,6 @@ func TestTemplates_ServicesAreTheTagValuesOfTheTemplatesOwnMetrics(t *testing.T)
 	if out["truncated"] != false {
 		t.Errorf("truncated = %v for a list of three", out["truncated"])
 	}
-	// A distribution's tags are on its `.count` series, because its own name
-	// addresses sketches — which carry no tag index. Asking for
-	// http.request.duration/service would find nothing, silently.
 	sort.Strings(vals.asked)
 	wantAsked := []string{"http.request.count/service", "http.request.duration.count/service"}
 	if !slices.Equal(vals.asked, wantAsked) {
@@ -152,8 +148,6 @@ func TestTemplates_ANonTemplateIsNotADiscoverySource(t *testing.T) {
 	if len(vals.asked) != 0 {
 		t.Errorf("looked up %v for a deployment with no templates", vals.asked)
 	}
-	// Empty rather than null: a client should not have to tell "none" from
-	// "this field does not exist in your version".
 	if !strings.Contains(rec.Body.String(), `"services":[]`) {
 		t.Errorf("services is not an empty array: %s", rec.Body.String())
 	}
@@ -182,8 +176,6 @@ func TestTemplates_InstantiatesEveryTemplateForTheService(t *testing.T) {
 		if !ok {
 			t.Fatalf("dashboards[%d] is %T", i, item)
 		}
-		// Provenance: which stored template this came from, so that "this chart
-		// is wrong" leads to the file to edit.
 		if entry["template_id"] == nil || entry["template_uid"] == nil {
 			t.Errorf("dashboards[%d] does not say which template it came from: %v", i, entry)
 		}
@@ -196,15 +188,12 @@ func TestTemplates_InstantiatesEveryTemplateForTheService(t *testing.T) {
 		if !strings.Contains(title, "checkout") {
 			t.Errorf("dashboards[%d] title %q does not name the service", i, title)
 		}
-		// An instance is not itself a template, and has no uid: nothing stores
-		// it, so a uid would promise a lookup that cannot work.
 		if def["template"] != nil {
 			t.Errorf("dashboards[%d] is still marked as a template", i)
 		}
 		if def["uid"] != nil {
 			t.Errorf("dashboards[%d] carries uid %v", i, def["uid"])
 		}
-		// Bound, not rewritten.
 		vars, ok := def["template_vars"].([]any)
 		if !ok {
 			t.Fatalf("dashboards[%d] lost its template_vars: %v", i, def)
@@ -281,13 +270,10 @@ func TestTemplates_TheListIsCappedAndSaysSo(t *testing.T) {
 	if out["truncated"] != true {
 		t.Errorf("truncated = %v; a capped list that does not say so is indistinguishable from a complete one", out["truncated"])
 	}
-	// A service past the cap is a 404 whose message admits why it might be
-	// wrong.
 	rec, out = send(t, h, http.MethodGet, "/api/v1/dashboards/service/"+many[len(many)-1], "")
 	if rec.Code != 404 {
 		t.Fatalf("%d %v", rec.Code, out)
 	}
-	// The 404 says which budget ran out, and this one is the service cap.
 	msg, _ := out["error"].(string)
 	if !strings.Contains(msg, fmt.Sprint(maxServices)) || !strings.Contains(msg, "services") {
 		t.Errorf("error %q does not say the search stopped at the service cap", msg)
@@ -359,7 +345,6 @@ func TestTemplates_TheRoutesDoNotCollideWithTheIDWildcard(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("%d %v: /services was not routed to the template endpoint", rec.Code, out)
 	}
-	// And a real id still works.
 	rec, _ = send(t, h, http.MethodGet, "/api/v1/dashboards/1", "")
 	if rec.Code != 200 {
 		t.Errorf("%d for /api/v1/dashboards/1", rec.Code)
@@ -370,9 +355,6 @@ func TestTemplates_TheRoutesDoNotCollideWithTheIDWildcard(t *testing.T) {
 // that a template appearing nowhere is the least debuggable outcome available is
 // the reason the validation rule exists in the first place.
 func TestTemplates_AnInvalidTemplateRowIsNamedAndLoggedOnce(t *testing.T) {
-	// Marked as a template, declares no service variable. Refused by the API and
-	// by provisioning, so this is a hand-edited row — and it is *spliceable*,
-	// which is why the CRUD list endpoint serves it happily.
 	broken := `{"uid":"b","title":"Broken","template":true,
 		"widgets":[{"id":"w1","type":"timeseries","layout":{"x":0,"y":0,"w":6,"h":3},
 		"queries":[{"q":"sum:http.request.count{*}"}]}]}`
@@ -394,16 +376,11 @@ func TestTemplates_AnInvalidTemplateRowIsNamedAndLoggedOnce(t *testing.T) {
 		t.Errorf("logged the reason %d times, want 1:\n%s", n, logs.String())
 	}
 
-	// Said once, not once per request — the endpoint is what a picker polls.
 	send(t, h, http.MethodGet, "/api/v1/dashboards/services", "")
 	if n := strings.Count(logs.String(), "a template dashboard does not validate"); n != 1 {
 		t.Errorf("logged the reason %d times over two requests, want 1:\n%s", n, logs.String())
 	}
 
-	// And the CRUD list endpoint, which does not interpret the definition,
-	// serves the row without complaint — clearing its own record. The two
-	// conditions are independent, so this must not make the template failure
-	// audible again.
 	if rec, _ := send(t, h, http.MethodGet, "/api/v1/dashboards", ""); rec.Code != 200 {
 		t.Fatalf("%d listing dashboards", rec.Code)
 	}
@@ -515,8 +492,6 @@ func TestTemplates_AnInstanceIsAValidDefinition(t *testing.T) {
 	if len(body.Dashboards) != 1 {
 		t.Fatalf("%d instances", len(body.Dashboards))
 	}
-	// The same gate a POST would put it through: this is what makes "save a copy
-	// of this instance" possible.
 	if _, err := dashboard.Parse(body.Dashboards[0].Dashboard); err != nil {
 		t.Errorf("the instance would not be accepted by POST /api/v1/dashboards: %v", err)
 	}
@@ -567,7 +542,6 @@ func TestTemplates_ABlankTagValueIsNotAService(t *testing.T) {
 	if got := stringsOf(t, out["services"], "services"); !slices.Equal(got, []string{"checkout"}) {
 		t.Errorf("services = %q", got)
 	}
-	// And the name it would have produced is a 404 rather than a 500.
 	rec, _ := send(t, h, http.MethodGet, "/api/v1/dashboards/service/%20", "")
 	if rec.Code != 404 {
 		t.Errorf("a blank service name gave %d, want 404", rec.Code)
@@ -612,7 +586,6 @@ func bigTemplate(t *testing.T, metrics int) string {
 // ask the store about tens of thousands of metrics.
 func TestTemplates_TheLookupsPerRequestAreBounded(t *testing.T) {
 	vals := &tagValues{values: map[string][]string{"m0000/service": {"checkout"}}}
-	// Four maximal templates: 4000 metrics named, 500 lookups allowed.
 	big := bigTemplate(t, 1000)
 	h, _, _ := templatesAPI(t, vals, types{}, big,
 		strings.Replace(big, `"uid":"big"`, `"uid":"big2"`, 1),
@@ -629,11 +602,9 @@ func TestTemplates_TheLookupsPerRequestAreBounded(t *testing.T) {
 	if out["truncated"] != true {
 		t.Errorf("truncated = %v after spending the whole lookup budget", out["truncated"])
 	}
-	// What it did look up, it still answers from.
 	if got := stringsOf(t, out["services"], "services"); !slices.Equal(got, []string{"checkout"}) {
 		t.Errorf("services = %v", got)
 	}
-	// And every template is still instantiable, because that costs no lookups.
 	_, out = send(t, h, http.MethodGet, "/api/v1/dashboards/service/checkout", "")
 	if out["count"] != float64(4) {
 		t.Errorf("count = %v, want all four templates", out["count"])
@@ -737,7 +708,6 @@ func TestTemplates_ALookupIsNotRepeatedPerTemplate(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("%d %v", rec.Code, out)
 	}
-	// Two distinct pairs across twenty-five templates.
 	if len(vals.asked) != 2 {
 		t.Errorf("made %d lookups for 25 templates naming the same two metrics: %v", len(vals.asked), vals.asked)
 	}
@@ -755,7 +725,6 @@ func TestTemplates_ALookupIsNotRepeatedPerTemplate(t *testing.T) {
 // metrics, for a reason that has nothing to do with that service.
 func TestTemplates_OneServiceIsLookedUpAndThenTheSearchStops(t *testing.T) {
 	vals := &tagValues{values: map[string][]string{"m0000/service": {"checkout"}}}
-	// 60 metrics, one of which answers; the rest must not be asked about.
 	h, _, _ := templatesAPI(t, vals, types{}, bigTemplate(t, 60))
 
 	rec, out := send(t, h, http.MethodGet, "/api/v1/dashboards/service/checkout", "")
@@ -765,8 +734,6 @@ func TestTemplates_OneServiceIsLookedUpAndThenTheSearchStops(t *testing.T) {
 	if len(vals.asked) != 1 {
 		t.Errorf("asked %d metrics after the first one answered: %v", len(vals.asked), vals.asked)
 	}
-	// The list endpoint still covers everything, because it is answering a
-	// different question.
 	vals.asked = nil
 	if rec, out = send(t, h, http.MethodGet, "/api/v1/dashboards/services", ""); rec.Code != 200 {
 		t.Fatalf("%d %v", rec.Code, out)

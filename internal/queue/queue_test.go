@@ -258,7 +258,6 @@ func TestRestart_ResumesAtTheCommittedOffset(t *testing.T) {
 
 func TestSegments_RollAndRetentionFreesSpace(t *testing.T) {
 	dir := t.TempDir()
-	// Each record is 9 + 16 + 4 = 29 bytes; 64-byte segments hold two.
 	tp := open(t, dir, func(o *Options) { o.SegmentSize = 64 })
 	c, _ := tp.Consumer("c")
 	produce(t, tp, "aaaa", "bbbb", "cccc", "dddd", "eeee")
@@ -277,11 +276,9 @@ func TestSegments_RollAndRetentionFreesSpace(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, wal.SegmentName(0))); !os.IsNotExist(err) {
 		t.Errorf("segment 0 still on disk: %v", err)
 	}
-	// The rest still reads.
 	if got := poll(t, c, 10); !eq(payloads(got), []string{"dddd", "eeee"}) {
 		t.Fatalf("after retention = %q", payloads(got))
 	}
-	// The newest segment is never deleted, even when fully consumed.
 	if err := c.Commit(4); err != nil {
 		t.Fatal(err)
 	}
@@ -631,8 +628,6 @@ func TestOpen_OffsetsAreNotReusedAfterEverythingIsRetained(t *testing.T) {
 	if err := tp.Close(); err != nil {
 		t.Fatal(err)
 	}
-	// Leave only an empty newest segment, as a roll followed by a crash and
-	// full retention would.
 	segs, _ := wal.Segments(dir)
 	for _, n := range segs {
 		if err := os.Remove(filepath.Join(dir, wal.SegmentName(n))); err != nil {
@@ -1393,8 +1388,6 @@ func TestConsumer_AFailedRegistrationStillHoldsRetention(t *testing.T) {
 	if got := poll(t, b, 10); !eq(payloads(got), []string{"aaaa", "bbbb", "cccc"}) {
 		t.Fatalf("b after a failed first registration = %q", payloads(got))
 	}
-	// The retry must write the file the failed attempt could not, or a
-	// restart forgets b and retention runs past it.
 	raw, err := os.ReadFile(filepath.Join(cdir, "b"+offsetExt))
 	if err != nil {
 		t.Fatalf("offset file after a successful retry: %v", err)
@@ -1569,8 +1562,7 @@ func TestCommit_RetentionDoesNotHoldTheConsumer(t *testing.T) {
 	produce(t, tp, "aaaa", "bbbb", "cccc")
 	poll(t, c, 2) // parked at the end of segment 1
 	committed := make(chan error, 1)
-	// Retires segment 0 only. (Retiring the segment this consumer is parked
-	// on makes its next Poll wait for the pass on purpose: see retired.)
+	// Segment 0 only: retiring the consumer's own makes its next Poll wait on purpose.
 	go func() { committed <- c.Commit(0) }()
 	<-inPass
 	polled := make(chan []Record, 1)
@@ -1682,8 +1674,6 @@ func TestBackup_ResumesTheConsumerWhereItWasAtTheCut(t *testing.T) {
 	if len(got) < 35 {
 		t.Fatalf("restored consumer saw %d records; it had committed 25 of at least 60 before the cut", len(got))
 	}
-	// It resumes at or after its offset at the first moment of the cut, never
-	// earlier: what it had committed is not redelivered, and nothing after it is lost.
 	if got[0] < want[25] {
 		t.Fatalf("restored consumer starts at %q, before what had been committed (%q)", got[0], want[25])
 	}

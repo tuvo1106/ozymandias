@@ -14,9 +14,6 @@ func ExampleChunk() {
 	if err != nil {
 		panic(err)
 	}
-	// A counter scraped every 10 seconds that is not moving: the timestamps
-	// have a constant delta and the value never changes, which is the case
-	// Gorilla was designed for.
 	for i := 0; i < 120; i++ {
 		if err := a.Append(1600000000000+int64(i)*10_000, 42); err != nil {
 			panic(err)

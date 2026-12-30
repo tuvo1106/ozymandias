@@ -43,7 +43,6 @@ provisioning:
 	if cfg.HTTP.Addr != "127.0.0.1:1234" || cfg.Log.Format != "json" {
 		t.Errorf("file values not applied: %+v", cfg)
 	}
-	// Siblings of overridden keys keep their defaults.
 	if cfg.HTTP.ShutdownTimeout != 10*time.Second || cfg.Log.Level != "info" || cfg.DataDir != "./data/ozyd" {
 		t.Errorf("defaults lost: %+v", cfg)
 	}

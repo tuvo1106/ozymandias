@@ -49,16 +49,10 @@ func TestDB_LogTruncationKeepsWhatIsStillOnlyInTheHead(t *testing.T) {
 	nSeries, segmentSize, totalTs := 10, int64(256<<10), int64(90_000)
 	const blockRange = 30 * time.Second
 	if os.Getenv("OZY_SOAK") == "1" {
-		// The shape that has actually failed on CI: the stock 32 MiB segment
-		// size and ~35 block ranges of data behind it.
 		segmentSize, totalTs = 0, 1_065_000
 		t.Logf("soak: %d timestamps x %d series at the default segment size", totalTs, nSeries)
 	}
 	dir := t.TempDir()
-	// The store's own account of what it did. When this fails it fails once,
-	// after a minute of work, somewhere nobody can attach a debugger — and the
-	// interesting events (which ranges were cut, what replay applied and what
-	// it refused) have all already happened by then.
 	journal := &lockedBuffer{}
 	logger := slog.New(slog.NewTextHandler(journal, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	db, err := Open(Options{
@@ -97,50 +91,17 @@ func TestDB_LogTruncationKeepsWhatIsStillOnlyInTheHead(t *testing.T) {
 		t.Fatal("the head is empty before the cut")
 	}
 
-	// One cut: the oldest 30s goes to a block, the rest stays in the head —
-	// and the log is truncated behind it.
-	//
-	// errNothingToCut is not a failure here. This test runs on the real clock,
-	// so maintain() has been cutting one range every BlockRange/10 underneath
-	// the fill the whole time; on a machine slow enough that producing a range
-	// takes longer than a tick, the loop keeps the head span under its 1.5
-	// range threshold and there is genuinely nothing left for this call to
-	// take. That is the regime the soak run exists to create — CI is about
-	// twelve times slower than this laptop — so treating it as fatal would
-	// make the nightly fail for the one reason it is designed to produce. What
-	// the test needs is that a cut has happened and truncated the log behind
-	// it, which the check below asserts directly and which is true either way.
+	// errNothingToCut is fine: on the real clock, maintain() cuts underneath the fill.
 	if err := db.CutBlock(); err != nil && !errors.Is(err, errNothingToCut) {
 		t.Fatal(err)
 	}
 
-	// The premise, checked rather than assumed. A checkpoint exists only
-	// because some truncation found records it had to carry forward — samples
-	// still in the head whose segment was being dropped. Without one, the
-	// head's data was all in the current segment, the case this test is about
-	// was never reached, and a pass means nothing.
-	//
-	// Deliberately "some truncation" and not "the cut above". Tightening this
-	// to "the explicit cut wrote a new checkpoint" would assert something
-	// stronger than the property and would fail spuriously: Truncate returns
-	// early when no segment is older than the current one, and by the end of a
-	// soak fill the background loop has usually taken the log down to a single
-	// live segment plus its checkpoint — the runs that found issue #3 all
-	// ended at `wal=[00000004.wal checkpoint.00000004]`, where the explicit
-	// cut has no segment left to drop. What matters for the restart is the
-	// state at close, not which cut produced it: head-only samples whose
-	// durable copy is a checkpoint rather than a live segment. Asserting on
-	// the segment count instead fails for the same reason.
+	// The premise: without a checkpoint this test's case was never reached.
 	if !hasCheckpoint(t, dir) {
 		t.Fatalf("no checkpoint after the cut: nothing in the head was behind a truncated "+
 			"segment, so this test proves nothing. wal=%v", walFiles(t, dir))
 	}
-	// Counted *before* the restart, because "lost" has two very different
-	// causes and the restart is the obvious suspect for both. If the store is
-	// already short here, the cut dropped acknowledged samples while the
-	// process was still up and replay never had them to lose; if it is whole
-	// here and short after the reopen, the log or the checkpoint is where they
-	// went. Only one of those is a recovery bug.
+	// Before the restart: if the store is already short, the cut lost them and not replay.
 	logger.Info("test: the explicit cut is done")
 	liveCount := countSamples(t, db)
 	logger.Info("test: counted the live store", "samples", liveCount)
@@ -166,16 +127,10 @@ func TestDB_LogTruncationKeepsWhatIsStillOnlyInTheHead(t *testing.T) {
 	}
 	defer func() { _ = reopened.Close() }()
 	if got := countSamples(t, reopened); got != acked {
-		// Everything a diagnosis needs, because this has only ever failed
-		// somewhere nobody can attach a debugger.
 		t.Errorf("%d samples survived a clean restart, %d were acknowledged (%d readable "+
 			"before the close) — %d lost\nbefore close: %s\nafter reopen: %s\nmissing ranges: %s",
 			got, acked, liveCount, acked-got, before, describe(t, reopened, dir),
 			missingRanges(t, reopened, totalTs, nSeries))
-		// The whole journal, in order. Roughly one line per block range plus
-		// the test's own markers: enough to place every measurement against
-		// the maintenance loop that was running underneath it, which is the
-		// one thing a snapshot taken afterwards cannot tell you.
 		t.Logf("what the store did, in order:\n%s", journal.all())
 	}
 }
@@ -247,10 +202,7 @@ func missingRanges(t *testing.T, db *DB, totalTs int64, nSeries int) string {
 				seen[s.T]++
 			}
 		}
-		// An iteration that stopped early leaves every timestamp it never
-		// reached at zero, which this function would then report as a hole —
-		// inventing exactly the symptom it exists to characterise, on the one
-		// path where it runs. Say so instead.
+		// An iteration that stopped early would read as a hole.
 		if err := it.Err(); err != nil {
 			return "iteration failed, so the ranges below would be its shortfall and not the store's: " + err.Error()
 		}
@@ -300,7 +252,6 @@ func TestDB_ATornTailIsRepairedOnOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The crash: the last record never finished landing.
 	seg := filepath.Join(dir, walDirName, "00000000.wal")
 	info, err := os.Stat(seg)
 	if err != nil {
@@ -439,15 +390,7 @@ func countSamplesErr(db *DB) (int64, error) {
 }
 
 func TestDB_RetentionIsMutuallyExclusiveWithCompaction(t *testing.T) {
-	// Retention closes and unlinks blocks; compaction spends seconds reading
-	// the ones it is merging. Retention used not to take cutMu, so the only
-	// thing keeping them apart was that maintain() calls them one after the
-	// other — and both are exported precisely so a test or an operator can
-	// call them when it does not. A retention pass landing inside a
-	// compaction closes chunks.dat under the read.
-	//
-	// Asserting on the lock rather than on a race, because the race is timing
-	// and this is the property.
+	// On the lock, not on a race: the race is timing.
 	db, _, _ := open(t, Options{BlockRange: time.Minute, Retention: -1})
 
 	db.cutMu.Lock()
@@ -486,13 +429,11 @@ func TestDB_ASeriesThatComesBackAfterABlockCutSurvivesARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := ref("m", "host:a")
-	// A burst, then silence long enough for the cut to take the whole series.
 	for _, ts := range []int64{0, 10_000, 20_000} {
 		if _, err := db.Append(ctx, []tsdb.SeriesSamples{{Series: r, Samples: []tsdb.Sample{{T: ts, V: float64(ts)}}}}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	// Another series carries the head forward so there is something to cut.
 	other := ref("m", "host:b")
 	for ts := int64(0); ts <= 90_000; ts += 10_000 {
 		if _, err := db.Append(ctx, []tsdb.SeriesSamples{{Series: other, Samples: []tsdb.Sample{{T: ts, V: 1}}}}); err != nil {
@@ -506,8 +447,6 @@ func TestDB_ASeriesThatComesBackAfterABlockCutSurvivesARestart(t *testing.T) {
 		t.Log("note: the head still holds series id 1; the cut did not drop it")
 	}
 
-	// It reports again. getOrCreate has no memory of the old id, so this is a
-	// new one, and the log now defines the same key twice.
 	if _, err := db.Append(ctx, []tsdb.SeriesSamples{{Series: r, Samples: []tsdb.Sample{{T: 60_000, V: 60_000}}}}); err != nil {
 		t.Fatal(err)
 	}
@@ -534,7 +473,6 @@ func TestDB_ASeriesThatComesBackAfterABlockCutSurvivesARestart(t *testing.T) {
 func TestDB_MetadataQueriesAreSafeDuringABlockCut(t *testing.T) {
 	db, _, _ := open(t, Options{BlockRange: time.Second, Retention: -1})
 
-	// Enough series, then enough time, that a cut drops most of them.
 	for i := 0; i < 400; i++ {
 		if _, err := db.Append(ctx, []tsdb.SeriesSamples{{
 			Series:  ref("m", fmt.Sprintf("host:h%d", i), "env:prod"),
@@ -572,9 +510,6 @@ func TestDB_MetadataQueriesAreSafeDuringABlockCut(t *testing.T) {
 }
 
 func TestDB_CloseIsSafeFromSeveralGoroutinesAtOnce(t *testing.T) {
-	// SIGTERM handling and a failed startup path can both reach Close. If two goroutines both
-	// decided to close the same channel, the second would panic during shutdown, which is the
-	// worst time to lose the final log sync.
 	dir := t.TempDir()
 	db, err := Open(Options{Dir: dir, BlockRange: time.Hour, Retention: -1})
 	if err != nil {
@@ -604,7 +539,6 @@ func TestDB_CloseIsSafeFromSeveralGoroutinesAtOnce(t *testing.T) {
 			t.Errorf("Close %d returned %v", i, err)
 		}
 	}
-	// And what it was closing is still on disk.
 	reopened, err := Open(Options{Dir: dir, BlockRange: time.Hour, Retention: -1})
 	if err != nil {
 		t.Fatal(err)
@@ -632,7 +566,6 @@ func TestDB_ACrashBetweenAMergeAndItsCleanupIsResolvedAtStartup(t *testing.T) {
 	})
 	_ = fake
 
-	// Three blocks, so there is a run worth compacting.
 	r := ref("m", "host:a")
 	for i := 0; i < 4; i++ {
 		fill(t, db, r, int64(i)*60_000, 1000, 55)
@@ -649,8 +582,7 @@ func TestDB_ACrashBetweenAMergeAndItsCleanupIsResolvedAtStartup(t *testing.T) {
 	}
 	before := countSamples(t, db)
 
-	// The compaction, but stopped the instant the merged block is in place:
-	// run it for real, then put the sources back.
+	// Stopped the instant the merged block is in place.
 	saved := t.TempDir()
 	for _, id := range sources {
 		if err := os.Rename(filepath.Join(dir, blocksDirName, id), filepath.Join(saved, id)); err != nil {

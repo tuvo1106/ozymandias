@@ -114,7 +114,6 @@ func TestLogsList_FiltersAndShapes(t *testing.T) {
 			t.Fatalf("%v", m)
 		}
 	}
-	// Nothing matching is an empty array, never null.
 	rec, out := e.get("/api/v1/logs", url.Values{"q": {"nonexistentword"}})
 	if rec.Code != 200 || out["logs"] == nil || len(out["logs"].([]any)) != 0 {
 		t.Fatalf("%d %s", rec.Code, rec.Body.String())
@@ -143,7 +142,6 @@ func TestLogsList_BadRequestsAre400(t *testing.T) {
 			t.Errorf("%s: %d %s", name, rec.Code, rec.Body.String())
 		}
 	}
-	// The logs API takes milliseconds; an error that said seconds would send the caller to the wrong fix.
 	_, out := e.get("/api/v1/logs", url.Values{"from": {"yesterday"}})
 	if msg, _ := out["error"].(string); !strings.Contains(msg, "unix milliseconds") {
 		t.Errorf("the bad-from message is %q", msg)
@@ -181,9 +179,7 @@ func TestLogsAggregate(t *testing.T) {
 	if total != 20 {
 		t.Fatalf("counted %v logs, want 20", total)
 	}
-	// No interval: one is chosen so the range draws about 60 bars.
 	_, out = e.get("/api/v1/logs/aggregate", nil)
-	// 15 minutes / 60 bars = 15s; the smallest nice interval with at most 60 bars is 30s.
 	if got := out["interval_ms"].(float64); got != 30000 {
 		t.Fatalf("auto interval for 15 minutes = %v ms, want 30000", got)
 	}
@@ -313,7 +309,6 @@ func TestLogsTail_StreamsMatchingLogsAndHeartbeats(t *testing.T) {
 	if err := json.Unmarshal([]byte(data), &got); err != nil || ev != "log" || got.Message != "boom" {
 		t.Fatalf("%q %q %v", ev, data, err)
 	}
-	// An idle tail heartbeats.
 	waitFor(t, func() bool { return e.clk.Waiters() > 0 })
 	e.clk.Advance(time.Second)
 	if ev, data := readEvent(t, br); ev != "comment" || !strings.Contains(data, "keep-alive") {
@@ -372,7 +367,6 @@ func TestLogsTail_ASlowReaderGetsADroppedNotice(t *testing.T) {
 		t.Fatalf("dropped %d, want at least 100", d)
 	}
 	close(gw.gate)
-	// Drain the buffered logs, then the next tick reports the loss.
 	waitFor(t, func() bool { return e.clk.Waiters() > 0 })
 	deadline := time.Now().Add(5 * time.Second)
 	for !strings.Contains(gw.text(), "event: dropped") {
@@ -394,7 +388,6 @@ func TestLogsTail_RefusalsAndCleanup(t *testing.T) {
 	if rec, _ := e.get("/api/v1/logs/tail", url.Values{"q": {"service:"}}); rec.Code != 400 {
 		t.Fatalf("bad query: %d", rec.Code)
 	}
-	// The hub allows two tails: a third is refused.
 	_, stop1 := openTail(t, e, "")
 	_, stop2 := openTail(t, e, "")
 	waitSubs(t, e.hub, 2)

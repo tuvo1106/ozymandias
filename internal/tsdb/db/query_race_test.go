@@ -60,8 +60,6 @@ func TestDB_AQueryNeverFallsIntoTheGapBetweenTheHeadAndANewBlock(t *testing.T) {
 		acked += int64(res.Samples)
 	}
 
-	// Cut everything the head will give up, one range at a time, while the
-	// readers run. Each call moves one block range from memory to disk.
 	cuts := make(chan struct{})
 	var wg sync.WaitGroup
 	wg.Add(1)
@@ -129,8 +127,6 @@ func TestDB_AMetadataQueryNeverFallsIntoTheSameGap(t *testing.T) {
 	)
 	db, _, _ := open(t, Options{BlockRange: blockRange, Retention: -1})
 
-	// One series per range, present only in that range, plus a carrier that
-	// spans everything so there is always something left to cut.
 	want := map[string]bool{"carrier": true}
 	for r := 0; r < ranges; r++ {
 		host := fmt.Sprintf("only%d", r)

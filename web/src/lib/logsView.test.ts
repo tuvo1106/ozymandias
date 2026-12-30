@@ -55,7 +55,6 @@ describe("mergeTail", () => {
   });
   it("keeps genuinely repeated logs, and cancels each overlap once", () => {
     expect(mergeTail([], [log(1, "a"), log(1, "a"), log(1, "a")], 10)).toHaveLength(3);
-    // the page already holds two copies; the tail replays two of the three
     expect(mergeTail([log(1, "a"), log(1, "a")], [log(1, "a"), log(1, "a"), log(1, "a")], 10)).toHaveLength(3);
   });
   it("does not collapse distinct logs that share a timestamp", () => {

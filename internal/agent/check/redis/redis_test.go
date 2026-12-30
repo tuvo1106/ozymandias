@@ -202,7 +202,6 @@ func TestRedis_GaugesAndRates(t *testing.T) {
 		}
 	}
 
-	// A restart: the totals go down, so no rate, and no negative spike.
 	s.advance(-2000, 0)
 	fc.Advance(15 * time.Second)
 	third, _ := run(c)
@@ -340,7 +339,6 @@ func TestRedis_AnEmptiedDatabaseReportsZero(t *testing.T) {
 	if e := g["redis.expires"]; len(e) != 2 {
 		t.Fatalf("redis.expires = %v", e)
 	}
-	// A failed connection forgets: the next server's databases are its own.
 	c.addr = "127.0.0.1:1"
 	if _, err := run(c); err == nil {
 		t.Fatal("dialled a closed port")

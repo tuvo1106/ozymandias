@@ -24,7 +24,6 @@ func TestParseQueryMetric(t *testing.T) {
 		{"pct_nonnull(last_3m):avg:heartbeat{*} < 50", AggPctNonNull, 3 * time.Minute, OpLT, 50, false, ""},
 		{"sum(last_15m):sum:a{*} / sum:b{*} != 0", AggSum, 15 * time.Minute, OpNE, 0, false, ""},
 		{"min(last_24h):avg:x{*} == 1e3", AggMin, 24 * time.Hour, OpEQ, 1000, false, ""},
-		// A '>' inside a tag value is not the comparison: it is read from the right.
 		{"avg(last_5m):avg:x{route:/a>b} > 1", AggAvg, 5 * time.Minute, OpGT, 1, false, ""},
 	}
 	for _, c := range cases {
@@ -44,7 +43,6 @@ func TestParseQueryMetric(t *testing.T) {
 		if c.canon != "" && q.String() != c.canon {
 			t.Errorf("%q: canonical %q, want %q", c.in, q.String(), c.canon)
 		}
-		// Printing then parsing is the identity on what the evaluator reads.
 		again, err := ParseQuery(q.String())
 		if err != nil || again.String() != q.String() {
 			t.Errorf("%q: round trip %q: %v", c.in, again.String(), err)

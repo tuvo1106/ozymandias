@@ -54,8 +54,7 @@ func sketchAPI(t *testing.T) http.Handler {
 		}
 	}
 
-	// Two hosts, ten seconds apart, with distributions that do not overlap —
-	// so a merge is visible in the answer and a mix-up would be too.
+	// Distributions that do not overlap, so that a merge or a mix-up is visible.
 	for _, s := range []struct {
 		host   string
 		at     int64
@@ -151,10 +150,6 @@ func TestQuerySketch_AnswersADistribution(t *testing.T) {
 	if len(s.Buckets) == 0 {
 		t.Fatal("no buckets")
 	}
-	// Everything merged into one bucket: both hosts, and both timestamps,
-	// because the fixture's two instants are ten seconds apart inside a
-	// twenty-second bucket. Exact aggregates prove the merge without depending
-	// on the bin layout.
 	first := s.Buckets[0]
 	if first.Count != 7 || first.Min != 1 || first.Max != 200 {
 		t.Errorf("the merge lost observations: %+v", first)
@@ -162,8 +157,6 @@ func TestQuerySketch_AnswersADistribution(t *testing.T) {
 	if first.Sum != 1+2+3+4+5+100+200 {
 		t.Errorf("sum = %v", first.Sum)
 	}
-	// The bins are the heatmap's rows: three numbers each, ascending, and they
-	// account for every observation.
 	total := 0.0
 	for i, b := range first.Bins {
 		if len(b) != 3 {
@@ -180,8 +173,6 @@ func TestQuerySketch_AnswersADistribution(t *testing.T) {
 	if total != first.Count {
 		t.Errorf("bins hold %g of %g observations", total, first.Count)
 	}
-	// Gamma is per bucket: two groups can carry different accuracies, and one
-	// number for the response described the first and was applied to the rest.
 	if first.Gamma <= 1 || out.Bins == 0 {
 		t.Errorf("gamma = %v, bins = %d", first.Gamma, out.Bins)
 	}
@@ -206,8 +197,6 @@ func TestQuerySketch_TheGridIsTheHeatmapsTimeAxis(t *testing.T) {
 	if buckets[1].T-buckets[0].T != 10_000 {
 		t.Errorf("buckets are %dms apart, want 10000", buckets[1].T-buckets[0].T)
 	}
-	// The earlier bucket holds both hosts; the later one holds the single
-	// later observation.
 	if buckets[0].Count != 6 || buckets[1].Count != 1 {
 		t.Errorf("counts %g and %g, want 6 and 1", buckets[0].Count, buckets[1].Count)
 	}
@@ -244,7 +233,6 @@ func TestQuerySketch_GroupsLikeEveryOtherQuery(t *testing.T) {
 func TestQuerySketch_SendsTheWrongQueryToTheRightPlace(t *testing.T) {
 	h := sketchAPI(t)
 
-	// A number asked of the distribution endpoint.
 	code, _ := getSketch(t, h, "/api/v1/query/sketch?q="+urlEncode("p95:lat{*}")+window)
 	if code != 400 {
 		t.Errorf("p95 on /query/sketch gave %d, want 400", code)
@@ -256,7 +244,6 @@ func TestQuerySketch_SendsTheWrongQueryToTheRightPlace(t *testing.T) {
 		t.Errorf("the refusal does not say where it belongs: %s", rec.Body.String())
 	}
 
-	// And a distribution asked of the numeric endpoint.
 	code2, out := get(t, h, "/api/v1/query?q="+urlEncode("dist:lat{*}")+window)
 	if code2 != 400 {
 		t.Errorf("dist: on /query gave %d, want 400", code2)
@@ -328,8 +315,6 @@ func TestQuerySketch_TheStructuredSpellingWorksHereToo(t *testing.T) {
 	if len(out.Series) == 0 {
 		t.Error("it found nothing that the q= spelling finds")
 	}
-	// And omitting agg still defaults to avg, which this endpoint refuses —
-	// the default is not silently changed for one endpoint.
 	if code, _ := getSketch(t, h, "/api/v1/query/sketch?metric=lat"+window); code != 400 {
 		t.Errorf("a defaulted agg gave %d, want 400", code)
 	}

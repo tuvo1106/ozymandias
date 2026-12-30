@@ -50,12 +50,10 @@ describe("DashboardsIndex", () => {
       "/api/v1/dashboards/services": { body: { services: ["api", "worker"], truncated: false } },
     });
 
-    // The link first: the two panels render before either request lands, so
-    // finding the region proves nothing about the list inside it.
+    // The panels render before either request lands.
     expect(await screen.findByRole("link", { name: /Checkout/ })).toHaveAttribute("href", "/dashboards/1");
     const saved = screen.getByRole("region", { name: "Saved" });
     expect(within(saved).getByText("from file")).toBeInTheDocument();
-    // A template has no data of its own; it is offered through its services.
     expect(within(saved).queryByText("Service overview")).not.toBeInTheDocument();
 
     const svc = screen.getByRole("region", { name: "Services" });
@@ -79,9 +77,6 @@ describe("DashboardsIndex", () => {
     expect(await screen.findByText(/2 stored dashboard\(s\) could not be read \(ids 4, 9\)/)).toBeInTheDocument();
   });
 
-  // A template is filtered out of the list, so a deployment provisioning only
-  // templates has rows and draws none of them — and a panel that is blank
-  // without saying why is what the message is for.
   it("says None yet when every stored dashboard is a template", async () => {
     renderIndex({
       "/api/v1/dashboards": { body: { dashboards: [row(2, "Service overview", { template: true })], unreadable: [] } },
@@ -98,16 +93,13 @@ describe("DashboardsIndex", () => {
     expect(await screen.findByText(/This list is partial/)).toBeInTheDocument();
   });
 
-  // Discovery needs a metric store; dashboard CRUD does not. A server without
-  // one answers 503 here and still serves the list above it.
   it("keeps the saved list when service discovery is unavailable", async () => {
     renderIndex({
       "/api/v1/dashboards": { body: { dashboards: [row(1, "Checkout")], unreadable: [] } },
       "/api/v1/dashboards/services": { status: 503, body: { error: "this server has no metric store" } },
     });
     expect(await screen.findByRole("link", { name: /Checkout/ })).toBeInTheDocument();
-    // A generous timeout: a 5xx is retried twice with backoff before the error
-    // is shown, because unlike a 4xx it is the kind of failure that passes.
+    // A 5xx is retried twice with backoff first.
     expect(await screen.findByRole("alert", {}, { timeout: 10_000 })).toHaveTextContent("this server has no metric store");
   });
 

@@ -27,7 +27,6 @@ func oneFamily(t *testing.T, body string) Family {
 func TestFamily_Histograms(t *testing.T) {
 	f := oneFamily(t, strings.Join([]string{
 		"# TYPE lat histogram",
-		// Out of order, two series interleaved, label order varies.
 		`lat_bucket{path="/a",le="1"} 5`,
 		`lat_bucket{le="0.5",path="/a"} 2`,
 		`lat_bucket{path="/b",le="+Inf"} 1`,
@@ -56,8 +55,6 @@ func TestFamily_Histograms_MissingInf(t *testing.T) {
 		want       float64
 	}{
 		{"from _count", "# TYPE h histogram\nh_bucket{le=\"1\"} 3\nh_count 4\n", 4},
-		// Without _count the largest cumulative count is the best bound; a
-		// dip (non-atomic scrape) must not make it smaller.
 		{"from the largest bucket", "# TYPE h histogram\nh_bucket{le=\"1\"} 3\nh_bucket{le=\"2\"} 2\n", 3},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -129,7 +126,6 @@ func TestFamily_Histograms_ManyBuckets(t *testing.T) {
 	if took > 2*time.Second {
 		t.Fatalf("%d buckets took %v: quadratic?", n, took)
 	}
-	// A duplicate as far apart as the input allows is still found.
 	f = manyBuckets(n, func(i int) int { return min(i, n-2) })
 	_, err = f.Histograms()
 	if err == nil || !strings.Contains(err.Error(), `two buckets with le="199998"`) {
@@ -148,15 +144,10 @@ func TestBucketDeltas(t *testing.T) {
 		{"first scrape has no delta", nil, prev, nil, false},
 		{"steady growth", prev, []Bucket{{0.1, 3}, {1, 9}, {inf, 12}}, []Bucket{{0.1, 1}, {1, 3}, {inf, 2}}, false},
 		{"nothing happened", prev, prev, []Bucket{{0.1, 0}, {1, 0}, {inf, 0}}, false},
-		// The process restarted and has counted 4 since: cur is the delta.
 		{"restart", prev, []Bucket{{0.1, 1}, {1, 3}, {inf, 4}}, []Bucket{{0.1, 1}, {1, 2}, {inf, 1}}, true},
-		// One bucket going down is enough, even if the total went up.
 		{"restart visible in one bucket", prev, []Bucket{{0.1, 1}, {1, 7}, {inf, 9}}, []Bucket{{0.1, 1}, {1, 6}, {inf, 2}}, true},
 		{"new layout", prev, []Bucket{{0.5, 3}, {inf, 9}}, []Bucket{{0.5, 3}, {inf, 6}}, true},
 		{"new layout, same length", prev, []Bucket{{0.2, 3}, {1, 9}, {inf, 12}}, []Bucket{{0.2, 3}, {1, 6}, {inf, 3}}, true},
-		// A torn read (bucket 1 read before an observation landed, bucket
-		// 0.1 after): counts dip; no bucket goes negative and the total is
-		// the largest cumulative delta.
 		{"torn read", []Bucket{{0.1, 0}, {1, 0}, {inf, 0}}, []Bucket{{0.1, 3}, {1, 2}, {inf, 4}}, []Bucket{{0.1, 3}, {1, 0}, {inf, 1}}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -166,7 +157,6 @@ func TestBucketDeltas(t *testing.T) {
 			}
 		})
 	}
-	// cur must not be modified.
 	cur := []Bucket{{0.1, 3}, {inf, 5}}
 	BucketDeltas([]Bucket{{0.1, 1}, {inf, 1}}, cur)
 	if cur[0].Count != 3 || cur[1].Count != 5 {
@@ -200,7 +190,6 @@ func linearQuantile(q float64, deltas []Bucket) float64 {
 }
 
 func TestToSketch_AgreesWithLinearInterpolation(t *testing.T) {
-	// A typical latency layout with its counts spread unevenly.
 	deltas := []Bucket{{0.005, 10}, {0.01, 40}, {0.025, 120}, {0.05, 300}, {0.1, 250}, {0.25, 180}, {0.5, 60}, {1, 30}, {2.5, 8}, {5, 2}, {inf, 0}}
 	s := sketch.NewDefault()
 	if err := ToSketch(deltas, s); err != nil {
@@ -215,8 +204,6 @@ func TestToSketch_AgreesWithLinearInterpolation(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := linearQuantile(q, deltas)
-		// Find the bucket width at want: the spreading adds up to half a
-		// subdivision, the sketch its relative α on top.
 		var width float64
 		lower := 0.0
 		for _, b := range deltas {
@@ -239,14 +226,10 @@ func TestToSketch_Bounds(t *testing.T) {
 		deltas   []Bucket
 		min, max float64 // the sketch's observed range
 	}{
-		// First bucket with a positive bound starts at 0.
 		{"first bucket from zero", []Bucket{{1, 4}, {inf, 0}}, 1.0 / 32, 31.0 / 32},
-		// First bucket with a bound ≤ 0 has no lower bound: a point mass.
 		{"first bucket non-positive", []Bucket{{-2, 3}, {0, 0}, {inf, 0}}, -2, -2},
-		// Between negative bounds, spread like any other interval.
 		{"negative interval", []Bucket{{-4, 0}, {-2, 16}, {inf, 0}}, -4 + 2.0/32, -2 - 2.0/32},
 		{"interval straddling zero", []Bucket{{-1, 0}, {1, 16}, {inf, 0}}, -1 + 2.0/32, 1 - 2.0/32},
-		// +Inf observations sit at the largest finite bound.
 		{"+Inf at the last finite bound", []Bucket{{0.5, 0}, {1, 0}, {inf, 5}}, 1, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -287,7 +270,6 @@ func TestToSketch_Errors(t *testing.T) {
 			}
 		})
 	}
-	// Only +Inf, but empty: nothing to place, so no error.
 	if err := ToSketch([]Bucket{{inf, 0}}, sketch.NewDefault()); err != nil {
 		t.Fatal(err)
 	}

@@ -47,9 +47,6 @@ func TestParse_Productions(t *testing.T) {
 			q(Avg, "x", Filter{eq("route", "/api/items"), eq("url", "http://h:1/p")}, nil),
 		},
 		{
-			// A value is delimited by what follows it and by nothing else, so
-			// characters that are operators or errors in an expression are
-			// ordinary text here. This is what the lexer's modes buy.
 			"a value made of characters the expression grammar reserves",
 			"avg:x{v:a;b-c*d!(e)}",
 			q(Avg, "x", Filter{eq("v", "a;b-c*d!(e)")}, nil),
@@ -106,9 +103,6 @@ func TestParse_Productions(t *testing.T) {
 				Right: &Binary{Op: OpMul, Left: &Number{2}, Right: &Number{3}}},
 		},
 		{
-			// A right-leaning tree of the same operator is the case the
-			// printer got wrong: without its parentheses this comes back as
-			// (a + b) + c, which over float64 is often a different number.
 			"parentheses on the right survive printing",
 			"avg:a{*} + (avg:b{*} + avg:c{*})",
 			&Binary{Op: OpAdd, Left: q(Avg, "a", nil, nil),
@@ -190,7 +184,6 @@ func TestParse_Productions(t *testing.T) {
 			if !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("Parse(%q)\n got %s\nwant %s\n (%#v)", tc.src, got, tc.want, got)
 			}
-			// Every production must survive a trip through the printer.
 			back, err := Parse(got.String())
 			if err != nil {
 				t.Fatalf("reparsing %q: %v", got, err)
@@ -280,8 +273,6 @@ func TestParse_Limits(t *testing.T) {
 		}
 	})
 	t.Run("depth through negation", func(t *testing.T) {
-		// Unary recurses into factor without passing through expr, so it
-		// needs its own counting or it is a way around the limit.
 		src := strings.Repeat("-", 5000) + "1"
 		if _, err := Parse(src); err == nil || !strings.Contains(err.Error(), "nests more than") {
 			t.Errorf("got %v, want a depth error", err)
@@ -434,8 +425,6 @@ func TestParse_ValuesAreTrimmedOfEveryWhitespace(t *testing.T) {
 			}
 		})
 	}
-	// And a newline *inside* a value is still refused, because a stored tag
-	// cannot contain one.
 	if _, err := Parse("sum:x{a:b\nc}"); err == nil {
 		t.Error("a value containing a newline was accepted")
 	}

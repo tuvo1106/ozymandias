@@ -58,8 +58,6 @@ func TestMemPostings_Select(t *testing.T) {
 		{"no metric matches across metrics", sel("", eq("service", "worker")), []uint64{4, 5}},
 		{"unknown metric", sel("nope"), nil},
 		{"unknown tag value", sel("http.request.count", eq("env", "staging")), nil},
-		// A series without the key at all satisfies a not-equal matcher —
-		// that is the reference semantics in tsdb.Matcher.Matches.
 		{"not-equal includes series lacking the key", sel("http.request.count", ne("route", "/api")), []uint64{2, 4}},
 		{"wildcard", sel("http.request.count", glob("route", "/a*")), []uint64{1, 2, 3}},
 		{"wildcard matches nothing", sel("http.request.count", glob("route", "/zzz*")), nil},
@@ -137,15 +135,12 @@ func TestMemPostings_DeleteRemovesTheSeriesEverywhere(t *testing.T) {
 	if got := p.Select(sel("", eq("host", "a"))); got != nil {
 		t.Errorf("deleted series still in postings: %v", got)
 	}
-	// The empty container must go too, or a high-cardinality tag leaks map
-	// entries for every value it ever had.
 	if _, ok := p.m["host"]["a"]; ok {
 		t.Error("empty postings list was left behind")
 	}
 	if series, _ := p.Size(); series != 1 {
 		t.Errorf("Size reports %d series, want 1", series)
 	}
-	// Deleting something absent is a no-op, not a panic.
 	p.Delete(999, ref("m", "env:prod", "host:zzz"))
 }
 
@@ -170,7 +165,6 @@ func TestMemPostings_Metadata(t *testing.T) {
 	if got, want := p.Values("http.request.count", "env"), []string{"dev", "prod"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Values = %v, want %v", got, want)
 	}
-	// A key that exists only on another metric is not reported for this one.
 	if got := p.Values("http.request.count", "worker"); got != nil {
 		t.Errorf("Values for another metric's key = %v, want none", got)
 	}
@@ -183,8 +177,6 @@ func TestMemPostings_Metadata(t *testing.T) {
 }
 
 func TestMemPostings_AddIsIdempotentAndOrderIndependent(t *testing.T) {
-	// WAL replay can re-add a series that is already indexed, and ids do not
-	// always arrive in order there.
 	p := NewMemPostings()
 	r := ref("m", "env:prod")
 	p.Add(5, r)
@@ -197,7 +189,6 @@ func TestMemPostings_AddIsIdempotentAndOrderIndependent(t *testing.T) {
 }
 
 func TestMemPostings_SelectResultIsACopy(t *testing.T) {
-	// Handing out the index's own slice would let a caller corrupt it.
 	p, _ := build(t, ref("m", "env:prod"), ref("m", "env:prod"))
 	got := p.Select(sel("m"))
 	got[0] = 999
@@ -207,8 +198,6 @@ func TestMemPostings_SelectResultIsACopy(t *testing.T) {
 }
 
 func TestIntersect_GallopsCorrectly(t *testing.T) {
-	// The galloping search is the easiest thing here to get subtly wrong, so
-	// check it against a naive intersection on adversarial shapes.
 	rng := rand.New(rand.NewSource(11))
 	for trial := 0; trial < 200; trial++ {
 		a := randomIDs(rng, rng.Intn(50))

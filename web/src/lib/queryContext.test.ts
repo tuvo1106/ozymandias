@@ -13,9 +13,6 @@ describe("completionContext", () => {
     ["su|", { kind: "expression", prefix: "su", from: 0 }],
     ["sum:x{*} + a|", { kind: "expression", prefix: "a", from: 11 }],
     ["abs(|", { kind: "expression", prefix: "" }],
-    // After a comma inside a call the scanner is back at term position:
-    // top()'s count is a number the author types, and an aggregator list
-    // there is harmless where an empty one would hide a nested query.
     ["top(sum:x{*}, |", { kind: "expression", prefix: "" }],
   ])("term position: %s", (q, want) => {
     const got = at(q);
@@ -45,10 +42,7 @@ describe("completionContext", () => {
       key: "service",
       prefix: "ap",
     });
-    // A value is free text: colons and slashes inside it are part of it.
     expect(at("sum:m{url:http://h:80/p|")).toMatchObject({ kind: "tagValue", key: "url", prefix: "http://h:80/p" });
-    // Keys are lower-cased as the lexer reads them, so the value lookup asks
-    // for the key the store actually holds.
     expect(at("sum:m{Service:|")).toMatchObject({ kind: "tagValue", key: "service" });
   });
 

@@ -424,8 +424,6 @@ func runTestChunk_AFooterThatDoesNotTileTheFileIsIgnored(t *testing.T) {
 			t.Errorf("%s: sealed=%v blocks=%d; a footer that disagrees with the file must be ignored and the blocks found by walking", name, ix.Sealed, len(ix.Blocks))
 		}
 	}
-	// And the well-formed footer over the same bytes is accepted, so the cases
-	// above fail for the right reason.
 	good := withTrailer(data, indexBytes(blocks), 2, end, 0)
 	if ix, _ := readIndex(bytes.NewReader(good), int64(len(good))); !ix.Sealed {
 		t.Error("a well-formed footer was not trusted")
@@ -458,7 +456,6 @@ func runTestChunk_ImplausibleBlockHeadersEndTheWalk(t *testing.T) {
 }
 
 func TestBlock_AnEntryLengthPastTheBlockIsAnErrorNotAPanic(t *testing.T) {
-	// ts delta 0, seq delta 0, then a length of 1000 with 3 bytes following.
 	raw := append([]byte{0, 0}, binary.AppendUvarint(nil, 1000)...)
 	raw = append(raw, 'a', 'b', 'c')
 	enc, _ := codec()

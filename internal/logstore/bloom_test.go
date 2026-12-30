@@ -83,7 +83,6 @@ func TestBloom_NeverRulesOutABlockHoldingAMatch(t *testing.T) {
 			f, need := logql.Compile(node), logql.Needs(node)
 			for _, l := range logs {
 				l := l
-				// The matcher sees what the store would hand it: the log as decoded from JSON.
 				dec, _ := decodeLog(bodyOf(t, l).Body)
 				if f(dec) && !view.mayMatch(need) {
 					t.Fatalf("query %q matches %+v but its block was ruled out (need %v)", q, l, need.Alts)
@@ -101,12 +100,9 @@ func TestBloom_WhatGoesInAndWhatDoesNot(t *testing.T) {
 			t.Errorf("%q should be in the filter", in)
 		}
 	}
-	// A JSON null is the text "null" to the matcher (`@user:null` finds it), so the
-	// filter must hold it, or a block with such a log is wrongly skipped.
 	if nv := bloomOfLogs(t, wire.Log{Ts: 1, Service: "s", Status: "info", Message: "zzz", Attrs: map[string]any{"user": nil}}); !nv.hasLiteral("null") {
 		t.Error("a null attribute value is not in the filter, although @user:null matches it")
 	}
-	// Not in it (and, for a 3-byte window, absent with overwhelming probability at this size).
 	for _, out := range []string{"svc-label", "hostname-label", "attrname"} {
 		if v.hasLiteral(out) {
 			t.Errorf("%q is a label or an attribute name and must not be in the filter", out)
@@ -177,8 +173,6 @@ func TestBloom_ADamagedFilterIsIgnoredNotTrusted(t *testing.T) {
 			t.Errorf("a %d-byte blob verified", len(short))
 		}
 	}
-	// A filter built with another hash count has a valid checksum and would answer
-	// "absent" for windows that are there: it must be refused, not probed with ours.
 	other := append([]byte(nil), blob...)
 	other[0] = bloomK + 1
 	binary.BigEndian.PutUint32(other[len(other)-bloomTrailerBytes:], crc32.Checksum(other[:len(other)-bloomTrailerBytes], castagnoli))
@@ -254,24 +248,19 @@ func TestSearch_ABloomFilterSkipsBlocksThatCannotMatch(t *testing.T) {
 	if res.Stats.BlocksRead != 1 || res.Stats.BlocksSkipped != 9 {
 		t.Fatalf("read %d blocks and skipped %d; want 1 and 9: only the block holding the needle should be decompressed", res.Stats.BlocksRead, res.Stats.BlocksSkipped)
 	}
-	// A skipped block costs no scan budget, so a needle in a haystack the budget
-	// could never have covered is still found.
 	one := res.Stats.BytesRead // exactly the one block
 	res2, _ := s.Search(context.Background(), mustParse(t, needle), wideFrom, wideTo, SearchOpts{Limit: 100, ScanBudget: one})
 	if res2.Truncated || len(res2.Logs) != 1 {
 		t.Fatalf("truncated=%v with %d logs: skipped blocks must not spend the budget", res2.Truncated, len(res2.Logs))
 	}
-	// Aggregates and facets skip the same way.
 	agg, err := s.Aggregate(context.Background(), mustParse(t, needle), wideFrom, wideTo, AggSpec{Interval: time.Hour})
 	if err != nil || agg.Stats.BlocksSkipped != 9 {
 		t.Fatalf("aggregate skipped %d: %v", agg.Stats.BlocksSkipped, err)
 	}
-	// A query the filter cannot speak to reads everything, as before.
 	all, _ := s.Search(context.Background(), mustParse(t, "ok"), wideFrom, wideTo, SearchOpts{Limit: 1000})
 	if all.Stats.BlocksSkipped != 0 || len(all.Logs) != 400 {
 		t.Fatalf("a word in every block: skipped %d, %d logs", all.Stats.BlocksSkipped, len(all.Logs))
 	}
-	// An OR rules out a block only if every arm does.
 	both, _ := s.Search(context.Background(), mustParse(t, needle+" OR block*7"), wideFrom, wideTo, SearchOpts{Limit: 1000})
 	if len(both.Logs) != 41 {
 		t.Fatalf("OR returned %d logs, want 41", len(both.Logs))
@@ -288,7 +277,6 @@ func TestSearch_ACorruptBloomFilterFallsBackToReadingTheBlock(t *testing.T) {
 		_ = s.Flush()
 	}
 	_ = s.Close()
-	// Flip a byte inside every block's filter: each now fails its checksum.
 	for _, path := range findFiles(t, dir, ".chunk") {
 		data, _ := os.ReadFile(path)
 		ix, err := readIndex(bytesReader(data), int64(len(data)))
@@ -364,7 +352,6 @@ func TestStore_V1ChunksStayReadableBesideV2(t *testing.T) {
 		}
 	}
 	res, _ := s.Search(context.Background(), mustParse(t, needle), wideFrom, wideTo, SearchOpts{Limit: 10})
-	// The v2 day (3 blocks, one with the needle) skips 2; the v1 day has no filters and reads all 3.
 	if res.Stats.BlocksSkipped != 2 || res.Stats.BlocksRead != 4 {
 		t.Fatalf("skipped %d and read %d; want 2 skipped and 4 read: %+v", res.Stats.BlocksSkipped, res.Stats.BlocksRead, res.Stats)
 	}

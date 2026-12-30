@@ -60,11 +60,9 @@ func TestProvision(t *testing.T) {
 	if len(rows) != 2 || !rows[0].Provisioned || rows[1].Enabled {
 		t.Fatalf("rows %+v", rows)
 	}
-	// A restart with the same files changes nothing.
 	if res := Provision(context.Background(), provisionDB{db}, paths, nil, t0, nil); res.Changed != 0 || res.Loaded != 2 {
 		t.Fatalf("restart: %+v", res)
 	}
-	// An unreadable directory is a failure, not a skip.
 	if err := os.WriteFile(filepath.Join(dir, "file"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}

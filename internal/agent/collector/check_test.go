@@ -110,7 +110,6 @@ func TestRegistry_Configured(t *testing.T) {
 	if err != nil || len(cs) != 2 || cs[0].Name() != "echo:a" || cs[1].Name() != "echo:b" {
 		t.Fatalf("%v, %v", cs, err)
 	}
-	// Every error at once, and a name used twice is one of them.
 	_, err = registry.Configured(map[string][]map[string]any{
 		"echo": {{"name": "a"}, {"name": "a"}},
 		"nope": {{}},
@@ -159,7 +158,6 @@ func TestRegistry_ConfiguredInstancesAreTagged(t *testing.T) {
 	if got := tagsOf(t, cs[0]); !slices.Equal(got, []string{"from:echo"}) {
 		t.Fatalf("a lone unnamed instance tagged %v", got)
 	}
-	// An instance tag of the user's own wins.
 	cs, err = registry.Configured(map[string][]map[string]any{"echo": {{"name": "a", "tags": []any{"instance:primary"}}}}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -167,12 +165,9 @@ func TestRegistry_ConfiguredInstancesAreTagged(t *testing.T) {
 	if got := tagsOf(t, cs[0]); !slices.Equal(got, []string{"from:echo", "instance:primary"}) {
 		t.Fatalf("with its own instance tag: %v", got)
 	}
-	// Names that differ only in case would make one series.
 	if _, err := registry.Configured(map[string][]map[string]any{"echo": {{"name": "Cache"}, {"name": "cache"}}}, nil, nil); err == nil || !strings.Contains(err.Error(), "same tag") {
 		t.Fatalf("Cache and cache: %v", err)
 	}
-	// A discovered instance (NewInstance directly) gets none: its
-	// container's tags tell it apart.
 	c, err := registry.NewInstance("echo", 0, 1, map[string]any{"name": "redis-1"}, []string{"container_name:redis-1"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -225,8 +220,6 @@ func TestInstance_DecodeErrorsNameTheSetting(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "line ") || strings.Count(err.Error(), want) != 1 {
 			t.Errorf("%v: %v", *settings, err)
 		}
-		// Still the decoder's error underneath (AGENTS.md: wrap with %w):
-		// a type mismatch is a *yaml.TypeError a caller can ask for.
 		var te *yaml.TypeError
 		if errors.Unwrap(err) == nil || (want != "port: " && !errors.As(err, &te)) {
 			t.Errorf("%v: %T does not unwrap to the decoder's error", *settings, err)

@@ -50,7 +50,6 @@ describe("MonitorEditor", () => {
     expect(a.markers).toEqual([{ x: Date.parse("2026-10-19T09:00:00Z") / 1000, color: STATUS_COLOR.ALERT }]);
     expect(screen.getByText(/changed status 1 time\(s\) and notified 1 time\(s\)/)).toBeInTheDocument();
     expect(screen.getByText(/notifies @hook/)).toBeInTheDocument();
-    // The backtest replays what was validated.
     const v = calls.find((c) => c.path.endsWith("/validate"))!.body;
     expect(calls.find((c) => c.path.endsWith("/backtest"))!.body).toEqual({ monitor: v });
   });
@@ -67,7 +66,6 @@ describe("MonitorEditor", () => {
     expect(calls.some((c) => c.path.endsWith("/backtest"))).toBe(false);
   });
 
-  // Shallow checks happen before asking anyone; nothing is sent for them.
   it("names a box that is not a number without asking the server", async () => {
     const user = userEvent.setup();
     const { calls } = renderAt("/monitors/new", { "POST /api/v1/monitors/validate": { body: validAnswer }, "POST /api/v1/monitors/backtest": { body: backtestAnswer } });
@@ -76,7 +74,6 @@ describe("MonitorEditor", () => {
     await user.type(screen.getByLabelText("Warning"), "ten");
     expect(await screen.findByText("warning must be a number")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create monitor" })).toBeDisabled();
-    // Past the debounce: still nothing new sent.
     await new Promise((r) => setTimeout(r, VALIDATE_DEBOUNCE_MS + 200));
     expect(calls.filter((c) => c.path.endsWith("/validate"))).toHaveLength(asked);
   });
@@ -119,7 +116,6 @@ describe("MonitorEditor", () => {
     expect(screen.getByLabelText("Renotify interval")).toHaveValue("60");
     expect(screen.getByText(/provisioned from a file, so it is read-only/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-    // Still read-only once edited: the file is where it changes.
     await userEvent.setup().type(screen.getByLabelText("Warning"), "1");
     expect(screen.getByText(/unsaved changes/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
@@ -137,8 +133,6 @@ describe("MonitorEditor", () => {
 });
 
 describe("EditMonitorPage", () => {
-  // The detail page caches the monitor; someone saves in between; Edit must
-  // start from the server's copy, not the cached one.
   it("starts the draft from a fresh read, not the cache", async () => {
     const user = userEvent.setup();
     let warning = 10;
@@ -156,8 +150,6 @@ describe("EditMonitorPage", () => {
     expect(await screen.findByLabelText("Warning")).toHaveValue("12");
   });
 
-  // A refetch after the draft started (a reconnect, a save's invalidation)
-  // that fails must not swap the editor for the error.
   it("keeps the draft when a later read of the monitor fails", { timeout: 15_000 }, async () => {
     const user = userEvent.setup();
     let fail = false;
@@ -168,13 +160,11 @@ describe("EditMonitorPage", () => {
     });
     await user.type(await screen.findByLabelText("Renotify interval"), "45");
     fail = true;
-    // Stale (staleTime is 5s), so the reconnect refetches it, and it fails.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.now() + 60_000);
     try {
       onlineManager.setOnline(false);
       onlineManager.setOnline(true); // refetchOnReconnect
-      // The first read, then the refetch and its two retries (a 5xx is retried).
       await waitFor(() => expect(calls.filter((c) => c.path === "/api/v1/monitors/3").length).toBe(4), { timeout: 8000 });
       await new Promise((r) => setTimeout(r, 300));
     } finally {
@@ -184,8 +174,6 @@ describe("EditMonitorPage", () => {
     expect(screen.getByLabelText("Renotify interval")).toHaveValue("45");
   });
 
-  // Same page, another id, with that monitor still fresh in the cache: it
-  // must still be read again, not wait for a fetch that never comes.
   it("opens another monitor's editor from a fresh cache", async () => {
     const { router } = renderAt("/monitors/4", {
       "GET /api/v1/monitors/3": { body: monitor({ id: 3, name: "three" }) },

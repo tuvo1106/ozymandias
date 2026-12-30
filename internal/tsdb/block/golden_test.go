@@ -116,7 +116,6 @@ func TestBlock_Golden(t *testing.T) {
 		}
 	}
 
-	// The index is the part most likely to rot silently, so ask it something.
 	canary, err := b.Select(tsdb.Selector{
 		Metric:   "http.request.count",
 		Matchers: []tsdb.Matcher{{Key: "canary", Value: "true", Type: tsdb.Equal}},

@@ -150,7 +150,6 @@ func TestAggregate_GroupsPastTheCapFoldIntoOther(t *testing.T) {
 	if !res.Overflowed {
 		t.Error("an overflow not reported")
 	}
-	// Under the cap, a value that happens to be "(other)" is not an overflow.
 	l := mkLog(base+10, "api", "info", "m", 0)
 	l.Attrs["user"] = OtherGroup
 	if err := s.Append(context.Background(), []wire.Log{l}); err != nil {
@@ -180,7 +179,6 @@ func TestSearch_ScanBudgetEndsAtACorrectPrefix(t *testing.T) {
 	if len(full) != 240 {
 		t.Fatalf("%d logs", len(full))
 	}
-	// A budget of a few blocks.
 	res, err := s.Search(context.Background(), mustParse(t, ""), wideFrom, wideTo, SearchOpts{Limit: 1000, ScanBudget: 6000})
 	if err != nil {
 		t.Fatal(err)
@@ -192,7 +190,6 @@ func TestSearch_ScanBudgetEndsAtACorrectPrefix(t *testing.T) {
 	if len(got) == 0 || len(got) >= len(full) || strings.Join(got, "\n") != strings.Join(full[:len(got)], "\n") {
 		t.Fatalf("a budgeted search returned %d logs that are not the first %d of the full result", len(got), len(got))
 	}
-	// Continuing from the cursor, again with a small budget, eventually yields everything.
 	acc := append([]string(nil), got...)
 	opts := SearchOpts{Limit: 1000, ScanBudget: 6000, Cursor: res.Cursor}
 	for i := 0; i < 100 && len(acc) < len(full); i++ {

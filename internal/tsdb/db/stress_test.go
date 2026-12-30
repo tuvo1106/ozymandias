@@ -59,18 +59,13 @@ func TestDB_Stress(t *testing.T) {
 		base      int64 = 1_700_000_000_000
 	)
 	db, _, _ := open(t, Options{
-		// Short enough that cuts and compactions run constantly under the
-		// readers rather than once at the end.
 		BlockRange:    200 * time.Millisecond,
 		MaxBlockRange: 2 * time.Second,
 		Retention:     -1, // deletion is TestDB_ThreeSimulatedDays' job
 		SyncInterval:  20 * time.Millisecond,
 	})
 
-	// One shared clock for the data, so every appender writes at roughly the
-	// same timestamp. Letting them drift apart would mean a cut for the
-	// furthest-ahead appender lands out of bounds for the furthest behind —
-	// real behaviour, but it would drown this test's invariant in rejections.
+	// One clock for all appenders, or the furthest behind is refused as out of bounds.
 	var tick atomic.Int64
 	var acked atomic.Int64
 	var oob atomic.Int64
@@ -107,8 +102,6 @@ func TestDB_Stress(t *testing.T) {
 				}
 				acked.Add(int64(res.Samples))
 				for _, rj := range res.Rejected {
-					// A cut can land between an appender reading the tick and
-					// its batch reaching the head; anything else is a bug.
 					if rj.Reason != reasonOf(head.ErrOutOfBounds) {
 						t.Errorf("appender %d: unexpected rejection: %s", a, rj.Reason)
 						return
@@ -165,8 +158,6 @@ func TestDB_Stress(t *testing.T) {
 		return
 	}
 
-	// Nothing was lost and nothing was doubled, across however many blocks the
-	// data ended up spread over.
 	total := 0
 	set, err := db.Select(ctx, tsdb.Selector{Metric: "m"}, math.MinInt64, math.MaxInt64)
 	if err != nil {

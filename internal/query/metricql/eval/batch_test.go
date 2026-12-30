@@ -56,7 +56,6 @@ func TestBatch_TwoQueriesOverOneSelectionSelectOnce(t *testing.T) {
 		t.Errorf("the store was asked %d times for one selection: %v", len(store.selectors), store.selectors)
 	}
 
-	// And the answers are the ones each query would have got alone.
 	for i, q := range []string{
 		"sum:req.count{host:a} by {route}",
 		"avg:req.count{host:a}",
@@ -77,8 +76,6 @@ func TestBatch_DifferentSelectionsAreNotShared(t *testing.T) {
 		{"a different metric", "sum:req.count{host:a}", "sum:temp{host:a}"},
 		{"a different filter", "sum:req.count{host:a}", "sum:req.count{host:b}"},
 		{"a different rollup", "sum:req.count{host:a}", "sum:req.count{host:a}.rollup(max)"},
-		// A timeshift moves the window, so the grid differs even though the
-		// selector does not.
 		{"a different window", "sum:req.count{host:a}", "timeshift(sum:req.count{host:a}, 60)"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -150,7 +147,6 @@ func TestBatch_OneFailedQueryDoesNotStopTheRest(t *testing.T) {
 	if len(out[0].Result.Series) == 0 || len(out[2].Result.Series) == 0 {
 		t.Error("the queries that worked returned nothing")
 	}
-	// A failed query has no half-built result to render.
 	if len(out[1].Result.Series) != 0 {
 		t.Errorf("the failed query carries %d series", len(out[1].Result.Series))
 	}
@@ -180,7 +176,6 @@ func TestBatch_RefusesNothingAndTooMuch(t *testing.T) {
 	if !strings.Contains(err.Error(), fmt.Sprint(MaxQueriesPerBatch)) {
 		t.Errorf("%v does not say what the limit is", err)
 	}
-	// The boundary itself is allowed.
 	if _, err := e.Batch(context.Background(), reqs[:MaxQueriesPerBatch]); err != nil {
 		t.Errorf("a batch of exactly %d was refused: %v", MaxQueriesPerBatch, err)
 	}
@@ -230,8 +225,6 @@ func TestBatch_ARefusedSelectionIsNotCached(t *testing.T) {
 			t.Errorf("query %d selected %d series without complaint", i, len(many))
 		}
 	}
-	// Both were refused on their own merits rather than the second being served
-	// a cached half-selection.
 	if !errors.Is(out[1].Err, ErrBadQuery) {
 		t.Errorf("the second query failed with %v", out[1].Err)
 	}
@@ -244,8 +237,7 @@ func TestBatch_OneDeadlineForTheWholeBatch(t *testing.T) {
 	e.Timeout = 50 * time.Millisecond
 	e.Store = &slowStore{MetricStore: e.Store, delay: 30 * time.Millisecond}
 
-	// Each query selects a different metric so that nothing is shared and every
-	// one of them pays the delay.
+	// A different metric each, so that nothing is shared and every query pays the delay.
 	reqs := []Request{}
 	for _, q := range []string{"sum:temp{host:a}", "sum:req.count{host:a}", "sum:cpu.rate{host:a}"} {
 		n, err := metricql.Parse(q)
@@ -302,13 +294,11 @@ func TestSelectionKey_CannotCollide(t *testing.T) {
 		{"plain", tsdb.Selector{Metric: "m", Matchers: []tsdb.Matcher{{Key: "a", Value: "b"}}}, nil},
 		{"the quote is part of the value", tsdb.Selector{Metric: "m", Matchers: []tsdb.Matcher{{Key: "a", Value: `b" s="c`}}}, nil},
 		{"two matchers", tsdb.Selector{Metric: "m", Matchers: []tsdb.Matcher{{Key: "a", Value: "b"}, {Key: "s", Value: "c"}}}, nil},
-		// Spelled exactly as the key spells a metric plus one matcher.
 		{"the metric carries the separator", tsdb.Selector{Metric: `m s=a/0/b`}, nil},
 		{"the metric carries a quote", tsdb.Selector{Metric: `m" s="a`}, nil},
 		{"a post-filter value", tsdb.Selector{Metric: "m"}, postFilter{{Key: "a", Values: []string{"b"}}}},
 		{"the same value, negated", tsdb.Selector{Metric: "m"}, postFilter{{Key: "a", Neg: true, Values: []string{"b"}}}},
 		{"two values", tsdb.Selector{Metric: "m"}, postFilter{{Key: "a", Values: []string{"b", "c"}}}},
-		// Spelled exactly as the key spells two values.
 		{"one value that looks like two", tsdb.Selector{Metric: "m"}, postFilter{{Key: "a", Values: []string{"b,c"}}}},
 		{"one value carrying a quote", tsdb.Selector{Metric: "m"}, postFilter{{Key: "a", Values: []string{`b","c`}}}},
 	} {

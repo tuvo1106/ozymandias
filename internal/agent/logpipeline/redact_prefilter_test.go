@@ -109,7 +109,6 @@ func TestRedactPrefilter_FoldedNonASCIISpellingsStillRedact(t *testing.T) {
 			t.Errorf("%q leaked past the prefilter: %q", in, got)
 		}
 	}
-	// And plain non-ASCII text is not a reason to give up the filters: it is skipped, unchanged.
 	if got, changed := r.String("日本語のメッセージ 😀 ünïcode"); changed || got != "日本語のメッセージ 😀 ünïcode" {
 		t.Errorf("non-ASCII text without secrets changed: %q", got)
 	}

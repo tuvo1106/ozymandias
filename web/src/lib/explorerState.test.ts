@@ -5,8 +5,6 @@ const parse = (qs: string) => parseExplorerState(new URLSearchParams(qs));
 const legacy = (qs: string) => legacyParams(new URLSearchParams(qs));
 
 describe("legacyParams", () => {
-  // The server is the one translator; a second one here would be a second
-  // place to decide what it refuses. So: exactly as sent, in M1's order.
   it("carries M1's parameters exactly as sent", () => {
     expect(legacy("agg=sum:other{*}%20%2B%20avg&by=Route&filter=canary,a:b}&metric=%20m&range=4h")).toBe(
       new URLSearchParams({ metric: " m", filter: "canary,a:b}", by: "Route", agg: "sum:other{*} + avg" }).toString(),
@@ -45,8 +43,6 @@ describe("parseExplorerState", () => {
     expect(parse("range=5m&from=100&to=200").range).toEqual({ kind: "absolute", from: 100, to: 200 });
   });
 
-  // "from=&to=200" is the regression: Number("") is 0, so a blank value used
-  // to parse as a valid absolute range starting at the epoch.
   it.each([
     "from=200&to=100",
     "from=100",
@@ -76,8 +72,6 @@ describe("serializeExplorerState", () => {
     expect(serializeExplorerState({ ...legacyState, q: "sum:m{*}", legacy: "" }).get("metric")).toBeNull();
   });
 
-  // A small hand-rolled property test: random states survive the trip
-  // through the URL unchanged.
   it("round-trips random states", () => {
     let seed = 42;
     const rnd = (n: number) => {

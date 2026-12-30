@@ -30,7 +30,7 @@ func fakeServer(t *testing.T, network string, script ...step) string {
 	t.Helper()
 	addr := "127.0.0.1:0"
 	if network == "unix" {
-		// macOS limits a socket path to 104 bytes; t.TempDir is often longer.
+		// macOS limits a socket path to 104 bytes, and t.TempDir is often longer.
 		dir, err := os.MkdirTemp("", "resp")
 		if err != nil {
 			t.Fatal(err)
@@ -67,7 +67,6 @@ func fakeServer(t *testing.T, network string, script ...step) string {
 				return
 			}
 			if s.hang {
-				// Wait for the client to give up and close.
 				_, _ = r.Read()
 				return
 			}
@@ -314,7 +313,6 @@ func TestInfo_WrongReplyKind(t *testing.T) {
 	if _, err := c.Info(ctx); !errors.Is(err, ErrProtocol) {
 		t.Fatalf("integer reply: %v, want ErrProtocol", err)
 	}
-	// A RESP3 server answers INFO with a verbatim string; it parses the same.
 	got, err := c.Info(ctx)
 	if err != nil {
 		t.Fatal(err)

@@ -34,9 +34,6 @@ describe("collectRequests", () => {
     ]);
   });
 
-  // A heatmap draws a distribution, which /api/v1/query refuses outright — the
-  // two endpoints reject each other's queries on purpose (ADR-0019). Putting
-  // one in the batch would make the widget a 400 every single draw.
   it("keeps heatmaps out of the batch", () => {
     const heatmap: Widget = {
       id: "h",
@@ -56,8 +53,6 @@ describe("collectRequests", () => {
     expect(heatmaps).toEqual([]);
   });
 
-  // A definition may hold 100 widgets of 10 queries; a batch takes 50. Sending
-  // them all would be one request-level 400 and a blank dashboard.
   it("splits into batches the server will accept", () => {
     const widgets = Array.from({ length: 12 }, (_, i) => chart(`w${i}`, ...Array.from({ length: 10 }, (_, j) => `sum:m${i}_${j}{*}`)));
     const { chunks } = collectRequests(widgets);
@@ -66,8 +61,6 @@ describe("collectRequests", () => {
     for (const chunk of chunks) expect(chunk.length).toBeLessThanOrEqual(MAX_QUERIES_PER_BATCH);
   });
 
-  // Each chunk is indexed from zero, because the server numbers results by
-  // position within the request it was given.
   it("restarts the index in every chunk", () => {
     const widgets = Array.from({ length: 60 }, (_, i) => chart(`w${i}`, `sum:m${i}{*}`));
     const { chunks } = collectRequests(widgets);
@@ -84,7 +77,6 @@ describe("requestsKey", () => {
     expect(a).not.toBe(edited);
   });
 
-  // Moving a widget is not a reason to re-query it.
   it("ignores where a widget sits", () => {
     const here = chart("a", "sum:x{*}");
     const there: Widget = { ...here, layout: { x: 6, y: 9, w: 3, h: 1 } };
@@ -106,8 +98,6 @@ describe("pairResults", () => {
     expect(byWidget.get("b")?.get(0)).toEqual({ asked: "q1", result: { index: 1 } });
   });
 
-  // The worst failure a dashboard has is showing one widget another widget's
-  // numbers, so the result's own index decides — never its position.
   it("uses the reported index, not the array position", () => {
     const byWidget = pairResults(slots, [{ index: 2 }, { index: 0 }]);
     expect(byWidget.get("a")?.get(1)?.result).toEqual({ index: 2 });
@@ -149,9 +139,6 @@ describe("widgetResults", () => {
     expect(widgetResults(w, byWidget)).toEqual([undefined, undefined, "third"]);
   });
 
-  // The editor deletes the first of two queries while the answer to the old
-  // pair is still on screen. By position, the old first answer would now be
-  // drawn under the name of what used to be the second query.
   it("does not hand a query an answer to different text", () => {
     const before = chart("a", "q0", "q1");
     const byWidget = pairResults(
@@ -209,9 +196,7 @@ describe("sharedWarnings", () => {
   it("hoists nothing while any widget is still waiting", () => {
     const byWidget = new Map([["a", new Map([[0, answer("qa", ok(0, [env]))]])], ["b", new Map([[0, answer("qb", ok(1, [env]))]])]]);
     expect(sharedWarnings([chart("a", "qa"), chart("b", "qb"), heat], byWidget, new Map())).toEqual([]);
-    // Waiting includes an answer to text the widget no longer says.
     expect(sharedWarnings([chart("a", "qa"), chart("b", "qb2")], byWidget, new Map())).toEqual([]);
-    // And one query of two not back yet.
     expect(sharedWarnings([chart("a", "qa", "qa2"), chart("b", "qb")], byWidget, new Map())).toEqual([]);
   });
 

@@ -31,7 +31,6 @@ func TestRegistry_RoundTripsAndWritesAtomically(t *testing.T) {
 	if r2.Len() != 2 {
 		t.Fatal(r2.Len())
 	}
-	// Unchanged means no rewrite.
 	r2.Set("file:1:2", Entry{Path: "/a", Offset: 42, LastSeen: 100})
 	if r2.dirt {
 		t.Fatal("setting an identical entry marked the registry dirty")

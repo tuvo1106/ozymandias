@@ -117,7 +117,6 @@ func TestLogs_StressAppendersSearchersAndTails(t *testing.T) {
 	}
 
 	wg.Wait()
-	// Every acknowledged log is searchable, once.
 	deadline := time.Now().Add(10 * time.Second)
 	var seen map[string]int
 	for {
@@ -178,7 +177,6 @@ func TestLogs_StoreSelfMetricsAreReported(t *testing.T) {
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	// In queued mode the log reaches the store a moment after the 202.
 	testutil.Eventually(t, 5*time.Second, func() bool {
 		rec = httptest.NewRecorder()
 		srv.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/debug/vars", nil))

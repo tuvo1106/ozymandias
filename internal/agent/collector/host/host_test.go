@@ -78,8 +78,6 @@ func machine() *canned {
 		load: load.AvgStat{Load1: 1.5, Load5: 1, Load15: 0.5},
 		mem:  mem.VirtualMemoryStat{Total: 1000, Used: 600, Free: 100, Available: 300},
 		swap: mem.SwapMemoryStat{Total: 200, Used: 50, Free: 150},
-		// What a container sees: an overlay root, pseudo filesystems, and
-		// the real disk only through bind mounts.
 		parts: []disk.PartitionStat{
 			{Device: "overlay", Mountpoint: "/", Fstype: "overlay"},
 			{Device: "proc", Mountpoint: "/proc", Fstype: "proc"},
@@ -153,9 +151,6 @@ func TestHost_FirstRunHasGaugesButNoRatesOrCPU(t *testing.T) {
 	if v := g.one(t, "system.uptime").Value; v != 3600 {
 		t.Errorf("uptime = %v", v)
 	}
-	// One device, once, found through its bind mount: not the overlay root,
-	// not the pseudo filesystems, not the network mount (whose statfs
-	// DiskUsage would have failed), not the unreadable one.
 	if m := g.one(t, "system.disk.in_use"); m.Value != 0.25 || !slices.Equal(m.Tags, []string{"device:/dev/sda1"}) {
 		t.Errorf("disk.in_use = %+v", m)
 	}
@@ -167,8 +162,6 @@ func TestHost_SecondRunHasCPUPercentagesAndRates(t *testing.T) {
 	c := newCollector(src, fc)
 	_, _ = run(t, c)
 
-	// 15s later. CPU: 100 more ticks across states; guest time grew too, but
-	// it is already inside user and must not inflate the total.
 	fc.Advance(15 * time.Second)
 	src.cpu.User += 40
 	src.cpu.Nice += 10
@@ -339,8 +332,6 @@ func TestHost_RealMachine(t *testing.T) {
 				t.Errorf("%s = %v", m.Name, m.Value)
 			}
 		})
-		// A partition this user may not read is an environment fact, not a
-		// bug; anything else is.
 		if err != nil && !strings.Contains(err.Error(), "disk:") {
 			t.Errorf("collect: %v", err)
 		}

@@ -10,7 +10,6 @@ const health = { body: { status: "ok", component: "ozyd", version: "v0.1.0", upt
 const monitorsStatus = { body: { running: true, monitors: 1, stalled: false, loading: false, last_eval_age_seconds: 1, monitors_by_status: {} } };
 
 function renderHome(replies: Record<string, Reply>) {
-  // The dashboard loads the chart library, which reads matchMedia; jsdom has none.
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   const calls = fakeServer({ "GET /api/v1/health": health, "GET /healthz": health, "GET /api/v1/monitors/status": monitorsStatus, ...replies });
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/"] })} />);

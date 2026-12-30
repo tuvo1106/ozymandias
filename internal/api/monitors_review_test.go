@@ -31,7 +31,6 @@ func TestMonitors_DisabledHasNoStatus(t *testing.T) {
 	if n := len(body["monitors_by_status"].(map[string]any)); n != 0 {
 		t.Fatalf("status counts a disabled monitor: %v", body)
 	}
-	// Its states are kept for when it comes back.
 	if st, _ := db.States(context.Background(), 1); len(st) != 1 {
 		t.Fatalf("states %v", st)
 	}
@@ -63,7 +62,6 @@ func TestMonitors_SkippedMonitorSaysSo(t *testing.T) {
 	if _, st := get(t, h, "/api/v1/monitors/status"); len(st["monitors_by_status"].(map[string]any)) != 0 {
 		t.Fatalf("the badge counts a skipped monitor: %v", st)
 	}
-	// Fixed through the API: the response itself is current.
 	fixed := `{"name":"old","type":"metric","query":"avg(last_5m):avg:x{*} > 1","message":"ok @hook"}`
 	if rec, body := send(t, h, "PUT", "/api/v1/monitors/1", fixed); rec.Code != 200 || body["problem"] != nil {
 		t.Fatalf("after the fix: %d %v", rec.Code, body)
@@ -71,7 +69,6 @@ func TestMonitors_SkippedMonitorSaysSo(t *testing.T) {
 	if _, st := get(t, h, "/api/v1/monitors/status"); st["monitors_by_status"].(map[string]any)["OK"] != 1.0 {
 		t.Fatalf("badge after the fix: %v", st)
 	}
-	// Disabled, and with no engine at all: still said.
 	broken.Enabled = false
 	if _, err := db.CreateMonitor(context.Background(), broken, now); err != nil {
 		t.Fatal(err)
@@ -117,8 +114,6 @@ func TestMonitors_ProblemCacheCoversEveryCompiledField(t *testing.T) {
 	if len(m.problems) != 0 {
 		t.Fatalf("deleted monitor still cached: %v", m.problems)
 	}
-	// Deleted behind the API's back (provisioning, another process): the
-	// next list drops it.
 	other, _ := db.CreateMonitor(context.Background(), meta.MonitorRow{Name: "x", Type: "metric",
 		Query: "avg(last_5m):avg:x{*} > 1", Enabled: true}, now)
 	get(t, mux, "/api/v1/monitors")

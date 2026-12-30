@@ -65,7 +65,6 @@ func TestAppendAndTrace(t *testing.T) {
 	if err := s.Append(ctx, spans); err != nil {
 		t.Fatal(err)
 	}
-	// Spans of one trace arriving in two requests from two processes assemble.
 	if err := s.Append(ctx, []wire.Span{sp(1, 3, "worker", 20*time.Millisecond, time.Millisecond, child(2))}); err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +148,6 @@ func TestSearch_Filters(t *testing.T) {
 		sp(1, 1, "api", 1*time.Second, 5*time.Millisecond),
 		sp(2, 2, "api", 2*time.Second, 500*time.Millisecond, func(s *wire.Span) { s.Resource = "POST /b"; s.Meta["http.status_code"] = "500"; s.Error = 1 }),
 		sp(3, 3, "api", 3*time.Second, 50*time.Millisecond, func(s *wire.Span) { s.Name = "arq.job"; s.Resource = "judge" }),
-		// The entry span succeeded, a database child failed: the trace is an error trace.
 		sp(4, 4, "api", 4*time.Second, 20*time.Millisecond),
 		sp(4, 5, "api", 4*time.Second, time.Millisecond, child(4), inner, failed),
 	}
@@ -182,7 +180,6 @@ func TestSearch_PaginationIsExactForEveryPageSize(t *testing.T) {
 	s, _ := open(t, nil)
 	var spans []wire.Span
 	for i := 0; i < 60; i++ {
-		// Many share a timestamp, across services: the cursor must still be exact.
 		spans = append(spans, sp(i+1, i+1, []string{"api", "web"}[i%2], time.Duration(i/6)*time.Second, time.Millisecond, func(s *wire.Span) {
 			if i%7 == 0 {
 				s.Error = 1
@@ -249,19 +246,15 @@ func TestSearch_BudgetStopsAndResumes(t *testing.T) {
 
 func TestEdges_ParentInBatchStoredEarlierAndArrivingLater(t *testing.T) {
 	s, clk := open(t, nil)
-	// 1: parent and child in one batch.
 	_ = s.Append(ctx, []wire.Span{sp(1, 1, "api", 0, time.Second), sp(1, 2, "worker", 0, time.Second, child(1))})
-	// 2: parent stored first.
 	_ = s.Append(ctx, []wire.Span{sp(2, 1, "api", 0, time.Second)})
 	_ = s.Append(ctx, []wire.Span{sp(2, 2, "worker", 0, time.Second, child(1), failed)})
-	// 3: child first; the parent arrives within the TTL.
 	_ = s.Append(ctx, []wire.Span{sp(3, 2, "worker", 0, time.Second, child(1))})
 	clk.Advance(10 * time.Second)
 	if edges := must(s.ServiceEdges(ctx, "", 0, t0.UnixMicro())); len(edges) != 1 || edges[0].Calls != 2 {
 		t.Fatalf("before the late parent: %+v", edges)
 	}
 	_ = s.Append(ctx, []wire.Span{sp(3, 1, "api", 0, time.Second)})
-	// 4: the parent never comes.
 	_ = s.Append(ctx, []wire.Span{sp(4, 2, "worker", 0, time.Second, child(9))})
 	clk.Advance(2 * time.Minute)
 	s.ExpirePending()
@@ -379,8 +372,7 @@ func TestSweep_DeletesExpiredTracesAndTheirIndexesOnly(t *testing.T) {
 	if e := must(s.ServiceEdges(ctx, "", 0, clk.Now().UnixMicro())); len(e) != 0 {
 		t.Errorf("an expired edge survived: %+v", e)
 	}
-	// Reads skip an index entry whose summary is gone, which would hide a leaked
-	// key; count the raw keys instead. Only the fresh trace's remain.
+	// The raw keys: reads skip an entry whose summary is gone, which would hide a leak.
 	want := map[byte]int{prefixSpan: 1, prefixEntry: 1, prefixResource: 1, prefixError: 0, prefixSeen: 1, prefixEdge: 0}
 	for prefix, n := range want {
 		if got := s.countKeys(prefix); got != n {
@@ -446,7 +438,6 @@ func TestConcurrentAppendSearchAndSweep(t *testing.T) {
 	wg.Wait()
 	close(stop)
 	readers.Wait()
-	// Nothing was old enough to expire (the clock moved a few minutes at most), so every trace is there.
 	if r := must(s.Search(ctx, Filter{}, 0, 0, MaxLimit, "")); len(r.Traces) != MaxLimit {
 		t.Errorf("%d results", len(r.Traces))
 	}
@@ -547,8 +538,6 @@ func TestEdges_FailedCommitKeepsParkedChildrenWaiting(t *testing.T) {
 func TestEdges_ClaimantCommitFailsAfterADuplicateSkippedPastIt(t *testing.T) {
 	s, _ := open(t, nil)
 	batch := []wire.Span{sp(1, 1, "api", 0, time.Second), sp(1, 2, "worker", 0, time.Second, child(1))}
-	// The duplicate's commit (the first: the claimant is parked in its hook) succeeds; the
-	// claimant's fails.
 	dupCommitted := make(chan struct{})
 	commits := 0
 	s.failCommit = func() error {

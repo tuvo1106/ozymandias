@@ -91,7 +91,6 @@ func TestTagsCardinality_MostValuesFirst(t *testing.T) {
 	if out["series"] != 3.0 {
 		t.Errorf("series: %v", out["series"])
 	}
-	// Unknown is series 0 — not a metric with no tags, which has series.
 	if _, out := get(t, h, "/api/v1/tags/cardinality?metric=nope"); len(out["keys"].([]any)) != 0 || out["series"] != 0.0 {
 		t.Errorf("unknown metric: %v", out)
 	}

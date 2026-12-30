@@ -118,8 +118,6 @@ func TestProcess_SumsOverMatches(t *testing.T) {
 		t.Error("cpu from one reading")
 	}
 
-	// 10s later: the master used 1s more CPU, the worker 4s more (10% + 40%),
-	// and a new worker appeared, which counts but adds no CPU yet.
 	fc.Advance(10 * time.Second)
 	src.usage[10] = Usage{CPUSeconds: 2, RSS: 1000, Started: 1, FDsOK: true}
 	src.usage[11] = Usage{CPUSeconds: 9, RSS: 3000, Started: 2, FDsOK: true}
@@ -132,8 +130,6 @@ func TestProcess_SumsOverMatches(t *testing.T) {
 		t.Errorf("number = %v", g["system.processes.number"].Value)
 	}
 
-	// The master exits and the kernel hands its pid to an unrelated
-	// process: a new start time, so no rate against the old reading.
 	fc.Advance(10 * time.Second)
 	src.usage[10] = Usage{CPUSeconds: 500, Started: 99}
 	src.usage[11] = Usage{CPUSeconds: 10, Started: 2}
@@ -335,7 +331,6 @@ func TestCheck_UnreadableProcessesAreCounted(t *testing.T) {
 	if g["system.processes.number"].Value != 2 || g["system.processes.mem.rss"].Value != 1000 {
 		t.Fatalf("number %v rss %v: want 2 (one unreadable), rss of the readable one", g["system.processes.number"].Value, g["system.processes.mem.rss"].Value)
 	}
-	// None readable: counted, and no usage reported at all.
 	tb.denied = map[int32]bool{10: true, 11: true}
 	g, err = run(t, c)
 	if err == nil || g["system.processes.number"].Value != 2 {

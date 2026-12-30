@@ -50,8 +50,6 @@ func TestSync_ImageTagsAreTheReferenceTheContainerWasStartedFrom(t *testing.T) {
 	d.Sync(context.Background())
 	wantImage(t, tagsOf(t, s, "probe:web"), "myapp", "1.2")
 
-	// A rename rebuilds the check. The reference is known by now, so a daemon
-	// that does not answer must not cost the check its tags.
 	ct.Names = []string{"/web2"}
 	api.set([]dockerapi.Container{ct}, nil)
 	api.inspectSays(nil, errors.New("daemon busy"))
@@ -228,7 +226,6 @@ func TestSync_ARebuildKeepsAGuessOverAnImageID(t *testing.T) {
 	d.Sync(context.Background())
 	wantImage(t, tagsOf(t, s, "probe:web2"), "myapp", "1.2")
 
-	// It is still a guess, so the daemon's answer is still wanted.
 	n := api.inspected()
 	api.inspectSays(images, nil)
 	d.Sync(context.Background())

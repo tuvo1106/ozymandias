@@ -246,26 +246,22 @@ func TestAuth_SeriesLimitsAreAnsweredAtIntake(t *testing.T) {
 		return r.Accepted, r.Rejected, r.Errors
 	}
 
-	// 5 users on one metric: 3 fit.
 	a, r, errs := reply(do(h, "POST", "/v1/series", body("m.a", 0, 5, 1790000000), wire.HeaderKey, key))
 	if a != 3 || r != 2 || len(errs) != 2 || !strings.Contains(errs[0], "active series for this metric") {
 		t.Fatalf("per-metric: accepted %d rejected %d errs %v, want 3 and 2 naming the limit", a, r, errs)
 	}
-	// The same three again (a later point: a repeated one is a no-op in direct mode) are not new: all admitted.
+	// A later point: a repeated one is a no-op in direct mode.
 	if a, r, _ = reply(do(h, "POST", "/v1/series", body("m.a", 0, 3, 1790000010), wire.HeaderKey, key)); a != 3 || r != 0 {
 		t.Fatalf("resending the admitted series: accepted %d rejected %d", a, r)
 	}
-	// A second metric has room for one more series before the key's total of 4.
 	a, r, errs = reply(do(h, "POST", "/v1/series", body("m.b", 0, 3, 1790000000), wire.HeaderKey, key))
 	if a != 1 || r != 2 || !strings.Contains(strings.Join(errs, " "), "4 active series") {
 		t.Fatalf("total: accepted %d rejected %d errs %v, want 1 and 2 naming the total", a, r, errs)
 	}
-	// Another key is unaffected.
 	other := newKey(t, h, `{}`)
 	if a, r, _ = reply(do(h, "POST", "/v1/series", body("m.c", 0, 5, 1790000000), wire.HeaderKey, other)); a != 5 || r != 0 {
 		t.Fatalf("another key: accepted %d rejected %d", a, r)
 	}
-	// And the refusals are counted by reason.
 	for _, reason := range []string{"series_per_metric", "series_total"} {
 		if !strings.Contains(do(h, "GET", "/debug/vars", "", "Authorization", "Bearer s3cret").Body.String(), `"reason:`+reason+`"`) {
 			t.Errorf("ozy.intake.rejected{reason:%s} is not exposed", reason)
@@ -294,8 +290,6 @@ func TestTagConfig_RulesApplyAtIntakeAndNeedTheAdminLogin(t *testing.T) {
 	}
 
 	key := newKey(t, h, `{"max_series_per_metric": 1}`)
-	// Three users, one real series: the rule merges them, so a limit of one series per
-	// metric admits all three points (the first creates the series, the others join it).
 	var sb strings.Builder
 	sb.WriteString(`{"series":[`)
 	for i := 0; i < 3; i++ {
@@ -330,8 +324,6 @@ func TestTagConfig_RulesApplyAtIntakeAndNeedTheAdminLogin(t *testing.T) {
 	if w := do(h, "DELETE", "/api/v1/metrics/tag-config?metric=tc.count", "", admin...); w.Code != http.StatusOK {
 		t.Fatalf("deleting the rule: %d %s", w.Code, w.Body)
 	}
-	// With the rule gone the same three users are three new series (their tags differ from
-	// the merged one the key's single slot holds), and the key's limit of one refuses all three.
 	body2 := strings.ReplaceAll(sb.String(), "1790000", "1790001")
 	w = do(h, "POST", "/v1/series", body2, wire.HeaderKey, key)
 	if !strings.Contains(w.Body.String(), `"rejected":3`) {
@@ -362,9 +354,7 @@ func TestAuth_ARefusedSeriesRegistersNoMetricName(t *testing.T) {
 			t.Fatalf("name.flood%d was refused by the key's limit and registered anyway", i)
 		}
 	}
-	// A type conflict is refused after the limit check and must give the slot back.
-	// Another key with two slots, one used: three different new series, each refused for its
-	// type. If each kept its slot, the second would hit the limit instead of the conflict.
+	// If each refusal kept its slot, the second series would hit the limit instead of the conflict.
 	key2 := newKey(t, h, `{"max_active_series": 2}`)
 	if w := do(h, "POST", "/v1/series", `{"series":[{"metric":"name.other","type":"count","interval":10,"tags":[],"points":[[1790000000,1]]}]}`, wire.HeaderKey, key2); w.Code != http.StatusAccepted {
 		t.Fatalf("%d %s", w.Code, w.Body)

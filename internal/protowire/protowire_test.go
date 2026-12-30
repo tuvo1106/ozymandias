@@ -196,7 +196,6 @@ func FuzzFields(f *testing.F) {
 	f.Fuzz(func(t *testing.T, msg []byte) {
 		got, err := collect(msg)
 		want, ok := oracleFields(msg)
-		// The official library allows far deeper groups. Everything else must agree.
 		if errors.Is(err, ErrGroup) && ok {
 			if len(msg) < maxGroupDepth {
 				t.Fatalf("refused a short message the official library reads: % x", msg)

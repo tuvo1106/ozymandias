@@ -30,7 +30,6 @@ func TestSpool_Golden(t *testing.T) {
 	dir := filepath.Join("testdata", "golden")
 	files := []string{wal.SegmentName(0), headFile}
 
-	// This build writes the committed bytes exactly.
 	out := dir
 	if !*updateGolden {
 		out = t.TempDir()
@@ -54,7 +53,6 @@ func TestSpool_Golden(t *testing.T) {
 		}
 	}
 
-	// And reads them back: the first payload was delivered, the others are waiting.
 	s, err := Open(Options{Dir: work})
 	if err != nil {
 		t.Fatal(err)

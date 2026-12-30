@@ -80,7 +80,6 @@ func TestWAL_RoundTrip(t *testing.T) {
 }
 
 func TestWAL_EmptyAndMissingDirectoriesReplayAsEmpty(t *testing.T) {
-	// A first start must not look like a failure.
 	if got := replay(t, t.TempDir()); len(got) != 0 {
 		t.Errorf("empty dir replayed %d records", len(got))
 	}
@@ -122,7 +121,6 @@ func TestWAL_RollsSegmentsAndReplaysAcrossThem(t *testing.T) {
 }
 
 func TestWAL_ABatchIsNeverSplitAcrossSegments(t *testing.T) {
-	// Replay must never see half a batch: a caller's records are one unit.
 	dir := t.TempDir()
 	w, err := Open(Options{Dir: dir, SegmentSize: 256})
 	if err != nil {
@@ -141,8 +139,6 @@ func TestWAL_ABatchIsNeverSplitAcrossSegments(t *testing.T) {
 	if err := w.Close(); err != nil {
 		t.Fatal(err)
 	}
-	// The batch did not fit after the first record, so it must be alone in
-	// segment 1 rather than straddling the boundary.
 	second, err := os.ReadFile(filepath.Join(dir, "00000001.wal"))
 	if err != nil {
 		t.Fatal(err)
@@ -225,8 +221,6 @@ func writeLog(t *testing.T, dir string, n int, segSize int64) []Record {
 }
 
 func TestWAL_TornTailInTheLastSegmentIsNotAnError(t *testing.T) {
-	// The expected shape of a crash: the process died mid-write. Everything
-	// before the partial record is still good and must replay.
 	for _, cut := range []int{1, headerSize - 1, headerSize + 2} {
 		t.Run(fmt.Sprintf("cut %d bytes", cut), func(t *testing.T) {
 			dir := t.TempDir()
@@ -252,8 +246,6 @@ func TestWAL_TornTailInTheLastSegmentIsNotAnError(t *testing.T) {
 }
 
 func TestWAL_GarbageAtTheTailStopsReplayQuietly(t *testing.T) {
-	// Zero-filled or junk bytes at the end look like a header with a reserved
-	// type or an implausible length. Either way: stop, don't guess.
 	for name, tail := range map[string][]byte{
 		"zeros": make([]byte, 64),
 		"junk":  bytes.Repeat([]byte{0xff}, 64),
@@ -279,8 +271,6 @@ func TestWAL_GarbageAtTheTailStopsReplayQuietly(t *testing.T) {
 }
 
 func TestWAL_CorruptionInAnEarlierSegmentIsReported(t *testing.T) {
-	// Damage that cannot be explained by a crash means acknowledged data is
-	// gone. Skipping it silently would be the worst possible behaviour.
 	dir := t.TempDir()
 	writeLog(t, dir, 60, 256)
 
@@ -291,8 +281,6 @@ func TestWAL_CorruptionInAnEarlierSegmentIsReported(t *testing.T) {
 	if len(segs) < 3 {
 		t.Fatalf("test needs several segments, got %d", len(segs))
 	}
-	// Flip a payload bit in the first segment: the header still parses, so
-	// only the CRC can catch it.
 	path := filepath.Join(dir, fmt.Sprintf("%08d%s", segs[0], segmentExt))
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -353,8 +341,6 @@ func TestTruncateTail_MakesATornLogAppendableAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Appending after the cut must be replayable — the bug this prevents is a
-	// new record hiding behind a partial one forever.
 	w, err := Open(Options{Dir: dir, SegmentSize: 256})
 	if err != nil {
 		t.Fatal(err)
@@ -385,8 +371,6 @@ func TestTruncate_KeepsWhatLaterSegmentsStillNeed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Series records define ids that later sample records refer to; they live
-	// in the oldest segment, which is exactly the one being deleted.
 	if err := w.Log(rec(typeSeries, "series A"), rec(typeSeries, "series B")); err != nil {
 		t.Fatal(err)
 	}
@@ -427,8 +411,6 @@ func TestTruncate_KeepsWhatLaterSegmentsStillNeed(t *testing.T) {
 	if len(series) != 2 || series[0] != "series A" || series[1] != "series B" {
 		t.Errorf("series records did not survive: %v", series)
 	}
-	// And the checkpoint replays before the segments, so ids are defined
-	// before the samples that use them.
 	if got[0].Type != typeSeries {
 		t.Errorf("first replayed record is type %d, want the checkpointed series", got[0].Type)
 	}
@@ -459,8 +441,6 @@ func TestTruncate_RerunAfterAnInterruptedOneKeepsItsOwnCheckpoint(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	// "series A" lives in segment 0 and nowhere else — the record the
-	// interrupted run had already copied forward and then unlinked.
 	if err := w.Log(rec(typeSeries, "series A")); err != nil {
 		t.Fatal(err)
 	}
@@ -488,8 +468,6 @@ func TestTruncate_RerunAfterAnInterruptedOneKeepsItsOwnCheckpoint(t *testing.T) 
 		t.Skip("segments did not roll enough on this filesystem")
 	}
 
-	// The interrupted run, exactly: checkpoint published, then killed after
-	// unlinking the first of its sources.
 	if err := writeCheckpoint(dir, doomed, before, keep); err != nil {
 		t.Fatal(err)
 	}
@@ -512,8 +490,6 @@ func TestTruncate_RerunAfterAnInterruptedOneKeepsItsOwnCheckpoint(t *testing.T) 
 }
 
 func TestTruncate_SupersedesAnEarlierCheckpoint(t *testing.T) {
-	// Two rounds of truncation: a series record copied into the first
-	// checkpoint must be copied forward again, not dropped.
 	dir := t.TempDir()
 	w, err := Open(Options{Dir: dir, SegmentSize: 256})
 	if err != nil {
@@ -593,8 +569,6 @@ func TestWAL_SyncMakesRecordsDurableAndFailsAfterClose(t *testing.T) {
 	if err := w.Sync(); err != nil {
 		t.Fatal(err)
 	}
-	// Readable by a separate reader while the writer is still open: Sync is
-	// the point at which a crash would no longer lose the record.
 	if got := replay(t, dir); len(got) != 1 || string(got[0].Data) != "durable" {
 		t.Errorf("after Sync, replay gave %v", got)
 	}
@@ -604,7 +578,6 @@ func TestWAL_SyncMakesRecordsDurableAndFailsAfterClose(t *testing.T) {
 	if err := w.Close(); err != nil {
 		t.Errorf("Close is not idempotent: %v", err)
 	}
-	// A closed log must refuse work rather than write to a closed fd.
 	if err := w.Sync(); err == nil {
 		t.Error("Sync on a closed log should fail")
 	}
@@ -620,7 +593,6 @@ func TestOpen_Errors(t *testing.T) {
 	if _, err := Open(Options{}); err == nil {
 		t.Error("Open without a Dir should fail")
 	}
-	// A path that cannot be a directory, because a file is in the way.
 	file := filepath.Join(t.TempDir(), "not-a-dir")
 	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
@@ -657,15 +629,12 @@ func TestReader_UnreadableFileIsReported(t *testing.T) {
 
 func TestTruncateTail_EdgeCases(t *testing.T) {
 	dir := t.TempDir()
-	// Nothing read: nothing to cut.
 	if err := TruncateTail(dir, Position{}); err != nil {
 		t.Errorf("empty position: %v", err)
 	}
-	// A position naming a file that does not exist is an error, not a panic.
 	if err := TruncateTail(dir, Position{File: "00000000.wal", Offset: 4}); err == nil {
 		t.Error("truncating a missing file should fail")
 	}
-	// An already-clean log is left alone.
 	want := writeLog(t, dir, 4, 1<<20)
 	r, err := NewReader(dir)
 	if err != nil {
@@ -686,9 +655,6 @@ func TestTruncateTail_EdgeCases(t *testing.T) {
 }
 
 func TestTruncateTail_RemovesSegmentsStrandedAfterTheDamage(t *testing.T) {
-	// Corruption in the middle makes every later segment unreachable by
-	// replay. Leaving them would silently strand data and mislead the next
-	// restart about where the log ends.
 	dir := t.TempDir()
 	writeLog(t, dir, 60, 256)
 	segs, err := listNumbered(dir, "", segmentExt)
@@ -736,9 +702,6 @@ func TestTruncate_WithoutAKeepFunctionWritesNoCheckpoint(t *testing.T) {
 }
 
 func TestTruncate_RefusesToCheckpointFromACorruptSegment(t *testing.T) {
-	// Copying records forward out of a segment that fails its CRC would
-	// launder corruption into the checkpoint, where nothing would ever
-	// question it again.
 	dir := t.TempDir()
 	writeLog(t, dir, 60, 256)
 	segs, err := listNumbered(dir, "", segmentExt)
@@ -764,7 +727,6 @@ func TestTruncate_RefusesToCheckpointFromACorruptSegment(t *testing.T) {
 	if !errors.Is(err, ErrCorrupt) {
 		t.Errorf("error %v does not wrap ErrCorrupt", err)
 	}
-	// The segments must still be there: a failed truncation deletes nothing.
 	after, err := listNumbered(dir, "", segmentExt)
 	if err != nil {
 		t.Fatal(err)
@@ -787,9 +749,7 @@ func TestSegmentNumber(t *testing.T) {
 }
 
 func TestWAL_WriteFailuresAreReportedNotSwallowed(t *testing.T) {
-	// A WAL that reports success on a failed write is worse than no WAL: the
-	// caller acknowledges data that is nowhere. Simulate by closing the file
-	// underneath the writer, which is the cheapest stand-in for a full disk.
+	// Closing the file underneath is a stand-in for a full disk.
 	dir := t.TempDir()
 	w, err := Open(Options{Dir: dir, SegmentSize: 128})
 	if err != nil {
@@ -804,8 +764,6 @@ func TestWAL_WriteFailuresAreReportedNotSwallowed(t *testing.T) {
 	if err := w.Sync(); err == nil {
 		t.Error("Sync should report a failure")
 	}
-	// Rolling a segment must surface the failure too, rather than leaving the
-	// log pointing at a file it never successfully closed.
 	w.size = w.segmentSize
 	if err := w.Log(rec(typeSamples, "roll fails")); err == nil {
 		t.Error("a failed rollover should be reported")
@@ -840,14 +798,7 @@ func TestTruncate_ReportsAMissingDirectory(t *testing.T) {
 }
 
 func TestWAL_AFailedWriteStopsTheLogRatherThanStrandingWrites(t *testing.T) {
-	// A write can fail partway — ENOSPC is the realistic cause. The batch
-	// itself is fine: Log returns an error, so nothing was acknowledged. What
-	// must not happen is the *next* batch being written behind the wreckage,
-	// where it would be acknowledged and then unreachable at replay.
-	//
-	// The failure is induced by closing the file out from under the log, which
-	// also makes the rollback impossible, so this covers the worse of the two
-	// paths: the log cannot repair itself and therefore refuses to continue.
+	// Closing the file also makes the rollback impossible, which is the worse case.
 	dir := t.TempDir()
 	w, err := Open(Options{Dir: dir})
 	if err != nil {
@@ -866,7 +817,6 @@ func TestWAL_AFailedWriteStopsTheLogRatherThanStrandingWrites(t *testing.T) {
 	if err := w.Log(rec(1, "this one cannot")); err == nil {
 		t.Fatal("Log reported success writing to a closed file")
 	}
-	// The important assertion: it does not go back to accepting writes.
 	if err := w.Log(rec(1, "nor this one")); err == nil {
 		t.Error("the log kept accepting writes it cannot make durable")
 	}
@@ -874,7 +824,6 @@ func TestWAL_AFailedWriteStopsTheLogRatherThanStrandingWrites(t *testing.T) {
 		t.Error("Sync reported success on a broken log")
 	}
 
-	// And what was acknowledged before the failure is still readable.
 	got := replay(t, dir)
 	if len(got) != 1 || string(got[0].Data) != "this one lands" {
 		t.Errorf("replayed %d records, want the one that was acknowledged", len(got))
@@ -930,8 +879,6 @@ func TestReader_DamageAwayFromTheEndOfTheLastSegmentIsCorruption(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Flip a payload byte in the very first record. Every later record is
-	// intact and sits after it, which is what makes this not a tail.
 	data[headerSize] ^= 0xff
 	if err := os.WriteFile(seg, data, 0o644); err != nil {
 		t.Fatal(err)
@@ -950,7 +897,6 @@ func TestReader_DamageAwayFromTheEndOfTheLastSegmentIsCorruption(t *testing.T) {
 	if !errors.Is(err, ErrCorrupt) {
 		t.Fatalf("reading a segment damaged at its start gave %v, want ErrCorrupt", err)
 	}
-	// And Repair refuses it rather than truncating 39 good records away.
 	if _, err := Repair(dir); !errors.Is(err, ErrCorrupt) {
 		t.Fatalf("Repair gave %v, want ErrCorrupt", err)
 	}
@@ -972,7 +918,6 @@ func TestReader_EndsAtRefusesWhatItCannotMeasure(t *testing.T) {
 }
 
 func TestRepair_OnAnAbsentOrEmptyLog(t *testing.T) {
-	// The first start of a new ozyd: there is no log directory yet.
 	if repaired, err := Repair(filepath.Join(t.TempDir(), "nope")); err != nil || repaired {
 		t.Errorf("Repair on a missing directory: %v, %v", repaired, err)
 	}
@@ -1001,7 +946,6 @@ func TestRepair_CutsATornTailSoTheLogIsAppendableAgain(t *testing.T) {
 	if err := w.Close(); err != nil {
 		t.Fatal(err)
 	}
-	// The crash: the last record never finished landing.
 	path := filepath.Join(dir, "00000000.wal")
 	info, err := os.Stat(path)
 	if err != nil {
@@ -1018,12 +962,10 @@ func TestRepair_CutsATornTailSoTheLogIsAppendableAgain(t *testing.T) {
 	if !repaired {
 		t.Fatal("Repair did not notice the torn tail")
 	}
-	// Repairing twice is a no-op, which matters because it runs at every start.
 	if again, err := Repair(dir); err != nil || again {
 		t.Errorf("a second Repair cut something: %v, %v", again, err)
 	}
 
-	// And a write now lands where replay can reach it.
 	w, err = Open(Options{Dir: dir})
 	if err != nil {
 		t.Fatal(err)
@@ -1041,11 +983,6 @@ func TestRepair_CutsATornTailSoTheLogIsAppendableAgain(t *testing.T) {
 }
 
 func TestRepair_ClearsASegmentThatIsGarbageFromItsFirstByte(t *testing.T) {
-	// A crash can leave a freshly rolled segment holding nothing a reader can
-	// use — here, zeroes, which cannot be a record because type 0 is reserved
-	// exactly so a zero-filled region cannot masquerade as one. The reader
-	// stops at its first byte, so that is where the log has to be cut back to;
-	// anything written after it would be unreachable.
 	dir := t.TempDir()
 	w, err := Open(Options{Dir: dir})
 	if err != nil {
@@ -1077,7 +1014,6 @@ func TestRepair_ClearsASegmentThatIsGarbageFromItsFirstByte(t *testing.T) {
 		t.Errorf("the unreadable segment still holds %d bytes", info.Size())
 	}
 
-	// And the log takes writes again, where replay can find them.
 	w, err = Open(Options{Dir: dir})
 	if err != nil {
 		t.Fatal(err)
@@ -1095,8 +1031,6 @@ func TestRepair_ClearsASegmentThatIsGarbageFromItsFirstByte(t *testing.T) {
 }
 
 func TestRepair_RefusesToGuessAtRealCorruption(t *testing.T) {
-	// Damage in an earlier segment is not an interrupted write, and how much
-	// of the log to throw away is not Repair's call to make.
 	dir := t.TempDir()
 	w, err := Open(Options{Dir: dir, SegmentSize: 32})
 	if err != nil {
@@ -1136,10 +1070,6 @@ func TestRepair_RefusesToGuessAtRealCorruption(t *testing.T) {
 }
 
 func TestWAL_UndoPartialCutsAHalfWrittenRecordOff(t *testing.T) {
-	// The rollback itself, driven directly: a real ENOSPC is not something a
-	// portable test can arrange, but what has to happen afterwards is exactly
-	// this — the bytes of the failed record are gone, the log is positioned
-	// where the last complete record ended, and it keeps working.
 	dir := t.TempDir()
 	w, err := Open(Options{Dir: dir})
 	if err != nil {
@@ -1148,7 +1078,6 @@ func TestWAL_UndoPartialCutsAHalfWrittenRecordOff(t *testing.T) {
 	if err := w.Log(rec(1, "acknowledged")); err != nil {
 		t.Fatal(err)
 	}
-	// A header that landed and a payload that did not.
 	if _, err := w.f.Write([]byte{0, 0, 0, 9, 1, 0xde, 0xad}); err != nil {
 		t.Fatal(err)
 	}
@@ -1174,10 +1103,6 @@ func TestWAL_UndoPartialCutsAHalfWrittenRecordOff(t *testing.T) {
 }
 
 func TestWAL_RollAndSyncReportIOFailures(t *testing.T) {
-	// Rolling a segment syncs and closes the old one first, because the next
-	// segment's records must never be durable before the previous segment's.
-	// If either step fails, the roll has to fail with it rather than quietly
-	// starting a new file over a segment that is not on disk.
 	dir := t.TempDir()
 	w, err := Open(Options{Dir: dir})
 	if err != nil {
@@ -1190,7 +1115,6 @@ func TestWAL_RollAndSyncReportIOFailures(t *testing.T) {
 		t.Error("roll reported success with a dead segment handle")
 	}
 
-	// And a closed log is closed: no writes, no syncs, no surprises.
 	clean, err := Open(Options{Dir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)

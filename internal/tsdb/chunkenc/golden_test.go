@@ -85,8 +85,7 @@ func TestChunk_Golden(t *testing.T) {
 	for it.Next() {
 		gotT, gotV := it.At()
 		want := goldenSamples[i]
-		// Compared as bits: NaN != NaN, and -0 == 0, and both of those are
-		// exactly the cases this fixture exists to pin down.
+		// As bits: NaN != NaN, and -0 == 0.
 		if gotT != want.t || math.Float64bits(gotV) != math.Float64bits(want.v) {
 			t.Errorf("sample %d decoded as (%d, %x), want (%d, %x)",
 				i, gotT, math.Float64bits(gotV), want.t, math.Float64bits(want.v))

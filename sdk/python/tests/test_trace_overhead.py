@@ -38,7 +38,6 @@ def test_disabled_is_cheaper_than_enabled_and_unsampled_costs_the_same_as_sample
     assert results["disabled"]["root span (us)"] < results["sampled"]["root span (us)"]
     assert results["disabled"]["bytes retained per buffered span"] == 0
     assert results["sampled"]["bytes retained per buffered span"] > 0
-    # Unsampled traces are still built, buffered and sent (the agent needs them for stats).
     ratio = results["unsampled"]["root span (us)"] / results["sampled"]["root span (us)"]
     assert 0.3 < ratio < 3
 

@@ -50,7 +50,6 @@ def test_the_protocol_is_structural() -> None:
 
 
 def test_a_third_party_integration_uses_only_the_public_api(traced: FakeTraceAgent) -> None:
-    # What a library integration does: wrap something, make spans with ozy.tracer.
     class Library:
         def work(self) -> str:
             return "done"

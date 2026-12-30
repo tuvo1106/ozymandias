@@ -58,7 +58,6 @@ describe("Legend", () => {
     expect(row("b")).toEqual(["20 ms", "10 ms", "30 ms", "30 ms"]);
   });
 
-  // Nothing was measured, which is not the same as measuring nothing.
   it("shows dashes, not zeros, for a line with no values", () => {
     render(<Legend {...props} data={[[0], [null], [null]]} layout="full" />);
     expect(row("a")).toEqual(["—", "—", "—", "—"]);

@@ -37,14 +37,11 @@ func TestAdmitSeries_PerMetricLimitRefusesTheNextNewSeriesOnly(t *testing.T) {
 	if ok, why := p.AdmitSeries("m", []string{"user:3"}); ok || why == "" {
 		t.Fatalf("a fourth series was admitted (ok=%v why=%q)", ok, why)
 	}
-	// A series already counted is not new: a sender that keeps sending its three
-	// series must never be refused for them.
 	for i := 0; i < 3; i++ {
 		if ok, _ := p.AdmitSeries("m", []string{fmt.Sprintf("user:%d", i)}); !ok {
 			t.Fatalf("an active series %d was refused", i)
 		}
 	}
-	// Another metric has its own room.
 	if ok, _ := p.AdmitSeries("other", []string{"user:0"}); !ok {
 		t.Fatal("a different metric was refused for another metric's series")
 	}

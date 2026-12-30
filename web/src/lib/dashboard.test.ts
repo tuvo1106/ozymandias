@@ -27,8 +27,6 @@ describe("widgetsInReadingOrder", () => {
     expect(widgets.map((w) => w.id)).toEqual(["b", "a"]);
   });
 
-  // Two widgets can legitimately share a cell while one is being dragged over
-  // another; the order still has to be stable or React remounts them.
   it("breaks a tie on id so the order is stable", () => {
     const a = widgetsInReadingOrder([widget("z", 0, 0), widget("a", 0, 0)]).map((w) => w.id);
     const b = widgetsInReadingOrder([widget("a", 0, 0), widget("z", 0, 0)]).map((w) => w.id);
@@ -42,8 +40,6 @@ describe("gridArea", () => {
     expect(gridArea({ x: 6, y: 2, w: 6, h: 1 })).toEqual({ gridColumn: "7 / span 6", gridRow: "3 / span 1" });
   });
 
-  // The server refuses these, so they only arrive from an unsaved paste — but
-  // a widget drawn half off-screen beats one that breaks the grid under it.
   it("clamps a layout that would spill past the grid", () => {
     expect(gridArea({ x: 10, y: 0, w: 6, h: 2 }).gridColumn).toBe(`${COLUMNS - 6 + 1} / span 6`);
     expect(gridArea({ x: -3, y: -3, w: 99, h: 0 })).toEqual({ gridColumn: "1 / span 12", gridRow: "1 / span 1" });
@@ -71,16 +67,11 @@ describe("reduceSeries", () => {
     expect(reduceSeries(points, "max")).toBe(5);
   });
 
-  // The bug this prevents: an empty bucket is "not measured", and counting it
-  // as a zero drags an average toward the floor on exactly the sparse series
-  // where nobody would notice.
   it("skips nulls rather than treating them as zero", () => {
     expect(reduceSeries([4, null, null, 4], "avg")).toBe(4);
     expect(reduceSeries([4, null, null, 4], "min")).toBe(4);
   });
 
-  // "last" means the last thing measured, not the last bucket, which is
-  // usually empty while the current one is still filling.
   it("takes the last value that exists, not the last bucket", () => {
     expect(reduceSeries([1, 2, null], "last")).toBe(2);
   });
@@ -92,8 +83,6 @@ describe("reduceSeries", () => {
     }
   });
 
-  // NaN and Infinity reach the UI as JSON nulls, but a hand-built definition
-  // or a future encoder change should not turn a chart into NaN.
   it("ignores values that are not finite", () => {
     expect(reduceSeries([1, NaN, 3], "sum")).toBe(4);
     expect(reduceSeries([Infinity], "max")).toBeNull();
@@ -106,9 +95,6 @@ describe("reduceSeries", () => {
 // switch returns undefined, which the signature says is impossible and the
 // first `.toFixed` on it turns into a blank application.
 describe("isReducer", () => {
-  // Not a list of the five: the point is that the compiler requires an entry
-  // per union member, so a sixth added to `Reducer` and to reduceSeries cannot
-  // be quietly missing here. This test only guards the runtime half.
   it("accepts every reducer reduceSeries can apply", () => {
     for (const r of ["last", "avg", "sum", "min", "max"] as const) {
       expect(isReducer(r)).toBe(true);
@@ -119,7 +105,6 @@ describe("isReducer", () => {
   it("rejects a string that is not one, and nothing at all", () => {
     expect(isReducer("median")).toBe(false);
     expect(isReducer(undefined)).toBe(false);
-    // Object.hasOwn, not `in`: "toString" is on every object's prototype.
     expect(isReducer("toString")).toBe(false);
     expect(isReducer("constructor")).toBe(false);
   });
@@ -154,7 +139,6 @@ describe("matchConditionalFormat", () => {
     expect(matchConditionalFormat(1, [{ op: ">", value: 2, color: "a" }])).toBeUndefined();
   });
 
-  // A widget with no data is not a widget that is green.
   it("colours nothing when there is no value", () => {
     expect(matchConditionalFormat(null, formats)).toBeUndefined();
     expect(matchConditionalFormat(1, undefined)).toBeUndefined();

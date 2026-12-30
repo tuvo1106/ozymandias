@@ -142,8 +142,7 @@ def test_included_router_prefix_is_in_the_pattern_and_mounted_apps_are_observed(
     spans = [s for s in spans_of(traced) if s["name"] == "http.request"]
     by_url = {s["meta"]["http.url"]: s["resource"] for s in spans}
     assert by_url["/api/v1/items/5"] == "GET /api/v1/items/{item_id}"
-    # What a mount reports depends on the Starlette version (see the asgi module docstring):
-    # it is either the mount-relative pattern or the normalized path, never a raw id.
+    # Which of the two depends on the Starlette version.
     assert by_url["/m/y/5"] in {"GET /y/{item_id}", "GET /m/y/:id"}
 
 
@@ -211,7 +210,6 @@ def test_upstream_context_is_continued_from_the_headers(traced: FakeTraceAgent) 
 
 
 def test_an_opentelemetry_caller_is_continued(traced: FakeTraceAgent) -> None:
-    # Two tracestate headers are one list.
     parent = f"00-{'a' * 32}-{'b' * 16}-00"
     headers = [("traceparent", parent), ("tracestate", "ozy=p:2"), ("tracestate", "congo=t61")]
     TestClient(build()).get("/api/v1/items/1", headers=headers)

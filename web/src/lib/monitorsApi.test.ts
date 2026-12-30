@@ -42,8 +42,6 @@ describe("fetchMonitors", () => {
     expect(calls[0]?.url).toBe("/api/v1/monitors?tag=team%3Ashop");
   });
 
-  // null is "unknown" (no groups, disabled, or a problem), and must survive the
-  // shape check rather than being treated as a broken row.
   it("accepts a null status and a problem", async () => {
     const row = { ...stored, status: null, groups: {}, problem: "query: bad" };
     const { f } = fakeFetch({ monitors: [row] });
@@ -70,7 +68,6 @@ describe("one monitor", () => {
     expect(calls[0]?.init?.method).toBe("DELETE");
   });
 
-  // No body means "until unmuted"; the server reads an empty object the same way.
   it("mutes with or without an end", async () => {
     const { f, calls } = fakeFetch({ ...stored, muted_until: 1790003600 });
     await muteMonitor(1, 1790003600, f);
@@ -94,7 +91,6 @@ describe("states and events", () => {
 });
 
 describe("validate", () => {
-  // "Invalid" is validate's successful answer, not a rejection.
   it("resolves with the reasons for an invalid monitor", async () => {
     const { f } = fakeFetch({ valid: false, errors: ["a", "b"] });
     await expect(validateMonitor(def, f)).resolves.toEqual({ valid: false, errors: ["a", "b"] });

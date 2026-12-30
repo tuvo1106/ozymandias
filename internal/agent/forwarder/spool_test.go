@@ -183,9 +183,8 @@ func TestForwarder_DrainsSeriesThenSketchesThenSpans(t *testing.T) {
 		f.SubmitSketches([]wire.SketchSeries{{Metric: fmt.Sprintf("sk%d", i), Interval: 10}})
 		f.Submit(one(fmt.Sprintf("se%d", i)))
 	}
-	// The loop starts only now, with everything queued and the server up. If it ran during the submits, a
-	// span could already be in flight (or a series in backoff) when the server came up, and be delivered
-	// first: correct behaviour, but not the order this test is about.
+	// The loop starts only now: during the submits a span could already be in flight, and be
+	// delivered first.
 	e.in.up.Store(true)
 	f.Start()
 	defer func() { _ = f.Shutdown(context.Background()) }()
@@ -205,7 +204,6 @@ func TestForwarder_ADiskBufferAtItsCapDropsAndCounts(t *testing.T) {
 	})
 	f.Start()
 	defer func() { _ = f.Shutdown(context.Background()) }()
-	// Random tags do not compress, so a few payloads are a real size.
 	big := make([]wire.Series, 0, 1500)
 	for i := range 1500 {
 		tag := fmt.Sprintf("k:%016x%016x%016x%016x", rand.Uint64(), rand.Uint64(), rand.Uint64(), rand.Uint64())
@@ -303,7 +301,6 @@ func TestForwarder_AStoppedSpoolReadsAsDisabled(t *testing.T) {
 		t.Fatal("not enabled to begin with")
 	}
 	sp := f.spools["series"]
-	// Stop it the way a failed fsync does: through the spool's own latch.
 	if _, err := sp.Put(1, make([]byte, 16<<20)); err == nil {
 		t.Fatal("an oversize Put succeeded")
 	}
@@ -330,9 +327,7 @@ func TestForwarder_ShutdownKeepsNewerPayloadsBehindOlderSpooledOnes(t *testing.T
 	if err := f.Shutdown(ctx); err != nil {
 		t.Fatal(err)
 	}
-	// The invariant is order, not absence: once ozyd is back the background loop may
-	// legitimately deliver the old payload from disk first, and then the new one. What
-	// must never happen is the new one on the wire while the old one is still on disk.
+	// Order, not absence: the loop may deliver the old payload and then the new one.
 	oldSeen := false
 	for _, g := range e.in.got() {
 		switch {
@@ -381,8 +376,6 @@ func TestForwarder_ShutdownSendsMemoryPayloadsWhenTheSpoolIsStopped(t *testing.T
 // What the cap has dropped from the spool is not sent from the forwarder's cached copy.
 func TestForwarder_ADiskHeadTheCapDroppedIsNotSent(t *testing.T) {
 	e := newSpoolEnv(t)
-	// Not started: loadDiskHead is the send loop's alone, and a second caller
-	// would race it for the cache.
 	f := New(Options{
 		URL: e.url, Clock: e.clk, Registry: selfmetrics.NewRegistry(), Logger: slog.New(slog.DiscardHandler),
 		BufferDir: t.TempDir(), MaxQueueBytes: 1, MaxDiskBytes: 8 << 20,

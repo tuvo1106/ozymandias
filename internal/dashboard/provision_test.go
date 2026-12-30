@@ -49,7 +49,6 @@ func TestProvision_LoadsEveryFile(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, "home.json", def("home", "Home"))
 	write(t, dir, "checkout.json", def("checkout", "Checkout"))
-	// Not JSON, not provisioned — a README next to the dashboards is normal.
 	write(t, dir, "README.md", "these are the dashboards")
 
 	store := newFakeStore()
@@ -60,8 +59,6 @@ func TestProvision_LoadsEveryFile(t *testing.T) {
 	if store.rows["home"].Title != "Home" {
 		t.Errorf("home: %+v", store.rows["home"])
 	}
-	// The definition stored is the file's bytes, not a re-encoding: a diff of
-	// the row against the file should be empty.
 	if string(store.rows["home"].Definition) != def("home", "Home") {
 		t.Errorf("the definition was rewritten:\n%s", store.rows["home"].Definition)
 	}
@@ -142,7 +139,6 @@ func TestProvision_ARestartWithNoEditsChangesNothing(t *testing.T) {
 		t.Errorf("changed %d, want 0 — nothing was edited", second.Changed)
 	}
 
-	// Editing the file is a change.
 	write(t, dir, "home.json", def("home", "Home, renamed"))
 	third := Provision(context.Background(), store, []string{dir}, time.Unix(3, 0), nil)
 	if third.Changed != 1 {

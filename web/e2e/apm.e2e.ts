@@ -6,11 +6,9 @@ import { expect, test } from "@playwright/test";
 test("search a trace, open it, select a span, read its logs tab", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  // Aborted fetches from the reload-polling below log "Failed to load resource"; not a UI fault.
   page.on("console", (m) => m.type() === "error" && !/Failed to load resource|ERR_ABORTED/.test(m.text()) && errors.push(m.text()));
 
   await page.goto("/apm/traces?env=dev&service=billing-worker");
-  // Traces are queryable as soon as the agent flushes; poll rather than sleep.
   const first = page.locator('a[href^="/apm/traces/"]').first();
   await expect(async () => {
     await page.reload();
@@ -22,8 +20,6 @@ test("search a trace, open it, select a span, read its logs tab", async ({ page 
   await expect(page.getByText(/5 spans/)).toBeVisible();
   await expect(page.getByText(/billing-worker, shop-api/)).toBeVisible();
 
-  // The waterfall lists the cross-service hop; selecting the worker span shows its tags,
-  // including the queue wait the agent-less SDK recorded.
   await page.getByRole("button", { name: "Waterfall" }).click();
   await page.getByRole("button", { name: /arq\.job/ }).first().click();
   await expect(page.getByText("billing-worker").first()).toBeVisible();
@@ -41,7 +37,6 @@ test("search a trace, open it, select a span, read its logs tab", async ({ page 
 
 test("services table and service map show the seeded services", async ({ page }) => {
   await page.goto("/apm?env=dev");
-  // RED numbers come from metrics, which lag the traces by an aggregation interval.
   await expect(async () => {
     await page.reload();
     await expect(page.getByRole("link", { name: "shop-api" })).toBeVisible({ timeout: 2_000 });

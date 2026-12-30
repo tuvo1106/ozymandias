@@ -96,7 +96,6 @@ describe("unusedFields", () => {
 
   it("counts zero as present where the server does, and not where it does not", () => {
     expect(unusedFields({ ...chart, precision: 0 }).map((f) => f.field)).toEqual(["precision"]);
-    // limit 0 is the server's "not set"; markdown "" is too.
     expect(unusedFields({ ...chart, limit: 0, markdown: "" })).toEqual([]);
   });
 
@@ -131,7 +130,6 @@ describe("editDashboard", () => {
       layout: { x: 0, y: 3, w: 4, h: 3 },
       queries: [{ q: "" }],
     });
-    // No reducer: which number a toplist ranks by is the author's question.
     expect(added.queries?.[0]?.reducer).toBeUndefined();
     const note = editDashboard(base, { type: "addWidget", widgetType: "note" }).widgets[1];
     expect(note).toMatchObject({ markdown: "" });
@@ -145,7 +143,6 @@ describe("editDashboard", () => {
       expect(w).not.toHaveProperty("markdown");
       expect(unusedFields(w as Widget)).toEqual([]);
     }
-    // An alert value starts with an empty uid: refused on save until chosen.
     const av = editDashboard(base, { type: "addWidget", widgetType: "alert_value" }).widgets[1];
     expect(av).toMatchObject({ monitor_uid: "" });
     expect(av).not.toHaveProperty("queries");
@@ -165,7 +162,6 @@ describe("editDashboard", () => {
   it("lists a feed field on a type that does not use it", () => {
     const carrying: Widget = { ...chart, monitor_filter: { tag: "a:b" }, monitor_uid: "m", env: "prod" };
     expect(unusedFields(carrying).map((f) => f.field)).toEqual(["monitor_filter", "monitor_uid", "env"]);
-    // An empty uid or env is the "not set" a new widget carries, not a field to remove.
     expect(unusedFields({ ...chart, monitor_uid: "", env: "" })).toEqual([]);
     const summary: Widget = { id: "s", type: "monitor_summary", layout: chart.layout, monitor_uid: "m", limit: 5 };
     expect(unusedFields(summary).map((f) => f.field)).toEqual(["monitor_uid"]);
@@ -280,8 +276,6 @@ describe("definitions, copies and exports", () => {
     expect(copyOf(stored)).toEqual({ ...base, title: "Checkout (copy)" });
   });
 
-  // A template instance's title is already cut to the limit by the server;
-  // appending alone would make a copy whose first save is refused.
   it("keeps a copy's title within the server's limit, in bytes", () => {
     const long = copyOf({ ...base, title: "é".repeat(150) }).title;
     expect(new TextEncoder().encode(long).length).toBeLessThanOrEqual(MAX_TITLE_BYTES);
@@ -289,8 +283,6 @@ describe("definitions, copies and exports", () => {
     expect(long).not.toContain("\uFFFD");
   });
 
-  // The server cut the template's part so the service would survive; the
-  // service is what tells two instances apart.
   it("cuts an instance's title before the service, not through it", () => {
     const at = (service: string) => copyOf({ ...base, title: `${"t".repeat(200 - 2 - service.length)}: ${service}` }, service).title;
     for (const service of ["checkout", "payments"]) {
@@ -298,7 +290,6 @@ describe("definitions, copies and exports", () => {
       expect(title.endsWith(`: ${service} (copy)`)).toBe(true);
       expect(new TextEncoder().encode(title).length).toBe(MAX_TITLE_BYTES);
     }
-    // Not an instance title after all: cut like any other.
     expect(copyOf({ ...base, title: "x".repeat(200) }, "checkout").title).toBe(`${"x".repeat(193)} (copy)`);
   });
 
@@ -328,8 +319,6 @@ describe("withQueryWidget", () => {
     expect(added.queries).toEqual([{ q }]);
   });
 
-  // The title is the query until the author names it, and the server
-  // refuses a title over the limit.
   it("cuts a long query to the title limit, in bytes", () => {
     const title = withQueryWidget(d, `sum:${"é".repeat(150)}{*}`).dashboard.widgets[2]!.title!;
     expect(new TextEncoder().encode(title).length).toBeLessThanOrEqual(MAX_TITLE_BYTES);
@@ -363,8 +352,6 @@ describe("readImport", () => {
     expect(r).toEqual({ kind: "ok", dashboard: base, dropped: ["id", "provisioned", "created_at", "updated_at"] });
   });
 
-  // Everything the editor calls a string method on has to be a string, or an
-  // "ok" import is a TypeError on the next render — the draft gone with it.
   it("refuses shapes the editor would crash on, naming each", () => {
     const r = readImport(
       JSON.stringify({
@@ -407,8 +394,6 @@ describe("helpers", () => {
     expect(sameDefinition(base, { ...base, title: "x" })).toBe(false);
   });
 
-  // Clearing a field deletes its key; typing the same value back re-adds it
-  // at the end. That is the same definition, not an unsaved change.
   it("ignores key order, but not array order", () => {
     let d = editDashboard(base, { type: "setWidget", id: "req", patch: { title: undefined } });
     d = editDashboard(d, { type: "setWidget", id: "req", patch: { title: "req/s" } });

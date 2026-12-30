@@ -243,8 +243,6 @@ func TestScenario(t *testing.T) {
 	for _, n := range h.out.notes(t) {
 		got = append(got, n.PrevStatus+">"+n.Status+" "+n.Message)
 	}
-	// One row per notifier the template names: every transition goes to
-	// both (ADR-0052).
 	eqStrings(t, "notifications", got, []string{
 		"OK>WARN Backlog is WARN at 12 @cap @pager", "OK>WARN Backlog is WARN at 12 @cap @pager",
 		"WARN>ALERT Backlog is ALERT at 25 @cap @pager", "WARN>ALERT Backlog is ALERT at 25 @cap @pager",
@@ -252,7 +250,6 @@ func TestScenario(t *testing.T) {
 		"OK>NO_DATA Backlog is NO_DATA at NaN @cap @pager", "OK>NO_DATA Backlog is NO_DATA at NaN @cap @pager",
 		"NO_DATA>OK Backlog is OK at 5 (recovered) @cap @pager", "NO_DATA>OK Backlog is OK at 5 (recovered) @cap @pager",
 	})
-	// A WARN reports the warning level it crossed, not the critical one.
 	if ns := h.out.notes(t); ns[0].Threshold != 10 || ns[2].Threshold != 20 {
 		t.Errorf("thresholds %g %g", ns[0].Threshold, ns[2].Threshold)
 	}
@@ -283,19 +280,13 @@ func TestNoDataWaitsForTheWindowToEmpty(t *testing.T) {
 			Message: "{{.Status}} @cap"}
 	}
 	short, long, delayed := h.create(silent("1m", 0)), h.create(silent("5m", 0)), h.create(silent("5m", 30))
-	// A heartbeat every 10s whose last point is at 12:04:00.
 	h.points("heartbeat", nil, 0, 4*time.Minute+time.Second, func(time.Duration) float64 { return 1 })
 	for off := 30 * time.Second; off <= 12*time.Minute; off += 30 * time.Second {
 		h.evalAt(t0.Add(off))
 	}
-	// The timeframe decides: two minutes after the last point.
 	eqStrings(t, "1m window", h.transitions(short), []string{"12:06:00 transition OK>NO_DATA"})
-	// The window decides: the timeframe has passed long before the five-minute
-	// window stops seeing the last point. The window includes its start, so at
-	// 12:09:00 it still holds the 12:04:00 point; 12:09:30 is the first without.
+	// The window includes its start: at 12:09:00 it still holds the 12:04:00 point.
 	eqStrings(t, "5m window", h.transitions(long), []string{"12:09:30 transition OK>NO_DATA"})
-	// Both are measured to the window's end, evaluation_delay_s before the
-	// tick, so a delay adds itself.
 	eqStrings(t, "5m window, 30s delay", h.transitions(delayed), []string{"12:10:00 transition OK>NO_DATA"})
 }
 
@@ -349,8 +340,6 @@ func TestBacktestMatchesLive(t *testing.T) {
 	if bt.Final["*"] != "OK" || bt.Evaluations != 36 {
 		t.Errorf("final %v after %d", bt.Final, bt.Evaluations)
 	}
-	// The line is what each evaluation compared: one point per evaluation,
-	// and at every marker the line's value is the event's.
 	if len(bt.Series) != 1 || len(bt.Series[0].Points) != bt.Evaluations || bt.SeriesOmitted != 0 {
 		t.Fatalf("series %d lines, omitted %d", len(bt.Series), bt.SeriesOmitted)
 	}
@@ -380,7 +369,6 @@ func TestRestartMidAlertSendsNoDuplicate(t *testing.T) {
 	if n := len(h.out.notes(t)); n != 1 {
 		t.Fatalf("first alert: %d notifications", n)
 	}
-	// Restart: a new scheduler, loading from the database.
 	h.s = h.scheduler()
 	for off := time.Minute; off < 5*time.Minute+30*time.Second; off += 30 * time.Second {
 		h.evalAt(t0.Add(off))
@@ -507,7 +495,6 @@ func TestQueryChangeResetsGroups(t *testing.T) {
 	for off := time.Minute; off <= 5*time.Minute; off += 30 * time.Second {
 		h.evalAt(t0.Add(off))
 	}
-	// The old group did not go NO_DATA: it was forgotten.
 	if st, _ := h.db.States(context.Background(), id); len(st) != 0 {
 		t.Fatalf("states %v", st)
 	}
@@ -554,7 +541,6 @@ func TestDisabledMonitorsAreNotScheduledAndKeepState(t *testing.T) {
 	row.Enabled = true
 	_, _ = h.db.UpdateMonitor(context.Background(), id, row, t0)
 	h.evalAt(t0.Add(90 * time.Second))
-	// Re-enabled from its persisted ALERT: no second announcement.
 	if n := len(h.out.notes(t)); n != 1 {
 		t.Fatalf("re-enable re-announced: %d", n)
 	}
@@ -673,7 +659,6 @@ func TestRequireFullWindowSkipLeavesStateAlone(t *testing.T) {
 	m.Options.RequireFullWindow = true
 	id := h.create(m)
 	h.points("queue.depth", nil, 0, time.Minute, func(time.Duration) float64 { return 25 })
-	// From 1m: low values with a gap in every window.
 	h.points("queue.depth", nil, time.Minute, 5*time.Minute, func(off time.Duration) float64 {
 		if (off/(10*time.Second))%3 == 0 {
 			return math.NaN()

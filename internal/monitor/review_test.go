@@ -190,7 +190,6 @@ func TestUncompilableMonitorIsNotAStall(t *testing.T) {
 	if hl := h.s.Health(); hl.Monitors != 0 || hl.Stalled {
 		t.Fatalf("health %+v", hl)
 	}
-	// The self-metric agrees with the API about what "monitors" means.
 	for _, p := range h.s.opt.Registry.Snapshot() {
 		if p.Name == "ozy.monitor.monitors" && p.Value != 0 {
 			t.Errorf("ozy.monitor.monitors = %v counts a monitor that never runs", p.Value)
@@ -228,8 +227,6 @@ func TestProvisionReleasesRemovedFiles(t *testing.T) {
 	if err := os.Remove(filepath.Join(dir, "a.json")); err != nil {
 		t.Fatal(err)
 	}
-	// A uid that cannot be read, or a directory that is missing: a's file may
-	// be there, so nothing is released, and the log says which and why.
 	write("b.json", `{"uid":`)
 	if res := pass(dir); len(res.Released) != 0 || !strings.Contains(logs.String(), "not released") ||
 		!strings.Contains(logs.String(), "b.json") {
@@ -247,9 +244,6 @@ func TestProvisionReleasesRemovedFiles(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// A dangling symlink may be a target mid-replacement: held back, and the
-	// warning names it. A symlink to a directory is not a monitor file, so
-	// it holds nothing back.
 	if err := os.Symlink(filepath.Join(dir, "gone"), filepath.Join(dir, "dangling.json")); err != nil {
 		t.Fatal(err)
 	}
@@ -274,7 +268,6 @@ func TestProvisionReleasesRemovedFiles(t *testing.T) {
 	}
 	_ = os.Remove(filepath.Join(dir, "dir.json"))
 	_ = os.Remove(filepath.Join(dir, "sub"))
-	// Put a back as a provisioned monitor with no file, for the cases below.
 	if _, _, err := db.UpsertProvisionedMonitor(context.Background(), meta.MonitorRow{UID: "a", Name: "A", Type: "metric",
 		Query: "avg(last_5m):avg:x{*} > 1", Enabled: true}, t0); err != nil {
 		t.Fatal(err)
@@ -282,8 +275,6 @@ func TestProvisionReleasesRemovedFiles(t *testing.T) {
 	if res := pass(dir, filepath.Join(dir, "unmounted")); len(res.Released) != 0 || !strings.Contains(logs.String(), "unmounted") {
 		t.Fatalf("missing dir: %v\n%s", res.Released, logs.String())
 	}
-	// A file whose uid is readable but which fails (unknown field, bad query)
-	// is present, so it blocks nothing and is not itself released.
 	write("b.json", `{"uid":"b","name":"B","type":"metric","query":"x","optoins":{}}`)
 	if res := pass(dir); !slices.Equal(res.Released, []string{"A"}) {
 		t.Fatalf("released %v\n%s", res.Released, logs.String())
@@ -291,8 +282,6 @@ func TestProvisionReleasesRemovedFiles(t *testing.T) {
 	if b, _ := db.MonitorByUID(context.Background(), "b"); !b.Provisioned {
 		t.Fatal("a broken file's monitor was released")
 	}
-	// a's file comes back and is refused (its uid is now the API's) on every
-	// pass; that failure does not stop c being released when c's file goes.
 	write("a.json", def("a"))
 	write("b.json", def("b"))
 	if err := os.Remove(filepath.Join(dir, "c.json")); err != nil {
@@ -332,11 +321,9 @@ func TestFileVanishingMidPassHoldsBackReleases(t *testing.T) {
 	if !errors.Is(err, errVanished) || !errors.Is(err, errNoUID) {
 		t.Fatalf("a listed file gone at read: %v", err)
 	}
-	// Which Provision records as unknown, and not as a failure.
 	if why := outcome("x.json", err, &res, slog.New(slog.DiscardHandler)); len(why) != 1 || res.Failed != 0 {
 		t.Fatalf("outcome %v, failed %d", why, res.Failed)
 	}
-	// And an unknown uid holds back releasing what is missing.
 	if got := releaseOrphans(context.Background(), provisionDB{db}, seen, []string{"x.json disappeared"}, t0,
 		slog.New(slog.DiscardHandler)); len(got) != 0 {
 		t.Fatalf("released %v", got)

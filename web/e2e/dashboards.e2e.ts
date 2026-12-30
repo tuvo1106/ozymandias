@@ -30,7 +30,6 @@ async function problem(widget: Locator): Promise<string> {
     if (canvas) {
       const share = canvas.getBoundingClientRect().height / el.getBoundingClientRect().height;
       if (share < 0.5) return `the chart has ${Math.round(share * 100)}% of the widget's height`;
-      // Axes and grid are grey. A line or a heatmap cell is not.
       const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
       for (let i = 0; i < data.length; i += 4) {
         if (data[i + 3] > 128 && Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]) > 60) return "";
@@ -39,7 +38,6 @@ async function problem(widget: Locator): Promise<string> {
     }
     const title = el.getAttribute("aria-label") ?? "";
     const body = (el.textContent ?? "").replace(title, "").trim();
-    // A widget that is not a chart shows numbers. One with nothing to say uses words or a dash.
     const wordsAreFine = title === "Widget" || title === "Triggered monitors";
     return wordsAreFine ? (body ? "" : "an empty box") : /\d/.test(body) ? "" : `no value: "${body}"`;
   });
@@ -49,7 +47,6 @@ for (const [uid, count] of [["home", 9], ["self", 22], ["service", 6], ["app-pyt
   test(`every widget of the ${uid} dashboard draws something`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    // ozymandias's own metrics take a few flushes to arrive after a start.
     await expect(async () => {
       await open(page, uid);
       const widgets = page.locator("main section[aria-label]");
