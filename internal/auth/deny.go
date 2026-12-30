@@ -51,11 +51,8 @@ func DeniedLogBytes(w http.ResponseWriter, r *http.Request, n int) bool {
 	return false
 }
 
-// release gives back everything a request spent. Called by the gate when the
-// request ends in an answer that tells the sender to try again (429, 5xx): the
-// data was not stored, the retry will be charged again, and without this a key
-// near a limit pays for the same batch every attempt, and a store that is
-// flapping looks like the sender running into its own limits.
+// release gives back what a request spent, when it ends in a 429 or 5xx: the retry will be
+// charged again.
 func (p *Principal) release(c *charge) {
 	if p == nil || c == nil {
 		return

@@ -35,10 +35,8 @@ const (
 	countsIntegral = 1 << 0
 )
 
-// maxDecompressedValue bounds what one stored value may expand to. A full
-// sketch — 2048 buckets each side, with float counts — is about 41 KiB, so
-// this is roomy by a factor of 25 and still refuses a value that claims to
-// expand to a gigabyte.
+// maxDecompressedValue bounds what one stored value may expand to. A full sketch is about 41
+// KiB.
 const maxDecompressedValue = 1 << 20
 
 // compressionFloor is the size below which a payload is stored raw. zstd's
@@ -88,14 +86,8 @@ func decodeValue(v []byte) (*sketch.Sketch, error) {
 	return decodePayload(payload)
 }
 
-// encodePayload writes the sketch itself: a version, the six exact
-// aggregates, then each store's buckets as index deltas and counts.
-//
-// The aggregates are full float64s because they are exact values the query
-// layer reports as-is — count, sum, min and max are not estimates, and
-// squeezing them would make them so. The buckets are varints because that is
-// where the bytes are: a few hundred of them, whose indices are a dense
-// ascending run.
+// encodePayload writes a version, the exact aggregates as float64, then each store's buckets
+// as varint index deltas and counts.
 func encodePayload(s *sketch.Sketch) ([]byte, error) {
 	if s == nil {
 		return nil, errors.New("sketchstore: nil sketch")

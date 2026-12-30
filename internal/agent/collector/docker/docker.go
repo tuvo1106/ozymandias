@@ -64,23 +64,9 @@ type Collector struct {
 	lives   map[string]*life
 }
 
-// life is a container's lifecycle as the collector knows it.
-//
-// The list endpoint gives only a container's creation time, which for a
-// restarted container is not when it started; so a container is inspected
-// the first time it is seen, and its start cached. A container restarted in
-// place (restart: always, docker restart) keeps its id, so the event
-// watcher reports every start (ContainerStarted), which forgets the cached
-// time and moves gen on: a sample taken in one generation is not compared
-// with one from another, whose counters began again. A start the watcher
-// misses (the daemon restarted, and its empty event buffer replays
-// nothing) shows up as the CPU counter going backwards, which is treated
-// the same way.
-//
-// The inspect also gives the image reference the container was started
-// from, as written (Config.Image). The list's Image says the same until
-// the tag is re-pointed at a new build, then gives the image id; the event
-// watcher tags by the reference as written, so the collector does too.
+// life is a container's lifecycle. A container that restarts in place keeps its id, so every
+// start moves gen on: samples from two generations are never compared, because the counters
+// began again.
 type life struct {
 	started time.Time // zero until inspected
 	image   string    // Config.Image, from the same inspect
@@ -162,12 +148,8 @@ func (c *Collector) Name() string { return "docker" }
 // Interval implements [collector.Collector].
 func (c *Collector) Interval() time.Duration { return c.iv }
 
-// additive says how two containers that end up with the same tags combine
-// within one run — which happens exactly when a Rewrite folds several into
-// one name. Most container metrics are amounts, and the folded series is
-// their total (all judge sandboxes together used this much memory). The two
-// that are not amounts take the largest: uptime (the oldest), and the
-// memory limit (a limit does not add up across containers).
+// additive says how containers folded into one name combine: most metrics add up; uptime and
+// the memory limit take the largest.
 func additive(name string) bool {
 	return name != "container.uptime" && name != "container.memory.limit"
 }
@@ -179,11 +161,8 @@ type run struct {
 	out  map[string]*collector.Metric
 }
 
-// add combines m with any metric of the same name and tags. tagKey is m's
-// tags joined, in the form the store will see them (canonicalTags), so two
-// containers that differ only in, say, the case of a name are combined here
-// rather than sent as two points for one series, of which the store would
-// keep only the last. The caller computes it once per container.
+// add combines m with any metric of the same name and tags. tagKey is m's canonical tags
+// joined, because the store would keep only one of two points that differ in case.
 func (r *run) add(m collector.Metric, tagKey string) {
 	key := m.Name + "\x00" + tagKey
 	r.mu.Lock()
@@ -287,11 +266,8 @@ func (c *Collector) countImages(list []dockerapi.Container, emit collector.Emit)
 	}
 }
 
-// summarize keeps an error message bounded when every container fails the
-// same way (the daemon is overloaded): one error and a count. The one is
-// the first in sorted order, not the first to finish, so the same failures
-// make the same message run after run — the scheduler logs a collector's
-// error only when its text changes.
+// summarize gives one error and a count. The first in sorted order, so that the text, on which
+// the scheduler logs a change, stays the same from run to run.
 func summarize(errs []error) error {
 	switch len(errs) {
 	case 0:
@@ -303,12 +279,8 @@ func summarize(errs []error) error {
 	return fmt.Errorf("%w (and %d more containers)", errs[0], len(errs)-1)
 }
 
-// inspected is a container's start time and image reference, from the
-// cache or, the first time (and after a restart), from inspect — inside the
-// caller's concurrency bound, so a run that meets fifty new containers does
-// not inspect them one at a time first. A zero started means unknown. gen
-// is the restart generation the answer belongs to, read with it: the
-// caller measures in that generation.
+// inspected is a container's start time (zero: unknown), its image reference and the restart
+// generation they belong to, from the cache or from inspect.
 func (c *Collector) inspected(ctx context.Context, id string) (started time.Time, image string, gen uint64) {
 	c.livesMu.Lock()
 	l := c.life(id)

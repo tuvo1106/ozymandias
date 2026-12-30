@@ -62,13 +62,8 @@ type Fuller interface{ Fullness() float64 }
 // and a constant is something a client can reason about.
 const retryAfter = 5 * time.Second
 
-// enqueue is the queued-mode tail of a handler. The payload is the validated,
-// decoded-and-re-encoded request, as JSON: self-describing, so a record can be
-// read with `jq` after a crash and a format change is a code change rather
-// than a migration. The cost is size and CPU against a binary encoding, and
-// the measured numbers are in docs/notes/M7.md.
-//
-// It reports whether the record is durable; if not it has already answered.
+// enqueue puts the validated request on the queue as JSON, so that a record can be read with
+// `jq`. It reports whether the record is durable; if not, it has already answered.
 func (in *Intake) enqueue(w http.ResponseWriter, r *http.Request, topic string, v any) bool {
 	payload, err := json.Marshal(v)
 	if err != nil {
@@ -105,10 +100,8 @@ func (in *Intake) shed(topic string) *selfmetrics.Counter {
 	return in.opts.Metrics.Counter("ozy.intake.shed", "topic:"+topic)
 }
 
-// shedding refuses the request if its topic is past its shed threshold. It
-// runs first in each handler, before the body is read: a shed request must cost
-// as little as possible (no decode, no registry write for a series that is then
-// refused), or shedding saves the queue write and nothing else.
+// shedding refuses the request if its topic is past its shed threshold. It runs before the
+// body is read, so that a shed request costs as little as possible.
 func (in *Intake) shedding(w http.ResponseWriter, topic string) bool {
 	f, ok := in.opts.Queue[topic].(Fuller)
 	if !ok || f.Fullness() < shedAt(topic) {
@@ -123,11 +116,8 @@ func (in *Intake) shedding(w http.ResponseWriter, topic string) bool {
 // queued reports whether handlers hand off to the queue.
 func (in *Intake) queued() bool { return in.opts.Queue != nil }
 
-// queuedResponse is the answer for a request that is durable but not yet
-// stored. Accepted means "will be applied", not "is queryable"; what the
-// stores later refuse (a point too old for the TSDB, say) cannot be reported
-// to a sender that has already been answered, and is counted by the consumer
-// instead (docs/adr/0056).
+// queuedResponse answers a request that is durable but not yet stored. What the stores refuse
+// later is counted by the consumer (ADR-0056).
 func queuedResponse(accepted int, errs []string) wire.IntakeResponse {
 	resp := wire.IntakeResponse{Status: "ok", Accepted: accepted, Rejected: len(errs), Errors: errs}
 	if len(resp.Errors) > wire.MaxResponseErrors {
@@ -139,17 +129,12 @@ func queuedResponse(accepted int, errs []string) wire.IntakeResponse {
 	return resp
 }
 
-// consumer returns an Intake whose counters are the consumers' own. The same
-// store code runs on both sides of the queue, but "accepted by intake" and
-// "stored by a consumer" are different events and must not share a series: in
-// queued mode they are seconds apart, and after a crash they differ by the
-// records redelivered.
+// consumer returns an Intake with the consumers' own counters: "accepted" and "stored" differ
+// after a crash by the records redelivered.
 func (in *Intake) consumer() *Intake { return in.cons }
 
-// newConsumer registers the consumer counters only when there is a queue:
-// in direct mode nothing consumes, and a counter that can never move would
-// sit in /debug/vars as a zero that reads like health. (Apply still works
-// there, for tests, on counters nobody reads.)
+// newConsumer registers the consumer counters only when there is a queue: one that can never
+// move reads as health.
 func (in *Intake) newConsumer() *Intake {
 	reg := in.opts.Metrics
 	if in.opts.Queue == nil {

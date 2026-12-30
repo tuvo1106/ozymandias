@@ -126,11 +126,8 @@ func (c *Conn) Do(ctx context.Context, args ...string) (Value, error) {
 	return v, v.Err()
 }
 
-// ctxErr prefers the context's error when the context is why the I/O failed,
-// so a caller sees context.Canceled or DeadlineExceeded rather than an i/o
-// timeout it never set. The socket deadline is the context's own deadline,
-// and the socket can notice it before the context's timer has fired, so a
-// timeout at or after that deadline counts too.
+// ctxErr prefers the context's error when the context is why the I/O failed. The socket can
+// notice the shared deadline first, so a timeout at or after it counts too.
 func (c *Conn) ctxErr(ctx context.Context, err error) error {
 	if cerr := ctx.Err(); cerr != nil {
 		return fmt.Errorf("%w (%w)", cerr, err)

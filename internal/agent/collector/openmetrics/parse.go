@@ -337,17 +337,9 @@ func (p *parser) newFamily(name string) *family {
 	return f
 }
 
-// suffixes lists the sample-name suffixes each family type owns. A sample
-// named `foo_bucket` belongs to family `foo` only if `foo` is a histogram;
-// otherwise it is a family of its own. That matters for exporters that write
-// `# TYPE foo_count gauge` — a gauge that happens to end in _count.
-//
-// A gauge histogram's buckets are `_bucket`, like a histogram's; only its
-// sum and count differ (`_gsum`, `_gcount`). The OpenMetrics spec says so
-// ("The MetricPoint's Bucket Values Sample MetricNames MUST have the suffix
-// '_bucket'", GaugeHistogram), and its example and prometheus_client write
-// it. `_gbucket` is not accepted as an alternative: nothing writes it, and a
-// family that matched two spellings would be one more thing to be wrong.
+// suffixes lists the sample-name suffixes each family type owns: `foo_bucket` belongs to `foo`
+// only if `foo` is a histogram. A gauge histogram's buckets are `_bucket` too, as the
+// OpenMetrics spec says.
 var suffixes = []struct {
 	t   Type
 	sfx []string

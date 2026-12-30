@@ -264,10 +264,8 @@ func (r *Reader) read(depth int) (Value, error) {
 	return Value{}, fmt.Errorf("%w: unknown type byte %q", ErrProtocol, line[0])
 }
 
-// readLine returns the next line without its CRLF. The slice is only valid
-// until the next read. A line is bounded by MaxBulk: lines have no length
-// prefix, so a stream that never sends CRLF is refused by scanning, not by
-// waiting forever for memory to run out.
+// readLine returns the next line without its CRLF, valid until the next read and at most
+// MaxBulk long.
 func (r *Reader) readLine() ([]byte, error) {
 	r.line = r.line[:0]
 	for {

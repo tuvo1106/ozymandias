@@ -11,24 +11,12 @@ import (
 	"time"
 )
 
-// The monitor tables.
+// monitorSchema holds the monitors, their states (one row per group, the whole memory of the
+// state machine), the history of events, and the outbox.
 //
-// monitors holds definitions as columns rather than one JSON blob (as
-// dashboards do) because the scheduler reads them on every reload and the
-// API filters them by name, tag and status; options stay JSON because nothing
-// queries inside them and their shape is owned by internal/monitor/spec.
-//
-// monitor_states is one row per (monitor, group): the whole memory of the
-// state machine, so a restart resumes exactly where it stopped.
-//
-// events is the history: transitions, renotifications, delivery outcomes,
-// evaluation errors. It is append-only and pruned by age.
-//
-// notify_outbox is the reliability seam. A transition's state row, its event
-// and the notifications it owes are written in one transaction; delivery
-// reads the outbox and deletes a row only once the attempt is over. So a
-// notification is never sent for a state that was not persisted, and a crash
-// between commit and delivery delays the notification rather than losing it.
+// A transition's state, event and notifications are written in one transaction, and an outbox
+// row goes only after delivery. So nothing is sent for a state that was not persisted, and a
+// crash delays a notification but does not lose it.
 const monitorSchema = `
 CREATE TABLE IF NOT EXISTS monitors (
 	id           INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -339,14 +327,9 @@ func (d *DB) UpsertProvisionedMonitor(ctx context.Context, r MonitorRow, now tim
 	return r, true, nil
 }
 
-// resetIfQueryChanged deletes a monitor's group states when its query changed,
-// in the writer's transaction, and records why.
-//
-// Here and not only in the scheduler, because the scheduler can only notice a
-// change it witnesses: a monitor edited while disabled, or just before a
-// restart, comes back as a fresh entry whose persisted groups belong to the old
-// query. Stepped as absent they would go NO_DATA and notify for groups that no
-// longer exist.
+// resetIfQueryChanged deletes a monitor's states when its query changed, in the writer's
+// transaction. The scheduler alone would miss an edit made while the monitor was disabled, and
+// announce NO_DATA for groups that no longer exist.
 func resetIfQueryChanged(ctx context.Context, tx *sql.Tx, id int64, before, after string, now time.Time) error {
 	if before == after {
 		return nil

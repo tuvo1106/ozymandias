@@ -45,12 +45,8 @@ func Parse(q string) (Node, error) {
 	return n, nil
 }
 
-// parser is a recursive-descent parser holding one token of lookahead.
-//
-// The lookahead is what makes the lexer's modes work: the parser never reads
-// ahead past a point where the mode could change, because every advance names
-// the mode the *next* token will be read in, and the parser always knows what
-// it is about to read.
+// parser is a recursive-descent parser with one token of lookahead. Every advance names the
+// lexer mode that the next token is read in.
 type parser struct {
 	lex   lexer
 	tok   token
@@ -252,8 +248,7 @@ func (p *parser) query(agg token) (Node, error) {
 
 // filter = "*" | matcher { "," matcher }
 //
-// The lookahead is the '{' on entry and the '}' on return, so the caller
-// decides which mode reads what follows.
+// The lookahead is the '{' on entry and the '}' on return.
 func (p *parser) filter() (Filter, error) {
 	if err := p.advanceKey(); err != nil {
 		return nil, err

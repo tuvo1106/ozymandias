@@ -316,28 +316,12 @@ type seriesRecord struct {
 // eight.
 const maxSampleBytes = 10 + 10 + 8
 
-// maxSamplesPerRecord is how many samples certainly fit in one WAL record,
-// leaving room for the count prefix.
-//
-// A batch larger than this is not exotic. Intake accepts a 16 MiB
-// decompressed body (wire.MaxDecompressedBytes) and caps series per request
-// but not *points* per request, so one dense body is around 1.1 million
-// points — comfortably over. Encoding that as a single record put it past
-// wal.MaxRecordSize, and wal.Log rejects an oversized record before writing
-// anything, so Append failed the whole batch with an Index -1 error. Nothing
-// was corrupted and nothing was lost; the request simply could never succeed,
-// and every retry of the same body failed identically.
+// maxSamplesPerRecord is how many samples certainly fit in one WAL record. A request can carry
+// more, and wal.Log refuses an oversized record, on every retry.
 const maxSamplesPerRecord = (wal.MaxRecordSize - 10) / maxSampleBytes
 
-// logLocked writes one batch's records. The caller holds logMu and keeps
-// holding it until the samples are applied; see Append.
-//
-// A batch too large for one record is split across several. They go to
-// wal.Log in a single call, which is what keeps the split invisible: the log
-// writes them consecutively under its own lock and undoes a partial write, so
-// replay sees the same samples in the same order it would have seen from one
-// record. Splitting into separate Log calls would not be equivalent — another
-// appender could interleave its records between the halves.
+// logLocked writes one batch's records. The caller holds logMu until the samples are applied.
+// All go in one wal.Log call: split up, another appender could get in between.
 func (h *Head) logLocked(series []seriesRecord, samples []Sample) error {
 	recs := make([]wal.Record, 0, len(series)+1+len(samples)/maxSamplesPerRecord)
 	for _, s := range series {
@@ -361,14 +345,8 @@ func (h *Head) logLocked(series []seriesRecord, samples []Sample) error {
 	return nil
 }
 
-// appendTo applies the head's ordering rules and stores the sample. It reports
-// whether anything was actually stored: a sample the series already holds is
-// accepted without being stored, and a caller counting what it wrote must not
-// count it.
-//
-// minValid is the caller's: Append reads it once under the commit lock, and
-// Replay once before it starts, so neither pays a lock per sample to re-read a
-// value that cannot move under it.
+// appendTo applies the ordering rules and reports whether anything was stored: a sample
+// already held is accepted and not stored. minValid is read once by the caller.
 func (h *Head) appendTo(ms *memSeries, t int64, v float64, minValid int64) (stored bool, err error) {
 	blockRange := h.opts.BlockRange
 
@@ -604,11 +582,7 @@ func (h *Head) SeriesOf(metric string) []tsdb.SeriesRef {
 // one that should be taking it.
 func (h *Head) Lookup() index.Lookup { return headLookup{h} }
 
-// headLookup is [Head.Lookup]'s implementation: every method is the index's,
-// under the head's read lock. The lock is taken per call rather than held
-// across a whole query because each of these returns a complete answer — a
-// metadata query that saw a series appear halfway through is not wrong, it is
-// just a moment later.
+// headLookup is [Head.Lookup]'s implementation. It takes the head's read lock per call.
 type headLookup struct{ h *Head }
 
 func (l headLookup) Postings(key, value string) []uint64 {
@@ -786,10 +760,8 @@ func (h *Head) Truncate(mint int64) (droppedSeries, droppedChunks int) {
 	return droppedSeries, droppedChunks
 }
 
-// forget removes a series from every index. The caller holds logMu; see
-// Truncate for why that is what makes it safe. Forgetting a series twice is a
-// no-op: the second call finds it gone and must not decrement its metric's
-// count again, or the per-metric limit would under-count.
+// forget removes a series from every index. The caller holds logMu (see Truncate). A second
+// call must not decrement the metric's count again.
 func (h *Head) forget(id uint64, ref tsdb.SeriesRef) {
 	// Shard lock, then head lock, as in getOrCreate.
 	sh := h.shardFor(ref.Key())

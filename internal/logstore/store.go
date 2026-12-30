@@ -646,23 +646,11 @@ func (s *Store) write(batch []wire.Log, bodies [][]byte) (owed bool, err error) 
 
 func dayOf(ms int64) string { return time.UnixMilli(ms).UTC().Format(dayLayout) }
 
-// seal turns a stream's head into blocks on disk: one block per day, because a
-// chunk is a day. wmu must be held.
+// seal turns a stream's head into blocks, one per day, since retention deletes a chunk by its
+// day. wmu must be held.
 //
-// One block per day is not a nicety. A chunk's day decides when retention
-// deletes it, so a block holding a late log from last week beside fresh ones
-// would be filed under last week's day and take the fresh logs with it when
-// that day expired.
-//
-// The order is the point. Each block is written and fsynced *first*, then
-// published (its entries removed from the head, the block added to the
-// searchable list) in one step under smu, and only after every block may WAL
-// segments that held the entries be deleted. A crash before a block's fsync
-// leaves its entries in the WAL; a crash after leaves them in both, and
-// recovery drops the WAL copy by sequence number. Any other order loses a log
-// or searches one twice. Publishing day by day also makes a failure part-way
-// harmless: the days already written are no longer in the head, so a retry
-// writes only what is left.
+// Each block is fsynced, then published in one step under smu, and only after all of them may
+// the WAL segments go. Any other order loses a log or finds one twice.
 func (s *Store) seal(st *stream) error {
 	if len(st.head) == 0 {
 		return nil

@@ -340,12 +340,8 @@ func (d DockerCollector) Rewrites() ([]docker.Rewrite, error) {
 	return out, nil
 }
 
-// checkTemplate refuses a replacement that names a group the pattern does
-// not have. Go's regexp template expands such a reference to nothing, with
-// no error: `$1_sandbox` is the group named "1_sandbox", and `${2}` of a
-// one-group pattern is empty, so the rule would quietly misname every
-// container it matches. The syntax is regexp.Expand's: $$ is a literal $,
-// and $name or ${name} a group by number or name.
+// checkTemplate refuses a replacement that names a group the pattern does not have, which
+// regexp expands to nothing: `$1_sandbox` is the group "1_sandbox".
 func checkTemplate(rx *regexp.Regexp, tmpl string) error {
 	isName := func(c byte) bool {
 		return c == '_' || '0' <= c && c <= '9' || 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z'

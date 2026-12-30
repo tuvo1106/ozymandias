@@ -122,12 +122,8 @@ func (db *DB) TagValues(ctx context.Context, metric, key string, limit int) ([]s
 	})
 }
 
-// metadata runs one metadata query against every index and unions the results.
-//
-// Every source has to be asked: a metric that stopped reporting an hour ago is
-// in a block and not in the head, and a metric that started a minute ago is
-// the other way round. Answering from the head alone is the bug that makes a
-// dashboard's autocomplete forget everything after a restart.
+// metadata runs one metadata query against every index and unions the results: a metric that
+// stopped is only in a block, and a new one only in the head.
 func (db *DB) metadata(ctx context.Context, limit int, ask func(index.Lookup) []string) ([]string, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -153,14 +149,9 @@ func (db *DB) metadata(ctx context.Context, limit int, ask func(index.Lookup) []
 	return out, nil
 }
 
-// acquireBlocks returns the current blocks, each acquired, and the function
-// that releases them; a caller holds them for its whole read.
-//
-// Acquired under the same lock that guards the list. Compaction and retention
-// take a block out of this list and only then close it, so a block still in
-// the list here cannot be closed underneath the read that follows — without
-// this, a compaction landing mid-query closes chunks.dat out from under it and
-// the query fails with "file already closed".
+// acquireBlocks returns the current blocks, acquired under the lock that guards the list, and
+// their release. Compaction and retention unlist a block before closing it, so one acquired
+// here stays open.
 func (db *DB) acquireBlocks() ([]*block.Block, func()) {
 	db.mu.RLock()
 	blocks := make([]*block.Block, 0, len(db.blocks))
@@ -251,12 +242,8 @@ func (db *DB) TagCardinality(ctx context.Context, metric string) (tsdb.MetricTag
 	return tsdb.MetricTagCardinality{Series: len(series), Keys: keys}, nil
 }
 
-// eachSeries calls visit with the key and identity of every series of one
-// metric in the head and every block — a series in several places once per
-// place, which the caller's set by key makes harmless. The head is read before
-// the block list is taken, for the reason [DB.Select] gives: a block cut
-// publishes the block before it drops the series from the head, so this order
-// sees a moving series at least once.
+// eachSeries calls visit with every series of one metric, once per place that holds it. The
+// head comes before the block list, as in [DB.Select].
 func (db *DB) eachSeries(ctx context.Context, metric string, visit func(key string, ref tsdb.SeriesRef)) error {
 	if err := ctx.Err(); err != nil {
 		return err

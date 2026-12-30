@@ -75,10 +75,8 @@ func literalNeed(lowerPattern string) Need {
 	return Need{Alts: [][]string{lits}}
 }
 
-// andNeeds: every conjunct's requirement must hold, so the alternatives are
-// the cross product of the conjuncts'. A conjunct with no constraint adds
-// nothing; one whose product would be too large is skipped, which only
-// weakens the result.
+// andNeeds is the cross product of the conjuncts' alternatives. One whose product would be too
+// large is skipped, which only weakens the result.
 func andNeeds(args []Node) Need {
 	acc := [][]string{{}}
 	for _, a := range args {

@@ -73,12 +73,8 @@ type cachedProblem struct {
 	def, problem string
 }
 
-// problemOf says why a stored definition no longer compiles, or "" if it
-// does. It compiles here, not by asking the scheduler: the answer must hold
-// for a disabled monitor, before the scheduler's first load, on a server not
-// running monitors, and right after an edit the scheduler has not reloaded.
-// The result is cached by the definition text, so a list or a badge poll
-// compiles only what changed.
+// problemOf says why a stored definition no longer compiles, or "". It compiles here: the
+// scheduler does not know about disabled monitors or an edit it has not reloaded.
 func (m *Monitors) problemOf(r meta.MonitorRow) string {
 	def := definitionKey(r)
 	m.problemMu.Lock()
@@ -199,10 +195,8 @@ type groupStatusJSON struct {
 	Value  *float64          `json:"value"`
 }
 
-// sortedStates orders a monitor's states worst first, then by group: the
-// table a person opens during an incident should lead with what is wrong. The
-// one ordering /states and the list's group_states share; alert_value relies
-// on the first being the worst.
+// sortedStates orders a monitor's states worst first, then by group. alert_value relies on the
+// first being the worst.
 func sortedStates(rows []meta.StateRow) []meta.StateRow {
 	out := slices.Clone(rows)
 	slices.SortStableFunc(out, func(a, b meta.StateRow) int {
@@ -323,14 +317,8 @@ func (m *Monitors) get(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, toMonitorJSON(row, states, m.Clock.Now(), m.problemOf(row)))
 }
 
-// readDefinition decodes and compiles a body, and checks that every mention
-// names a configured notifier.
-//
-// Mentions are checked here and not in spec.Compile because the notifiers are
-// this server's configuration, not part of the definition. At the API the
-// person who typed @dicsord-ops is there to fix it; provisioning only warns,
-// because skipping a whole monitor over a notifier another environment has
-// would leave it with no monitor at all.
+// readDefinition compiles a body and checks that every mention names a configured notifier.
+// Provisioning only warns about those, since skipping the monitor would be worse.
 func (m *Monitors) readDefinition(w http.ResponseWriter, r *http.Request) (monitorDef, *spec.Compiled, bool) {
 	var d monitorDef
 	if err := readBodyLimit(w, r, maxMonitorBytes, &d); err != nil {

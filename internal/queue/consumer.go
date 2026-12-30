@@ -136,13 +136,9 @@ func (c *Consumer) readLocked(max int, durable uint64) ([]Record, error) {
 	return out, nil
 }
 
-// readSegment appends records from the current segment to out, stopping at
-// max, at the durable end, or at the end of the file. It reports whether it
-// stopped for one of the first two reasons (true) or ran out of file (false).
-//
-// It opens the file afresh on every call rather than holding a reader across
-// Polls: a buffered reader may have read ahead into bytes the writer later
-// cut back off after a failed write, and must not hand them out.
+// readSegment appends records from the current segment to out. It reports true if it stopped
+// at max or at the durable end, false at the end of the file. It opens the file afresh: a
+// buffered reader may hold bytes that the writer has since cut off.
 func (c *Consumer) readSegment(out *[]Record, max int, durable uint64) (bool, error) {
 	r := wal.NewSegmentReader(c.t.dir, c.seg, c.off)
 	defer func() { _ = r.Close() }()
@@ -227,12 +223,8 @@ func (c *Consumer) commit(offset uint64) (bool, error) {
 	return true, nil
 }
 
-// retired reports whether retention has deleted segment seg.
-//
-// It takes retMu first, because a retention pass unlinks the files before it
-// updates segs: without the lock, a consumer that found its file gone could
-// look in that gap, see the segment still listed, and report a missing file
-// as corruption. With it, the pass is either finished or not started.
+// retired reports whether retention has deleted segment seg. It takes retMu first: a pass
+// unlinks files before it updates segs, and a missing file would look like corruption.
 func (t *Topic) retired(seg int) bool {
 	t.retMu.Lock()
 	defer t.retMu.Unlock()

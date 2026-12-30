@@ -291,16 +291,14 @@ func (l *Logs) facets(w http.ResponseWriter, r *http.Request) {
 	}{out, capped, res.Truncated, toStats(res.Stats)})
 }
 
-// tail handles GET /api/v1/logs/tail?q= as server-sent events.
+// tail handles GET /api/v1/logs/tail?q= as server-sent events:
 //
 //	event: log      data: <a log as JSON>
 //	event: dropped  data: {"dropped": n}   (this subscriber was too slow)
 //	: keep-alive                          (a comment, every Heartbeat)
 //
-// Only logs that arrive after the connection opens are sent: tail is the
-// present. A client that wants the recent past reads /api/v1/logs first and
-// then tails, and may see a log in both (it is up to the client to dedupe on
-// content; the tail has no cursor to offer).
+// Only logs that arrive after it opens are sent. A client that also reads /api/v1/logs may see
+// a log twice.
 func (l *Logs) tail(w http.ResponseWriter, r *http.Request) {
 	if l.Hub == nil {
 		writeError(w, http.StatusServiceUnavailable, errors.New("live tail is not available on this server"))

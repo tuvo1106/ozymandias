@@ -243,18 +243,9 @@ func AppendMessage(dst []byte, m Message) []byte {
 	return dst
 }
 
-// appendCanonicalFloat writes v in §A's canonical number form: the shortest
-// decimal that round-trips a float64, positional when the decimal exponent is
-// in [-4, 16) and in exponent form (with a signed, at least two-digit
-// exponent) outside it. -0 is written as 0.
-//
-// strconv's 'g' is *not* that form, which is the bug this replaced: with
-// shortest precision it switches to an exponent at 1e6, so a byte counter of
-// 1048576 went on the wire as "1.048576e+06" while both SDKs wrote
-// "1048576". Every form here parses back to the same float64, so nothing was
-// being corrupted — but "the canonical client format of §A" was not what this
-// function produced, and the round-trip test that compares Parse against it
-// could not notice, because it compares floats.
+// appendCanonicalFloat writes v in the canonical form of wire-protocol §A: the shortest
+// digits, positional for exponents in [-4, 16). Not strconv's 'g', which switches at 1e6,
+// unlike the SDKs.
 func appendCanonicalFloat(dst []byte, v float64) []byte {
 	if v == 0 {
 		return append(dst, '0')

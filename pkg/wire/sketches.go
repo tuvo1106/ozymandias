@@ -259,12 +259,8 @@ func ValidateSketch(s *Sketch) error {
 	return nil
 }
 
-// validateBins checks one store's buckets: bounded in number, ascending by
-// index with no duplicates, and carrying a usable count.
-//
-// The ordering requirement is not fussiness. A decoder that accepted any
-// order would have to sort, and a duplicate index has two readings — replace
-// or add — that give different percentiles from the same bytes.
+// validateBins checks one store's buckets: bounded, usable counts, and strictly ascending
+// indexes, because a duplicate would mean two different percentiles.
 func validateBins(bins []SketchBin, field string) error {
 	if len(bins) > MaxBinsPerSketch {
 		return fmt.Errorf("%s: %d buckets; the limit is %d", field, len(bins), MaxBinsPerSketch)

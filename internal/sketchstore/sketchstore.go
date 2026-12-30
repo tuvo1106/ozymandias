@@ -251,10 +251,8 @@ func pointKey(id uint64, tsSec int64) []byte {
 	return k
 }
 
-// seriesEnd is the exclusive upper bound covering every point of one series.
-// It is a point key with the highest timestamp plus a trailing byte, which
-// sorts after every 13-byte key with the same id — and unlike "the next id"
-// it cannot overflow at the top of the keyspace.
+// seriesEnd is the exclusive upper bound of one series' points: the highest timestamp and a
+// trailing byte. "The next id" would overflow at the top of the keyspace.
 func seriesEnd(id uint64) []byte {
 	return append(pointKey(id, MaxTimestamp), 0xff)
 }
@@ -334,14 +332,8 @@ func (s *Store) append(ctx context.Context, entries []Entry) (res AppendResult, 
 	return res, nil
 }
 
-// encodePoints turns one series' points into the keys and values they will
-// be written under, or fails without having written anything.
-//
-// Encoding first and writing second is the whole point. A loop that wrote as
-// it encoded would leave the points before a failure committed with the rest
-// of the batch while its caller skipped the series-index entry — points no
-// sweep would ever find, because retention walks the index. Nothing is
-// half-written if nothing is written until everything is encoded.
+// encodePoints encodes all of a series' points before any is written. A failure half-way would
+// otherwise leave points without an index entry, which no sweep would find.
 func encodePoints(id uint64, points []Point) ([]keyValue, error) {
 	out := make([]keyValue, 0, len(points))
 	for _, p := range points {
@@ -361,13 +353,8 @@ func encodePoints(id uint64, points []Point) ([]keyValue, error) {
 	return out, nil
 }
 
-// keyValue is one encoded point, ready to write.
-//
-// A point replaces the point already in its bucket, which is what makes the
-// agent's at-least-once delivery safe: a redelivered payload writes the same
-// bytes again. It is also why the intake writes the `.count` scalar first and
-// stores sketches only for the buckets the TSDB accepted — the TSDB is
-// append-only, so letting it rule on ordering keeps one decision, not two.
+// keyValue is one encoded point. It replaces the point in its bucket, which makes a redelivery
+// harmless.
 type keyValue struct {
 	key, value []byte
 }

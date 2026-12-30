@@ -196,11 +196,8 @@ var ErrSketchesDisagree = errors.New("sketches of this metric were built at diff
 // rewords one.
 var ErrBadQuery = errors.New("bad query")
 
-// badQuery carries a refusal's message without the sentinel's own words in
-// front of it. `fmt.Errorf("%w: …", ErrBadQuery, …)` would be shorter, but the
-// text it produces starts "bad query: ", and this text is shown to whoever
-// typed the query. They already know it was bad; what they need is the part
-// after the colon.
+// badQuery carries a refusal's message without "bad query: " in front: it is shown to whoever
+// typed the query.
 type badQuery struct{ msg string }
 
 func (e *badQuery) Error() string { return e.msg }
@@ -250,13 +247,9 @@ type state struct {
 	clamp *[2]int64
 }
 
-// readRange is the unix-millisecond range a store read covers: the grid's
-// buckets, cut to the window when the request asked for that. Every
-// grid-bounded read goes through here, so none can be fixed and another missed.
-//
-// The window moves with the grid: timeshift reads a grid shifted from the
-// request's, and its window is the request's window shifted by as much, not
-// the request's absolute [From, To], which a day-old grid does not overlap.
+// readRange is the range a store read covers, in ms: the grid's buckets, cut to the window if
+// the request asked for that. Every read goes through it. A timeshift moves the window with
+// the grid.
 func (s *state) readRange(g grid) (from, to int64) {
 	from, to = g.first*1000, g.endMs()-1
 	if s != nil && s.clamp != nil {
@@ -292,13 +285,9 @@ type grid struct {
 // at returns the unix-millisecond timestamp of bucket i.
 func (g grid) at(i int) int64 { return (g.first + int64(i)*g.interval) * 1000 }
 
-// index returns the bucket a unix-second timestamp falls in, and whether it is
-// on the grid at all. A store may return a sample just outside the window, and
-// a sketch's bucket start is compared against the same grid.
-//
-// The `sec < g.first` test is not redundant with a check on the quotient: Go
-// divides towards zero, so one second *before* the first bucket gives a
-// quotient of 0, not -1, and would be counted in bucket zero.
+// index returns the bucket of a unix-second timestamp, and whether it is on the grid. The `sec
+// < g.first` test is needed: Go divides towards zero, so one second before the first bucket
+// would land in it.
 func (g grid) index(sec int64) (int, bool) {
 	if sec < g.first {
 		return 0, false

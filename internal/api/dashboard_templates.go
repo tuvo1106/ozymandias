@@ -15,33 +15,13 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// maxServices bounds a services listing, and with it the number of dashboards
-// the picker can offer.
-//
-// 1000 is deliberately the same number as eval.MaxSeriesPerNode: past it, a
-// template's own queries would be refused for selecting too many series, so a
-// deployment with more services than this has a bigger problem than a
-// truncated list. A response that is truncated says so.
+// maxServices bounds a services listing. Past eval.MaxSeriesPerNode, which it equals, a
+// template's own queries would be refused.
 const maxServices = 1000
 
-// maxLookups bounds the tag-index lookups one request may cause, across every
-// template.
-//
-// Without it this endpoint is an amplifier. A template may hold
-// [dashboard.MaxWidgets] x [dashboard.MaxQueriesPerWidget] queries, each naming
-// at least one metric, and the number of *templates* is bounded by nothing at
-// all — anybody who can POST a dashboard can mark it as one. So a single
-// unauthenticated GET could ask the store for the values of a tag on tens of
-// thousands of metrics, which on the naive engine is that many SQL queries. The
-// cap is deliberately far above what a real deployment needs (the shipped
-// template names two metrics; ten rich ones would name a few hundred), and a
-// request that hits it says `truncated` rather than presenting a partial list as
-// the whole one.
-//
-// A count, not a deadline. A 30-second budget like the query path's would bound
-// the wall clock and make the answer depend on how busy the machine is, and a
-// list of services that changes under load is not something a picker can be
-// built on.
+// maxLookups bounds the tag-index lookups of one request. Without it one GET could ask the
+// store about every metric of any number of templates. A count, not a deadline, so that the
+// answer does not depend on load.
 const maxLookups = 500
 
 // TagValueReader is what template instantiation needs from the metric store:
@@ -56,22 +36,13 @@ type TagValueReader interface {
 }
 
 // templateRow is a stored template and its parsed definition.
-//
-// Both, because the two halves answer different questions: the row supplies the
-// provenance a virtual dashboard would otherwise have none of (which file, which
-// id), and the definition is what gets instantiated.
 type templateRow struct {
 	row meta.DashboardRow
 	def dashboard.Dashboard
 }
 
-// discovery is what both template endpoints have to learn from the store before
-// they can answer: which templates exist, and which services they cover.
-//
-// One type because the two endpoints need nearly the same thing — the list
-// endpoint answers `services` and the instantiation endpoint uses it to tell an
-// unknown service from a real one — and two functions that each did half of it
-// would drift.
+// discovery is what both template endpoints learn from the store: the templates, and the
+// services they cover.
 type discovery struct {
 	// templates are the ones that can be instantiated: a row that says it is a
 	// template and does not validate is not here, it is in unreadable.
@@ -101,53 +72,14 @@ const (
 	stoppedLookups  = "lookups"
 )
 
-// discover reads the templates and the services they cover.
+// discover reads the templates and the services they cover, which are the tag values of the
+// metrics that the templates query (ADR-0020).
 //
-// # Where the services come from
+// A template that does not validate is named in unreadable. Any later error is this build's
+// fault: Parse has refused everything else.
 //
-// From the tag values of the metrics the templates themselves query. There is no
-// catalogue of services in ozymandias — the metadata database records a metric's
-// type and when it was first seen, not which services report it — so the
-// question "which services are there?" has to be asked of the data, and the tag
-// index is the only thing that can answer it without a scan. ADR-0020 has the
-// alternatives and what this costs: the set is "services the store still holds
-// one of these metrics for", not "services seen in the last day" as the M3 spec
-// asked for.
-//
-// A service that reports none of a template's metrics is not in the list, which
-// is an answer rather than a gap: instantiating the template for it would draw a
-// dashboard of empty charts.
-//
-// # What a failure means here
-//
-// A row that says it is a template and does not validate is *named* — that is
-// what unreadable is for.
-//
-// Everything after [dashboard.Parse] is an error this build should not be able
-// to produce, so it becomes a 500 rather than a quietly shorter list of
-// services. Parse runs Validate, which parses every query and requires the
-// service variable, so [dashboard.Dashboard.Metrics] has nothing left to refuse,
-// and [dashboard.Dashboard.Instantiate] refuses only a definition that is not a
-// template and a blank service name — the first excluded by [claimsTemplate],
-// which reads the same field Parse does, the second by the filter on the values
-// below.
-//
-// That last one is why the filter is not just `v != ""`. A tag value is free
-// text, so `service: ` reaches the store; it was discovered, and the
-// instantiation endpoint answered it with a 500. An unreachable branch here is
-// unreachable because something upstream excludes it, and that is worth writing
-// down rather than asserting.
-//
-// # want
-//
-// A non-empty want means "I only need to know whether this one service exists",
-// and discovery stops the moment it turns up. That is what
-// `/dashboards/service/{name}` asks, and it matters for more than speed: the
-// lookup budget below is spent in template order, so without the early stop a
-// deployment with more templates than the budget covers would 404 a service
-// that really does report the metrics — the list it was looked up in having run
-// out before reaching it. Stopping early also means services is partial, which
-// is why only the list endpoint (want == "") serves it.
+// A non-empty want stops the search once that service turns up, before the lookup budget runs
+// out on other templates. services is then partial.
 func (d *Dashboards) discover(ctx context.Context, want string) (discovery, error) {
 	rows, err := d.Store.Dashboards(ctx)
 	if err != nil {
@@ -220,24 +152,8 @@ func (d *Dashboards) discover(ctx context.Context, want string) (discovery, erro
 	return out, nil
 }
 
-// claimsTemplate reports whether these bytes are a definition that means to be a
-// template, without checking anything else about it.
-//
-// It does two jobs, and the second one is why it runs before
-// [dashboard.Parse] rather than after:
-//
-//   - it is how a row that says `"template": true` and does not validate gets
-//     named instead of vanishing — Parse cannot answer that, because it answers
-//     by failing and its error says nothing about what the author intended;
-//   - it keeps the cost of these endpoints proportional to the number of
-//     *templates* rather than to the number of dashboards. Parse validates, and
-//     validating means parsing every query in the definition, which is a lot of
-//     work to discover that a row is somebody's ordinary dashboard.
-//
-// Unknown fields are deliberately allowed: this is not the validating path. A
-// definition that is not JSON at all claims nothing and is skipped, which is not
-// a hole — such a row is already named by `GET /api/v1/dashboards`, whose
-// response is where a row nobody can read belongs.
+// claimsTemplate reports whether these bytes mean to be a template, without validating them:
+// so that a broken one can be named, and an ordinary dashboard costs no parse.
 func claimsTemplate(def []byte) bool {
 	var head struct {
 		Template bool `json:"template"`
@@ -245,28 +161,15 @@ func claimsTemplate(def []byte) bool {
 	return json.Unmarshal(def, &head) == nil && head.Template
 }
 
-// isDistribution reports whether a metric's tags live on its `.count` rather
-// than on its own name (wire protocol §D). The same question the percentile path
-// asks, for the same reason — a distribution's own name addresses sketches,
-// which carry no tag index of their own.
-//
-// A metric the metadata database has never seen is not a distribution as far as
-// this is concerned. It is a dashboard written before the service shipped, and
-// guessing a suffix for it would turn a metric that does not exist into a
-// different metric that does not exist.
+// isDistribution reports whether a metric's tags live on its `.count` (wire protocol §D). An
+// unknown metric is not one.
 func (d *Dashboards) isDistribution(metric string) bool {
 	m, ok := d.Types.Metric(metric)
 	return ok && m.Type == wire.KindDistribution
 }
 
-// ready reports whether this build can instantiate templates at all, answering
-// 503 if it cannot.
-//
-// Both dependencies are optional fields on [Dashboards] so that the CRUD
-// endpoints — which are the ones a test usually wants — need neither a metric
-// store nor a metadata registry. ozyd always wires both. A 503 here is a build
-// that wired one or neither, and it says so rather than answering "there are no
-// services", which would be a lie with a 200 on it.
+// ready answers 503 if this build has no metric store or registry: "no services" would be a
+// lie.
 func (d *Dashboards) ready(w http.ResponseWriter) bool {
 	if d.Values == nil || d.Types == nil {
 		writeError(w, http.StatusServiceUnavailable,
@@ -295,16 +198,8 @@ func (d *Dashboards) services(w http.ResponseWriter, r *http.Request) {
 	}{"ok", len(disc.services), disc.services, disc.truncated, disc.unreadable})
 }
 
-// serviceDashboard is one instantiated template on the wire.
-//
-// The definition is nested under `dashboard` rather than spliced beside the
-// provenance, which is what a stored dashboard does — and the reason is not
-// taste. [storedDashboard.MarshalJSON] splices because it is serving the
-// author's bytes and has a guarantee to keep about them. An instance is not the
-// author's bytes: it is this build's re-encoding of the definition with one
-// default changed, so there is nothing to preserve, the "verbatim" guarantee
-// does not apply, and a response shaped like the one that makes that promise
-// would imply it does.
+// serviceDashboard is one instantiated template on the wire. The definition is nested, not
+// spliced as in storedDashboard, because it is not the author's bytes.
 type serviceDashboard struct {
 	// TemplateID and TemplateUID say which stored template this came from, so
 	// that "this chart is wrong" leads to the file to edit.
@@ -314,13 +209,8 @@ type serviceDashboard struct {
 	Dashboard   dashboard.Dashboard `json:"dashboard"`
 }
 
-// serviceDashboards handles GET /api/v1/dashboards/service/{name}.
-//
-// It answers a *list*, not one dashboard, because nothing says a deployment has
-// only one template: an app repo mounting its own provisioning directory beside
-// the stock one is the case the M3 spec asks for. Zero templates and five are
-// then the same shape, and a client that wants "the" service dashboard takes
-// the first.
+// serviceDashboards handles GET /api/v1/dashboards/service/{name}. It answers a list: a
+// deployment can have several templates.
 func (d *Dashboards) serviceDashboards(w http.ResponseWriter, r *http.Request) {
 	if !d.ready(w) {
 		return

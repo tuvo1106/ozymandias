@@ -65,15 +65,8 @@ func tooManySeries(q *metricql.Query) error {
 		q, MaxSeriesPerNode)
 }
 
-// selector turns a filter into what the store can index on, plus what has to
-// be checked afterwards.
-//
-// An `IN` list is a disjunction over one key's values, and [tsdb.Matcher] has
-// no disjunction: it compares one key against one value or glob. Rather than
-// widen the store's matcher — which every store, the index and the
-// differential tests would have to agree on again — an IN list narrows to
-// "has this key at all" and the membership test runs here. It reads more
-// series than it keeps; a filter that can be pushed down still is.
+// selector turns a filter into what the store can index on, and what is checked afterwards.
+// The store has no disjunction, so an `IN` list becomes "has this key" and a test here.
 func (e *Evaluator) selector(q *metricql.Query, st *state) (tsdb.Selector, postFilter, error) {
 	// Two values of one key are an OR, like IN.
 	terms := make([]metricql.Matcher, 0, len(q.Filter))
@@ -129,22 +122,9 @@ func containsStar(s string) bool {
 	return false
 }
 
-// expandVar resolves a `$name` to the matchers a dashboard bound it to.
-//
-// An unbound variable is an error: a dashboard that forgot to send `env` would
-// otherwise silently widen its query to every environment, which is the kind
-// of wrong answer that gets believed. A variable bound to nothing is *not* an
-// error — that is what a template variable's "all" selection is — and it adds
-// no matcher.
-//
-// **Values of the same key are ORed**, not ANDed. This is the whole point: a
-// dashboard's multi-select binds `$host` to two hosts and means either of
-// them. Emitting two equality matchers would ask the store for a series tagged
-// `host:a` *and* `host:b`, which no series is, and the chart would come back
-// empty with nothing to explain why. Several values of one key therefore
-// become the same set match an `IN` list produces, so the two spellings of a
-// multi-select agree. Values of *different* keys still AND, which is what a
-// variable bound to `env:prod` and `region:eu` means.
+// expandVar resolves a `$name` to its matchers. An unbound variable is an error, or the query
+// would silently widen; one bound to nothing is "all". Values of one key are ORed, like `IN`;
+// different keys AND.
 func expandVar(m metricql.Matcher, st *state) ([]metricql.Matcher, error) {
 	values, ok := st.vars[m.Var]
 	if !ok {

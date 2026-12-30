@@ -254,22 +254,9 @@ func Open(opts Options) (*DB, error) {
 	return db, nil
 }
 
-// dropSuperseded deletes any block that a surviving block was compacted from.
-//
-// Compaction writes the merged block, renames it into place, and only then
-// deletes its sources — so a crash in between leaves the data twice over. That
-// is the safe direction to fail, and it is deliberate, but nothing was
-// finishing the job: the sources carry no tombstone, because a tombstone is
-// written inside the delete that never ran. They would sit there forever,
-// invisible to queries (Select dedups the overlap) and fully charged against
-// MaxBytes — and the next compaction would merge the same run again, producing
-// a second identical block that no later pass can reduce.
-//
-// A block's meta records what it was merged from, which makes the leftovers
-// identifiable: anything named as a source by a block that is present has
-// already been superseded by it. One pass is enough even for a chain of
-// interrupted compactions, because the intermediate blocks are still on disk
-// and their own source lists are read in the same sweep.
+// dropSuperseded deletes any block that a surviving block was compacted from. A crash between
+// publishing a merged block and deleting its sources leaves both, without a tombstone, charged
+// against MaxBytes for good. One pass is enough for a chain of them.
 func dropSuperseded(blocks []*block.Block, log *slog.Logger) ([]*block.Block, error) {
 	superseded := map[string]bool{}
 	for _, b := range blocks {

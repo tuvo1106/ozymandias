@@ -39,30 +39,17 @@ func newStream(pl *logpipeline.Pipeline, meta logpipeline.Meta, start *regexp.Re
 	return &stream{ml: newMultiline(start), pl: pl, meta: meta, sink: sink, batch: batch}
 }
 
-// maxBatchRawBytes bounds a batch by the bytes of the lines behind it, not only
-// by their count: ozyd refuses a body over wire.MaxDecompressedBytes (or 4 MiB
-// gzip'd) with a 413, which the sink treats as poison and drops, committing the
-// offset. 1000 lines of 20 KiB would be that, and the whole batch would be lost.
-// JSON framing and parsed attributes can multiply a line's size several times;
-// an eighth of the limit leaves room for that.
+// maxBatchRawBytes bounds a batch by its raw bytes too: ozyd answers a body over its limit
+// with a 413, and the whole batch would be dropped. An eighth of the limit leaves room for
+// JSON.
 const maxBatchRawBytes = wire.MaxDecompressedBytes / 8
 
-// deliver pushes events through the pipeline and the sink in batches. It
-// returns the end of the last event whose logs the sink accepted, which is the
-// offset that may be committed; on error that is how far it got, and the
-// caller rewinds to it.
+// deliver pushes events through the pipeline and the sink in batches, and returns the end of
+// the last event accepted: the offset that may be committed. Events that turn into no logs
+// count as delivered.
 //
-// Events the pipeline turns into no logs (excluded, rate-limited, or part of a
-// Rails request still open) count as delivered: there is nothing to send for
-// them, and re-reading them after a crash would only exclude them again. The
-// exception is a request still open in the pipeline, which a crash loses; that
-// is a documented limit (docs/operations.md).
-//
-// commit, if set, is called with the new committed position right after each
-// batch the sink accepted, not once at the end. That is what bounds the repeat
-// after a crash to one batch: the position is made durable (the caller flushes
-// the registry) between batches, so a kill can only land between a batch's
-// acknowledgement and its commit.
+// commit, if set, runs after every accepted batch, which bounds the repeat after a crash to
+// one.
 func (s *stream) deliver(ctx context.Context, events []event, committed int64, now time.Time, commit func(end int64)) (int64, error) {
 	var logs []wire.Log
 	rawBytes := 0

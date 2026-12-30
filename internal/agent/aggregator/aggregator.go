@@ -330,10 +330,8 @@ func (a *Aggregator) update(kind Kind, b *bucket, s Sample, rate float64) {
 	}
 }
 
-// contextTags normalizes a sample's tags, adds the agent's tags and host, and
-// returns the canonical set. The host tag is added only when the sample has
-// no host of its own: a client reporting on behalf of another machine (a
-// cron script, a proxy) knows better than the agent does.
+// contextTags returns a sample's canonical tags. A sample's own host wins over the agent's: it
+// may report for another machine.
 func (a *Aggregator) contextTags(raw []string, override bool) []string {
 	tags := make([]string, 0, len(raw)+len(a.agentTags)+1)
 	for _, t := range raw {
@@ -477,12 +475,8 @@ func (a *Aggregator) flushContext(out []wire.Series, sketches []wire.SketchSerie
 	return append(out, e.series()...), append(sketches, e.sketchSeries()...)
 }
 
-// flushCounter walks the zero-fill cursor up to cutoff: a closed bucket with
-// data emits its sum, and one without emits 0 if it is within the expiry of
-// the last bucket that had data. Zero, not a gap, because "no errors this interval" and "no
-// data" are different facts, and a monitor on error count needs to tell them
-// apart. Gauges are never zero-filled: a gauge's absence means "unknown", and
-// inventing a value would be a lie.
+// flushCounter emits closed buckets up to cutoff, and 0 for empty ones until the expiry: a
+// monitor on errors must tell "none" from "no data". Gauges are never zero-filled.
 func (a *Aggregator) flushCounter(out []wire.Series, c *aggContext, cutoff int64, starts []int64) []wire.Series {
 	e := emitter{c: c, interval: a.interval}
 	s, i := c.next, 0
@@ -527,10 +521,6 @@ type emitter struct {
 	sketch   *wire.SketchSeries
 }
 
-// addSketch files one bucket's sketch. A distribution emits no derived
-// series of its own: count, sum, min and max ride inside the sketch, and
-// ozyd writes them as .count/.sum/.min/.max so that one place decides what
-// they are called.
 func (e *emitter) addSketch(ts int64, s *sketch.Sketch) {
 	if e.sketch == nil {
 		e.sketch = &wire.SketchSeries{Metric: e.c.name, Tags: e.c.tags, Interval: e.interval}

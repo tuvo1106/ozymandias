@@ -460,13 +460,8 @@ func (s *Scheduler) runOnce(ctx context.Context, c Collector, iv time.Duration, 
 	}
 }
 
-// collect runs c.Collect, turning a panic into the run's error. A check
-// parses what a server it does not control sends, and the agent also
-// carries statsd, traces and every other collector: one bug in one check's
-// parser must cost that check's run, not the process. The stack is logged,
-// since the error alone would not say where to look. A panic in a goroutine
-// the collector starts itself is beyond this; a collector that fans out
-// recovers in its own goroutines.
+// collect runs c.Collect, turning a panic into the run's error: a bug in one check's parser
+// must not stop the agent. A goroutine that a collector starts must recover by itself.
 func (s *Scheduler) collect(ctx context.Context, c Collector, emit Emit) (err error) {
 	defer func() {
 		if p := recover(); p != nil {
@@ -477,10 +472,8 @@ func (s *Scheduler) collect(ctx context.Context, c Collector, emit Emit) (err er
 	return c.Collect(ctx, emit)
 }
 
-// report logs a failing run on the transition into failure, or when the
-// error changes, and once on recovery — not every interval. A check pointed
-// at a service that is down would otherwise write a warning every 15 seconds
-// for as long as it is down; the errors counter still records every run.
+// report logs a failing run when it starts failing, when the error changes and on recovery,
+// not every interval.
 func (s *Scheduler) report(ctx context.Context, st *runState, err error) {
 	if err != nil {
 		if ctx.Err() != nil {
@@ -499,10 +492,8 @@ func (s *Scheduler) report(ctx context.Context, st *runState, err error) {
 	}
 }
 
-// series turns one emitted metric into a wire series, or reports false if it
-// cannot be sent: a name the intake would refuse, or a value with no JSON
-// form. A bad tag drops the tag, not the metric — the same trade the
-// aggregator makes for statsd.
+// series turns one metric into a wire series, or reports false if the intake would refuse it.
+// A bad tag drops the tag, not the metric.
 func (s *Scheduler) series(m Metric, ts int64, iv time.Duration, isCheck bool) (se wire.Series, badTags int, ok bool) {
 	name, ok := wire.NormalizeMetricName(m.Name)
 	if !ok || math.IsNaN(m.Value) || math.IsInf(m.Value, 0) {

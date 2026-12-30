@@ -374,22 +374,12 @@ func (s *Scheduler) worker(ctx context.Context) {
 	}
 }
 
-// evaluate runs one evaluation of one monitor and commits what it decided.
+// evaluate runs one evaluation: step every group in memory, commit states, events and
+// notifications in one transaction, and only then adopt the states and deliver. A failed
+// commit changes nothing, and the next evaluation decides the same again.
 //
-// The order is the reliability argument, so it is worth spelling out:
-//  1. query and step every group, in memory, without touching e.states;
-//  2. commit states, events and owed notifications in one transaction;
-//  3. only then adopt the new states and hand the notifications to delivery.
-//
-// A failed commit therefore changes nothing: the in-memory state is still the
-// persisted one, the next evaluation recomputes the same transition, and it is
-// announced then. A notification can never be sent for a transition the
-// database does not know about.
-//
-// now is the tick the evaluation was scheduled for, not the moment a worker
-// got to it. A job that waited in the queue for two seconds still evaluates the
-// window of its own tick, so the result does not depend on how busy the pool
-// was — and a backtest, which replays ticks, computes the same thing.
+// now is the tick it was scheduled for, so that the result does not depend on how busy the
+// pool was.
 func (s *Scheduler) evaluate(ctx context.Context, e *entry, c *spec.Compiled, row meta.MonitorRow, now time.Time) {
 	if c == nil {
 		return
@@ -469,10 +459,8 @@ func (s *Scheduler) evaluate(ctx context.Context, e *entry, c *spec.Compiled, ro
 	}
 }
 
-// evalError records a failed evaluation. The state is left exactly as it was:
-// a query that timed out says nothing about the value. An event is written
-// when the error is new, not on every failing evaluation, so a monitor broken
-// for a day leaves one line, not three thousand.
+// evalError records a failed evaluation and leaves the state as it was. An event is written
+// when the error is new, not every time.
 func (s *Scheduler) evalError(ctx context.Context, e *entry, row meta.MonitorRow, now time.Time, err error) {
 	msg := err.Error()
 	if errors.Is(err, context.DeadlineExceeded) {
@@ -508,12 +496,8 @@ func (s *Scheduler) notifications(c *spec.Compiled, row meta.MonitorRow, st grou
 	return out
 }
 
-// render builds a notification. Who it goes to is not render's business:
-// every message from a template goes to everyone it names
-// (spec.Template.Recipients). A template that fails at runtime (it compiled
-// at save, so this is rare: a value that prints past the size bound) still
-// produces a notification, with the failure in it — a page that says "your
-// template broke" beats no page.
+// render builds a notification. A template that fails still produces one, with the failure in
+// it.
 func (s *Scheduler) render(c *spec.Compiled, row meta.MonitorRow, g spec.Group, key string, from, to state.Status,
 	value float64, since, now, windowEnd time.Time) notify.Notification {
 	if g == nil {

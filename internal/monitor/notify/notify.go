@@ -82,11 +82,8 @@ func IsPermanent(err error) bool {
 	return errors.As(err, &p)
 }
 
-// postJSON is the shared HTTP delivery: POST body, 2xx is success, 429 and 5xx
-// are worth retrying, any other status is permanent.
-//
-// The response body is read (at most 1 KiB) only to put it in the error: a
-// Discord 400 says which field it disliked, which is the whole diagnosis.
+// postJSON delivers over HTTP: 2xx is success, 429 and 5xx are worth retrying, anything else
+// is permanent. The error carries up to 1 KiB of the answer.
 func postJSON(ctx context.Context, client *http.Client, url string, headers map[string]string, body any) error {
 	b, err := json.Marshal(body)
 	if err != nil {

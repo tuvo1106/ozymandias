@@ -448,33 +448,15 @@ func Delete(dir string) error {
 	return syncDir(filepath.Dir(dir))
 }
 
-// removeCondemned removes a tombstoned block directory: meta.json first, the
-// tombstone last.
+// removeCondemned removes a tombstoned block: meta.json first, the tombstone last, with the
+// directory fsynced after each step, since a power cut can reorder unlinks.
 //
-// meta.json is what makes a directory a block: OpenAll opens only directories
-// that have one. So it goes first, and the directory is fsynced before anything
-// else is unlinked; from then on the remains are no longer a block. The
-// tombstone is what tells startup that what is left is a half-deleted block to
-// finish removing ([CleanCondemned]), and a directory with files in it, no
-// meta.json and no tombstone is read as a damaged block and quarantined
-// (ADR-0064), not deleted. So the tombstone must outlive every other file: it is
-// unlinked only after everything else is gone and the directory has been fsynced
-// again, which is what carries that order across a power cut, where unlinks can
-// reach the disk out of order. If any other entry will not go, the tombstone
-// stays, and startup finishes the job. The tests check the order and where the
-// fsyncs fall; no test can cut the power.
+// meta.json is what makes a directory a block. Without it and without a tombstone, a directory
+// with files reads as damage and is quarantined (ADR-0064). os.RemoveAll alone unlinks in
+// listing order and can leave either state.
 //
-// Not os.RemoveAll on its own: that unlinks in the order the filesystem lists
-// entries. Where the tombstone was listed before meta.json, a crash between
-// the two left meta.json, no chunks.dat and no tombstone: a block startup
-// tried to open and failed on. The crash loop began failing that way when CI's
-// runner image changed; a new listing order is the likely reason, not one we
-// reproduced.
-//
-// remove is os.RemoveAll and sync is syncDir outside tests, which stop remove
-// partway to stand in for a crash and record when sync runs. Like os.RemoveAll,
-// it keeps going past an entry it cannot remove, so one bad entry does not
-// leave the others behind.
+// remove and sync are os.RemoveAll and syncDir outside tests. An entry that will not go keeps
+// the tombstone, and startup finishes the job.
 func removeCondemned(dir string, remove, sync func(string) error) error {
 	if err := remove(filepath.Join(dir, MetaFilename)); err != nil && !os.IsNotExist(err) {
 		return err

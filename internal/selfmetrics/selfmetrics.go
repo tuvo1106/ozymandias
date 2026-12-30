@@ -170,12 +170,9 @@ func (r *Registry) Release(name string, tags ...string) {
 	}
 }
 
-// drop removes the instrument p reported, if nobody has taken it since the
-// snapshot: still released, and the same generation (taken and released
-// again in between, it may hold increments p does not). It reports whether
-// it did. The Reporter calls it after sending
-// p, which is why removal waits for a report rather than happening at
-// Release — a counter's increments since the last report would be lost.
+// drop removes the instrument p reported, if nobody has taken it since the snapshot, and says
+// whether it did. The Reporter calls it after sending p: at Release, the last increments would
+// be lost.
 func (r *Registry) drop(p Point) bool {
 	k := key(p.Name, p.Tags)
 	r.mu.Lock()
@@ -256,10 +253,7 @@ func (r *Registry) Handler() http.Handler {
 	})
 }
 
-// normalizeTags sorts and de-duplicates tags — a tag set is a set, and
-// ["b:1","a:1"] must identify the same instrument as ["a:1","b:1"]. The same
-// rule the agent applies to every incoming metric (wire-protocol.md "Names and
-// tags").
+// normalizeTags sorts and de-duplicates tags, so that order does not make a second instrument.
 func normalizeTags(tags []string) []string {
 	out := slices.Clone(tags)
 	slices.Sort(out)

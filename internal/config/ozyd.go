@@ -433,10 +433,8 @@ type SMTP struct {
 
 var notifierName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
-// validateNotifiers checks each notifier's shape. It does not read the
-// environment: a missing secret is reported when the notifier is built, as a
-// notifier that fails every delivery with that reason, rather than as a server
-// that will not start.
+// validateNotifiers checks each notifier's shape. A missing secret is not an error here: that
+// notifier fails its deliveries, and the server still starts.
 func validateNotifiers(ns map[string]Notifier) error {
 	var errs []error
 	bad := func(name, format string, a ...any) {

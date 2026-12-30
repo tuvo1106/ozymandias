@@ -82,12 +82,9 @@ func decodeRecord(r wal.Record) (Record, error) {
 	}, nil
 }
 
-// Offset files: next u64 | crc32c(next) u32, big-endian, 12 bytes.
-//
-// What is stored is the *next offset to read*, not the last one processed,
-// so "nothing committed yet" is 0 rather than a sentinel. The checksum is
-// there because the file is read at startup to decide where to resume: a
-// flipped bit would otherwise silently skip (or replay) a range of records.
+// offsetFileSize is next u64 | crc32c(next) u32, big-endian. It is the next offset to read, so
+// "nothing yet" is 0. The checksum is there because a flipped bit would skip or replay
+// records.
 const offsetFileSize = 8 + 4
 
 var castagnoli = crc32.MakeTable(crc32.Castagnoli)
@@ -109,10 +106,8 @@ func decodeOffset(b []byte) (uint64, error) {
 	return binary.BigEndian.Uint64(b[0:8]), nil
 }
 
-// writeOffsetFile replaces path atomically: write a temp file, fsync it,
-// rename it over the old one, fsync the directory. A crash at any point leaves
-// either the old offset or the new one, never a torn file — the old one means
-// some records are redelivered, which consumers tolerate by design.
+// writeOffsetFile replaces path atomically: temp file, fsync, rename, fsync of the directory.
+// A crash leaves the old offset or the new one.
 func writeOffsetFile(path string, next uint64) error {
 	tmp := path + ".tmp"
 	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)

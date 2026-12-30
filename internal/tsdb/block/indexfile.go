@@ -62,10 +62,7 @@ type blockSeries struct {
 
 // --- writing ---------------------------------------------------------------
 
-// indexWriter builds index.dat in memory and writes it once. A block's index
-// is small next to its chunks (symbols see to that), and building it in one
-// pass is much simpler than the two-pass, seek-back layout a large index would
-// need.
+// indexWriter builds index.dat in memory and writes it once: it is small next to the chunks.
 type indexWriter struct {
 	series []blockSeries
 }
@@ -207,10 +204,7 @@ func invert(series []blockSeries) []postingList {
 
 // --- reading ---------------------------------------------------------------
 
-// indexReader is a parsed index.dat. The whole file is read at open: it is the
-// small half of a block, and holding it lets every lookup be a slice operation.
-// A production store mmaps it instead and lets the page cache evict the parts
-// nobody queries — the same layout, with a different memory story.
+// indexReader is a parsed index.dat, held whole.
 type indexReader struct {
 	symbols []string
 	series  []blockSeries
@@ -497,11 +491,8 @@ func (r *indexReader) TagKeys() []string {
 	return out
 }
 
-// chunksEnd is the furthest byte of chunks.dat that any chunk the index describes would read: the
-// size the file must have at least. It is read off the index alone, without touching the chunks, so a
-// chunks.dat that was cut short is caught when the block is opened and not by the first query that
-// reaches the missing part. A claim too large to add up is reported as the largest value, which is
-// past any file.
+// chunksEnd is the size chunks.dat must at least have, by the index alone, so that a cut file
+// is caught at open. A claim too large to add up is the largest value.
 func (r *indexReader) chunksEnd() uint64 {
 	var end uint64
 	for _, s := range r.series {

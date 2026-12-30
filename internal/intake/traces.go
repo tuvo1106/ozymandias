@@ -15,12 +15,9 @@ type SpanStore interface {
 	Append(ctx context.Context, spans []wire.Span) error
 }
 
-// traces handles POST /v1/traces (§F): decode, validate each span, store what
-// survives, report per-span outcomes. The agent already normalized and sampled,
-// but ozyd does not trust that: anything can post here.
-//
-// A store error is a 503 with nothing stored, so the agent's retry resends the
-// whole batch; and the store's writes are idempotent for that reason.
+// traces handles POST /v1/traces (§F). It does not trust the agent's normalizing: anything can
+// post here. After a store error the whole batch is resent, so the store's writes are
+// idempotent.
 func (in *Intake) traces(w http.ResponseWriter, r *http.Request) {
 	if in.queued() && in.shedding(w, TopicTraces) {
 		return

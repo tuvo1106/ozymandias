@@ -225,14 +225,8 @@ func mergedSeries(sources []*block.Block) []tsdb.SeriesRef {
 	}
 }
 
-// gather concatenates one series' samples across the sources, in time order.
-//
-// Sources are adjacent and disjoint in time, so this is a concatenation rather
-// than a merge — but the duplicate guard stays, because a crash between
-// writing a merged block and deleting its sources can leave two blocks
-// covering the same instant, and the next compaction would otherwise encode
-// the same timestamp twice into one chunk. [chunkenc] would reject it and the
-// whole compaction would fail.
+// gather concatenates one series' samples across adjacent sources. The duplicate guard is for
+// a crash that left a merged block beside its sources.
 func gather(sources []*block.Block, key string) ([]tsdb.Sample, error) {
 	var out []tsdb.Sample
 	for _, b := range sources {

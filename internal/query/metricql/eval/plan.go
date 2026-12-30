@@ -47,15 +47,9 @@ func ValidateWindow(from, to, interval int64) error {
 	return nil
 }
 
-// plan validates the request and chooses the grid every node will share.
-//
-// The interval comes from the first of these that the request has: the
-// explicit Interval, a `.rollup(_, seconds)` written on a query, or
-// DefaultInterval. Two rollups asking for different widths is an error rather
-// than a resampling, and an explicit Interval that a rollup contradicts is an
-// error too — see docs/adr/0016-one-grid-per-query.md. The alternative is
-// inventing a rule for what `a.rollup(avg,60) + b.rollup(avg,300)` means, and
-// every such rule surprises somebody.
+// plan validates the request and chooses the one grid that every node shares: the explicit
+// Interval, a `.rollup(_, seconds)`, or DefaultInterval. Two that disagree are an error
+// (ADR-0016).
 func (e *Evaluator) plan(req Request) (grid, error) {
 	if req.Expr == nil {
 		return grid{}, badf("no query to evaluate")
@@ -116,13 +110,8 @@ const (
 	rollupLast  rollup = "last"
 )
 
-// defaultRollup is how a metric's samples reduce over time when the query does
-// not say.
-//
-// A count sums: ten ten-second counts are one hundred-second count, and that is
-// the only reading under which "requests in the last hour" is a number. A gauge
-// averages: it is a level, and the level over a bucket is its mean. A rate
-// sums, which makes `.as_rate()` on either kind mean the same thing.
+// defaultRollup is how samples reduce over time when the query does not say: counts and rates
+// sum, gauges average.
 func defaultRollup(kind wire.Kind) rollup {
 	switch kind {
 	case wire.KindCount, wire.KindRate:
@@ -132,11 +121,8 @@ func defaultRollup(kind wire.Kind) rollup {
 	}
 }
 
-// metricKind looks up a metric's recorded type. An unknown metric is not an
-// error: it may simply not have been written yet, and a query for it should
-// return nothing rather than refuse. The empty kind reads as a gauge for time
-// aggregation, and is not a distribution, so percentiles on it are refused
-// with a reason.
+// metricKind looks up a metric's type. An unknown metric is no error: its query returns
+// nothing.
 func (e *Evaluator) metricKind(name string) wire.Kind {
 	if e.Types == nil {
 		return ""

@@ -49,17 +49,8 @@ type Signature struct {
 	Required int
 }
 
-// functions is every function the language has, and the shape of its
-// arguments. It is the parser's authority for "is this spelled right?", and
-// the evaluator's for "what am I being asked to compute" — one table, so a
-// function cannot be accepted by one and unimplemented by the other.
-//
-// Unexported, and read through [Lookup]. An exported map would be writable by
-// anything that imports this package while [Parse] is reading it on another
-// goroutine, which is a data race no caller could fix from outside; it would
-// also be the global mutable state AGENTS.md §4 rules out. Nothing needs to
-// add a function at runtime — a function is code — so a read-only door is the
-// whole of the API.
+// functions is every function of the language with its arguments, one table for the parser and
+// the evaluator. Read through [Lookup]: exported, it could be written while [Parse] reads it.
 var functions = map[string]Signature{
 	// Shape, per bucket and per series.
 	"abs":   {Args: []ArgKind{ArgExpr}, Required: 1},

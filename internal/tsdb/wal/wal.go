@@ -254,21 +254,9 @@ func (w *WAL) Log(recs ...Record) error {
 	return nil
 }
 
-// undoPartial cuts a half-written record back off the end of the segment and
-// returns cause. The caller holds mu.
-//
-// A write can fail between the header and the payload — ENOSPC is the
-// realistic way — and what it leaves behind is a partial record. The batch
-// itself is fine: Log returns the error, so nothing was acknowledged. The
-// danger is the *next* batch, which would be written behind bytes no reader
-// can get past, so it would be acknowledged, served from memory, and gone at
-// the next restart. w.size is the offset of the last complete record, which is
-// exactly where the file should end.
-//
-// If the rollback itself fails, there is nothing further this can do about the
-// file, so it stops the log instead: every later Log and Sync fails. A loud
-// ozyd is recoverable — [Repair] cleans the tail at the next start — and
-// a quiet one that keeps taking writes is not.
+// undoPartial cuts a half-written record off the end of the segment and returns cause. The
+// caller holds mu. The next batch would otherwise be acknowledged behind bytes that no reader
+// can pass. If the cut fails, the log stops.
 func (w *WAL) undoPartial(cause error) error {
 	if err := w.f.Truncate(w.size); err != nil {
 		return w.breakLocked(fmt.Errorf("a partial record could not be removed: %w", errors.Join(cause, err)))
@@ -291,10 +279,8 @@ func (w *WAL) breakLocked(cause error) error {
 	return w.broken
 }
 
-// roll closes the current segment and opens the next. A failed sync comes
-// first and leaves the log as it was, reported as ErrSync for the caller's
-// policy to judge. A failed close or open stops the log: w.f then points at
-// a closed file, which no later write can use.
+// roll closes the current segment and opens the next. A failed sync comes first, leaves the
+// log as it was and is ErrSync. A failed close or open stops the log.
 func (w *WAL) roll() error {
 	w.fmu.Lock() // waits out a group fsync of the segment about to be closed
 	defer w.fmu.Unlock()
@@ -398,12 +384,9 @@ func (w *WAL) Sync() error {
 	return g.err
 }
 
-// runGroup runs one group's fsync, answers its callers, and hands the next group, if one formed, to one
-// of its callers.
-//
-// The hand-over is deferred so that an fsync that panics (a test's SyncFile, say) still releases its
-// followers, with an error and not a false success, and still passes the lead on: otherwise every later
-// Sync would wait forever on a group nobody runs.
+// runGroup runs one group's fsync, answers its callers and hands the lead to the next group.
+// The hand-over is deferred: after a panic the followers must get an error, and the next group
+// a leader.
 func (w *WAL) runGroup(g *syncGroup) {
 	g.err = errors.New("wal: fsync did not complete")
 	defer func() {

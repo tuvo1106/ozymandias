@@ -43,15 +43,9 @@ func (jsonParser) parse(line string, p *parsed) bool {
 	return true
 }
 
-// grok is a regular expression with named groups: each group becomes a field.
-// A group named with a type suffix is converted (`ms_int` becomes the integer
-// field `ms`, `elapsed_float` a float), because "12" the string and 12 the
-// number answer different queries (`@ms:>10`), and a regex can only capture
-// text. Message, if set, builds the message from the fields: `${method} ${path}`.
-//
-// Go's regexp is RE2, which cannot backtrack, so a pattern cannot be made to
-// take exponential time on a hostile line — the property that matters for an
-// agent parsing text it does not control.
+// grok is a regular expression whose named groups become fields. A type suffix converts one:
+// `ms_int` is the integer `ms`. Message, if set, builds the message: `${method} ${path}`. RE2
+// cannot backtrack, so a hostile line cannot make it slow.
 type grok struct {
 	id      string
 	re      *regexp.Regexp

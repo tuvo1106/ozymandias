@@ -107,25 +107,11 @@ func CompileTemplate(text string) (*Template, error) {
 	return out, nil
 }
 
-// scanner walks a template once. It refuses what a message may not contain
-// and collects who it mentions.
+// scanner walks a template, refuses what a message may not contain, and collects who it
+// mentions: `@handle` in literal text, at the start or after whitespace.
 //
-// `range`, `template`, `define` and `block` are refused (see CompileTemplate).
-//
-// A mention is `@handle` in the template's own literal text, at the start of
-// the message or after whitespace, so an address is not one. Comments, string
-// literals and field names are never text.
-//
-// `@handle` directly after `}}` (an action or a comment) is refused: what it
-// reads as depends on what came before it (an `{{if}}` may print nothing, a
-// `-}}` trims the space), so it is neither clearly a mention nor clearly not.
-// The error gives both ways out: a space before it for a mention, `{{"@"}}`
-// for a literal `@` in an address.
-//
-// A mention inside `{{if}}` or `{{with}}` is refused: every message goes to
-// every handle (ADR-0052), so it would be sent for every status while reading
-// as if it were not. There the start of a branch counts as a boundary too, so
-// `{{if .IsAlert}}@pager{{end}}` is refused, not quietly ignored.
+// `@handle` right after `}}` is refused as ambiguous. So is one inside `{{if}}` or `{{with}}`,
+// since every message goes to every handle (ADR-0052).
 type scanner struct {
 	named []string
 	errs  []string

@@ -172,10 +172,9 @@ func (d *DB) register(r *selfmetrics.Registry, walGap bool) {
 	}
 }
 
-// inspect looks at the database before Pebble touches it, for the damage Pebble would act on wrongly. cause is why it must
-// be set aside, or nil. walGap says the write-ahead log is damaged in the middle: that is reported and not a reason to
-// set the database aside, because a power cut can leave the same picture (pages of an unsynced log reach the disk in any
-// order) and the tables are whole.
+// inspect looks for damage that Pebble would act on wrongly. cause is why the database must be
+// set aside, or nil. walGap, damage in the middle of the log, is only reported: a power cut
+// can leave it too, and the tables are whole.
 func (d *DB) inspect() (walGap bool, cause, err error) {
 	names, err := d.fs.List(d.dir)
 	if errors.Is(err, os.ErrNotExist) {
@@ -421,11 +420,9 @@ func (d *DB) stop(cause error) {
 	}
 }
 
-// onFatal is Pebble saying it cannot continue. It must not return, and a panic on one of Pebble's own goroutines would end ozyd.
-// So for what the disk did it stops the database and ends the goroutine it is on (whose deferred unlocks run); if that is one
-// of [Do]'s, Do reports it. Nothing acknowledged is lost: the log is kept until a flush is recorded in the manifest.
-//
-// Anything else is a bug in Pebble or here, and panics.
+// onFatal is Pebble saying it cannot continue. It must not return. For what the disk did, it
+// stops the database and ends its own goroutine, whose deferred unlocks run. Anything else is
+// a bug, and panics.
 func (d *DB) onFatal(msg string) {
 	switch {
 	case strings.HasPrefix(msg, "MANIFEST "), strings.HasPrefix(msg, "pebble: fatal commit error"), missingLog.MatchString(msg):

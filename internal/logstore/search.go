@@ -218,11 +218,8 @@ func (c fileCache) close() {
 	}
 }
 
-// ruledOut reports whether the run's block certainly holds no log matching its
-// query, by its bloom filter. It reads only the filter (a few KiB), never the
-// block. Anything doubtful (no filter, a filter that fails its checksum, a file
-// that cannot be read) answers false: the block is then read, which is slower
-// and always correct.
+// ruledOut reports whether the run's block certainly holds no match, by its bloom filter
+// alone. Anything doubtful answers false.
 func (r *run) ruledOut(files fileCache) bool {
 	if !r.isBlock || r.need.None() {
 		return false

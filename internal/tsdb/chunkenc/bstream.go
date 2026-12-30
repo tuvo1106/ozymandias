@@ -7,12 +7,8 @@ import "errors"
 // sample count that promises more than the bytes hold.
 var ErrEndOfStream = errors.New("chunkenc: end of bitstream")
 
-// bstream is an append-only bit writer over a growing byte slice.
-//
-// Bits are written most-significant-first within each byte, so a hex dump of
-// a chunk reads left to right in the same order as the format spec. count is
-// how many bits remain free in the last byte, which makes the common
-// "append one bit" path a shift and an OR.
+// bstream is an append-only bit writer, most significant bit first. count is how many bits are
+// free in the last byte.
 type bstream struct {
 	stream []byte
 	count  uint8 // free bits in the last byte, 0 when a new byte is needed

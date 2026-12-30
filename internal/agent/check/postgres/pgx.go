@@ -38,11 +38,7 @@ func dialPgx(ctx context.Context, cfg Config) (conn, error) {
 	return pgxConn{c}, nil
 }
 
-// connString is cfg as a postgres:// URL. A host starting with "/" is a
-// unix socket directory (/var/run/postgresql, the usual local setup), and
-// needs nothing special: it becomes the URL host "[/var/run/postgresql]",
-// which pgx parses back to the directory, and pgconn dials a unix socket
-// for any host starting with "/" (TestConnString pins both).
+// connString is cfg as a postgres:// URL. A host starting with "/" is a unix socket directory.
 func connString(cfg Config) string {
 	u := url.URL{
 		Scheme:   "postgres",

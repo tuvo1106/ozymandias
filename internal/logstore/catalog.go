@@ -33,10 +33,7 @@ func init() {
 	}
 }
 
-// key is the identity as one string. The separator cannot appear in a label
-// (the wire format refuses control characters in service, source and host),
-// and status is one of five words; env comes from a tag, which is checked
-// separately, so the key is unambiguous.
+// key is the identity as one string. No label can hold the separator, so it is unambiguous.
 func (l labelSet) key() string { return strings.Join(l[:], "\x1f") }
 
 // value returns the stream's value for a reserved key, "" for one that is not
@@ -50,10 +47,8 @@ func (l labelSet) value(key string) string {
 	return ""
 }
 
-// catalog is the durable list of streams: which label set has which id. It is
-// small (streams are low-cardinality by construction) and everything else in
-// the store is rebuilt from files, which is why this is the only thing in
-// SQLite.
+// catalog is the durable list of streams: which label set has which id. Everything else in the
+// store is rebuilt from files.
 type catalog struct{ db *sql.DB }
 
 func openCatalog(path string, noSync bool) (*catalog, error) {

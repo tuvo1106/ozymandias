@@ -229,10 +229,8 @@ func (s *Scheduler) Backtest(ctx context.Context, c *spec.Compiled, id int64, fr
 	return res, nil
 }
 
-// replay steps c through every tick from first to to, as the scheduler would,
-// calling each with the tick's index and every group step, and returns the
-// final states and how many ticks there were. Deterministic: two replays over the same data step the same
-// groups the same way, which is what lets Backtest run it twice.
+// replay steps c through every tick, as the scheduler would, and returns the final states and
+// the number of ticks. Deterministic: Backtest runs it twice.
 func replay(ctx context.Context, c *spec.Compiled, data eval.Data, first, to time.Time,
 	each func(i int, now time.Time, st groupStep)) (map[string]tracked, int, error) {
 	states := map[string]tracked{}
@@ -256,10 +254,8 @@ func replay(ctx context.Context, c *spec.Compiled, data eval.Data, first, to tim
 	return states, i, nil
 }
 
-// pickSeries chooses the MaxBacktestSeries groups whose lines are returned:
-// the groups with events first, in `eventful` order (the order of their first
-// event, which is the order a person reads the markers in), then the rest by
-// key. It returns them and how many were left out.
+// pickSeries chooses the MaxBacktestSeries groups to draw, those with events first, in the
+// order of their first. It also returns how many were left out.
 func pickSeries(keys []string, eventful []string) ([]string, int) {
 	known := make(map[string]bool, len(keys))
 	for _, k := range keys {

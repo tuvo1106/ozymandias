@@ -87,13 +87,8 @@ func statusFromNumber(n int) (string, bool) {
 	return "", false
 }
 
-// parseTimestamp reads a log's own timestamp, in ms. It takes RFC 3339 (with
-// or without fractional seconds), the space-separated forms Python and many
-// loggers print ("2026-10-04 12:00:00,123" included), and epoch numbers in
-// seconds, milliseconds, microseconds or nanoseconds, told apart by size: a
-// real timestamp in any of the four lands in a different decade of
-// magnitude, so no flag is needed. It reports false for anything else, and
-// the caller uses the time the line was received.
+// parseTimestamp reads RFC 3339, the space-separated forms that loggers print, and epoch
+// numbers, in ms.
 func parseTimestamp(v any) (int64, bool) {
 	switch v := v.(type) {
 	case string:
@@ -142,12 +137,7 @@ func parseTimestampString(s string) (int64, bool) {
 	return 0, false
 }
 
-// epochToMs takes a number of seconds, milliseconds, microseconds or
-// nanoseconds since the epoch and returns milliseconds. The unit is read from
-// the size: any date from 2001 on is at least 1e9 in seconds, and the same
-// instant is a thousand times larger in each finer unit, so the four ranges
-// below do not overlap for any plausible log. Anything smaller than 1e9 is
-// not a timestamp.
+// epochToMs reads the unit from the size: from 2001 on, seconds, ms, µs and ns do not overlap.
 func epochToMs(f float64) (int64, bool) {
 	if math.IsNaN(f) || math.IsInf(f, 0) || f <= 0 {
 		return 0, false
@@ -167,12 +157,9 @@ func epochToMs(f float64) (int64, bool) {
 	return 0, false
 }
 
-// normalizeTraceID returns a 32-character lowercase hex trace id from what an
-// app logs. For a hex field (trace_id) that is 32 hex characters in any case,
-// or 16 (a 64-bit trace, padded on the left). For a decimal field (Datadog's
-// dd.trace_id) it is the decimal rendering of a 64-bit id. Which one it is
-// comes from the *name* of the field, never from the digits: a 16-digit string
-// is a valid hex id and a valid decimal id, and only the key says which.
+// normalizeTraceID returns a 32-character lowercase hex id from 32 or 16 hex characters, or
+// from a decimal 64-bit id (dd.trace_id). The field's name says which: 16 digits can be
+// either.
 func normalizeTraceID(v any, decimal bool) (string, bool) {
 	s := strings.TrimSpace(stringOf(v))
 	if s == "" {

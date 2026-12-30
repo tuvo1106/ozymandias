@@ -331,12 +331,7 @@ func (a *Agent) fromDockerEvent(s docker.Sample) {
 	a.agg.Add(aggregator.Sample{Name: s.Name, Kind: kind, Value: s.Value, Tags: s.Tags}, a.clock.Now())
 }
 
-// flush hands one aggregator flush, plus the agent's own metrics, to the
-// forwarder.
-//
-// The self-metrics ride with the series rather than being reported
-// separately, so an agent whose only traffic is distributions still says it
-// is alive on the same cadence as one whose traffic is counters.
+// flush hands one aggregator flush and the agent's own metrics to the forwarder.
 func (a *Agent) flush(series []wire.Series, sketches []wire.SketchSeries) {
 	a.fwd.Submit(append(series, a.self.Collect(a.clock.Now())...))
 	if len(sketches) > 0 {

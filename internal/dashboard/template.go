@@ -129,13 +129,8 @@ func (d *Dashboard) Instantiate(service string) (Dashboard, error) {
 	return out, nil
 }
 
-// instanceTitle is a template's title with the service appended, within
-// [MaxTitle].
-//
-// The service name is what distinguishes one instance from another, so it is
-// the part that survives a title too long to hold both. Only a service name
-// longer than the whole limit — which a tag value, capped at 200 bytes
-// including its key, cannot be — trims the name itself.
+// instanceTitle appends the service to a template's title, within [MaxTitle]. The service
+// survives and the title is cut, because the service tells instances apart.
 func instanceTitle(title, service string) string {
 	suffix := ": " + service
 	// A suffix that exactly fills the limit is still a title.
@@ -145,14 +140,7 @@ func instanceTitle(title, service string) string {
 	return truncate(service, MaxTitle)
 }
 
-// truncate cuts s to at most n bytes without splitting a rune. A title is
-// bounded in bytes, and half a multi-byte character is not a title.
-//
-// A negative n is "nothing fits", not a panic. Both callers already keep n at or
-// above zero, so this guards nothing today — but `len(s) <= n` does not catch a
-// negative n, `s[:n]` would panic on one, and this package's rule is no panics
-// outside main and tests. A helper that holds on its own is worth more than one
-// that holds because of what its callers happen to do.
+// truncate cuts s to at most n bytes without splitting a rune. A negative n fits nothing.
 func truncate(s string, n int) string {
 	if n <= 0 {
 		return ""

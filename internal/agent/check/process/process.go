@@ -230,10 +230,8 @@ func (c *Check) Collect(ctx context.Context, emit collector.Emit) error {
 // or an *fs.PathError around it, both of which match fs.ErrPermission.
 func isPermission(err error) bool { return errors.Is(err, fs.ErrPermission) }
 
-// deniedErr is the run's error when some matching processes could not be
-// read: they are counted, but their cpu and memory are not, and the sums
-// would otherwise undercount without a word. Returned, the scheduler counts
-// it and logs it once, on the transition, rather than every run.
+// deniedErr is the run's error when some matching processes could not be read: their cpu and
+// memory are missing from the sums.
 func deniedErr(denied int) error {
 	if denied == 0 {
 		return nil

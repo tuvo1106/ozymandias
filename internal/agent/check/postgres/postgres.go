@@ -186,11 +186,8 @@ func (c *Collector) Collect(ctx context.Context, emit collector.Emit) error {
 	return errors.Join(errs...)
 }
 
-// database emits one database's metrics. The activity counters become
-// per-second rates; the hit ratio is computed from the two block rates,
-// which over one interval is the ratio of the blocks read in it — not the
-// lifetime ratio pg_stat_database would give, which a week-old server
-// pins near its long-run average however bad the last minute was.
+// database emits one database's metrics. The hit ratio is the interval's, not the lifetime one
+// that pg_stat_database gives.
 func (c *Collector) database(db Database, now time.Time, gauge func(string, float64, ...string)) {
 	tag := "db:" + db.Name
 	rate := func(name string, v int64) (float64, bool) {

@@ -88,15 +88,8 @@ type Watcher struct {
 // maxTracked bounds the started map against dies that never arrive.
 const maxTracked = 10_000
 
-// evictOldest forgets the older half of the tracked starts: the entries a
-// missed die left behind are old, and the containers still running that
-// lose their entry are the long-lived ones, whose die falls back to
-// inspect. Clearing everything instead would also forget the churn of
-// short-lived containers running now, whose --rm dies inspect cannot
-// answer.
-//
-// The cut is by count, not by time, so it frees half even when many starts
-// share one timestamp (a daemon that sends whole seconds, a burst).
+// evictOldest forgets the older half of the tracked starts, by count: many may share one
+// timestamp. Long-lived containers that lose theirs fall back to inspect.
 func (w *Watcher) evictOldest() {
 	ids := slices.Collect(maps.Keys(w.started))
 	slices.SortFunc(ids, func(a, b string) int { return w.started[a].Compare(w.started[b]) })
@@ -184,15 +177,9 @@ func (w *Watcher) Run(ctx context.Context) {
 	}
 }
 
-// replayOf reports whether ev is one a resume delivers again (since is
-// inclusive, so everything at the resume time comes back), and otherwise
-// records it as seen.
-//
-// The resume point is the newest event by time, not the last delivered:
-// the daemon stamps an event before it publishes it, so concurrent events
-// (compose stopping several containers) can arrive out of order. An older
-// event is counted and leaves the resume point alone — a resume from the
-// newest time cannot deliver it again.
+// replayOf reports whether a resume delivered ev again, and otherwise records it. The resume
+// point is the newest event by time, not the last delivered: concurrent events arrive out of
+// order.
 func (w *Watcher) replayOf(ev dockerapi.Event) bool {
 	k := ev.Action + "\x00" + ev.Actor.ID
 	switch {

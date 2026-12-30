@@ -137,23 +137,15 @@ func (e *Evaluator) evalWith(ctx context.Context, req Request, shared *selection
 	return res, nil
 }
 
-// bucketed is one selected series, already reduced onto the grid: the unit of
-// work two queries can share.
-//
-// The ref comes along because grouping needs the tags, and grouping is the half
-// that is *not* shared — `by {route}` and `by {status}` both want this series and
-// want different things from it.
+// bucketed is one selected series reduced onto the grid: the work that two queries can share.
+// Grouping, which needs ref, is not shared.
 type bucketed struct {
 	ref    tsdb.SeriesRef
 	values []float64
 }
 
-// selections memoizes select-and-reduce within one batch.
-//
-// Not safe for concurrent use, and not an LRU: it lives for one request, so
-// nothing needs evicting, and when the budget is gone it simply stops taking
-// entries. A cache that starts refusing work is worse than one that stops
-// growing.
+// selections memoizes select-and-reduce within one request. Not safe for concurrent use. Once
+// the budget is gone it stops taking entries.
 type selections struct {
 	entries map[string][]bucketed
 	budget  int
@@ -195,15 +187,8 @@ func (s *selections) put(key string, series []bucketed) {
 	s.stores++
 }
 
-// selectionKey identifies what a shared selection depends on: the selector the
-// store sees, the matchers checked afterwards, the grid, and how samples reduce
-// into a bucket. Two queries agreeing on all four are asking the store for the
-// same thing.
-//
-// Every string is written with %q, which escapes, so no two different keys can
-// spell themselves the same way — the failure mode of a hand-rolled cache key is
-// a collision serving one query's data to another, and it is worth a few bytes to
-// make that impossible rather than unlikely.
+// selectionKey identifies what a shared selection depends on. Every string is written with %q,
+// so that no two keys collide and serve one query's data to another.
 func selectionKey(sel tsdb.Selector, post postFilter, g grid, method rollup, st *state) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "m=%q", sel.Metric)
@@ -225,14 +210,8 @@ func selectionKey(sel tsdb.Selector, post postFilter, g grid, method rollup, st 
 	return b.String()
 }
 
-// selectBucketed is the shared half of a query node: everything from the store
-// up to but not including the grouping.
-//
-// Cached whole rather than per series. A partial selection is not a thing this
-// can hand back — the [MaxSeriesPerNode] check is a property of the selection,
-// not of any one series in it — so an entry is only written once the whole set
-// has been walked without error. Which also means a cache hit can never be the
-// selection that was refused for being too large: that one never got stored.
+// selectBucketed is the shared half of a query node: everything up to the grouping. Only a
+// complete selection is cached, so a hit can never be one that was refused as too large.
 func (e *Evaluator) selectBucketed(
 	ctx context.Context, q *metricql.Query, sel tsdb.Selector, post postFilter,
 	g grid, method rollup, st *state,

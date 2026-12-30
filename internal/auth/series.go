@@ -7,34 +7,18 @@ import (
 	"time"
 )
 
-// activeWindow is how long a series counts against a key after the key last sent it.
-// A series nobody has sent for this long is forgotten, so a key that rotated a tag
-// (a deploy id, say) is not held to its old series for ever, and the limit measures
-// what a key is sending now. An hour is long enough that a metric sent every minute
-// is never forgotten, and short enough that a runaway tag recovers within one.
+// activeWindow is how long a series counts against a key after it was last sent, so that a
+// rotated tag does not hold the key to its old series.
 const activeWindow = time.Hour
 
-// hardSeriesCap bounds the tracker's memory when a key has a per-metric limit and no
-// total: entries are 8-byte hashes plus a metric name, so a million is tens of MB. A
-// key with a per-metric limit and no total limit would otherwise be limited per metric
-// and unlimited in how many metrics it names, which is the same bomb with another tag.
+// hardSeriesCap bounds the tracker's memory when a key has a per-metric limit and no total: a
+// sender could name any number of metrics.
 const hardSeriesCap = 1_000_000
 
-// seriesTracker is the set of series one key has sent within activeWindow.
+// seriesTracker is the set of series one key has sent within activeWindow, enforced at intake
+// so that the sender hears of it in both modes (ADR-0062).
 //
-// Where the limit is decided. ADR-0059 expected series limits to act at the consumer,
-// with the key travelling in the queued record. They act here instead, at intake, in
-// front of the queue (ADR-0062): the sender hears about a refused series in both modes (a
-// consumer's refusal is only a counter, and queued mode had already answered 202); the
-// queue's record format does not change; and the tracker's memory is bounded by the very
-// limit it enforces, since a series is admitted only while there is room.
-//
-// What it is not. It counts the distinct series this key sent recently, not what the store
-// holds (two keys sending the same series each count it), and it is process memory:
-// after a restart it starts empty and relearns from traffic, admitting series as they
-// arrive, so the limit still holds from then on, but a key at its limit before a restart
-// can be admitted a second set of series at most once, up to the limit, until the first set
-// ages out of the store's own view. The store's global max_series_per_metric still applies.
+// It is process memory: after a restart a key at its limit can be admitted one more set.
 type seriesTracker struct {
 	perMetric int // 0: no per-metric limit
 	total     int // never 0: the key's limit or hardSeriesCap

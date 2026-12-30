@@ -28,10 +28,7 @@ type event struct {
 	stderr bool
 }
 
-// multiline joins lines into events: a line matching start begins a new
-// event, any other line continues the pending one. Python tracebacks are the
-// case it exists for — "Traceback…" and every frame after the ERROR line
-// belong to it, and only the ERROR line matches the start pattern.
+// multiline joins lines into events: a line matching start begins one, any other continues it.
 type multiline struct {
 	start   *regexp.Regexp // nil: every line is its own event
 	lines   []string

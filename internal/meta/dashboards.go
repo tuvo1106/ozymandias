@@ -10,23 +10,9 @@ import (
 	"modernc.org/sqlite"
 )
 
-// The dashboards table.
-//
-// The definition is stored as opaque JSON text, not as columns. Two reasons,
-// and the second is the one that decided it:
-//
-//   - A dashboard is edited as a whole. Nobody asks "which widgets are 6
-//     columns wide"; every read wants the definition and every write replaces
-//     it, so normalising widgets into rows would buy a join and a migration
-//     for each field the UI grows and sell nothing.
-//   - The schema of a definition is versioned by the code that parses it
-//     (internal/dashboard), and that is where a compatibility decision
-//     belongs. Spreading it across SQLite columns would mean every added
-//     widget option is a schema migration on a database somebody is running.
-//
-// The columns that *are* columns are the ones the database has to sort, filter
-// or enforce on: uid for upsert identity, title for listing, provisioned so
-// the API can refuse to write to a file-managed dashboard, and the timestamps.
+// dashboardSchema stores the definition as JSON: it is read and written whole, and its schema
+// is versioned by the code that parses it. Only what the database sorts, filters or enforces
+// is a column.
 const dashboardSchema = `
 CREATE TABLE IF NOT EXISTS dashboards (
 	id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -257,12 +243,8 @@ func (d *DB) Dashboards(ctx context.Context) ([]DashboardRow, error) {
 	return out, nil
 }
 
-// isUniqueViolation reports whether err is SQLite refusing a duplicate key.
-//
-// By code, not by message: modernc.org/sqlite returns an error whose Code() is
-// the extended result code, and matching on "UNIQUE constraint failed" would be
-// the same string-matching classification this repo removed from the query API
-// for breaking the first time somebody rewords a message.
+// isUniqueViolation reports whether err is SQLite refusing a duplicate key, by code and not by
+// message.
 func isUniqueViolation(err error) bool {
 	var serr *sqlite.Error
 	if !errors.As(err, &serr) {
@@ -272,10 +254,8 @@ func isUniqueViolation(err error) bool {
 	return serr.Code()&0xff == 19
 }
 
-// nullIfEmpty keeps the uid column's UNIQUE constraint useful: SQLite treats
-// every NULL as distinct, so many API-created dashboards can have no uid,
-// while two provisioned files claiming the same uid still collide — which is
-// the collision worth catching.
+// nullIfEmpty stores "" as NULL, which UNIQUE treats as distinct: many dashboards can have no
+// uid.
 func nullIfEmpty(s string) any {
 	if s == "" {
 		return nil

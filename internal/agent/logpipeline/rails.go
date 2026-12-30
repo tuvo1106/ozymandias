@@ -76,10 +76,8 @@ func newRailsGrouper(timeout time.Duration) *railsGrouper {
 	return &railsGrouper{timeout: timeout, groups: map[string]*railsGroup{}}
 }
 
-// consume offers a line to the grouper. handled is false if the line is not a
-// request-id-prefixed line, and the caller should parse it as an ordinary
-// line. When handled, done holds the finished requests (zero or one, plus
-// any flushed to make room), as field sets ready for the remappers.
+// consume offers a line to the grouper. If not handled, it has no request id and is an
+// ordinary line. done holds the finished requests, ready for the remappers.
 func (g *railsGrouper) consume(line string, m Meta) (done []groupedEvent, handled bool) {
 	pm := railsPrefix.FindStringSubmatch(line)
 	if pm == nil {

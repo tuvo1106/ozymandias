@@ -205,17 +205,9 @@ func (r *Reader) readRecord() (bool, bool) {
 	return true, false
 }
 
-// torn decides what damage means. In the last file, *near its end*, it is the
-// expected result of a crash mid-write: stop quietly. Anywhere else the log is
-// missing data it already acknowledged, and that must be reported rather than
-// skipped.
-//
-// Being in the last file is not on its own enough. A crash can only tear the
-// record being appended, so the damage it leaves is within one record of the end
-// of the file; damage further back has whole records written *after* it, which a
-// sequential append cannot produce. Treating that as a torn tail would discard
-// everything after it with no error, and Repair's TruncateTail would then make
-// it permanent.
+// torn decides what damage means. Near the end of the last file it is a crash mid-write: stop
+// quietly. Anywhere else, acknowledged data is missing, and that is an error: a torn tail has
+// no whole records behind it.
 func (r *Reader) torn(cause error, damageEnds int64) bool {
 	if r.last && !r.strict && r.endsAt(damageEnds) {
 		return true // stop replay, no error
@@ -224,13 +216,8 @@ func (r *Reader) torn(cause error, damageEnds int64) bool {
 	return true
 }
 
-// endsAt reports whether the open file stops at or before the end of the
-// damaged region — the test for "nothing was written after this".
-//
-// A file it cannot stat is not given the benefit of the doubt: the point of
-// the check is to refuse to discard data on an assumption it could not
-// verify. That covers a nil file too — (*os.File).Stat reports ErrInvalid
-// rather than panicking — so there is no separate case for it.
+// endsAt reports whether the open file ends within the damaged region: nothing was written
+// after it. A file that cannot be examined does not.
 func (r *Reader) endsAt(damageEnds int64) bool {
 	info, err := r.f.Stat()
 	if err != nil {

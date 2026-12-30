@@ -244,17 +244,9 @@ func Open(opts Options) (*Topic, error) {
 	return t, nil
 }
 
-// scan is recovery: it reads the topic once, cuts a torn tail off the newest
-// segment, and returns the segment index and one past the last offset.
-//
-// It does Repair's job itself rather than calling it, because Repair is a
-// full read of its own and a topic after a long store outage can be
-// gigabytes: reading it twice at the moment ozyd is trying to come back is
-// the wrong place to spend the time. Only the 16-byte record header is
-// decoded; payloads are not copied.
-//
-// Offsets must run consecutively across the whole topic, and segment numbers
-// too; a gap or a step back is a topic this code did not write.
+// scan is recovery: it reads the topic once, cuts a torn tail off the newest segment, and
+// returns the segments and the next offset. Not wal.Repair, which would read gigabytes a
+// second time. A gap in offsets or segment numbers is an error.
 func scan(dir string) ([]segInfo, uint64, error) {
 	r, err := wal.NewReader(dir)
 	if err != nil {
@@ -488,17 +480,11 @@ func (t *Topic) overSyncBytes() bool {
 	return t.unsynced >= t.syncBytes
 }
 
-// syncOnce fsyncs everything appended so far and releases its waiters.
+// syncOnce fsyncs everything appended so far and releases its waiters. It runs outside mu, so
+// that the next batch gathers meanwhile.
 //
-// The fsync runs outside mu, so producers keep appending — into the next
-// generation — while it is in flight. That overlap is what makes group commit
-// pay: the next batch is accumulating while this one is being made durable.
-//
-// A failed fsync stops the topic for good. After a failed fsync Linux may
-// have already dropped the dirty pages, so a retry can report success for
-// data that never reached the disk (the 2018 "fsyncgate" finding that made
-// Postgres panic on fsync failure). The only honest recovery is a restart,
-// which re-reads what is actually on disk.
+// A failed fsync stops the topic for good: Linux may have dropped the dirty pages, and a retry
+// would report success for data that is not on disk.
 func (t *Topic) syncOnce() {
 	t.mu.Lock()
 	if t.unsynced == 0 || t.broken != nil {
@@ -594,17 +580,9 @@ func (t *Topic) Consumer(name string) (*Consumer, error) {
 	return c, nil
 }
 
-// retain deletes every segment whose records all sit below every consumer's
-// committed offset. With no consumers it deletes nothing: an unread record
-// is never garbage.
-//
-// A failure is recorded (Stats.RetentionErr) rather than returned, because
-// its caller is Commit, whose own work — the offset file — is already
-// durable by then: reporting the commit as failed would invite the caller
-// to redo it. Whatever happened, the index is reconciled with the files
-// actually left on disk, so a partial failure cannot leave it listing a
-// segment that is gone (a parked consumer would then report it missing)
-// or charging deleted bytes against the cap.
+// retain deletes the segments below every consumer's committed offset, and none without
+// consumers. A failure is recorded and not returned: the Commit that called it is already
+// durable. The index is always reconciled with the files left.
 func (t *Topic) retain() {
 	t.retMu.Lock()
 	defer t.retMu.Unlock()

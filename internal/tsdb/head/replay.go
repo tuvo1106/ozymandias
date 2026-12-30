@@ -75,16 +75,9 @@ func Replay(h *Head, dir string) (Stats, error) {
 	return st, nil
 }
 
-// restoreSeries returns the head's series for ref, creating it with the id the
-// log recorded if it is not there yet.
-//
-// It returns the series rather than nothing because the caller has to know
-// which one this log id refers to: the same key can appear under several ids,
-// and every one of them has to resolve to the single series the head keeps for
-// that key. Bailing out on the second record would leave that id unresolvable
-// and silently drop every sample logged against it, which is the ordinary fate
-// of any series that goes quiet long enough to be cut into a block and then
-// reports again.
+// restoreSeries returns the head's series for ref, creating it with the log's id if needed.
+// One key can appear under several ids, and each must resolve to the same series, or its
+// samples are lost.
 func (h *Head) restoreSeries(id uint64, ref tsdb.SeriesRef) *memSeries {
 	key := ref.Key()
 	sh := h.shardFor(key)

@@ -125,12 +125,8 @@ func (e *settingsError) Unwrap() error { return e.err }
 // puts before what it says.
 var lineRef = regexp.MustCompile(`line (\d+): `)
 
-// nameLines replaces each "line N: " in msg with the setting that line of
-// data holds. The settings were re-encoded before decoding (after the
-// config files were merged, or from container labels), so a line number
-// points into text nobody wrote — line 3 of nothing, for a port on line 42
-// of a conf.d fragment. The setting's name is what the user can find. A
-// line inside a nested value belongs to the top-level key above it.
+// nameLines replaces each "line N: " in msg with the setting on that line. The settings were
+// re-encoded, so the number points into text that nobody wrote.
 func nameLines(msg string, data []byte) string {
 	var keyAt []string
 	key := ""
@@ -151,11 +147,8 @@ func nameLines(msg string, data []byte) string {
 	})
 }
 
-// collectionFields names the settings of the config struct t points to
-// whose fields are lists or maps, with which (reflect.Slice for an array
-// too), by the key YAML decodes them from: the yaml tag's name, else the
-// field name lower-cased (yaml.v3's rule); inline structs count as part of
-// the outer one.
+// collectionFields maps the YAML key of each list or map field of the struct t points to,
+// inline structs included, to its kind.
 func collectionFields(t reflect.Type) map[string]reflect.Kind {
 	for t != nil && t.Kind() == reflect.Pointer {
 		t = t.Elem()
@@ -398,11 +391,8 @@ func (r Registry) Configured(checks map[string][]map[string]any, clk clock.Clock
 // instanceTag is the tag key Configured adds to tell instances apart.
 const instanceTag = "instance"
 
-// tagInstance adds instance:<suffix> to c, a configured instance of check,
-// when its name has a suffix (<check>:<suffix>) and its own tags do not
-// already carry an instance tag. seen holds the tags given so far, per
-// check, so two names that normalise alike are an error rather than one
-// series.
+// tagInstance adds instance:<suffix> to a configured instance named <check>:<suffix>, unless
+// its own tags carry one. Two names that normalize alike are an error.
 func tagInstance(c Collector, check string, seen map[string]bool) error {
 	in, ok := c.(*instance)
 	if !ok {

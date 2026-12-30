@@ -116,16 +116,9 @@ func mergeFile(cfg any, path string, merged map[string]any, origins map[string]s
 	return deepMerge(merged, tree, "", path, origins)
 }
 
-// toTree turns a parsed YAML document into the shape deepMerge works on —
-// mappings as map[string]any, sequences as []any — but leaves every scalar
-// as its *yaml.Node. Decoded to Go values instead (YAML 1.1 resolution, as
-// yaml.v3 does into any), 0123 would be 83, 1e3 1000 and 2024-01-02 a
-// timestamp before the merged tree is re-encoded, and a string setting —
-// a password, a database name — would receive the rewritten text. A
-// scalar node re-encodes as it was written, and the final decode into
-// the config struct types it by the field it lands in, as a single file
-// decoded directly would be. A null scalar is nil, which deepMerge treats
-// as absent.
+// toTree turns a YAML document into maps and slices for deepMerge, leaving every scalar as its
+// *yaml.Node. Decoded and re-encoded, a password of 0123 would come out as 83. A null is nil,
+// which deepMerge treats as absent.
 func toTree(n *yaml.Node) any {
 	switch n.Kind {
 	case yaml.DocumentNode:
@@ -176,11 +169,9 @@ func toTree(n *yaml.Node) any {
 	return &leaf
 }
 
-// deepMerge merges src into dst: maps recurse, lists append, and a scalar
-// already set by an earlier file is a conflict. A null value (`tags:` with
-// nothing under it) counts as absent on either side, so commenting out every
-// item of a list neither clobbers nor blocks another file's items. origins
-// records which file set each scalar path, for the conflict message.
+// deepMerge merges src into dst: maps recurse, lists append, and a scalar set twice is a
+// conflict. A null counts as absent. origins records which file set each scalar, for the
+// message.
 func deepMerge(dst, src map[string]any, prefix, file string, origins map[string]string) error {
 	for k, sv := range src {
 		path := k

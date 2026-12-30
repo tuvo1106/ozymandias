@@ -194,11 +194,9 @@ func (m *mapper) spans(b batch[span], opts wire.DecodeOptions) ([][]wire.Span, [
 	return chunks, refused
 }
 
-// entrySpan reports whether s is where work enters its service, which is what
-// request statistics count. The sender knows whether the parent is remote, and
-// newer SDKs say so. Otherwise: a parent in the same request belongs to the same
-// process, and of the spans whose parent is not here, only a server or consumer
-// span can have a remote one. The rest had their parent sent in another batch.
+// entrySpan reports whether s is where work enters its service. Where the sender does not say
+// so, a span whose parent is not in the request is one only if it is a server or consumer
+// span.
 func entrySpan(s *span, here map[string]bool) bool {
 	switch {
 	case parent(s) == "":

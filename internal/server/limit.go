@@ -15,10 +15,8 @@ const (
 	defaultQueryWait        = 2 * time.Second
 )
 
-// limitQueries bounds the read API. The selector is what a thing *is*: a read
-// of the API (GET under /api/) that is not a stream. The live tail is a GET
-// too, but it holds its connection for as long as the page is open, so counting
-// it would let eight open tabs lock every other query out.
+// limitQueries bounds the read API: GETs under /api/ and postReads, but not streams, or eight
+// open tails would lock every query out.
 func (s *Server) limitQueries(next http.Handler) http.Handler {
 	q := s.cfg.Query
 	if q.MaxConcurrent == 0 {
@@ -40,10 +38,8 @@ func (s *Server) limitQueries(next http.Handler) http.Handler {
 	return l.Wrap(next, isQuery)
 }
 
-// postReads are the POST routes that only read: the query endpoints take a body
-// because a query is too big for a URL, not because they change anything. They
-// are the heaviest reads there are (a dashboard's widgets arrive as batches),
-// so a selector that took GET as "is a read" would exempt exactly them.
+// postReads are the POST routes that only read: the query endpoints, the heaviest reads there
+// are.
 var postReads = map[string]bool{
 	"/api/v1/query":             true,
 	"/api/v1/query/batch":       true,

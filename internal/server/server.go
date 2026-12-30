@@ -60,11 +60,8 @@ const (
 	traceDir = "traces"
 )
 
-// sketchSweepInterval is how often retention runs over the sketch store.
-//
-// Hourly rather than on the TSDB's maintenance cadence: a sketch store sweep
-// issues one DeleteRange per series and frees at most an hour of data, so
-// running it more often costs tombstones without freeing anything sooner.
+// sketchSweepInterval is how often retention runs over the sketch store. More often would cost
+// tombstones and free nothing sooner.
 const sketchSweepInterval = time.Hour
 
 // traceSweepInterval is how often the trace store applies retention and gives up on
@@ -309,10 +306,8 @@ func New(cfg config.Ozyd, opts Options) (*Server, error) {
 	return s, nil
 }
 
-// registerMonitors provisions monitors, builds the notifiers and, when
-// monitors are enabled, the scheduler and its delivery dispatcher. The API is
-// mounted either way: definitions can be edited on a server that does not
-// run them.
+// registerMonitors provisions monitors and, when they are enabled, builds the scheduler and
+// its dispatcher. The API is mounted either way.
 func (s *Server) registerMonitors(mux *http.ServeMux, opts Options) {
 	log := s.log.With("component", "monitors")
 	notifiers, infos := notify.Build(s.cfg.Notifiers, opts.Getenv, log)
@@ -341,12 +336,8 @@ func (s *Server) registerMonitors(mux *http.ServeMux, opts Options) {
 	handler.Register(mux)
 }
 
-// openStore builds the metric store the config asks for.
-//
-// Both engines are kept because they check each other: the naive store is the
-// oracle the differential tests hold the TSDB to, and leaving it reachable from
-// config means an operator hitting a storage bug has somewhere to stand while
-// it is fixed.
+// openStore builds the metric store that the config asks for. The naive one is the reference
+// that the differential tests hold the TSDB to.
 func openStore(cfg config.Ozyd, opts Options, plan syncPlan) (tsdb.MetricStore, string, error) {
 	switch cfg.Storage.MetricStore {
 	case "naive":
@@ -504,10 +495,8 @@ func (s *Server) Run(ctx context.Context, ln net.Listener) error {
 	return err
 }
 
-// reportSelf stores ozyd's own metrics every interval, through the
-// same ingest path an agent's series take — dogfooding without a network
-// hop. (Routing them through the local agent would make ozyd's health
-// depend on the agent being up.)
+// reportSelf stores ozyd's own metrics through the ingest path. Not through the local agent,
+// on which ozyd's health would then depend.
 func (s *Server) reportSelf(ctx context.Context) {
 	t := s.clock.NewTicker(selfReportInterval)
 	defer t.Stop()
@@ -526,11 +515,8 @@ func (s *Server) reportSelf(ctx context.Context) {
 	}
 }
 
-// sweepSketches applies retention to the sketch store.
-//
-// It runs once at startup as well as on the tick: a process that restarts
-// more often than the interval would otherwise never sweep at all, and a
-// crash loop is exactly when the disk is filling.
+// sweepSketches applies retention to the sketch store, at startup too: a process that keeps
+// restarting would otherwise never sweep.
 func (s *Server) sweepSketches(ctx context.Context) {
 	sweep := func() {
 		dropped, err := s.sketches.Sweep(ctx)
@@ -555,11 +541,8 @@ func (s *Server) sweepSketches(ctx context.Context) {
 	}
 }
 
-// cachedHeadStats returns a function that walks the head at most once per
-// headStatsTTL, so the gauges built on it cost one walk between them rather
-// than one each. The staleness is bounded by a fraction of the scrape
-// interval, and these are gauges describing a structure that changes
-// continuously — reading them a moment apart was never going to be atomic.
+// cachedHeadStats returns a function that walks the head at most once per headStatsTTL, for
+// all the gauges built on it.
 func cachedHeadStats(real *db.DB, c clock.Clock) func() head.Stats {
 	var (
 		mu   sync.Mutex

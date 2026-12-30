@@ -323,13 +323,9 @@ func (s *Spool) Holds(it Item) bool {
 	return s.peeked != nil && s.peeked.seg == it.seg && s.peeked.end == it.end
 }
 
-// skipDamagedLocked gives up the rest of segs[0] from the cursor on, and
-// returns the undelivered series that held.
-//
-// An older segment is simply marked finished and the caller drops it. The
-// active segment cannot be: later Puts would append behind the damage and raise
-// its good end again, and Peek would hit the same record for ever. So it is cut
-// at the cursor and the log reopened, which starts appending after the cut.
+// skipDamagedLocked gives up the rest of segs[0] from the cursor on, and returns the
+// undelivered series that held. The active segment is cut there and reopened: Puts behind the
+// damage would never be read.
 func (s *Spool) skipDamagedLocked() int {
 	if len(s.segs) > 1 {
 		s.segs[0].goodEnd = s.off

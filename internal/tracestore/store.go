@@ -227,10 +227,8 @@ func (s *Store) Close() error {
 	return s.db.Close()
 }
 
-// writeOpts is for everything but Append: the retention sweeps, which delete a trace in one batch
-// and whose "first seen" key goes last so that a crash repeats the sweep harmlessly. They keep their
-// own fsync even when Append defers its own: nothing would sync them afterwards, and a power cut
-// would bring swept traces back.
+// writeOpts is for the retention sweeps, which fsync even when Append defers: nothing would
+// sync them later, and a power cut would bring swept traces back.
 func (s *Store) writeOpts() *pebble.WriteOptions {
 	if s.noSync {
 		return pebble.NoSync

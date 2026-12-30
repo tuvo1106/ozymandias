@@ -8,10 +8,8 @@ import (
 	"time"
 )
 
-// apiKeySchema holds ingest API keys. The key itself is never stored: only its
-// SHA-256, so a copy of meta.db (a backup, a leaked volume) cannot be replayed
-// against intake. A key is a 256-bit random string, so a plain hash is enough —
-// there is nothing to brute-force, which is what a password hash's cost is for.
+// apiKeySchema holds ingest API keys, as SHA-256 only, so that a copy of meta.db cannot be
+// replayed. A plain hash is enough for a 256-bit random key.
 const apiKeySchema = `
 CREATE TABLE IF NOT EXISTS api_keys (
 	id           INTEGER PRIMARY KEY AUTOINCREMENT,

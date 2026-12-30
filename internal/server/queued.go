@@ -25,10 +25,8 @@ type pipeline struct {
 	pending map[string]*atomic.Int64
 }
 
-// openPipeline opens every topic and registers each store's consumer. The
-// consumers are registered here, before anything is served, so retention is
-// held back by them from the first record rather than from whenever Run gets
-// going.
+// openPipeline opens every topic and registers each store's consumer before anything is
+// served, so that retention is held back from the first record.
 func (s *Server) openPipeline() (*pipeline, error) {
 	p := &pipeline{
 		topics:    map[string]*queue.Topic{},

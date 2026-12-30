@@ -105,14 +105,8 @@ func (m BlockMeta) end() int64 {
 // bloomOffset is where the block's filter starts.
 func (m BlockMeta) bloomOffset() int64 { return m.Offset + m.hdr() + int64(m.CompLen) }
 
-// rawEntry is one log as the chunk layer sees it: a timestamp, a sequence
-// number and an opaque body. The store above decides what the body is (the
-// log's JSON); this layer only orders, compresses and checks.
-//
-// Seq is the WAL sequence number the store gave the entry. It is unique and
-// survives sealing and restarts, which makes (Ts, Seq) a total order over
-// every log ever stored: what a pagination cursor needs, and what recovery
-// uses to tell a sealed entry from one still only in the WAL.
+// rawEntry is one log to the chunk layer. Seq is its WAL number, unique and kept across
+// restarts, so (Ts, Seq) orders every log ever stored: pagination and recovery rely on it.
 type rawEntry struct {
 	Ts   int64
 	Seq  uint64
@@ -127,10 +121,8 @@ var (
 	decoder     *zstd.Decoder
 )
 
-// codec returns the shared zstd encoder and decoder. Both are safe for
-// concurrent EncodeAll/DecodeAll, and building them is the expensive part, so
-// they are made once. The decoder's memory cap is the decompression-bomb
-// guard: a block that claims a small rawLen cannot inflate past it.
+// codec returns the shared zstd encoder and decoder, both safe for concurrent use. The
+// decoder's memory cap is the guard against a decompression bomb.
 func codec() (*zstd.Encoder, *zstd.Decoder) {
 	encoderOnce.Do(func() {
 		var err error
@@ -146,12 +138,8 @@ func codec() (*zstd.Encoder, *zstd.Decoder) {
 	return encoder, decoder
 }
 
-// encodeBlock packs entries into a block: delta-encoded timestamps and
-// sequence numbers, and length-prefixed bodies, then zstd. Both deltas are
-// zigzag from the previous entry (timestamps from MinTs, sequences from 0), so
-// a run of nearby values costs a byte or two each, and out-of-order input is
-// representable (the store sorts before sealing, but this layer does not
-// depend on it). The block's LastSeq is the highest Seq among its entries.
+// encodeBlock packs entries into a block: zigzag deltas of timestamp and sequence,
+// length-prefixed bodies, then zstd.
 func encodeBlock(entries []rawEntry) (BlockMeta, []byte, error) {
 	if len(entries) == 0 {
 		return BlockMeta{}, nil, errors.New("logstore: a block needs at least one entry")
@@ -262,10 +250,8 @@ func getBlockHeader(b []byte, offset int64, ver uint16) BlockMeta {
 	}
 }
 
-// plausible reports whether a header read off disk could be a real block
-// that fits in a file of the given size. It is what stops a scan from
-// trusting a length that points past the end, or a count that would make a
-// reader allocate gigabytes, before a checksum has had a chance to say no.
+// plausible reports whether a header could be a real block of a file this size, before a
+// reader trusts its lengths and counts.
 func (m BlockMeta) plausible(fileSize int64) bool {
 	return m.N > 0 && m.N <= maxBlockCount && m.RawLen <= maxBlockRaw && m.CompLen <= maxBlockComp &&
 		m.BloomLen <= maxBloomLen && m.MinTs <= m.MaxTs && m.end() <= fileSize
@@ -284,10 +270,8 @@ type ChunkIndex struct {
 	Version uint16
 }
 
-// readIndex learns a chunk's blocks from r, which holds size bytes. It
-// prefers the footer and falls back to walking block headers; the walk also
-// verifies each block's checksum, so a torn or rotted tail ends the valid
-// prefix instead of being served.
+// readIndex learns a chunk's blocks from the footer, or else by walking the headers and
+// verifying each checksum, so that a torn tail ends the valid prefix.
 func readIndex(r io.ReaderAt, size int64) (ChunkIndex, error) {
 	var hdr [chunkHdrSize]byte
 	if size < chunkHdrSize {
@@ -450,11 +434,8 @@ type chunkWriter struct {
 	noSync bool
 }
 
-// openChunk opens the chunk at path for appending, creating it if it does not
-// exist. An existing file is read first: whatever follows its last good block
-// (a footer from a clean close, or a torn tail from a crash) is cut off, so
-// the file always ends where the next block begins and the footer is written
-// again on close.
+// openChunk opens the chunk at path for appending, creating it if needed. Whatever follows its
+// last good block is cut off.
 func openChunk(path string, noSync bool) (*chunkWriter, error) {
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o644)
 	if err != nil {
@@ -503,12 +484,8 @@ func openChunk(path string, noSync bool) (*chunkWriter, error) {
 	return w, nil
 }
 
-// appendBlock writes a block and fsyncs it before returning, which is the
-// ordering the store relies on: a block is durable before the WAL entries it
-// replaces may be dropped.
-//
-// bloom is the block's filter, written after the compressed data; it is
-// dropped when the file is a v1 chunk, whose layout has no room for it.
+// appendBlock writes a block and fsyncs it before returning: only then may its WAL entries be
+// dropped. bloom is left out of a v1 chunk, which has no room for it.
 func (w *chunkWriter) appendBlock(m BlockMeta, comp, bloom []byte) (BlockMeta, error) {
 	if w.ver < 2 {
 		bloom = nil

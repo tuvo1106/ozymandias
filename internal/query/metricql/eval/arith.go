@@ -20,19 +20,8 @@ func (e *Evaluator) binary(ctx context.Context, b *metricql.Binary, g grid, st *
 	return join(left, right, b, g, st), nil
 }
 
-// join combines two frames pointwise.
-//
-// Two scalars make a scalar. A scalar and a set of lines broadcast: the number
-// applies to every bucket of every line, which is how `… / 1000` and `… * 100`
-// are written. Two sets of lines are matched **by group tag set**, and a group
-// on one side with no partner on the other is dropped with a warning.
-//
-// Dropping rather than treating the missing side as zero is deliberate. In
-// `errors / requests`, a route that served no requests at all has no rate to
-// divide by; drawing it as an infinite or a zero error ratio would be
-// inventing a fact about a route nothing is known about. The warning is there
-// because silence about a dropped line is how a dashboard comes to show four
-// of its six services and nobody notices.
+// join combines two frames pointwise. A scalar broadcasts; two sets of lines match by group
+// tag set. A group with no partner is dropped with a warning: a missing side is not zero.
 func join(left, right frame, b *metricql.Binary, g grid, st *state) frame {
 	op := operator(b.Op)
 	label := b.String()
@@ -82,12 +71,8 @@ func join(left, right frame, b *metricql.Binary, g grid, st *state) frame {
 
 func describe(g *group) string { return scopeOf(g.tags) }
 
-// operator returns the arithmetic for an operator.
-//
-// Every one of them propagates null: a bucket where either side is empty is
-// empty in the result, because an operation on a value nobody measured has no
-// answer. Division by zero is null for the same reason — a ratio against
-// nothing measured is not infinity, it is unknown.
+// operator returns the arithmetic for an operator. A null on either side is null, and so is a
+// division by zero.
 func operator(op metricql.Op) func(a, b float64) float64 {
 	switch op {
 	case metricql.OpAdd:

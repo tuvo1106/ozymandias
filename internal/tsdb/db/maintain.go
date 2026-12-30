@@ -16,14 +16,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb/wal"
 )
 
-// maintain runs the periodic storage work: block cuts, compaction and
-// retention, in that order. One goroutine, owned by the DB, stopped by Close.
-// Group-commit syncs are [DB.syncLoop]'s, on a goroutine of its own, because a
-// pass through here can take minutes.
-//
-// Everything here is also callable directly ([DB.CutBlock], [DB.Compact],
-// [DB.ApplyRetention]) so tests drive it without a clock racing them, and so
-// an operator command can force it.
+// maintain runs block cuts, compaction and retention, in that order, on one goroutine that
+// Close stops.
 func (db *DB) maintain() {
 	defer db.wg.Done()
 
@@ -49,14 +43,8 @@ func (db *DB) maintain() {
 	}
 }
 
-// syncLoop group-commits the write-ahead log. It is a goroutine of its own,
-// not another case in [DB.maintain]'s select, because the two have nothing to
-// do with each other and very different durations. Sharing one goroutine meant
-// no fsync happened for the whole of a maintenance pass — a cut, a compaction
-// that rewrites three blocks and a retention sweep — so with SyncOnAppend off,
-// the window an acknowledged sample spends in the page cache was not
-// SyncInterval, as [Options.SyncInterval] and the config reference both say,
-// but however long the longest pass took.
+// syncLoop group-commits the write-ahead log. On a goroutine of its own: behind a maintenance
+// pass, an acknowledged sample could wait minutes for its fsync.
 func (db *DB) syncLoop() {
 	defer db.wg.Done()
 
@@ -198,18 +186,9 @@ func (db *DB) CutBlock() error {
 	return nil
 }
 
-// truncateLog drops log segments whose samples are all in blocks.
-//
-// Which segments those are is not something the log can know — it holds opaque
-// records — so the decision is made by the filter, per record, against the
-// head's new minimum valid time: everything below it is in the block that was
-// just written, everything at or above it is still only in the head and in
-// this log.
-//
-// A segment cannot be deleted just because it is older than the one being
-// written: segments roll at 32 MiB while the head holds up to 1.5 block ranges,
-// so on any real write rate the head's oldest samples are several segments back.
-// See [head.KeepForCheckpoint].
+// truncateLog drops log segments whose samples are all in blocks, by the head's new minimum
+// time. A segment is not expendable for being old: the head's oldest samples can be several
+// segments back (see [head.KeepForCheckpoint]).
 func (db *DB) truncateLog() error {
 	return wal.Truncate(filepath.Join(db.dir, walDirName), db.wal.Segment(),
 		head.KeepForCheckpoint(db.head.MinValidTime()))
@@ -321,12 +300,8 @@ func (db *DB) ApplyRetention() error {
 	return errors.Join(errs...)
 }
 
-// applySizeCap deletes the oldest blocks until the database fits in MaxBytes.
-//
-// The head and the log are counted but cannot be evicted — they hold data that
-// is not on disk anywhere else — so a cap smaller than they are will delete
-// every block and still not be met. That is reported once per pass rather than
-// looped on.
+// applySizeCap deletes the oldest blocks until the database fits in MaxBytes. The head and the
+// log count but cannot be evicted, so a smaller cap is not met, and that is reported.
 func (db *DB) applySizeCap() error {
 	if db.opts.MaxBytes <= 0 {
 		return nil
@@ -457,10 +432,8 @@ func (db *DB) noteCorruptRead(err error) {
 	}
 }
 
-// capUsage is the disk the size cap is measured against: everything under the data directory except the
-// quarantined blocks. The cap can only free live blocks, so counting bytes it cannot free would make it
-// delete healthy blocks chasing a target it can never reach (ADR-0064: a quarantined block is the
-// operator's to remove, and does not count against storage.max_bytes).
+// capUsage is what the size cap is measured against: the data directory without the
+// quarantined blocks, which the cap cannot free (ADR-0064).
 func (db *DB) capUsage() (int64, error) {
 	used, err := dirSize(db.dir)
 	if err != nil {

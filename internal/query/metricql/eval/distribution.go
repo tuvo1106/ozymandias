@@ -116,14 +116,8 @@ type DistBucket struct {
 	Bins  []Bin     `json:"bins"`
 }
 
-// jsonFloat is a float64 that leaves as null when it is not finite.
-//
-// An empty sketch reports min as +Inf and max as -Inf — its sentinels — and the
-// intake stores count-0 buckets deliberately. encoding/json refuses a
-// non-finite float, so one such value would make json.Marshal of the *whole*
-// response fail: a 500 instead of a heatmap.
-//
-// Count-0 buckets are skipped; this is the guard behind that.
+// jsonFloat is a float64 that leaves as null when it is not finite: one such value would fail
+// the whole response.
 type jsonFloat float64
 
 // MarshalJSON writes the number, or null when it is not finite.
@@ -276,13 +270,9 @@ func distQuery(n metricql.Node) (*metricql.Query, error) {
 	return q, nil
 }
 
-// binsOf renders a merged sketch as value ranges, negatives first so the bins
-// ascend by value the way an axis does.
-//
-// A negative bucket's index is of the absolute value, so its range is
-// [-γ^k, -γ^(k-1)) and the list has to be walked backwards to come out
-// ascending. Getting this the wrong way round draws a plausible histogram that
-// is mirrored, which is why it is done here once rather than in each client.
+// binsOf renders a merged sketch as value ranges, ascending. A negative bucket's index is of
+// the absolute value, so those are walked backwards; the wrong way round gives a plausible,
+// mirrored histogram.
 func binsOf(s *sketch.Sketch) []Bin {
 	gamma := s.Gamma()
 	neg := s.NegativeBins()

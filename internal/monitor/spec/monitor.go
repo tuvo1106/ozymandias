@@ -221,24 +221,15 @@ func seconds(v, def int) time.Duration {
 	return time.Duration(v) * time.Second
 }
 
-// levels fills the threshold defaults and checks that each level sits on the
-// side of the others its direction requires.
+// levels fills the threshold defaults and checks their order. For a monitor on high values
+// (low ones mirror it):
 //
-// The rules, for a monitor that alerts on high values (`>`, `>=`); a low-value
-// monitor mirrors every one:
+//	critical = the query's threshold
+//	warning < critical
+//	critical_recovery <= critical: the hysteresis band
+//	warning_recovery <= warning, and needs one
 //
-//   - critical equals the query's threshold. Two numbers that must agree are
-//     one number written twice, and the one place they could disagree is the
-//     place nobody looks when the monitor does not fire.
-//   - warning < critical. A warning at or past critical would never be seen.
-//   - critical_recovery <= critical. Recovery *below* critical is the
-//     hysteresis band: the value must fall past it to leave ALERT, so a value
-//     hovering at the threshold does not flap. Above critical, the monitor
-//     would recover while still breaching.
-//   - warning_recovery <= warning, for the same reason, and needs a warning.
-//
-// `==` and `!=` have no direction, so nothing can be "past" them: they take
-// no warning and no recovery levels.
+// `==` and `!=` have no direction, so they take only critical.
 func levels(q Query, t Thresholds) (Levels, error) {
 	lv := Levels{Op: q.Op, Critical: q.Threshold}
 	var errs []error

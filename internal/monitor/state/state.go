@@ -158,13 +158,8 @@ func noData(prev Group, obs Observation, cfg Config) Status {
 	return prev.Status
 }
 
-// evaluate decides the status of a group with value v.
-//
-// The hysteresis is the asymmetry between entering and leaving: ALERT is
-// entered by breaching critical, and left only by falling past
-// critical_recovery. A value hovering between the two stays where it is,
-// whichever side it came from, so it produces no transitions at all — that is
-// the acceptance criterion "oscillating inside the band notifies nothing".
+// evaluate decides the status of a group with value v. ALERT is entered by breaching critical
+// and left only past critical_recovery, so a value in between stays where it is.
 func evaluate(prev Group, v float64, cfg Config) (Status, int) {
 	lv := cfg.Levels
 	from := prev.Status

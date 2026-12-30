@@ -132,11 +132,8 @@ func provisionFile(ctx context.Context, store Store, file string, now time.Time,
 	return nil
 }
 
-// jsonFiles lists the .json files directly in dir, sorted.
-//
-// Not recursive, deliberately: a dashboards directory whose subdirectories are
-// also scanned makes it impossible to keep a fixture, a README's example, or a
-// work-in-progress next to the real ones without provisioning it.
+// jsonFiles lists the .json files directly in dir, sorted. Not recursive, so that a
+// subdirectory can hold drafts.
 func jsonFiles(dir string) ([]string, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {

@@ -195,10 +195,8 @@ func (c *Client) Now(ctx context.Context) (time.Time, error) {
 	return t, nil
 }
 
-// eventFilters asks the daemon for container start, oom and die events only,
-// so the stream carries nothing the collector would discard. oom arrives
-// just before the die of a container the kernel killed for memory, and is
-// the only record of it once a --rm container is gone.
+// eventFilters asks for start, oom and die only. oom is the only record of a memory kill once
+// a --rm container is gone.
 const eventFilters = `{"type":["container"],"event":["start","oom","die"]}`
 
 // Events streams container start, oom and die events to fn until ctx is
@@ -271,10 +269,8 @@ func (c *Client) Events(ctx context.Context, since time.Time, fn func(Event) err
 	}
 }
 
-// readLine reads one newline-terminated line, keeping at most limit bytes:
-// a longer line is read to its end and discarded (tooLong), so one huge
-// event costs no more memory than the limit. A final line without a
-// newline is returned with io.EOF only if it is empty.
+// readLine keeps at most limit bytes: a longer line is read to its end and discarded
+// (tooLong). A final line without a newline is returned with io.EOF only if it is empty.
 func readLine(br *bufio.Reader, limit int) (line []byte, tooLong bool, err error) {
 	for {
 		chunk, err := br.ReadSlice('\n')

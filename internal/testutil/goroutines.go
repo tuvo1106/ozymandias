@@ -9,10 +9,7 @@ import (
 	"time"
 )
 
-// leakGrace is how long CheckGoroutines waits for goroutines to finish after
-// the test body returns. Shutdown is asynchronous (a server's accept loop
-// exits after Close returns), so an immediate check would report goroutines
-// that are already on their way out.
+// leakGrace is how long CheckGoroutines waits: shutdown is asynchronous.
 const leakGrace = 2 * time.Second
 
 // CheckGoroutines fails the test if goroutines started during it are still

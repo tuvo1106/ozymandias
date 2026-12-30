@@ -32,21 +32,13 @@ type groupStep struct {
 	Deleted bool    // forgotten after GroupTTL without data
 }
 
-// advance applies one evaluation's values to a monitor's groups.
+// advance applies one evaluation's values to a monitor's groups, for the scheduler and the
+// backtest alike. It returns new states rather than changing the map, so that they are adopted
+// only once committed.
 //
-// It is the one place that decides which groups are stepped and how, and both
-// the live scheduler and the backtest call it. Pure, like [state.Step]: it
-// returns the new states rather than changing the map, so the scheduler can
-// apply them only after they are durably committed.
-//
-// The rules, beyond what Step itself decides:
-//   - A group seen for the first time starts at OK. Only a group with a value
-//     is ever created: a group that never had data is not a group.
-//   - A known group missing from the values is stepped as absent — or, for a
-//     log monitor, as a count of zero (absent is zero for counts).
-//   - A group skipped by require_full_window is not stepped at all: its window
-//     had a gap, which says nothing about its value.
-//   - A group absent, with no data for GroupTTL, is deleted.
+// Only a group with a value is created, at OK. A known one that is missing is stepped as
+// absent (a log count: as zero), skipped by require_full_window it is not stepped, and after
+// GroupTTL without data it is deleted.
 func advance(c *spec.Compiled, states map[string]tracked, vals []eval.Value, absentIsZero bool,
 	now, windowEnd time.Time, muted bool) []groupStep {
 	cfg := state.ConfigOf(c, muted)

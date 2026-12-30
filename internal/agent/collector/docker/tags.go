@@ -37,14 +37,7 @@ type tagger struct {
 	cap      *NameCap
 }
 
-// tags returns the tags for a container, from its name, id, image reference
-// and labels:
-//
-//	container_name, container_id (short; not for a rewritten name),
-//	image_name, image_tag (not for a digest or bare id), compose_project,
-//	compose_service, service (label ozy.service, else project-service).
-//
-// A tag whose value is empty is left out rather than sent as "key:".
+// tags returns a container's tags. An empty value is left out rather than sent as "key:".
 func (t tagger) tags(name, id, image string, labels map[string]string) []string {
 	out := make([]string, 0, 8)
 	add := func(k, v string) {

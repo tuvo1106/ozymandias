@@ -219,12 +219,9 @@ func (a *Auth) hasSession(r *http.Request) bool {
 	return err == nil && a.validSession(c.Value)
 }
 
-// adminStatus decides an admin request: 200 for a live session cookie or the
-// right password as a bearer token (for scripts with no cookie jar), 429 when
-// too many password guesses are already in flight, 401 otherwise. A bearer
-// password is a guess like any other and goes through the same gate as the login
-// form; if it did not, the login's throttling would guard nothing, since any
-// admin route would answer guesses at full speed.
+// adminStatus decides an admin request: 200, 401, or 429 when too many guesses are in flight.
+// A bearer password goes through the login form's gate, or any admin route would answer
+// guesses at full speed.
 func (a *Auth) adminStatus(r *http.Request) int {
 	if a.hasSession(r) {
 		return http.StatusOK
@@ -250,16 +247,9 @@ const (
 	guessBusy
 )
 
-// tryPassword checks one password guess. Wrong guesses go through a gate that
-// admits one at a time and holds each for LoginDelay, with at most loginWaiters
-// waiting: guessing is bounded to a few per second whatever the attacker does
-// in parallel, and a correct password does not wait for the delay.
-//
-// The cost of that bound is that a sustained flood of wrong guesses keeps the
-// waiting places full, and a correct login then answers busy (429) until the
-// flood eases. A session already held keeps working, since it never reaches
-// the gate. A per-address limit would avoid that, but behind a proxy every
-// client has the proxy's address.
+// tryPassword checks one guess. Wrong ones go one at a time, each held for LoginDelay, with at
+// most loginWaiters waiting; a correct one does not wait. During a flood a correct login may
+// answer busy. A limit per address would not help: behind a proxy they share one.
 func (a *Auth) tryPassword(ctx context.Context, pw string) guess {
 	select {
 	case a.queue <- struct{}{}:

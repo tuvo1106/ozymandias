@@ -7,13 +7,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/selfmetrics"
 )
 
-// usage counts what one key sent, as ozyd's own metrics tagged with the key's id: history
-// then comes from the metric store, like everything else, and survives a restart. The id
-// and not the name, because a name is any text, may repeat, and is looked up at display.
-// Only the admin makes keys, so a sender cannot make series here.
-//
-// A request is usage when it was accepted. One answered 429 or 5xx is not: it will be sent
-// again. One answered with another 4xx is invalid: nothing was stored, and nothing will be.
+// usage counts what one key sent, tagged with the key's id: a name is any text and may repeat.
+// A request answered 429 or 5xx is not usage, since it will be sent again.
 type usage struct {
 	requests, bytes, spans, logBytes *selfmetrics.Counter
 	refused                          *selfmetrics.Counter // by a limit; why is in ozy.intake.rejected

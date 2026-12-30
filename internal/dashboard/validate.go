@@ -217,10 +217,8 @@ func isFeedWidget(t Type) bool {
 // API spells them.
 var monitorStatuses = []string{"OK", "WARN", "ALERT", "NO_DATA"}
 
-// validateFeed checks a monitor_summary, alert_value or service_summary.
-// None of them takes queries: what they show is chosen by their own field,
-// and a query on one is a sign the author expects it to draw something it
-// will not.
+// validateFeed checks a monitor_summary, alert_value or service_summary, none of which takes
+// queries.
 func (w *Widget) validateFeed(where string) []error {
 	var errs []error
 	if len(w.Queries) > 0 {
@@ -301,10 +299,8 @@ const EnvRefused = ",{}\n\r"
 // limitBelongs is the one statement of which types take a limit.
 const limitBelongs = "limit belongs to a toplist, a monitor_summary or a service_summary"
 
-// foreignFields reports the query widgets' display fields on a type that has
-// none of them: a note, or a feed widget. takesLimit leaves limit to the
-// caller (the summaries take one). It exists because those branches return
-// before the per-type checks and would otherwise be allowed to carry anything.
+// foreignFields reports the query widgets' display fields on a type that has none. takesLimit
+// leaves limit to the caller.
 func (w *Widget) foreignFields(where, what string, takesLimit bool) []error {
 	var errs []error
 	if w.Limit != 0 && !takesLimit {

@@ -22,13 +22,9 @@ type LogPublisher interface {
 	Publish(logs []wire.Log)
 }
 
-// logs handles POST /v1/logs (§E): decode, validate each log, store what
-// survives, publish it to live tail, and report per-log outcomes.
-//
-// Order matters twice. The store comes before the publish, so a tail never
-// shows a log that a crash could then lose. And a store error is a 503 with
-// nothing published: the agent will resend the whole batch, and publishing now
-// would show it twice.
+// logs handles POST /v1/logs (§E). The store comes before the publish, so a tail never shows a
+// log that a crash could lose. After a store error nothing is published: the resend would show
+// it twice.
 func (in *Intake) logs(w http.ResponseWriter, r *http.Request) {
 	if in.queued() && in.shedding(w, TopicLogs) {
 		return

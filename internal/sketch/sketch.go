@@ -141,13 +141,8 @@ func (s *Sketch) AddWithCount(v float64, weight float64) error {
 	return nil
 }
 
-// index maps a positive value to its bucket: k = ceil(log_γ v), so bucket k
-// covers (γ^(k-1), γ^k].
-//
-// Ceil and not floor, and the difference is the whole guarantee: it is what
-// makes γ^k the bucket's *upper* bound, so the estimate 2γ^k/(γ+1) sits where
-// the relative error is exactly α at both ends of the bucket and less in the
-// middle.
+// index maps a positive value to its bucket, k = ceil(log_γ v). Ceil, not floor: it makes γ^k
+// the upper bound, and the relative error at most α.
 func (s *Sketch) index(v float64) int {
 	k := math.Ceil(math.Log(v) * s.invLogGamma)
 	// Keeps the int conversion defined.
@@ -284,14 +279,7 @@ func (s *Sketch) Quantile(q float64) (float64, error) {
 	return s.max, nil
 }
 
-// clampToRange keeps a bucket estimate inside the observed range.
-//
-// A bucket's estimate is the midpoint of a range the observations only partly
-// fill, so it can land just outside the real minimum or maximum — p99 of a
-// sketch whose largest value is 96ms should not be reported as 97ms when 96 is
-// known exactly. The clamp can only make the answer more accurate: min and max
-// are real observations, so moving an estimate onto one moves it towards the
-// truth.
+// clampToRange keeps a bucket's estimate, a midpoint, inside the observed min and max.
 func clampToRange(v, min, max float64) float64 {
 	if v < min {
 		return min
