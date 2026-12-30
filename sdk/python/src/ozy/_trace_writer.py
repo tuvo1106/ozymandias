@@ -17,7 +17,6 @@ from __future__ import annotations
 import http.client
 import json
 import logging
-import os
 import threading
 import time
 from collections import deque
@@ -74,7 +73,6 @@ class TraceWriter:
         self._flush_chunks = flush_chunks
         self._max_queue = max_queue
         self._timeout = timeout
-        self._pid = os.getpid()
         self._reset_runtime_state()
         self.chunks_sent = 0
         self.chunks_dropped = 0
@@ -231,7 +229,6 @@ class TraceWriter:
         The parent's queued chunks are the parent's to send; the child would only
         duplicate them.
         """
-        self._pid = os.getpid()
         self._reset_runtime_state()
 
     def close(self, budget: float = EXIT_BUDGET) -> None:

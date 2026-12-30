@@ -16,7 +16,7 @@ from collections.abc import Callable, Iterable
 from typing import Any
 
 from .. import tracer as _tracer
-from .._tracer import NOOP_SPAN
+from .._span import NOOP_SPAN
 from .._tracing import PROPAGATION_HEADERS
 from . import register_integration
 from ._patching import PatchSet, active_span

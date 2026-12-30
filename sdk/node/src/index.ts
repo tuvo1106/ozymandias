@@ -18,6 +18,7 @@ import { type StatsdStats, type MetricOptions, StatsdClient } from "./client.js"
 import { type InitOptions, resolveConfig } from "./config.js";
 import { patchIntegrations } from "./integrations/index.js";
 import { globalState, installExitHooks } from "./state.js";
+import { isThenable } from "./thenable.js";
 import { configureTracer } from "./trace/tracer.js";
 
 /** Reported in the `tracer` field of trace payloads; keep in step with package.json. */
@@ -144,18 +145,6 @@ function withClient(fn: (client: StatsdClient) => void): void {
 function counterArgs(value: number | MetricOptions | undefined, opts: MetricOptions | undefined): [number, MetricOptions | undefined] {
   if (typeof value === "object" && value !== null) return [1, value];
   return [value ?? 1, opts];
-}
-
-function isThenable(value: unknown): value is PromiseLike<unknown> {
-  try {
-    return (
-      value !== null &&
-      (typeof value === "object" || typeof value === "function") &&
-      typeof (value as { then?: unknown }).then === "function"
-    );
-  } catch {
-    return false; // a throwing `then` getter: treat the value as synchronous
-  }
 }
 
 const ZERO_STATS: StatsdStats = Object.freeze({ sent: 0, packets: 0, dropped: 0, errors: 0 });
