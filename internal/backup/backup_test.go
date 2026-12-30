@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/cockroachdb/pebble"
+
+	"github.com/tuvo1106/ozymandias/internal/fsutil"
 )
 
 func write(t *testing.T, dir, rel, body string) {
@@ -341,7 +343,7 @@ func TestPebbleCheckpoint_ReportsAnUnwritableParent(t *testing.T) {
 
 func TestSyncHelpers_ReportAMissingTarget(t *testing.T) {
 	gone := filepath.Join(t.TempDir(), "gone")
-	if syncDir(gone) == nil || syncTree(gone) == nil || syncFile(gone) == nil {
+	if fsutil.SyncDir(gone) == nil || syncTree(gone) == nil || syncFile(gone) == nil {
 		t.Fatal("a sync of a path that does not exist reported success")
 	}
 }

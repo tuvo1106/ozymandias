@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/cockroachdb/pebble"
+
+	"github.com/tuvo1106/ozymandias/internal/fsutil"
 )
 
 // ManifestName is the manifest's file name at the backup's root.
@@ -308,22 +310,13 @@ func Restore(src, dataDir string) (m Manifest, err error) {
 	return m, err
 }
 
-func syncDir(dir string) error {
-	d, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = d.Close() }()
-	return d.Sync()
-}
-
 func syncTree(root string) error {
 	return filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if d.IsDir() {
-			return syncDir(path)
+			return fsutil.SyncDir(path)
 		}
 		return nil
 	})

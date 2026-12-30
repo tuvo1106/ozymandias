@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/tuvo1106/ozymandias/internal/query/metricql"
+	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
 // Metrics returns the metric names this definition's queries read, as written, sorted and unique. A
@@ -90,21 +90,7 @@ func instanceTitle(title, service string) string {
 	suffix := ": " + service
 	// A suffix that exactly fills the limit is still a title.
 	if room := MaxTitle - len(suffix); room >= 0 {
-		return truncate(title, room) + suffix
+		return wire.Truncate(title, room) + suffix
 	}
-	return truncate(service, MaxTitle)
-}
-
-// truncate cuts s to at most n bytes without splitting a rune. A negative n fits nothing.
-func truncate(s string, n int) string {
-	if n <= 0 {
-		return ""
-	}
-	if len(s) <= n {
-		return s
-	}
-	for n > 0 && !utf8.RuneStart(s[n]) {
-		n--
-	}
-	return s[:n]
+	return wire.Truncate(service, MaxTitle)
 }

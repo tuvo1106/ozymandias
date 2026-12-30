@@ -1,17 +1,16 @@
 package api
 
 import (
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
 	"strconv"
 
 	"github.com/tuvo1106/ozymandias/internal/clock"
+	"github.com/tuvo1106/ozymandias/internal/httpserve"
 	"github.com/tuvo1106/ozymandias/internal/meta"
 	"github.com/tuvo1106/ozymandias/internal/query/metricql/eval"
 	"github.com/tuvo1106/ozymandias/internal/tsdb"
-	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
 // MetricTypes tells the query layer each metric's type, which decides how its
@@ -140,26 +139,8 @@ func intParam(s string, def int64, name string, errs *[]error) int64 {
 	return v
 }
 
-// writeJSON marshals before it writes the status line, which cannot be taken back: a
-// marshalling error must not be a 200 with no body.
-func writeJSON(w http.ResponseWriter, code int, v any) { _ = writeJSONErr(w, code, v) }
-
-// writeJSONErr is writeJSON for stored bytes: it also returns the error, for the caller to log
-// with the row's id.
-func writeJSONErr(w http.ResponseWriter, code int, v any) error {
-	body, err := json.Marshal(v)
-	if err != nil {
-		// Not http.Error, which would set text/plain.
-		body, code = []byte(`{"status":"error","error":"the response could not be encoded"}`),
-			http.StatusInternalServerError
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(code)
-	_, _ = w.Write(append(body, '\n'))
-	return err
-}
+func writeJSON(w http.ResponseWriter, code int, v any) { _ = httpserve.WriteJSON(w, code, v) }
 
 func writeError(w http.ResponseWriter, code int, err error) {
-	writeJSON(w, code, wire.ErrorResponse{Status: "error", Error: err.Error()})
+	httpserve.WriteError(w, code, err.Error())
 }

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tuvo1106/ozymandias/internal/fsutil"
 	"github.com/tuvo1106/ozymandias/internal/tsdb"
 	"github.com/tuvo1106/ozymandias/internal/tsdb/index"
 )
@@ -408,7 +409,7 @@ func TestBlock_ADeletionStoppedAnywhereIsFinishedAtStartup(t *testing.T) {
 			return os.RemoveAll(path)
 		}, func(d string) error {
 			events = append(events, "sync")
-			return syncDir(d)
+			return fsutil.SyncDir(d)
 		})
 		if len(events) > 0 && events[0] != "rm "+MetaFilename {
 			t.Fatalf("the first unlink was %q, not meta.json: %v", events[0], events)
@@ -455,7 +456,7 @@ func TestBlock_ADeletionKeepsGoingPastAnEntryItCannotRemove(t *testing.T) {
 			return stuck
 		}
 		return os.RemoveAll(path)
-	}, syncDir)
+	}, fsutil.SyncDir)
 	if !errors.Is(err, stuck) {
 		t.Fatalf("err = %v, want the stuck entry reported", err)
 	}
@@ -493,7 +494,7 @@ func TestBlock_TheTombstoneIsUnlinkedLastAfterAnFsync(t *testing.T) {
 		return os.RemoveAll(path)
 	}, func(d string) error {
 		events = append(events, "sync")
-		return syncDir(d)
+		return fsutil.SyncDir(d)
 	})
 	if err != nil {
 		t.Fatal(err)

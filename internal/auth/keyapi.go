@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/tuvo1106/ozymandias/internal/httpserve"
 	"github.com/tuvo1106/ozymandias/internal/meta"
 )
 
@@ -55,27 +56,27 @@ func (k *keyAPI) create(w http.ResponseWriter, r *http.Request) {
 		Limits Limits `json:"limits"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "expected {\"name\": ..., \"limits\": {...}}")
+		httpserve.WriteError(w, http.StatusBadRequest, "expected {\"name\": ..., \"limits\": {...}}")
 		return
 	}
 	secret, row, err := k.keys.Create(r.Context(), body.Name, body.Limits)
 	switch {
 	case errors.Is(err, ErrInvalid):
-		writeError(w, http.StatusBadRequest, err.Error())
+		httpserve.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	case err != nil:
-		writeError(w, http.StatusInternalServerError, "could not create the key")
+		httpserve.WriteError(w, http.StatusInternalServerError, "could not create the key")
 		return
 	}
 	v := view(row)
 	v.Key = secret
-	writeJSON(w, http.StatusCreated, v)
+	_ = httpserve.WriteJSON(w, http.StatusCreated, v)
 }
 
 func (k *keyAPI) list(w http.ResponseWriter, r *http.Request) {
 	rows, err := k.keys.List(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not list keys")
+		httpserve.WriteError(w, http.StatusInternalServerError, "could not list keys")
 		return
 	}
 	out := make([]keyView, 0, len(rows))
@@ -88,20 +89,20 @@ func (k *keyAPI) list(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, v)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"keys": out})
+	_ = httpserve.WriteJSON(w, http.StatusOK, map[string]any{"keys": out})
 }
 
 func (k *keyAPI) revoke(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "bad key id")
+		httpserve.WriteError(w, http.StatusBadRequest, "bad key id")
 		return
 	}
 	switch err := k.keys.Revoke(r.Context(), id); {
 	case errors.Is(err, meta.ErrNoAPIKey):
-		writeError(w, http.StatusNotFound, "no such key")
+		httpserve.WriteError(w, http.StatusNotFound, "no such key")
 	case err != nil:
-		writeError(w, http.StatusInternalServerError, "could not revoke the key")
+		httpserve.WriteError(w, http.StatusInternalServerError, "could not revoke the key")
 	default:
 		w.WriteHeader(http.StatusNoContent)
 	}

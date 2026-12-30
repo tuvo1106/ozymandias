@@ -9,6 +9,7 @@ import (
 	"github.com/cockroachdb/pebble"
 
 	"github.com/tuvo1106/ozymandias/internal/pebbledir"
+	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
 // sweepBatch is how many traces one write-locked deletion handles. Small, so
@@ -91,7 +92,7 @@ func (s *Store) sweepBatch(ctx context.Context, cutoff uint32) (int, error) {
 			env := sp.Meta["env"]
 			_ = b.Delete(entryKey(env, sp.Service, sp.Start, trace, span), nil)
 			_ = b.Delete(errorKey(env, sp.Service, sp.Start, trace, span), nil)
-			_ = b.Delete(resourceKey(env, sp.Service, truncate(sp.Resource, summaryResource), sp.Start, trace, span), nil)
+			_ = b.Delete(resourceKey(env, sp.Service, wire.Truncate(sp.Resource, summaryResource), sp.Start, trace, span), nil)
 		}
 		if err := s.db.Note(errors.Join(sit.Error(), sit.Close())); err != nil {
 			return 0, err

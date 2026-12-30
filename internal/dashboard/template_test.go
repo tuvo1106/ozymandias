@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
 // template is good() marked as one, with the variable a template must declare.
@@ -298,7 +300,7 @@ func TestInstanceTitle_StaysWithinTheLimitAndKeepsTheName(t *testing.T) {
 				if !strings.HasSuffix(got, ": "+service) {
 					t.Fatalf("%s: %q does not end with the service name", where, got)
 				}
-				if kept := truncate(title, MaxTitle-len(service)-2); !strings.HasPrefix(got, kept) {
+				if kept := wire.Truncate(title, MaxTitle-len(service)-2); !strings.HasPrefix(got, kept) {
 					t.Fatalf("%s: %q lost more of the title than it had to (%d bytes were available)",
 						where, got, len(kept))
 				}
@@ -330,8 +332,8 @@ func TestTruncate_ANegativeLengthIsNotAPanic(t *testing.T) {
 	}{
 		{"abc", -1}, {"", -1}, {"héllo", -99}, {"abc", 0}, {"", 0},
 	} {
-		if got := truncate(tc.s, tc.n); got != "" {
-			t.Errorf("truncate(%q, %d) = %q, want the empty string", tc.s, tc.n, got)
+		if got := wire.Truncate(tc.s, tc.n); got != "" {
+			t.Errorf("wire.Truncate(%q, %d) = %q, want the empty string", tc.s, tc.n, got)
 		}
 	}
 }

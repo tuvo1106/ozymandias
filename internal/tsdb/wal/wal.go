@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+
+	"github.com/tuvo1106/ozymandias/internal/fsutil"
 )
 
 // Record framing (docs/formats/wal.md):
@@ -181,7 +183,7 @@ func (w *WAL) openSegment(n int) error {
 	}
 	// Or a crash can lose the file's directory entry.
 	if info.Size() == 0 {
-		if err := syncDir(w.dir); err != nil {
+		if err := fsutil.SyncDir(w.dir); err != nil {
 			_ = f.Close()
 			return fmt.Errorf("%w: %w", ErrSync, err)
 		}
@@ -504,16 +506,4 @@ func listNumbered(dir, prefix, ext string) ([]int, error) {
 	}
 	sort.Ints(out)
 	return out, nil
-}
-
-func syncDir(dir string) error {
-	d, err := os.Open(dir)
-	if err != nil {
-		return fmt.Errorf("wal: opening dir %s: %w", dir, err)
-	}
-	defer func() { _ = d.Close() }()
-	if err := d.Sync(); err != nil {
-		return fmt.Errorf("wal: syncing dir %s: %w", dir, err)
-	}
-	return nil
 }

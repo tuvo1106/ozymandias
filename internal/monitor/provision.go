@@ -9,12 +9,11 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"sort"
-	"strings"
 	"syscall"
 	"time"
 
+	"github.com/tuvo1106/ozymandias/internal/fsutil"
 	"github.com/tuvo1106/ozymandias/internal/meta"
 	"github.com/tuvo1106/ozymandias/internal/monitor/spec"
 )
@@ -52,7 +51,7 @@ func Provision(ctx context.Context, store ProvisionStore, paths []string, known 
 	// unreadable detaches it for good.
 	var unknown []string
 	for _, dir := range paths {
-		files, err := jsonFiles(dir)
+		files, err := fsutil.JSONFiles(dir)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 			log.Info("provisioning monitors: no such directory, skipping", "path", dir)
@@ -215,20 +214,4 @@ func contains(s []string, v string) bool {
 		}
 	}
 	return false
-}
-
-func jsonFiles(dir string) ([]string, error) {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, err
-	}
-	var out []string
-	for _, e := range entries {
-		if e.IsDir() || !strings.EqualFold(filepath.Ext(e.Name()), ".json") {
-			continue
-		}
-		out = append(out, filepath.Join(dir, e.Name()))
-	}
-	sort.Strings(out)
-	return out, nil
 }

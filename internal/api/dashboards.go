@@ -15,6 +15,7 @@ import (
 
 	"github.com/tuvo1106/ozymandias/internal/clock"
 	"github.com/tuvo1106/ozymandias/internal/dashboard"
+	"github.com/tuvo1106/ozymandias/internal/httpserve"
 	"github.com/tuvo1106/ozymandias/internal/meta"
 )
 
@@ -213,7 +214,7 @@ func (d *Dashboards) get(w http.ResponseWriter, r *http.Request) {
 // writeDashboard answers with one stored dashboard. The response does not say why a definition
 // cannot be spliced, so the log does.
 func (d *Dashboards) writeDashboard(w http.ResponseWriter, code int, row meta.DashboardRow) {
-	if err := writeJSONErr(w, code, rowToWire(row)); err != nil {
+	if err := httpserve.WriteJSON(w, code, rowToWire(row)); err != nil {
 		d.logUnreadable(row, err, "a stored dashboard could not be encoded")
 		return
 	}

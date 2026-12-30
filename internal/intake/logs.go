@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/tuvo1106/ozymandias/internal/auth"
+	"github.com/tuvo1106/ozymandias/internal/httpserve"
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
@@ -30,20 +31,20 @@ func (in *Intake) logs(w http.ResponseWriter, r *http.Request) {
 	}
 	data, err := readBody(w, r)
 	if errors.Is(err, errTooLarge) {
-		writeError(w, http.StatusRequestEntityTooLarge, err.Error())
+		httpserve.WriteError(w, http.StatusRequestEntityTooLarge, err.Error())
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		httpserve.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if in.opts.Logs == nil {
-		writeError(w, http.StatusServiceUnavailable, "this server has no log store")
+		httpserve.WriteError(w, http.StatusServiceUnavailable, "this server has no log store")
 		return
 	}
 	valid, rejects, err := wire.DecodeLogs(data, wire.DecodeOptions{Now: in.opts.Clock.Now()})
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		httpserve.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if auth.DeniedLogBytes(w, r, len(data)) {
@@ -62,13 +63,13 @@ func (in *Intake) logs(w http.ResponseWriter, r *http.Request) {
 		}
 		in.logsAccepted.Add(int64(len(valid)))
 		in.logsRejected.Add(int64(len(rejects)))
-		writeJSON(w, http.StatusAccepted, wire.IntakeResponse{Status: "ok", Accepted: len(valid), Rejected: len(rejects), Errors: errs})
+		_ = httpserve.WriteJSON(w, http.StatusAccepted, wire.IntakeResponse{Status: "ok", Accepted: len(valid), Rejected: len(rejects), Errors: errs})
 		return
 	}
 	if len(valid) > 0 {
 		if err := in.opts.Logs.Append(r.Context(), valid); err != nil {
 			in.opts.Logger.Error("intake: storing logs", "err", err, "logs", len(valid))
-			writeError(w, http.StatusServiceUnavailable, "storing logs: "+err.Error())
+			httpserve.WriteError(w, http.StatusServiceUnavailable, "storing logs: "+err.Error())
 			return
 		}
 		if in.opts.LogHub != nil {
@@ -77,5 +78,5 @@ func (in *Intake) logs(w http.ResponseWriter, r *http.Request) {
 	}
 	in.logsAccepted.Add(int64(len(valid)))
 	in.logsRejected.Add(int64(len(rejects)))
-	writeJSON(w, http.StatusAccepted, wire.IntakeResponse{Status: "ok", Accepted: len(valid), Rejected: len(rejects), Errors: errs})
+	_ = httpserve.WriteJSON(w, http.StatusAccepted, wire.IntakeResponse{Status: "ok", Accepted: len(valid), Rejected: len(rejects), Errors: errs})
 }

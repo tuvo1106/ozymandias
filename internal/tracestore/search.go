@@ -15,6 +15,7 @@ import (
 	"github.com/cockroachdb/pebble"
 
 	"github.com/tuvo1106/ozymandias/internal/pebbledir"
+	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
 // Search limits.
@@ -201,7 +202,7 @@ func matches(f Filter, s Summary) bool {
 	switch {
 	case f.Name != "" && s.Name != f.Name:
 		return false
-	case f.Resource != "" && !strings.EqualFold(s.Resource, truncate(f.Resource, summaryResource)):
+	case f.Resource != "" && !strings.EqualFold(s.Resource, wire.Truncate(f.Resource, summaryResource)):
 		return false
 	case f.ErrorsOnly && s.Error == 0 && s.TraceError == 0:
 		return false

@@ -10,6 +10,7 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
+	"github.com/tuvo1106/ozymandias/internal/fsutil"
 	"github.com/tuvo1106/ozymandias/internal/tsdb"
 	"github.com/tuvo1106/ozymandias/internal/tsdb/chunkenc"
 )
@@ -157,7 +158,7 @@ func (w *Writer) Close() (Meta, error) {
 	if err := writeMeta(w.tmpDir, m); err != nil {
 		return Meta{}, w.abort(err)
 	}
-	if err := syncDir(w.tmpDir); err != nil {
+	if err := fsutil.SyncDir(w.tmpDir); err != nil {
 		return Meta{}, w.abort(err)
 	}
 	final := filepath.Join(w.parent, w.id)
@@ -165,7 +166,7 @@ func (w *Writer) Close() (Meta, error) {
 		return Meta{}, w.abort(fmt.Errorf("block: publishing %s: %w", final, err))
 	}
 	// Or a crash can lose the block's directory entry.
-	if err := syncDir(w.parent); err != nil {
+	if err := fsutil.SyncDir(w.parent); err != nil {
 		return Meta{}, err
 	}
 	return m, nil
@@ -242,7 +243,7 @@ func CleanTmp(parent string) (removed []string, err error) {
 		removed = append(removed, e.Name())
 	}
 	if len(removed) > 0 {
-		return removed, syncDir(parent)
+		return removed, fsutil.SyncDir(parent)
 	}
 	return removed, nil
 }

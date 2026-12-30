@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/tuvo1106/ozymandias/internal/auth"
+	"github.com/tuvo1106/ozymandias/internal/httpserve"
 	"github.com/tuvo1106/ozymandias/internal/meta"
 	"github.com/tuvo1106/ozymandias/internal/sketch"
 	"github.com/tuvo1106/ozymandias/internal/sketchstore"
@@ -28,21 +29,21 @@ func (in *Intake) sketches(w http.ResponseWriter, r *http.Request) {
 	}
 	data, err := readBody(w, r)
 	if errors.Is(err, errTooLarge) {
-		writeError(w, http.StatusRequestEntityTooLarge, err.Error())
+		httpserve.WriteError(w, http.StatusRequestEntityTooLarge, err.Error())
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		httpserve.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if in.opts.Sketches == nil {
-		writeError(w, http.StatusServiceUnavailable, "this server has no sketch store")
+		httpserve.WriteError(w, http.StatusServiceUnavailable, "this server has no sketch store")
 		return
 	}
 	now := in.opts.Clock.Now()
 	valid, rejects, err := wire.DecodeSketches(data, wire.DecodeOptions{Now: now, MaxAge: in.opts.MaxAge})
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		httpserve.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	errs := make([]string, 0, len(rejects))
@@ -52,7 +53,7 @@ func (in *Intake) sketches(w http.ResponseWriter, r *http.Request) {
 	if in.queued() {
 		accepted, _, errs, err := in.admitSketches(r.Context(), valid, now, errs)
 		if err != nil {
-			writeError(w, http.StatusServiceUnavailable, err.Error())
+			httpserve.WriteError(w, http.StatusServiceUnavailable, err.Error())
 			return
 		}
 		if len(accepted) > 0 && !in.enqueue(w, r, TopicSketches, accepted) {
@@ -60,15 +61,15 @@ func (in *Intake) sketches(w http.ResponseWriter, r *http.Request) {
 		}
 		in.accepted.Add(int64(len(accepted)))
 		in.rejected.Add(int64(len(errs)))
-		writeJSON(w, http.StatusAccepted, queuedResponse(len(accepted), errs))
+		_ = httpserve.WriteJSON(w, http.StatusAccepted, queuedResponse(len(accepted), errs))
 		return
 	}
 	resp, err := in.ingestSketches(r.Context(), valid, now, errs)
 	if err != nil {
-		writeError(w, http.StatusServiceUnavailable, err.Error())
+		httpserve.WriteError(w, http.StatusServiceUnavailable, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusAccepted, resp)
+	_ = httpserve.WriteJSON(w, http.StatusAccepted, resp)
 }
 
 // scalar is one of the four ordinary series written beside a sketch.
