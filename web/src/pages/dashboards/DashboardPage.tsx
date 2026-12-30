@@ -3,23 +3,12 @@
  * service. They differ only in where the definition comes from.
  */
 import { Link, useParams } from "react-router";
+import { Failed, Loading } from "../../ui/Status";
 import { useDashboard, useServiceDashboards } from "../../lib/useDashboards";
 import { DashboardView } from "./DashboardView";
 
 const action =
   "rounded-md border border-edge bg-panel px-2.5 py-1 hover:bg-raised";
-
-function Loading() {
-  return <p className="text-sm text-mute">Loading…</p>;
-}
-
-function Failed({ error }: { error: Error }) {
-  return (
-    <p role="alert" className="rounded-md border border-bad/40 p-3 text-sm text-bad">
-      {error.message}
-    </p>
-  );
-}
 
 /** One stored dashboard, by the id in the path. */
 export function StoredDashboardPage() {
@@ -27,9 +16,9 @@ export function StoredDashboardPage() {
   const numeric = Number(id);
   const query = useDashboard(Number.isInteger(numeric) && numeric > 0 ? numeric : undefined);
 
-  if (!Number.isInteger(numeric) || numeric <= 0) return <Failed error={new Error(`"${id}" is not a dashboard id`)} />;
+  if (!Number.isInteger(numeric) || numeric <= 0) return <Failed message={`"${id}" is not a dashboard id`} />;
   if (query.isPending) return <Loading />;
-  if (query.error) return <Failed error={query.error as Error} />;
+  if (query.error) return <Failed message={query.error.message} />;
   if (!query.data) return <Loading />;
   return (
     <DashboardView
@@ -59,7 +48,7 @@ export function ServiceDashboardPage() {
   const query = useServiceDashboards(name);
 
   if (query.isPending) return <Loading />;
-  if (query.error) return <Failed error={query.error as Error} />;
+  if (query.error) return <Failed message={query.error.message} />;
   if (!query.data?.length) {
     return <p className="text-sm text-mute">No template dashboard covers {name}.</p>;
   }

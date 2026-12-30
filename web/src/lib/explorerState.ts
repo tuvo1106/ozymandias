@@ -4,7 +4,7 @@
  * older structured form are carried in `legacy` for the server to translate. Bad values degrade to
  * defaults, which are omitted.
  */
-import { isRangePreset, type RangePreset, type TimeRange } from "./timeRange";
+import { rangeFromParams, type RangePreset, type TimeRange } from "./timeRange";
 
 /** Everything that determines the explorer's view. */
 export interface ExplorerState {
@@ -46,21 +46,6 @@ export function legacyParams(params: URLSearchParams): string {
   return out.toString();
 }
 
-function parseRange(params: URLSearchParams): TimeRange {
-  // Number("") is 0, so a blank ?from= would be 1970.
-  const int = (name: string): number => {
-    const raw = params.get(name);
-    return raw === null || raw.trim() === "" ? NaN : Number(raw);
-  };
-  const from = int("from");
-  const to = int("to");
-  if (Number.isInteger(from) && Number.isInteger(to) && from < to) {
-    return { kind: "absolute", from, to };
-  }
-  const preset = params.get("range") ?? "";
-  return isRangePreset(preset) ? { kind: "relative", preset } : DEFAULT_EXPLORER_STATE.range;
-}
-
 /**
  * Reads explorer state from URL search params. `q` wins over M1's parameters when a link carries
  * both: it is the newer spelling, and the only one this explorer writes.
@@ -70,7 +55,7 @@ export function parseExplorerState(params: URLSearchParams): ExplorerState {
   return {
     q,
     legacy: q ? "" : legacyParams(params),
-    range: parseRange(params),
+    range: rangeFromParams(params, DEFAULT_EXPLORER_STATE.range),
     live: params.get("live") !== "0",
   };
 }

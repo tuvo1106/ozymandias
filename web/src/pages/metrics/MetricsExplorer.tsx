@@ -1,11 +1,12 @@
-import { shortNames } from "../../lib/legend";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
+import { ApiError } from "../../lib/http";
+import { shortNames } from "../../lib/legend";
 import { TimeseriesChart } from "../../charts/TimeseriesChart";
 import { alignSeries, seriesLabel } from "../../lib/chartData";
 import { parseExplorerState, serializeExplorerState, type ExplorerState } from "../../lib/explorerState";
-import { ApiError, type QueryResult } from "../../lib/metricsApi";
+import { type QueryResult } from "../../lib/metricsApi";
 import {
   explorerKey,
   REFRESH_INTERVAL_MS,

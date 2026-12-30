@@ -4,7 +4,8 @@
  * draft can be saved as new. No status does not mean that nothing was written: retrying a POST may
  * create it twice.
  */
-import { ApiError } from "./metricsApi";
+
+import { ApiError } from "./http";
 import type { StoredDashboard } from "./dashboard";
 
 /** The editor's save state. */

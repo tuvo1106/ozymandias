@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "./http";
 import { createDashboard, updateDashboard } from "./dashboardsApi";
 import { problemsOf, saveFailure } from "./dashboardSave";
-import { ApiError } from "./metricsApi";
 
 const definition = { title: "t", widgets: [] };
 const stored = { ...definition, id: 7, provisioned: false, created_at: "a", updated_at: "b" };

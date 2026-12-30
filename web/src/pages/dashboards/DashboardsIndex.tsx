@@ -2,8 +2,9 @@
  * The dashboard picker. Two lists: stored dashboards, which can be edited, and services a template
  * covers, which have no row behind them.
  */
-import { Panel } from "../../ui/Panel";
 import { Link } from "react-router";
+import { Loading } from "../../ui/Status";
+import { Panel } from "../../ui/Panel";
 import { useDashboardList, useServices } from "../../lib/useDashboards";
 
 /** Lists the dashboards and the services with one. */
@@ -27,7 +28,7 @@ export function DashboardsIndex() {
 
       <Panel title="Saved">
         {list.isPending ? (
-          <p className="text-sm text-mute">Loading…</p>
+          <Loading />
         ) : null}
         {list.error ? (
           <p role="alert" className="text-sm text-bad">

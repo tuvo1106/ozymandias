@@ -1,6 +1,6 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ApiError } from "../lib/metricsApi";
+import { ApiError } from "../lib/http";
 import { createQueryClient } from "../lib/queryClient";
 import { notifyIfLoggedOut, UNAUTHORIZED_EVENT } from "../lib/authApi";
 import { LoginGate } from "./LoginGate";

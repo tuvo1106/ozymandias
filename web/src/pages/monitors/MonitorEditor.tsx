@@ -8,6 +8,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { Loading } from "../../ui/Status";
 import { definitionOf, emptyForm, formOf, previewDefinitionOf, type MonitorForm } from "../../lib/monitorForm";
 import { createMonitor, updateMonitor, type Backtest, type StoredMonitor, type Validation } from "../../lib/monitorsApi";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
@@ -41,7 +42,7 @@ function EditLoader({ id }: { id: number }) {
   const [seed, setSeed] = useState<StoredMonitor | null>(null);
   if (seed === null && m.isFetchedAfterMount && m.data && !m.error) setSeed(m.data);
   if (seed) return <MonitorEditor initial={formOf(seed)} id={id} provisioned={seed.provisioned} />;
-  if (!m.isFetchedAfterMount) return <p className="text-sm text-mute">Loading…</p>;
+  if (!m.isFetchedAfterMount) return <Loading />;
   return <ErrorText>Could not read the monitor: {m.error?.message ?? "no answer"}</ErrorText>;
 }
 

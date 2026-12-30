@@ -5,6 +5,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { Loading } from "../../ui/Status";
 import { muteMonitor, STATUSES, unmuteMonitor, type Status, type StoredMonitor } from "../../lib/monitorsApi";
 import { muteLabel, sortMonitors } from "../../lib/monitorView";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
@@ -87,7 +88,7 @@ export function MonitorsIndex() {
         </Link>
       </div>
 
-      {list.isPending ? <p className="text-sm text-mute">Loading…</p> : null}
+      {list.isPending ? <Loading /> : null}
       {list.error ? <ErrorText>{list.error.message}</ErrorText> : null}
       {rows?.length === 0 ? (
         <p className="text-sm text-mute">

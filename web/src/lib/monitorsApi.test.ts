@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "./metricsApi";
+import { ApiError } from "./http";
 import {
   backtestMonitor,
   deleteMonitor,

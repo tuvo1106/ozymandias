@@ -2,10 +2,10 @@
  * Client for ozyd's log API (docs/api.md). Times are unix MILLISECONDS, unlike the metrics API's
  * seconds. Every response is checked.
  */
-import { ApiError, getJSON } from "./metricsApi";
-import { notifyIfLoggedOut } from "./authApi";
 
-type FetchLike = typeof fetch;
+import { type FetchLike, getJSON, unexpected } from "./http";
+import { isRecord } from "./json";
+import { notifyIfLoggedOut } from "./authApi";
 
 /** One stored log as the API returns it. */
 export interface LogEntry {
@@ -77,14 +77,6 @@ export interface LogsQuery {
   to: number;
 }
 
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-
-function bad(endpoint: string): ApiError {
-  return new ApiError(`ozyd sent an unexpected ${endpoint} response`);
-}
-
 function isLogEntry(v: unknown): v is LogEntry {
   return (
     isRecord(v) &&
@@ -112,7 +104,7 @@ export async function fetchLogs(
   const extra: Record<string, string> = { limit: String(opts.limit ?? 200) };
   if (opts.cursor) extra.cursor = opts.cursor;
   const body = await getJSON(`/api/v1/logs?${params(query, extra)}`, fetchImpl, signal);
-  if (!isRecord(body) || !Array.isArray(body.logs) || !body.logs.every(isLogEntry)) throw bad("/api/v1/logs");
+  if (!isRecord(body) || !Array.isArray(body.logs) || !body.logs.every(isLogEntry)) throw unexpected("/api/v1/logs");
   return {
     logs: body.logs,
     cursor: typeof body.cursor === "string" && body.cursor ? body.cursor : undefined,
@@ -129,9 +121,9 @@ export async function fetchHistogram(
   signal?: AbortSignal,
 ): Promise<Histogram> {
   const body = await getJSON(`/api/v1/logs/aggregate?${params(query, { by })}`, fetchImpl, signal);
-  if (!isRecord(body) || typeof body.interval_ms !== "number" || !Array.isArray(body.buckets)) throw bad("/api/v1/logs/aggregate");
+  if (!isRecord(body) || typeof body.interval_ms !== "number" || !Array.isArray(body.buckets)) throw unexpected("/api/v1/logs/aggregate");
   const buckets = body.buckets.filter((b): b is HistogramBucket => isRecord(b) && typeof b.ts === "number" && isRecord(b.counts));
-  if (buckets.length !== body.buckets.length) throw bad("/api/v1/logs/aggregate");
+  if (buckets.length !== body.buckets.length) throw unexpected("/api/v1/logs/aggregate");
   return { from: query.from, to: query.to, interval_ms: body.interval_ms, buckets, truncated: body.truncated === true };
 }
 
@@ -143,11 +135,11 @@ export async function fetchFacets(
   signal?: AbortSignal,
 ): Promise<Facets> {
   const body = await getJSON(`/api/v1/logs/facets?${params(query, { keys: keys.join(","), limit: "8" })}`, fetchImpl, signal);
-  if (!isRecord(body) || !isRecord(body.facets)) throw bad("/api/v1/logs/facets");
+  if (!isRecord(body) || !isRecord(body.facets)) throw unexpected("/api/v1/logs/facets");
   const facets: Record<string, FacetValue[]> = {};
   for (const [k, vs] of Object.entries(body.facets)) {
     if (!Array.isArray(vs) || !vs.every((v) => isRecord(v) && typeof v.value === "string" && typeof v.count === "number")) {
-      throw bad("/api/v1/logs/facets");
+      throw unexpected("/api/v1/logs/facets");
     }
     facets[k] = vs as FacetValue[];
   }

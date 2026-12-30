@@ -5,7 +5,7 @@
  * value: otherwise clearing a selector would snap back to the default.
  */
 import type { TemplateVar } from "./dashboard";
-import { isRangePreset, type RangePreset, type TimeRange } from "./timeRange";
+import { rangeFromParams, type RangePreset, type TimeRange } from "./timeRange";
 
 const DEFAULT_PRESET: RangePreset = "1h";
 
@@ -34,19 +34,6 @@ export const DEFAULT_VIEW_STATE: DashboardViewState = {
 /** The prefix a variable takes in the URL, matching the query API's own. */
 export const VAR_PREFIX = "var.";
 
-function parseRange(params: URLSearchParams): TimeRange {
-  // Number("") is 0, so a blank ?from= would be 1970.
-  const int = (name: string): number => {
-    const raw = params.get(name);
-    return raw === null || raw.trim() === "" ? NaN : Number(raw);
-  };
-  const from = int("from");
-  const to = int("to");
-  if (Number.isInteger(from) && Number.isInteger(to) && from < to) return { kind: "absolute", from, to };
-  const preset = params.get("range") ?? "";
-  return isRangePreset(preset) ? { kind: "relative", preset } : DEFAULT_VIEW_STATE.range;
-}
-
 /**
  * Reads view state from the URL. A malformed field falls back to its default. Variable names are
  * lower-cased, as the lexer does.
@@ -58,7 +45,7 @@ export function parseViewState(params: URLSearchParams): DashboardViewState {
       vars[key.slice(VAR_PREFIX.length).toLowerCase()] = value.trim();
     }
   }
-  return { range: parseRange(params), live: params.get("live") !== "0", vars, events: params.get("events") === "1" };
+  return { range: rangeFromParams(params, DEFAULT_VIEW_STATE.range), live: params.get("live") !== "0", vars, events: params.get("events") === "1" };
 }
 
 /**

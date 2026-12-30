@@ -3,9 +3,8 @@
  * are; ozyd's `ozy.intake.key.*` metrics, tagged `key_id`, say what they sent. The name is joined
  * here.
  */
-import { ApiError, getJSON, type Series } from "./metricsApi";
-
-type FetchLike = typeof fetch;
+import { type FetchLike, getJSON, unexpected } from "./http";
+import { type Series } from "./metricsApi";
 
 /** Per-key ceilings; in `effective_limits`, 0 is unlimited. */
 export interface KeyLimits {
@@ -39,7 +38,7 @@ function isKey(v: unknown): v is ApiKey {
 /** Every key, oldest first, revoked ones included. */
 export async function fetchKeys(fetchImpl: FetchLike = fetch, signal?: AbortSignal): Promise<ApiKey[]> {
   const body = (await getJSON("/api/v1/keys", fetchImpl, signal)) as { keys?: unknown } | null;
-  if (!Array.isArray(body?.keys) || !body.keys.every(isKey)) throw new ApiError("Unexpected response from /api/v1/keys");
+  if (!Array.isArray(body?.keys) || !body.keys.every(isKey)) throw unexpected("/api/v1/keys");
   return body.keys;
 }
 
