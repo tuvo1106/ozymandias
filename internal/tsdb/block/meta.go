@@ -37,8 +37,7 @@ type Meta struct {
 	// its next input and so a human can trace a block back to its sources.
 	Compaction Compaction `json:"compaction"`
 	// ResolutionS is 0 for raw samples, or the rollup interval in seconds.
-	// Rollup blocks (M2 PR 2) sit beside their source at the same time range,
-	// so the querier picks by resolution rather than by time.
+	// Nothing writes rollups; the field keeps the format ready for them.
 	ResolutionS int `json:"resolution_s"`
 }
 
@@ -108,8 +107,7 @@ func ReadMeta(dir string) (Meta, error) {
 	if err := json.Unmarshal(b, &m); err != nil {
 		return Meta{}, fmt.Errorf("%w: parsing %s: %w", ErrCorrupt, filepath.Join(dir, MetaFilename), err)
 	}
-	// A version this build does not read is not damage: the block is fine and a different
-	// build wrote it, so it is not [ErrCorrupt] and is never quarantined.
+	// Another build's version is not damage: never quarantine it.
 	if m.Version != MetaVersion {
 		return Meta{}, fmt.Errorf("block: %s has version %d, this build reads %d",
 			dir, m.Version, MetaVersion)

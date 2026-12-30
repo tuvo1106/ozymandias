@@ -77,8 +77,6 @@ func FuzzDecodeEvent(f *testing.F) {
 		}
 		ev.ExitCode()
 		ev.At()
-		// The fold is one-way and total: legacy fields never override the
-		// new ones, and fill them when they are empty.
 		if ev.Action == "" && ev.Status != "" || ev.Actor.ID == "" && ev.ID != "" {
 			t.Fatalf("legacy fields not folded: %+v", ev)
 		}

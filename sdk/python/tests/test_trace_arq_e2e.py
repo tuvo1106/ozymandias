@@ -51,7 +51,6 @@ async def scenario(agent: FakeTraceAgent) -> None:
     received: dict[str, Any] = {}
 
     async def judge(ctx: dict[str, Any], submission_id: int) -> str:
-        # Strict signature: a leaked _ozymandias kwarg would be a TypeError right here.
         received["submission_id"] = submission_id
         with engine.connect() as conn:
             conn.execute(text("SELECT :n"), {"n": submission_id})

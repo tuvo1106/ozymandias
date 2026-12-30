@@ -296,8 +296,7 @@ class SpanImpl implements Span {
     } else {
       this.isLocalRoot = true;
       if (parent) {
-        // An extracted context: the trace and its sampling verdict belong to
-        // upstream, which already decided; re-deciding here could split a trace.
+        // Upstream decided the sampling, and deciding again could split the trace.
         this.traceId = parent.traceId;
         this.parentId = parent.spanId;
         this.priority = parent.priority ?? decide(rt, this.traceId, this.service);
@@ -310,7 +309,6 @@ class SpanImpl implements Span {
       this.buffer = { finished: [], rootDone: false, priority: this.priority, runtime: rt };
       this.metrics["_sampling_priority"] = this.priority;
     }
-    // A span is a service entry when nothing in this service is its parent.
     if (parentService !== this.service) this.metrics["_top_level"] = 1;
   }
 
@@ -394,8 +392,7 @@ function flushBuffer(buf: TraceBuffer): void {
   const chunk = buf.finished;
   buf.finished = [];
   if (chunk.length === 0) return;
-  // The decision is made on the root, but a partial or late chunk does not
-  // contain it: the agent's priority sampler reads the first span of the chunk.
+  // A partial chunk has no root, and the agent reads the first span.
   const first = chunk[0]!;
   first.metrics["_sampling_priority"] ??= buf.priority;
   buf.runtime.writer.enqueue(chunk);
@@ -578,8 +575,8 @@ export const tracer: Tracer = {
         [HEADER_TRACE_ID, context.traceId],
         [HEADER_PARENT_ID, context.spanId],
         [HEADER_PRIORITY, String(priority)],
-        // Always flagged as sampled: a dropped trace is recorded and counted too,
-        // and an OpenTelemetry service that saw the flag unset would record nothing.
+        // Always sampled: a dropped trace is still counted, and an OpenTelemetry service would
+        // record nothing.
         [HEADER_TRACEPARENT, `00-${context.traceId}-${context.spanId}-01`],
         [HEADER_TRACESTATE, `ozy=p:${Math.max(priority, 0)}`],
       ];
@@ -662,8 +659,7 @@ export function configureTracer(config: ResolvedConfig, sdkVersion: string, log?
     info,
     log,
     onRates: (rates) => {
-      // The agent's answer is the whole table; replacing keeps a service the
-      // agent stopped listing from keeping a stale rate forever.
+      // The whole table: a service no longer listed must not keep its rate.
       rt.rates.clear();
       for (const [k, v] of Object.entries(rates)) rt.rates.set(k, v);
     },

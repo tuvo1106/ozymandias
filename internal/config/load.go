@@ -99,13 +99,12 @@ func mergeFile(cfg any, path string, merged map[string]any, origins map[string]s
 	if len(bytes.TrimSpace(data)) == 0 {
 		return nil
 	}
-	// Strict pass: decode into a scratch copy with unknown fields rejected.
 	scratch := reflect.New(reflect.TypeOf(cfg).Elem()).Interface()
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	if err := dec.Decode(scratch); err != nil {
 		if errors.Is(err, io.EOF) {
-			return nil // only comments: an empty file, e.g. a placeholder fragment
+			return nil
 		}
 		return fmt.Errorf("config: %s: %w", path, err)
 	}
@@ -141,10 +140,7 @@ func toTree(n *yaml.Node) any {
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			k, v := n.Content[i], n.Content[i+1]
 			if k.Tag == "!!merge" { // <<: *a, or <<: [*a, *b]
-				// The mapping's own keys win over merged ones, and an
-				// earlier map in the list over a later one: so a key is
-				// taken only where none is set yet. A key the mapping sets
-				// after the << overwrites below, as it should.
+				// The mapping's own keys win over merged ones, and an earlier map over a later.
 				bases := []any{toTree(v)}
 				if list, ok := bases[0].([]any); ok {
 					bases = list
@@ -152,7 +148,7 @@ func toTree(n *yaml.Node) any {
 				for _, b := range bases {
 					base, ok := b.(map[string]any)
 					if !ok {
-						continue // the strict pass refused this file already
+						continue
 					}
 					for bk, bv := range base {
 						if _, set := m[bk]; !set {

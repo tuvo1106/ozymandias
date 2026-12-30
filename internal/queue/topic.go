@@ -146,10 +146,7 @@ func Open(opts Options) (*Topic, error) {
 	if opts.MaxBytes <= 0 {
 		opts.MaxBytes = DefaultMaxBytes
 	}
-	// Retention frees space only by deleting whole segments other than the
-	// newest. A cap under two segments can fill the newest segment before it
-	// ever rolls, and would then refuse records for good, however far the
-	// consumers get.
+	// A smaller cap can fill the newest segment, which retention never deletes.
 	if opts.MaxBytes < 2*opts.SegmentSize {
 		return nil, fmt.Errorf("queue: MaxBytes (%d) must be at least twice SegmentSize (%d)",
 			opts.MaxBytes, opts.SegmentSize)
@@ -181,11 +178,8 @@ func Open(opts Options) (*Topic, error) {
 		return nil, err
 	}
 
-	// The next offset is one past the last record — or past the highest
-	// committed offset, if that is further. It can be: retention may have
-	// deleted every record, and a restart that then numbered from 0 again
-	// would hand new records offsets a consumer has already committed past,
-	// and the consumer would skip them.
+	// Retention may have deleted every record, and numbering from 0 again would reuse committed
+	// offsets.
 	next := last
 	for _, c := range committed {
 		next = max(next, c)
@@ -206,18 +200,12 @@ func Open(opts Options) (*Topic, error) {
 		}
 	}
 
-	// StopOnSyncError: a failed fsync stops the log under its own lock, so
-	// no group Sync can run after a rollover's failed fsync and "succeed"
-	// over dropped pages before this topic hears about it.
+	// Stops the log under its own lock, so that no later Sync "succeeds" over dropped pages.
 	w, err := wal.Open(wal.Options{Dir: opts.Dir, SegmentSize: opts.SegmentSize, StopOnSyncError: true})
 	if err != nil {
 		return nil, fmt.Errorf("queue: %w", err)
 	}
-	// The previous run may have died with records written but not synced.
-	// A process crash keeps them in the page cache, so they read back as if
-	// durable — but a power cut now would still lose them, after a consumer
-	// had applied and committed them. Sync before offering them to anyone.
-	// Older segments were synced by the rollover that closed them.
+	// The page cache may hold records that a power cut would lose; sync before offering them.
 	if err := opts.openSyncFn(w); err != nil {
 		_ = w.Close()
 		return nil, fmt.Errorf("queue: syncing recovered records: %w", err)
@@ -250,9 +238,7 @@ func Open(opts Options) (*Topic, error) {
 	for _, s := range segs {
 		t.bytes += s.size
 	}
-	// Everything recovered is durable now (an unsynced record that survived
-	// the crash was just synced above; its producer was never told, and will
-	// resend it, which is a duplicate the consumers tolerate).
+	// An unsynced record's producer was never told, and will resend it.
 	t.synced = next
 	go t.syncLoop()
 	return t, nil
@@ -304,9 +290,7 @@ func scan(dir string) ([]segInfo, uint64, error) {
 	if readErr != nil {
 		return nil, 0, fmt.Errorf("queue: recovering %s: %w", dir, readErr)
 	}
-	// The reader stops quietly at a torn tail; whatever is past the last
-	// good record was never acknowledged and must go before anything is
-	// appended behind it (wal.Repair explains why).
+	// Nothing past the last good record was acknowledged (wal.Repair).
 	if end.File != "" {
 		if err := wal.TruncateTail(dir, end); err != nil {
 			return nil, 0, fmt.Errorf("queue: cutting the torn tail: %w", err)
@@ -353,8 +337,7 @@ func loadOffsets(dir string) (map[string]uint64, error) {
 	for _, e := range entries {
 		name := e.Name()
 		if strings.HasSuffix(name, ".tmp") {
-			// A commit that died before its rename. The old file is still
-			// the truth; this one is just litter.
+			// A commit that died before its rename.
 			if err := os.Remove(filepath.Join(cdir, name)); err != nil {
 				return nil, fmt.Errorf("queue: removing %s: %w", name, err)
 			}
@@ -362,7 +345,7 @@ func loadOffsets(dir string) (map[string]uint64, error) {
 		}
 		cname, ok := strings.CutSuffix(name, offsetExt)
 		if !ok || !consumerName.MatchString(cname) {
-			continue // not ours
+			continue
 		}
 		b, err := os.ReadFile(filepath.Join(cdir, name))
 		if err != nil {
@@ -388,23 +371,15 @@ func (t *Topic) Produce(ctx context.Context, payload []byte) (uint64, error) {
 		return 0, fmt.Errorf("queue: payload of %d bytes exceeds the %d limit", len(payload), MaxPayload)
 	}
 	size := int64(wal.RecordOverhead + recordHeader + len(payload))
-	// A record larger than a segment gets one to itself and overfills it.
-	// The newest segment is never retained away, so one such record could
-	// hold more than the cap leaves room for, and the topic would then
-	// refuse records for good.
+	// It could hold more than the cap leaves, in the segment that is never deleted.
 	if size > t.segmentSize {
 		return 0, fmt.Errorf("queue: a record of %d bytes does not fit a %d-byte segment", size, t.segmentSize)
 	}
-	// Encode outside the lock: copying up to 16 MiB under t.mu would stall
-	// every Poll, Commit and Stats behind it. The offset is patched in once
-	// it is known.
+	// Outside the lock: up to 16 MiB of copying.
 	data := encodeRecord(0, time.Time{}, payload)
 
-	// appendMu serializes appends, so offsets are assigned in file order.
-	// t.mu is held only around the bookkeeping on either side of the
-	// append, never across it: an append can wait on the WAL's lock for a
-	// whole group-commit fsync (or do a rollover's), and holding t.mu then
-	// would stall every Poll, Commit and Stats behind the disk.
+	// appendMu puts offsets in file order. t.mu is never held across an append, which can wait for
+	// a whole fsync.
 	t.appendMu.Lock()
 	t.mu.Lock()
 	switch {
@@ -425,16 +400,13 @@ func (t *Topic) Produce(ctx context.Context, payload []byte) (uint64, error) {
 	off := t.next // stable: only appenders change it, and appendMu is held
 	t.mu.Unlock()
 
-	// Both are stamped under appendMu, so times rise with offsets and lag
-	// in seconds is read off a monotonic sequence.
 	putOffset(data, off)
 	putTime(data, t.clock.Now())
 	err := t.logFn(t.w, wal.Record{Type: recordType, Data: data})
 	end := t.w.End()
 
 	t.mu.Lock()
-	// A rollover can succeed and the write into the new segment then fail,
-	// so the index follows the WAL's current segment either way.
+	// A rollover can succeed and the write after it fail.
 	if last := t.segs[len(t.segs)-1]; last.n != end.Segment {
 		t.segs = append(t.segs, segInfo{n: end.Segment, first: off})
 	}
@@ -442,11 +414,7 @@ func (t *Topic) Produce(ctx context.Context, payload []byte) (uint64, error) {
 	t.bytes += end.Offset - last.size
 	last.size = end.Offset
 	if err != nil {
-		// The offset is not used up: nothing was appended. A write error
-		// such as ENOSPC leaves the log usable and is worth retrying. A
-		// failed fsync (a rollover's: wal.ErrSync) or a log that has
-		// stopped (wal.ErrBroken) is not, and stops the topic exactly as a
-		// failed group commit does, failing everyone waiting on one.
+		// ENOSPC is worth retrying; a failed fsync is not.
 		if errors.Is(err, wal.ErrSync) || errors.Is(err, wal.ErrBroken) {
 			err = t.breakLocked(err)
 		} else {
@@ -466,7 +434,7 @@ func (t *Topic) Produce(ctx context.Context, payload []byte) (uint64, error) {
 	if wake {
 		select {
 		case t.kick <- struct{}{}:
-		default: // a wake-up is already pending
+		default:
 		}
 	}
 	select {
@@ -549,9 +517,7 @@ func (t *Topic) syncOnce() {
 	case err != nil:
 		err = t.breakLocked(err)
 	case t.broken != nil:
-		// A rollover's fsync failed while this one was in flight. This
-		// sync may have run after it, on the same file, and "succeeded"
-		// over pages the kernel had already dropped: it proves nothing.
+		// This sync may have "succeeded" over pages the kernel had already dropped.
 		err = t.broken
 	default:
 		t.synced = target
@@ -573,9 +539,7 @@ func (t *Topic) breakLocked(cause error) error {
 	t.broken = fmt.Errorf("queue: %s accepts no more records until ozyd restarts: %w", t.dir, cause)
 	t.gen.err = t.broken
 	close(t.gen.done)
-	// Wake waiting Polls: those that have read everything durable now
-	// learn the topic has stopped instead of waiting for records that will
-	// never come.
+	// Waiting Polls learn that the topic has stopped.
 	close(t.notify)
 	t.notify = make(chan struct{})
 	return t.broken
@@ -592,10 +556,7 @@ func (t *Topic) Consumer(name string) (*Consumer, error) {
 	if !consumerName.MatchString(name) {
 		return nil, fmt.Errorf("queue: consumer name %q must match %s", name, consumerName)
 	}
-	// Registration is serialized with retention. A pass that worked out
-	// what to delete before this consumer existed would otherwise delete
-	// the segment its start offset points into, and its offset file would
-	// then name a record that is gone — which Open refuses for ever after.
+	// Or a running pass could delete the segment this consumer starts in.
 	t.retMu.Lock()
 	defer t.retMu.Unlock()
 	t.mu.Lock()
@@ -614,23 +575,15 @@ func (t *Topic) Consumer(name string) (*Consumer, error) {
 	t.active[name] = true
 	t.committed[name] = start
 	t.mu.Unlock()
-	// (Registering again after Consumer.Close resumes from the committed
-	// offset kept in t.committed, exactly as a restart would.)
 	seg := t.locate(start)
 
 	c := &Consumer{t: t, name: name, path: filepath.Join(t.dir, consumersDir, name+offsetExt),
 		cursor: start, seg: seg, done: make(chan struct{})}
-	// Write the file for a new name — and for a known one whose file is
-	// missing, which is what a registration that failed before its rename
-	// leaves behind: without the file, a restart forgets this consumer.
+	// A registration that failed before its rename left no file.
 	_, statErr := os.Stat(c.path)
 	if !known || errors.Is(statErr, os.ErrNotExist) {
 		if err := writeOffsetFile(c.path, start); err != nil {
-			// The registration fails, but its committed offset stays: the
-			// write may have failed after its rename (a failed directory
-			// fsync), leaving a file that the next Open will load. Holding
-			// retention back for a consumer that might exist is safe;
-			// retiring records it would resume at makes the topic
+			// The offset stays: the file may exist, and retiring its records would make the topic
 			// unopenable.
 			t.mu.Lock()
 			delete(t.active, name)
@@ -665,8 +618,7 @@ func (t *Topic) retain() {
 	for _, c := range t.committed {
 		low = min(low, c)
 	}
-	// Segment i is done when the next segment starts at or below low: every
-	// offset in i is then below low. The newest segment is never deleted.
+	// The newest segment is never deleted.
 	k := 0
 	for k < len(t.segs)-1 && t.segs[k+1].first <= low {
 		k++
@@ -678,8 +630,7 @@ func (t *Topic) retain() {
 	before := t.segs[k].n
 	t.mu.Unlock()
 
-	// Only retention removes from the front of segs, and retMu serializes
-	// it, so segs[:k] are still the same segments after this.
+	// retMu serializes removals, so segs[:k] are still the same segments.
 	err := wal.Truncate(t.dir, before, nil)
 	if t.afterUnlink != nil {
 		t.afterUnlink()
@@ -692,7 +643,6 @@ func (t *Topic) retain() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if listErr != nil {
-		// Cannot tell what is gone; keep the index as it was.
 		t.retainErr = fmt.Errorf("queue: retention: %w", errors.Join(err, listErr))
 		return
 	}
@@ -743,13 +693,10 @@ func (t *Topic) Backup(dst string) error {
 		offsets[name] = off
 	}
 	t.mu.Unlock()
-	// Sizes were read before the sync, and nothing is appended while appendMu
-	// is held, so the sync makes every byte of every size durable.
+	// Sizes before the sync: nothing is appended meanwhile.
 	err := t.syncFn(t.w)
 	if err != nil {
-		// The same rule as the sync loop's: a failed fsync stops the topic and says
-		// so (Stats, /readyz, the gauge), whoever asked for the sync. Deciding it only
-		// in the sync loop left an idle topic reporting ok after a backup broke its log.
+		// A failed fsync stops the topic, whoever asked for it.
 		t.mu.Lock()
 		err = t.breakLocked(err)
 		t.mu.Unlock()
@@ -838,9 +785,7 @@ func (t *Topic) Close() error {
 	t.notify = make(chan struct{})
 	t.mu.Unlock()
 
-	// Taking appendMu waits for an append already past the closed check,
-	// so the final sync below covers it and releases its producer. Every
-	// later append sees closed and stops.
+	// Waits for an append already past the closed check.
 	t.appendMu.Lock()
 	defer t.appendMu.Unlock()
 	close(t.stop)

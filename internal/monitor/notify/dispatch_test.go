@@ -185,7 +185,6 @@ func TestSlowNotifierDoesNotBlockOthers(t *testing.T) {
 		t.Fatalf("fast notifier waited behind the slow one: %+v", evs)
 	}
 	stop()
-	// Shutdown mid-delivery records no outcome; the row stays for next start.
 	rows, evs := ob.snapshot()
 	if len(rows) != 1 || rows[0].ID != 1 || len(evs) != 2 {
 		t.Fatalf("after shutdown: rows %v events %v", rows, evs)
@@ -411,14 +410,12 @@ func TestEmailFailures(t *testing.T) {
 			t.Errorf("%s: %v (permanent %v)", c.reply, err, IsPermanent(err))
 		}
 	}
-	// Nothing listening.
 	ln, _ := net.Listen("tcp", "127.0.0.1:0")
 	addr := ln.Addr().String()
 	_ = ln.Close()
 	if err := emailTo(addr).Notify(ctx, sample()); err == nil {
 		t.Error("closed port")
 	}
-	// A bad From is permanent before anything is dialled.
 	e := emailTo(addr)
 	e.From = "nope"
 	if err := e.Notify(ctx, sample()); !IsPermanent(err) {
@@ -473,7 +470,6 @@ func TestBuildMissingSecrets(t *testing.T) {
 			t.Errorf("%s: %T %+v", name, ns[name], infos)
 		}
 	}
-	// With the password present but the user's variable set too, it builds.
 	env := map[string]string{"D": "u", "E": "p"}
 	ns, _ := Build(map[string]config.Notifier{"m": {Type: "email", To: []string{"a@b.c"},
 		SMTP: config.SMTP{Host: "h", Port: 25, From: "o@l", UserEnv: "D", PasswordEnv: "E"}}}, func(k string) string { return env[k] }, nil)

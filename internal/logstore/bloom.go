@@ -90,8 +90,7 @@ func textsOf(l *wire.Log, add func(string)) {
 				walk(e)
 			}
 		default:
-			// Includes null: the matcher reads it as the text "null", so @user:null
-			// finds it, and the filter must hold what the matcher can find.
+			// The matcher reads null as the text "null".
 			add(logql.ValueText(v))
 		}
 	}

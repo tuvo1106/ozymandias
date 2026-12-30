@@ -111,8 +111,7 @@ func (c *Conn) Do(ctx context.Context, args ...string) (Value, error) {
 	if err := c.nc.SetDeadline(deadline); err != nil {
 		return Value{}, c.breakWith(err)
 	}
-	// A deadline in the past wakes any blocked read or write, so cancelling
-	// ctx does not have to wait for the deadline to pass.
+	// A deadline in the past wakes a blocked read or write.
 	stop := context.AfterFunc(ctx, func() { _ = c.nc.SetDeadline(time.Unix(1, 0)) })
 	defer stop()
 

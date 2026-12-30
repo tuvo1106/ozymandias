@@ -57,8 +57,6 @@ func equalSamples(a, b []sample) bool {
 }
 
 func TestChunk_RoundTrip(t *testing.T) {
-	// Each case is chosen to exercise a specific branch of the encoder; the
-	// names say which, because a failure here should point at the branch.
 	cases := []struct {
 		name    string
 		samples []sample
@@ -91,7 +89,6 @@ func TestChunk_RoundTrip(t *testing.T) {
 			if got := readAll(t, c); !equalSamples(got, tc.samples) {
 				t.Errorf("round trip mismatch\n got %v\nwant %v", got, tc.samples)
 			}
-			// Same again through the on-disk form, which is how a block reads it.
 			raw, err := FromBytes(c.Bytes())
 			if err != nil {
 				t.Fatal(err)
@@ -120,8 +117,6 @@ func constant(n int, v float64) []sample {
 }
 
 func TestChunk_RejectsOutOfOrderAndDuplicateTimestamps(t *testing.T) {
-	// The whole layout assumes time only moves forward; going backwards is not
-	// representable, so it must be refused rather than silently mis-encoded.
 	for _, tc := range []struct {
 		name   string
 		second int64
@@ -143,9 +138,6 @@ func TestChunk_RejectsOutOfOrderAndDuplicateTimestamps(t *testing.T) {
 			}
 		})
 	}
-	// Same rule from the third sample on, where the delta-of-delta path runs, and both halves of
-	// it: with only the "earlier" case, `t < a.t` there would pass for `t <= a.t` and the encoder
-	// would accept a duplicate timestamp.
 	for _, tc := range []struct {
 		name  string
 		third int64
@@ -181,9 +173,6 @@ func TestChunk_FullRefusesMore(t *testing.T) {
 }
 
 func TestChunk_AppenderResumesAnExistingChunk(t *testing.T) {
-	// A head chunk is appended to across restarts of the appender; resuming
-	// must reconstruct the encoder state exactly, or the next sample decodes
-	// as garbage.
 	first := []sample{{0, 1}, {10000, 2}, {20000, 2}, {30000, 7.5}}
 	c := appendAll(t, first)
 
@@ -215,9 +204,6 @@ func TestFromBytes_RejectsAShortHeader(t *testing.T) {
 }
 
 func TestChunk_TruncatedStreamIsAnErrorNotGarbage(t *testing.T) {
-	// A chunk whose header promises more samples than the bytes hold must
-	// report an error. Silently returning what it could decode would let a
-	// corrupt block look like a short one.
 	c := appendAll(t, regular(20, 0, 10000, 1))
 	full := c.Bytes()
 	for _, cut := range []int{headerLen, headerLen + 1, len(full) / 2, len(full) - 1} {
@@ -235,9 +221,6 @@ func TestChunk_TruncatedStreamIsAnErrorNotGarbage(t *testing.T) {
 }
 
 func TestChunk_CompressionIsWorthIt(t *testing.T) {
-	// The M2 acceptance target is ≤ 2 bytes/sample for a realistic series.
-	// This is the encoder's half of that claim, on the two shapes that
-	// dominate real data.
 	for _, tc := range []struct {
 		name    string
 		samples []sample
@@ -258,17 +241,12 @@ func TestChunk_CompressionIsWorthIt(t *testing.T) {
 }
 
 func TestChunk_ResumingDoesNotWriteIntoTheCallersBytes(t *testing.T) {
-	// FromBytes does not copy, so the chunk points at memory someone else
-	// owns — today a buffer the block reader allocated, one day a mapped
-	// region. Resuming an appender on it and writing must not touch those
-	// bytes: the chunk takes its own buffer first.
 	src := NewChunk()
 	a, err := src.Appender()
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Five samples leaves the stream mid-byte, which is the case where a
-	// resumed appender continues *inside* the last byte rather than after it.
+	// Five samples leave the stream mid-byte.
 	for i := 0; i < 5; i++ {
 		if err := a.Append(int64(i)*10_000, float64(i)); err != nil {
 			t.Fatal(err)
@@ -276,8 +254,6 @@ func TestChunk_ResumingDoesNotWriteIntoTheCallersBytes(t *testing.T) {
 	}
 	encoded := append([]byte(nil), src.Bytes()...)
 
-	// The caller's buffer, with spare capacity behind it that an in-place
-	// append would scribble into.
 	owner := make([]byte, len(encoded), len(encoded)+32)
 	copy(owner, encoded)
 	spare := owner[:cap(owner)][len(encoded):]
@@ -308,7 +284,6 @@ func TestChunk_ResumingDoesNotWriteIntoTheCallersBytes(t *testing.T) {
 		}
 	}
 
-	// And the chunk itself is still correct, which is the other half.
 	it, want := c.Iterator(), 0
 	for it.Next() {
 		gotT, gotV := it.At()
@@ -326,11 +301,6 @@ func TestChunk_ResumingDoesNotWriteIntoTheCallersBytes(t *testing.T) {
 }
 
 func TestChunk_AnEmptyBorrowedChunkIsCopiedBeforeTheFirstWrite(t *testing.T) {
-	// The empty case of TestChunk_ResumingDoesNotWriteIntoTheCallersBytes,
-	// which is not the same code path: there is nothing to resume, so the
-	// appender could be handed back still pointing at the caller's array. A
-	// block's chunk reader hands FromBytes a slice whose spare capacity holds
-	// the record's trailing checksum.
 	header := []byte{0, 0}
 	owner := make([]byte, len(header), len(header)+8)
 	copy(owner, header)
@@ -370,14 +340,6 @@ func TestChunk_AnEmptyBorrowedChunkIsCopiedBeforeTheFirstWrite(t *testing.T) {
 }
 
 func TestChunk_ABorrowedBufferLongerThanItsPayload(t *testing.T) {
-	// The fuzzer's find, written out so the reason survives the corpus file.
-	//
-	// A chunk's header says how many samples it holds; the bytes behind it are
-	// whatever is there. The two disagreeing is one bit-flip away from any real
-	// chunk, and the appender's copy sized its new buffer from where the
-	// *payload* ends — which, for a header claiming few samples over a long
-	// body, is a capacity below the buffer's own length, and make panics on
-	// that before anything gets a chance to reject the chunk.
 	long := make([]byte, 128)
 	long[0], long[1] = 0, 0 // the header: zero samples
 	for i := 2; i < len(long); i++ {
@@ -397,7 +359,6 @@ func TestChunk_ABorrowedBufferLongerThanItsPayload(t *testing.T) {
 	if err := a.Append(1000, 1); err != nil {
 		t.Fatalf("append: %v", err)
 	}
-	// And the caller's bytes are still the caller's.
 	for i := 2; i < len(long); i++ {
 		if long[i] != '0' {
 			t.Fatalf("appending rewrote byte %d of the caller's buffer", i)

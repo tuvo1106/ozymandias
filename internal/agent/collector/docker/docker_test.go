@@ -209,8 +209,6 @@ func TestDocker_TagsAndGauges(t *testing.T) {
 			t.Errorf("%s on the first run: it needs two readings", rate)
 		}
 	}
-	// One-shot stats carry no previous sample, so CPU is measured between
-	// this run's reading and the last one.
 	api.mu.Lock()
 	api.stats[idAPI] = stats(2)
 	api.mu.Unlock()
@@ -218,7 +216,6 @@ func TestDocker_TagsAndGauges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// (250-150) / (21000-11000) × 4 cpus × 100
 	if v := g.one(t, "container.cpu.usage").Value; math.Abs(v-4) > 1e-9 {
 		t.Errorf("cpu = %v, want 4", v)
 	}

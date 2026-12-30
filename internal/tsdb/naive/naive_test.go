@@ -97,9 +97,6 @@ func TestStore_SelectBoundsAreInclusiveAndEmptySeriesOmitted(t *testing.T) {
 }
 
 func TestStore_SamplesAreAppendOnly(t *testing.T) {
-	// ADR-0011. The store could overwrite — it is SQL — but the TSDB behind
-	// the same interface cannot, and a reference implementation that behaves
-	// differently from the thing it is a reference for is worse than none.
 	s, _ := open(t)
 	mustAppend(t, s, ss("m", nil, sm(1000, 1), sm(2000, 2)))
 
@@ -160,8 +157,6 @@ func TestStore_SamplesAreAppendOnly(t *testing.T) {
 }
 
 func TestStore_TheAppendOnlyRuleSurvivesAReopen(t *testing.T) {
-	// The newest timestamp per series is in memory, so it has to be recovered
-	// at open — otherwise a restart would silently re-admit old samples.
 	s, path := open(t)
 	mustAppend(t, s, ss("m", nil, sm(1000, 1), sm(2000, 2)))
 	if err := s.Close(); err != nil {
@@ -425,7 +420,6 @@ func TestStore_CancelledContext(t *testing.T) {
 	if _, err := s.TagKeys(cctx, "m"); err == nil {
 		t.Error("TagKeys with a cancelled context")
 	}
-	// Nothing half-written: the store still has exactly the first series.
 	if st := s.Stats(); st.Series != 1 {
 		t.Fatalf("stats %+v", st)
 	}

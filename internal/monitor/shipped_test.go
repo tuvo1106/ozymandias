@@ -108,11 +108,8 @@ func TestShippedErrorRatesReadWholeRatios(t *testing.T) {
 }
 
 func checkErrorRate(t *testing.T, c *spec.Compiled, svc string) {
-	// Rolled-up buckets are epoch-aligned, so where a burst falls decides how
-	// it is split. Swept over every ten-second offset across a whole bucket: a
-	// burst of twice the bucket width (four minutes) always fills one bucket
-	// and reads its full rate; a burst of one to two widths always puts at
-	// least half a bucket's worth into one, so reads at least half its rate.
+	// Buckets are epoch-aligned, so where a burst falls decides how it is split: sweep every
+	// offset.
 	full := 100 * 5.0 / 105
 	for _, burst := range []struct {
 		length  time.Duration
@@ -125,9 +122,8 @@ func checkErrorRate(t *testing.T, c *spec.Compiled, svc string) {
 				func(time.Duration) float64 { return 100 })
 			h.points("http.request.count", []string{"env:dev", "service:" + svc, "status:500"}, start, start+burst.length,
 				func(time.Duration) float64 { return 5 })
-			// Late enough that the window, which ends 30 s and up to one bucket
-			// before now, has closed over the whole burst; early enough that it
-			// still starts before it.
+			// Late enough that the window has closed over the whole burst, and still starts before
+			// it.
 			now := start + burst.length + 2*time.Minute + 30*time.Second
 			vals, _, err := h.ev.Evaluate(context.Background(), c, t0.Add(now))
 			if err != nil {
@@ -142,8 +138,6 @@ func checkErrorRate(t *testing.T, c *spec.Compiled, svc string) {
 		}
 	}
 
-	// One environment's errors are not diluted by another's traffic: a prod
-	// outage under a busy dev stack still reads as prod's own ratio.
 	t.Run("environments apart", func(t *testing.T) {
 		h := newHarness(t)
 		for _, s := range []struct {
@@ -175,8 +169,6 @@ func checkErrorRate(t *testing.T, c *spec.Compiled, svc string) {
 	}{
 		{"one percent", steady(99), steady(1), 1},
 		{"total outage", steady(0), steady(5), 100},
-		// No 5xx series means no value, which a group that never had data
-		// does not turn into NO_DATA (state/doc.go): it simply never alerts.
 		{"healthy", steady(100), steady(0), math.NaN()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -268,9 +260,6 @@ func TestShippedMessagesNameTheirGroupAndRecover(t *testing.T) {
 				}
 			}
 		}
-		// The same status, value and threshold, differing only in the flags a
-		// template branches on: printing {{.Status}} or {{.Value}} cannot make
-		// the two differ, only a recovery branch can.
 		same := spec.Data{Status: "S", PrevStatus: "P", Value: 7, Threshold: 20}
 		alert, recovery := same, same
 		alert.IsAlert, recovery.IsRecovery = true, true

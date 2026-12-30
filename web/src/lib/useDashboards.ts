@@ -148,14 +148,8 @@ export function useDashboardData(
   const live = state.live && state.range.kind === "relative";
   const chunks = requests.chunks;
   const batch = useQuery({
-    // `id` is in the key because the cached *value* is keyed by widget id. Two
-    // dashboards can hold the same queries in the same order under different
-    // widget ids — a saved copy of another one, which this build invites by
-    // making a template instance storable — and without this they share an
-    // entry, `pairResults` files the answer under the first one's ids, and
-    // every widget on the second draws nothing at all. Nothing corrects it
-    // either: the entry is fresh for five seconds, and an absolute range has no
-    // refetch interval to come back with the right answer.
+    // id: results are keyed by widget id, and two dashboards can hold the same queries under other
+    // ids.
     queryKey: [
       "dashboards",
       "batch",
@@ -167,12 +161,7 @@ export function useDashboardData(
     queryFn: async ({ signal }) => {
       const range = resolveTimeRange(state.range, now());
       const settled = await Promise.allSettled(
-        // The slots travel *with* the answer, so the pairing below never uses
-        // the chunk a later render happens to hold. A kept answer outlives the
-        // request that asked for it, and pairing it against a definition that
-        // has since lost a widget would attribute result n to whichever widget
-        // now sits at slot n — one widget showing another's numbers, which is
-        // the worst failure a dashboard has.
+        // The slots travel with the answer, which can outlive the definition it was asked for.
         chunks.map(async (chunk) => ({
           slots: chunk,
           answer: await fetchBatch(
@@ -193,20 +182,8 @@ export function useDashboardData(
     },
     enabled: chunks.length > 0,
     refetchInterval: live ? REFRESH_INTERVAL_MS : (false as const),
-    // `keepPreviousData`, but only within one dashboard. Plain
-    // `keepPreviousData` keeps whatever *this observer* last saw, whichever key
-    // produced it — and an observer outlives a change of dashboard, because
-    // `/dashboards/1 → /dashboards/2` is one route match and the second
-    // definition is usually already cached, so nothing unmounts. The previous
-    // dashboard's answer would then stand in for this one and be paired by
-    // widget id, and two dashboards share ids far more often than they should:
-    // the same template instantiated for two services has identical ids by
-    // construction, so service B would briefly show service A's numbers.
-    //
-    // Naming the dashboard in the key is what makes this checkable — and is
-    // also what created the hazard, since before it the two shared one entry
-    // outright. The key says whose answer this is; this says whose answer may
-    // stand in for it.
+    // Only within one dashboard: the observer outlives a change of dashboard, and two made from one
+    // template share widget ids, so one would show the other's numbers.
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[ID_IN_KEY] === id ? previous : undefined,
   });
@@ -217,9 +194,7 @@ export function useDashboardData(
     id,
     now,
   );
-  // Memoized so the widgets' own memos can hit. An unmemoized Map here is a new
-  // object every render, and every `useMemo` keyed on it — down to the
-  // `setData` that redraws each chart — fires with it.
+  // Memoized, or every chart redraws on every render.
   const byWidget = useMemo(
     () =>
       mergeWidgetResults(
@@ -230,20 +205,11 @@ export function useDashboardData(
     [batch.data],
   );
   const answered = batch.data?.ok[0]?.answer;
-  // A dashboard of nothing but heatmaps has no batch to take the window from,
-  // so it comes from the first sketch that answered. Without this the x-axis
-  // would sit on the requested window forever, which is right to within a
-  // bucket and wrong in exactly the way the server's own `from`/`to` exist to
-  // correct.
+  // A dashboard of only heatmaps has no batch to take the window from.
   const fromSketch = [...sketches.sketches.values()].find((s) => s.data)?.data;
   return {
     byWidget,
     sketches: sketches.sketches,
-    // Either half of the page: a dashboard of nothing but heatmaps has no
-    // batch at all, so reading only that one would leave it undimmed with
-    // nothing to say it is showing the previous window — and on a mixed one
-    // the dim would clear the moment the lines landed, while the heatmaps were
-    // still answering the old question.
     isRefreshing:
       (chunks.length > 0 && batch.isPlaceholderData) || sketches.isRefreshing,
     error: (batch.error as Error | undefined) ?? batch.data?.error ?? null,
@@ -283,7 +249,7 @@ export function useDashboardSketches(
   const live = state.live && state.range.kind === "relative";
   const key = JSON.stringify(heatmaps.map((h) => h.q));
   const query = useQuery({
-    // `id` for the same reason as the batch: the value is keyed by widget id.
+    // id: as for the batch.
     queryKey: [
       "dashboards",
       "sketches",
@@ -297,9 +263,6 @@ export function useDashboardSketches(
       const settled = await Promise.allSettled(
         heatmaps.map((h) => fetchSketch(h.q, range, bound, fetch, signal)),
       );
-      // Keyed by widget so the grid can look one up without scanning. Last one
-      // wins where two heatmaps share a widget id, which the server's own
-      // validation makes impossible.
       const out = new Map<string, SketchState>();
       heatmaps.forEach((h, i) => {
         const r = settled[i];
@@ -315,21 +278,13 @@ export function useDashboardSketches(
     },
     enabled: heatmaps.length > 0,
     refetchInterval: live ? REFRESH_INTERVAL_MS : (false as const),
-    // Only within one dashboard — see the batch above for what plain
-    // `keepPreviousData` does across two.
+    // Only within one dashboard, as for the batch.
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[ID_IN_KEY] === id ? previous : undefined,
   });
   return {
     sketches: query.data ?? EMPTY_SKETCHES,
-    // `enabled: false` does not stop a placeholder being computed — query-core
-    // only asks whether the query is pending, and a disabled one is. So a
-    // dashboard that loses its last heatmap while keeping its id retains the
-    // old map as a placeholder, `isPlaceholderData` stays true, and nothing
-    // will ever fetch to clear it: the page dims and stays dimmed with nothing
-    // in flight. Not reachable today — a mounted definition cannot lose a
-    // widget without a refetch, and the definition query has none — which is
-    // exactly the kind of latch that comes true the day one is added.
+    // A disabled query still computes a placeholder, which would leave the page dimmed for good.
     isRefreshing: heatmaps.length > 0 && query.isPlaceholderData,
   };
 }

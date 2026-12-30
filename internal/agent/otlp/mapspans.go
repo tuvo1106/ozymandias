@@ -221,8 +221,7 @@ func parent(s *span) string {
 
 func (m *mapper) span(s *span, p process, entry bool) wire.Span {
 	a := newAttributes(s.attrs)
-	// Before redaction, which reads "password@host" in a URL as an email address and
-	// takes the host with it.
+	// Before redaction, which would read password@host as an email address.
 	for _, k := range []string{"url.full", "http.url"} {
 		if raw, ok := a[k].(string); ok {
 			a[k], _ = cleanURL(raw)
@@ -288,8 +287,7 @@ func (m *mapper) leftovers(sp *wire.Span, a attributes) {
 		if _, taken := sp.Meta[k]; taken {
 			continue
 		}
-		// These say where a span ran, and env is a metric tag: an attribute that
-		// happens to have the name must not set them.
+		// env is a metric tag: an attribute must not set it.
 		if k == "env" || k == "host" || k == "version" {
 			k = "attr." + k
 		}
@@ -308,8 +306,7 @@ func (m *mapper) leftovers(sp *wire.Span, a attributes) {
 			}
 		}
 	}
-	// The markers are the agent's to set: a sender's own _top_level would double
-	// count its requests.
+	// The agent's to set: a sender's _top_level would double count its requests.
 	for _, k := range []string{wire.MetricSamplingPriority, wire.MetricTopLevel, wire.MetricMeasured} {
 		delete(sp.Metrics, k)
 	}
@@ -386,7 +383,7 @@ func (m *mapper) operation(sp *wire.Span, s *span, a attributes, set func(k, v s
 	case s.kind == kindProducer:
 		sp.Name, sp.Type = queueName(messaging)+".enqueue", wire.SpanTypeQueue
 	case caches[database]:
-		// The statement is not kept: a cache's holds keys and the values themselves.
+		// A cache's statement holds its keys and values.
 		sp.Name, sp.Type = database+".command", wire.SpanTypeCache
 		if command, _, _ := strings.Cut(statement, " "); command != "" {
 			sp.Resource = strings.ToUpper(command)

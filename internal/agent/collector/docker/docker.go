@@ -213,8 +213,7 @@ func (c *Collector) Collect(ctx context.Context, emit collector.Emit) error {
 
 	res := &run{out: map[string]*collector.Metric{}}
 
-	// Every listed container is live, including any a timed-out run did
-	// not reach: their previous samples must survive to the next run.
+	// Includes containers a timed-out run did not reach, so that their samples survive.
 	live := make(map[string]bool, len(list))
 	for _, ct := range list {
 		live[ct.ID] = true
@@ -231,7 +230,7 @@ func (c *Collector) Collect(ctx context.Context, emit collector.Emit) error {
 		case <-ctx.Done():
 		}
 		if ctx.Err() != nil {
-			break // out of time: what was read is still sent
+			break
 		}
 		wg.Go(func() {
 			defer func() { <-sem }()
@@ -245,9 +244,7 @@ func (c *Collector) Collect(ctx context.Context, emit collector.Emit) error {
 	}
 	wg.Wait()
 	c.countImages(list, emit)
-	// What is kept about a container is forgotten when it leaves the list,
-	// not by age: rate readings carry the daemon's clock, which need not
-	// agree with the agent's (a VM's clock after the host sleeps).
+	// Not by age: the daemon's clock need not agree with the agent's.
 	c.livesMu.Lock()
 	maps.DeleteFunc(c.lives, func(id string, _ *life) bool { return !live[id] })
 	c.livesMu.Unlock()
@@ -279,8 +276,7 @@ func (c *Collector) countImages(list []dockerapi.Container, emit collector.Emit)
 	c.livesMu.Unlock()
 	for img := range c.images {
 		if perImage[img] == 0 {
-			// Its last container stopped: say 0 once, rather than leave the
-			// last count standing until the series goes stale.
+			// Say 0 once, or the last count stands until the series goes stale.
 			emit(collector.Metric{Name: "docker.containers.running", Value: 0, Tags: []string{"image_name:" + img}})
 		}
 	}
@@ -329,8 +325,7 @@ func (c *Collector) inspected(ctx context.Context, id string) (started time.Time
 	defer c.livesMu.Unlock()
 	l = c.lives[id]
 	if l == nil || l.gen != gen {
-		// It restarted while being inspected: the answer may be the old
-		// start. Leave the cache empty so the next run inspects again.
+		// Restarted while being inspected: the answer may be the old start.
 		return time.Time{}, image, gen
 	}
 	l.started, l.image = j.State.StartedAt, j.Config.Image
@@ -349,15 +344,14 @@ func (c *Collector) one(ctx context.Context, ct dockerapi.Container, started tim
 		return fmt.Errorf("%s: %w", ct.Name(), err)
 	}
 	if !s.Sampled() {
-		return nil // stopped between the list and the stats call
+		return nil
 	}
 	if c.generation(ct.ID) != gen {
-		// A start event arrived while this was read: the sample may be from
-		// either life. Skip it; the next run starts from new baselines.
+		// Restarted while being read: the sample may be from either life.
 		return nil
 	}
 	if image == "" {
-		image = ct.Image // not inspected (yet): the list's reference
+		image = ct.Image
 	}
 	res.mu.Lock()
 	sn := c.seen[ct.ID]
@@ -366,28 +360,18 @@ func (c *Collector) one(ctx context.Context, ct dockerapi.Container, started tim
 		c.seen[ct.ID] = sn
 	}
 	if sn.tags == nil || sn.name != ct.Name() || sn.image != image {
-		// Normalized and canonical once, for all of this container's
-		// metrics and every run it keeps its name: the key run.add
-		// combines on, and a slice they can share (the scheduler copies
-		// tags before it decorates them).
 		sn.name, sn.image = ct.Name(), image
 		sn.tags = wire.CanonicalTags(agenttags.Normalize(c.tag.tags(sn.name, ct.ID, image, ct.Labels)))
 		sn.tagKey = strings.Join(sn.tags, ",")
 	}
 	if sn.hasCPU && sn.gen == gen && s.CPUStats.CPUUsage.TotalUsage < sn.cpu.CPUUsage.TotalUsage {
-		// The CPU counter went backwards: the container restarted and the
-		// watcher did not see the start (the daemon restarted and replays
-		// nothing). Treat it as a start — forget the start time, new
-		// baselines — and skip this sample, whose uptime would count from
-		// the old start.
+		// A restart the watcher did not see.
 		sn.hasCPU = false
 		res.mu.Unlock()
 		c.ContainerStarted(ct.ID)
 		return nil
 	}
 	if sn.gen != gen {
-		// Restarted in place since the last sample: its counters began
-		// again, so nothing is measured from the old life's readings.
 		sn.hasCPU, sn.gen = false, gen
 		prefix := ct.ID + "\x00"
 		c.rates.Forget(func(key string) bool { return strings.HasPrefix(key, prefix) })
@@ -399,17 +383,11 @@ func (c *Collector) one(ctx context.Context, ct dockerapi.Container, started tim
 	gauge := func(name string, v float64) {
 		res.add(collector.Metric{Name: name, Kind: collector.Gauge, Value: v, Tags: tags}, tagKey)
 	}
-	// Rates and uptime are timed by when the daemon took the sample (a
-	// sampled answer always has one), not by when the run began: calls
-	// queue behind MaxConcurrency, so on a busy daemon a container late in
-	// the list is sampled seconds after the run's start, by a different
-	// amount each run. The daemon's clock is also the one its start times
-	// are in, so uptime does not carry the skew between the daemon and the
-	// agent.
+	// When the daemon took the sample, not when the run began: calls queue behind MaxConcurrency.
 	at := s.Read
 	rate := func(name string, v uint64, ok bool) {
 		if !ok {
-			return // the daemon has no such counter for it: unknown, not 0
+			return
 		}
 		res.mu.Lock()
 		r, ok := c.rates.Observe(ct.ID+"\x00"+name, float64(v), at)
@@ -437,8 +415,7 @@ func (c *Collector) one(ctx context.Context, ct dockerapi.Container, started tim
 	rate("container.io.read_bytes", rd, ioOK)
 	rate("container.io.write_bytes", wr, ioOK)
 	if s.PidsStats.Current > 0 {
-		// A running container has at least one process; 0 means the daemon
-		// sent no pids_stats (no pids cgroup controller): unknown, not none.
+		// 0 means no pids cgroup controller: unknown, not none.
 		gauge("container.pids", float64(s.PidsStats.Current))
 	}
 	if !started.IsZero() && !at.Before(started) {

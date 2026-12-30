@@ -1,7 +1,7 @@
 /**
  * ozymandias — Node.js SDK.
  *
- * M1 scope: a extended-StatsD-compatible metrics client. Usage:
+ * Metrics over extended StatsD, and traces. Usage:
  *
  * ```ts
  * import { init, statsd } from "ozy";
@@ -89,8 +89,7 @@ export function init(options: InitOptions = {}): void {
     const previous = state.statsd;
     state.statsd = null;
     if (previous) void previous.close();
-    // Before the enabled check: a re-init that disables the SDK must also
-    // tear down a running tracer.
+    // Before the enabled check: a re-init that disables the SDK must tear down a running tracer.
     configureTracer(config, SDK_VERSION, config.debug ? (m) => process.stderr.write(`[ozy] ${m}\n`) : undefined);
     if (!config.enabled) {
       if (config.debug) process.stderr.write("[ozy] disabled: OZY_AGENT_HOST is not set\n");
@@ -122,8 +121,8 @@ export interface Statsd {
    */
   histogram(name: string, value: number, opts?: MetricOptions): void;
   /**
-   * Records a distribution sample (`|d`): aggregated globally with a sketch
-   * from M2 (treated like a histogram in M1). Prefer this for latencies.
+   * Records a distribution sample (`|d`): aggregated globally with a sketch.
+   * Prefer this for latencies.
    */
   distribution(name: string, value: number, opts?: MetricOptions): void;
   /** Records a duration in milliseconds (`|ms`, a histogram in the agent). */

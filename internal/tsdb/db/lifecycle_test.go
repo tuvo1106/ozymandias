@@ -34,11 +34,8 @@ func TestDB_ThreeSimulatedDays(t *testing.T) {
 		series     = 4
 	)
 	db, fake, _ := open(t, Options{
-		BlockRange: blockRange,
-		Retention:  retention,
-		// Default (54h) would let a level-3 block outlive the window it was
-		// merged from; pinned here so the shape of the run is stated, not
-		// inherited.
+		BlockRange:    blockRange,
+		Retention:     retention,
 		MaxBlockRange: 18 * time.Hour,
 	})
 
@@ -46,8 +43,6 @@ func TestDB_ThreeSimulatedDays(t *testing.T) {
 	for i := range refs {
 		refs[i] = ref("m", fmt.Sprintf("host:h%d", i))
 	}
-	// Everything acknowledged, by series key, so the end state can be checked
-	// against what the store was actually told.
 	want := map[string][]tsdb.Sample{}
 	seen := map[string]bool{} // every block ulid that ever existed
 	maxLevel := 0
@@ -99,8 +94,6 @@ func TestDB_ThreeSimulatedDays(t *testing.T) {
 	}
 	deletions = len(seen) - len(db.Blocks())
 
-	// Three days at a 2h range is 36 ranges; the head holds back a half range
-	// of landing room, so the last one or two are still in memory.
 	if cuts < 33 {
 		t.Errorf("cut %d blocks in 3 days, expected ~35", cuts)
 	}
@@ -110,15 +103,10 @@ func TestDB_ThreeSimulatedDays(t *testing.T) {
 	if deletions == 0 {
 		t.Errorf("retention never deleted anything: %d blocks ever, %d now", len(seen), len(db.Blocks()))
 	}
-	// The point of compaction: file count grows with the log of the data, not
-	// with it. 36 cuts merged 3-at-a-time and expired at 24h leaves a handful.
 	if n := len(db.Blocks()); n > 16 {
 		t.Errorf("%d blocks after 3 days: compaction is not keeping up", n)
 	}
 
-	// Now the data. Everything inside the retention window must still be
-	// readable, exactly once, and nothing outside what was appended may come
-	// back at all.
 	cutoff := fake.Now().Add(-retention).UnixMilli()
 	got := map[string][]tsdb.Sample{}
 	set, err := db.Select(ctx, tsdb.Selector{Metric: "m"}, math.MinInt64, math.MaxInt64)

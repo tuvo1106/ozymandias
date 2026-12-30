@@ -149,8 +149,7 @@ export const sqliteIntegration: Integration = {
   name: "sqlite",
   isAvailable: () => true,
   patch() {
-    // Patching needs a database instance (the class is the app's import, not
-    // ours); `instrumentSqlite(db)` is the entry point. Re-apply after unpatch:
+    // The class is the app's import, not ours.
     for (const p of patches) {
       if (p.proto["prepare"] !== p.wrapper) {
         p.proto["prepare"] = p.wrapper;

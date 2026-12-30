@@ -230,10 +230,7 @@ func (e *Evaluator) Eval(ctx context.Context, req Request) (Result, error) {
 		ctx, cancel = context.WithTimeout(ctx, timeout)
 		defer cancel()
 	}
-	// A cache of its own, for the expression that reads one selection twice: a "share of
-	// total", `sum:x{s} by {route} / sum:x{s}`, is 1.4x faster with it on 1000 series and
-	// allocates half as much. The cost is that the bucketized values stay live until the
-	// request ends, which [SelectionCacheBytes] bounds.
+	// For the expression that reads one selection twice.
 	return e.evalWith(ctx, req, &selections{budget: SelectionCacheBytes})
 }
 
@@ -278,8 +275,6 @@ func newState(req Request, shared *selections, g grid) *state {
 
 func (s *state) warnf(format string, a ...any) {
 	msg := fmt.Sprintf(format, a...)
-	// A join between two large results can drop many groups for one reason;
-	// saying it once is the useful amount.
 	if slices.Contains(s.warnings, msg) {
 		return
 	}
@@ -359,8 +354,7 @@ func (g *group) key() string {
 // legend and a golden file do not depend on map iteration order.
 func (f frame) lines(n metricql.Node, g grid) []Series {
 	if f.isScalar {
-		// A bare number is still a line: a dashboard widget whose query is
-		// `100` draws a threshold.
+		// A bare number draws a threshold.
 		pts := make([]Point, g.n)
 		for i := range pts {
 			pts[i] = Point{T: g.at(i), V: f.scalar}
@@ -388,8 +382,6 @@ func (e *Evaluator) node(ctx context.Context, n metricql.Node, g grid, st *state
 	case *metricql.Number:
 		return frame{scalar: v.Value, isScalar: true, metric: n.String()}, nil
 	case *metricql.String:
-		// The parser only accepts a string where a signature asks for one, so
-		// reaching here means a function read its arguments wrongly.
 		return frame{}, badf("the string %q is not a value", v.Value)
 	case *metricql.Unary:
 		f, err := e.node(ctx, v.X, g, st)

@@ -354,8 +354,6 @@ func TestSync_BadLabelsAreLoggedOnce(t *testing.T) {
 	if n := reg.Counter("ozy.agent.autodiscovery.errors").Value(); n != 4 {
 		t.Errorf("errors = %d", n)
 	}
-	// A container that goes and comes back (a new id) is tried afresh; the
-	// forgotten failure does not leak.
 	l.set(nil, nil)
 	d.Sync(context.Background())
 	if len(d.failed) != 0 {
@@ -419,13 +417,11 @@ func TestSync_FoldedContainersGetReplicaTags(t *testing.T) {
 	if got := replicas(); !slices.Equal(got, []string{"replica:0", "replica:1"}) {
 		t.Fatalf("replicas %v", got)
 	}
-	// job-1 goes, job-3 comes: it takes the number job-1 freed.
 	l.set([]dockerapi.Container{job("b2", "job-2"), job("c3", "job-3")}, nil)
 	d.Sync(context.Background())
 	if got := replicas(); !slices.Equal(got, []string{"replica:0", "replica:1"}) {
 		t.Fatalf("after a replica was replaced: %v", got)
 	}
-	// An unfolded container has its id, and no replica tag.
 	d2, l2, s2, _, _ := setup(t, Options{})
 	l2.set([]dockerapi.Container{job("a1", "web")}, nil)
 	d2.Sync(context.Background())

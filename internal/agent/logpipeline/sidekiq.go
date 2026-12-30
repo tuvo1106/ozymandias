@@ -50,7 +50,6 @@ func (sidekiqParser) parse(line string, p *parsed) bool {
 	fields := map[string]any{}
 	var job map[string]string
 	cut := false
-	// unread is the answer for a line that does not parse from here on.
 	unread := func() bool {
 		cut = sidekiqPayload.MatchString(line)
 		return cut
@@ -99,8 +98,8 @@ func (sidekiqParser) parse(line string, p *parsed) bool {
 	case cut:
 	case level != "" && strings.HasPrefix(rest, ":"):
 		message = strings.TrimPrefix(rest[1:], " ")
-		// A context value with ": " in it ends the context early and leaves the payload here. Only
-		// that handler writes one; otherwise "job=" is the app's own text.
+		// A context value holding ": " leaves the payload here. Otherwise "job=" is the app's own
+		// text.
 		failed = failed || sidekiqLateContext.MatchString(message)
 		if at := sidekiqLatePayload.FindStringIndex(message); failed && at != nil {
 			message = message[:at[0]] + sidekiqCut
@@ -117,7 +116,7 @@ func (sidekiqParser) parse(line string, p *parsed) bool {
 	if v := job["wrapped"]; v != "" { // ActiveJob's own class; "class" is then Sidekiq's wrapper
 		fields["class"] = v
 	}
-	// The payload has the enqueuer's trace. The context, if it has one, has the job's.
+	// The payload carries the enqueuer's trace, the context the job's own.
 	_, own := normalizeTraceID(fields["trace_id"], false)
 	_, ownDD := normalizeTraceID(fields["dd.trace_id"], true)
 	if !own && !ownDD {
@@ -142,7 +141,7 @@ func topLevelStrings(s string) (map[string]string, int) {
 	depth, start, key, isValue := 0, -1, "", false
 	for i := 0; i < len(s); i++ {
 		c := s[i]
-		if start >= 0 { // in a string
+		if start >= 0 {
 			switch c {
 			case '\\':
 				i++

@@ -83,8 +83,6 @@ func drawRecords(rt *rapid.T) []record {
 			}
 			out = append(out, mk(topic, wire.LogsPayload{Logs: v}, v))
 		case intake.TopicTraces:
-			// A client span in web and the server span it caused in api, so the edge between the
-			// services is written too: a counter, the one thing here an overwrite does not cover.
 			id := fmt.Sprintf("%032x", rapid.IntRange(1, 3).Draw(rt, "trace"))
 			start := recordBase * 1_000_000
 			web := wire.Span{TraceID: id, SpanID: fmt.Sprintf("%016x", 1), Service: "web", Name: "web.request", Resource: "GET /",
@@ -163,7 +161,6 @@ func diffStores(rt *rapid.T, aName string, a map[string][]string, bName string, 
 // The two pipeline modes are one behaviour with a queue in between (spec L3): the same requests, sent to
 // the real endpoints, must be answered with the same status and leave the same data in every store.
 func TestModes_DirectAndQueuedStoreTheSame(t *testing.T) {
-	// Two servers per iteration, as in TestIdempotent_RedeliveryLeavesStoresAsApplyingOnce.
 	if f := flag.Lookup("rapid.checks"); f != nil && f.Value.String() == f.DefValue {
 		_ = f.Value.Set("20")
 	}
@@ -215,7 +212,6 @@ func TestModes_DirectAndQueuedStoreTheSame(t *testing.T) {
 			seen[store] += len(v)
 		}
 	})
-	// Two empty stores are equal: the comparison means something only if data got there.
 	for _, store := range []string{"series", "sketches", "logs", "spans", "edges"} {
 		if seen[store] == 0 {
 			t.Errorf("no iteration stored any %s, so nothing was compared", store)

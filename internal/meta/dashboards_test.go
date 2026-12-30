@@ -48,8 +48,6 @@ func TestDashboards_CreateReadUpdateDelete(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 
-	// An update moves updated_at and leaves created_at alone: an edit is not a
-	// new dashboard, and "when was this made" has to keep meaning that.
 	t1 := t0.Add(time.Hour)
 	next := row("checkout v2")
 	updated, err := d.UpdateDashboard(ctx, created.ID, next, t1)
@@ -118,7 +116,6 @@ func TestDashboards_ProvisioningAnUnchangedFileIsNotAWrite(t *testing.T) {
 		t.Error("the row is not marked provisioned")
 	}
 
-	// The same file, an hour later.
 	again, changed, err := d.UpsertProvisionedDashboard(ctx, r, t0.Add(time.Hour))
 	if err != nil {
 		t.Fatal(err)
@@ -133,7 +130,6 @@ func TestDashboards_ProvisioningAnUnchangedFileIsNotAWrite(t *testing.T) {
 		t.Errorf("the id changed from %d to %d — upsert is by uid", first.ID, again.ID)
 	}
 
-	// An edited file is a change, and keeps the original created_at.
 	edited := r
 	edited.Definition = []byte(`{"title":"home","widgets":[]}`)
 	third, changed, err := d.UpsertProvisionedDashboard(ctx, edited, t0.Add(2*time.Hour))
@@ -172,7 +168,6 @@ func TestDashboards_AProvisionedDashboardIsReadOnlyToTheAPI(t *testing.T) {
 	if err := d.DeleteDashboard(ctx, stored.ID); !errors.Is(err, ErrProvisioned) {
 		t.Errorf("delete gave %v, want ErrProvisioned", err)
 	}
-	// And the refusal left it alone.
 	after, err := d.Dashboard(ctx, stored.ID)
 	if err != nil || after.Title != "home" {
 		t.Errorf("%+v, %v", after, err)
@@ -231,7 +226,6 @@ func TestDashboards_ListIsSortedByTitle(t *testing.T) {
 			t.Fatalf("order %v, want %v", got, want)
 		}
 	}
-	// The definitions come along, so a picker does not need a fetch per row.
 	if len(list[0].Definition) == 0 {
 		t.Error("the list dropped the definitions")
 	}
@@ -290,7 +284,6 @@ func TestDashboards_ADuplicateUIDIsItsOwnError(t *testing.T) {
 		t.Errorf("%v does not name the uid", err)
 	}
 
-	// And on update, where the collision is with a different row.
 	third := row("three")
 	stored, err := d.CreateDashboard(ctx, third, t0)
 	if err != nil {
@@ -325,7 +318,6 @@ func TestDashboards_ProvisioningWillNotStealAnAPIDashboardsUID(t *testing.T) {
 	if changed {
 		t.Error("it reported a change")
 	}
-	// Untouched: same title, same definition, still not provisioned.
 	after, err := d.Dashboard(ctx, stored.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -333,8 +325,6 @@ func TestDashboards_ProvisioningWillNotStealAnAPIDashboardsUID(t *testing.T) {
 	if after.Title != "mine" || after.Provisioned || !after.UpdatedAt.Equal(t0) {
 		t.Errorf("the API's dashboard was modified: %+v", after)
 	}
-	// And it is still writable through the API, which the takeover would have
-	// ended.
 	if _, err := d.UpdateDashboard(ctx, stored.ID, mine, t0); err != nil {
 		t.Errorf("it is no longer writable: %v", err)
 	}

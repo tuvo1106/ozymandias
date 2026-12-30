@@ -24,10 +24,6 @@ func TestShippedDashboards(t *testing.T) {
 	}
 	var found int
 	for _, e := range entries {
-		// The same predicate provisioning uses (see jsonFiles), not a
-		// case-sensitive one: a foo.JSON would otherwise be provisioned and
-		// never validated, which is precisely the hole this test exists to
-		// close.
 		if e.IsDir() || !strings.EqualFold(filepath.Ext(e.Name()), ".json") {
 			continue
 		}
@@ -41,8 +37,6 @@ func TestShippedDashboards(t *testing.T) {
 			if err != nil {
 				t.Fatalf("does not validate, so provisioning would skip it silently: %v", err)
 			}
-			// Provisioning refuses a definition with no uid, again by logging
-			// and skipping. Same reasoning.
 			if d.UID == "" {
 				t.Error(`no "uid", so provisioning would skip it`)
 			}
@@ -54,11 +48,6 @@ func TestShippedDashboards(t *testing.T) {
 			if !d.Template {
 				return
 			}
-			// A shipped template is served through
-			// /api/v1/dashboards/service/<name>, and an instance that does not
-			// validate is one the UI cannot offer to save a copy of. Checked
-			// here rather than only in template_test.go, because this is the
-			// definition that actually ships.
 			inst, err := d.Instantiate("checkout")
 			if err != nil {
 				t.Fatalf("it is a template and will not instantiate: %v", err)
@@ -66,9 +55,6 @@ func TestShippedDashboards(t *testing.T) {
 			if err := inst.Validate(); err != nil {
 				t.Errorf("its instance does not validate: %v", err)
 			}
-			// The description is inherited verbatim, so a template whose
-			// description explains templating tells the reader of an *instance*
-			// that they are looking at a template — on the URL it points them to.
 			for _, word := range []string{"template", "instantiat", "/dashboards/service/"} {
 				if strings.Contains(strings.ToLower(inst.Description), word) {
 					t.Errorf("its description mentions %q, and an instance inherits it verbatim: %q",
@@ -114,8 +100,6 @@ func assertMetricsExist(t *testing.T, widget, query string) {
 		if !ok || !strings.HasPrefix(q.Metric, "ozy.") {
 			return
 		}
-		// A percentile selects on <metric>.count, and the four derived series
-		// of a distribution are not registered names either.
 		name := strings.TrimSuffix(q.Metric, ".count")
 		for _, suffix := range []string{".sum", ".max", ".min", ".avg"} {
 			name = strings.TrimSuffix(name, suffix)
@@ -140,7 +124,6 @@ func emittedSelfMetrics(t *testing.T) map[string]bool {
 			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 				return nil
 			}
-			// Skip the web tree's vendored Go package (see AGENTS.md §7).
 			if strings.Contains(path, "node_modules") {
 				return nil
 			}

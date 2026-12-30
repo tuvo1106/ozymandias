@@ -38,8 +38,6 @@ describe("monitor status in the shell", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("cannot read its monitors");
   });
 
-  // ozyd unreachable is the home page's to say; a banner of "unknown" on
-  // every page would be noise.
   it("shows nothing when the status cannot be read", async () => {
     renderWith({ error: "boom" }, 500);
     await screen.findByText(/ozyd v is up/);

@@ -82,7 +82,7 @@ func TestServer_StartsWithADamagedBlockAndSaysSo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Ten-minute samples from 00:00 to 05:00 (1970): two blocks, [0 h, 2 h) and [2 h, 4 h), and 4 h..5 h left in the log.
+	// Two blocks, [0 h, 2 h) and [2 h, 4 h), and 4 h..5 h left in the log.
 	var batch tsdb.SeriesSamples
 	batch.Series = tsdb.NewSeriesRef("m", nil)
 	for s := int64(0); s <= 5*3600; s += 600 {
@@ -107,7 +107,6 @@ func TestServer_StartsWithADamagedBlockAndSaysSo(t *testing.T) {
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	// Damage the first block (0 h to 2 h): flip a byte of its index.
 	idx := filepath.Join(dirs[0], block.IndexFilename)
 	b, err := os.ReadFile(idx)
 	if err != nil {
@@ -125,9 +124,7 @@ func TestServer_StartsWithADamagedBlockAndSaysSo(t *testing.T) {
 	}
 	defer func() { _ = s.Close() }()
 
-	// Ready, and says so: a damaged block is data missing, not a store that has stopped.
-	// In queued mode readiness waits for the consumers, which only Run starts; what must hold at once, and
-	// always, is that the tsdb check itself is ok.
+	// In queued mode readiness waits for the consumers, which only Run starts.
 	if _, body := readyz(s.Handler()); checkOf(body, "tsdb") != "ok" {
 		t.Fatalf("a damaged block failed the tsdb readiness check: %v", body)
 	}
@@ -141,7 +138,6 @@ func TestServer_StartsWithADamagedBlockAndSaysSo(t *testing.T) {
 	if code, body := readyz(s.Handler()); code != 200 || body["status"] != "ready" {
 		t.Errorf("/readyz = %d %v, want 200 ready", code, body)
 	}
-	// Loud: the self-metric counts it from the first scrape.
 	var gauge, reads = -1.0, -1.0
 	for _, p := range s.reg.Snapshot() {
 		switch p.Name {
@@ -157,7 +153,6 @@ func TestServer_StartsWithADamagedBlockAndSaysSo(t *testing.T) {
 	if log := journal.String(); !strings.Contains(log, "block quarantined") || !strings.Contains(log, "level=ERROR") {
 		t.Errorf("no error line says a block was quarantined:\n%s", log)
 	}
-	// The rest is served: every ten-minute bucket from 2 h on, none of the damaged block's two hours.
 	var want []int64
 	for s := int64(7200); s <= 5*3600; s += 600 {
 		want = append(want, s)

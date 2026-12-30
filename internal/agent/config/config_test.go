@@ -14,8 +14,7 @@ import (
 )
 
 func TestLoad_DefaultsOnlyAreValid(t *testing.T) {
-	// Point conf.d somewhere empty so the repo's own deploy/agent.d (relative
-	// to the working directory) cannot leak into the test.
+	// Or the repo's own deploy/agent.d would leak into the test.
 	cfg, warnings, err := Load("", []string{"OZY_AGENT_CONFD_PATH=" + t.TempDir()})
 	if err != nil || len(warnings) != 0 {
 		t.Fatalf("err=%v warnings=%v", err, warnings)
@@ -99,16 +98,15 @@ func TestLoad_FragmentErrorsSurface(t *testing.T) {
 
 func TestAgent_Validate(t *testing.T) {
 	cases := map[string]func(*Agent){
-		"relative intake url": func(a *Agent) { a.Intake.URL = "/v1" },
-		"ftp intake url":      func(a *Agent) { a.Intake.URL = "ftp://x" },
-		"unparseable url":     func(a *Agent) { a.Intake.URL = "http://[::1" },
-		"empty tag":           func(a *Agent) { a.Tags = []string{" "} },
-		"tag with comma":      func(a *Agent) { a.Tags = []string{"a:b,c"} },
-		"tag with pipe":       func(a *Agent) { a.Tags = []string{"a|b"} },
-		"bad log level":       func(a *Agent) { a.Log.Level = "chatty" },
-		"bad http addr":       func(a *Agent) { a.HTTP.Addr = "8126" },
-		"hostname with comma": func(a *Agent) { a.Hostname = "mac,mini" },
-		// A count's interval is whole seconds on the wire.
+		"relative intake url":            func(a *Agent) { a.Intake.URL = "/v1" },
+		"ftp intake url":                 func(a *Agent) { a.Intake.URL = "ftp://x" },
+		"unparseable url":                func(a *Agent) { a.Intake.URL = "http://[::1" },
+		"empty tag":                      func(a *Agent) { a.Tags = []string{" "} },
+		"tag with comma":                 func(a *Agent) { a.Tags = []string{"a:b,c"} },
+		"tag with pipe":                  func(a *Agent) { a.Tags = []string{"a|b"} },
+		"bad log level":                  func(a *Agent) { a.Log.Level = "chatty" },
+		"bad http addr":                  func(a *Agent) { a.HTTP.Addr = "8126" },
+		"hostname with comma":            func(a *Agent) { a.Hostname = "mac,mini" },
 		"fractional collectors.interval": func(a *Agent) { a.Collectors.Interval = 1500 * time.Millisecond },
 		"zero collectors.interval":       func(a *Agent) { a.Collectors.Interval = 0 },
 		"sub-second collectors.interval": func(a *Agent) { a.Collectors.Interval = 500 * time.Millisecond },
@@ -179,7 +177,6 @@ func TestLoad_ShippedFragments(t *testing.T) {
 	if len(rules) != 2 || rules[1].Match != "^judge-.*" || rules[1].Replace != "judge" {
 		t.Fatalf("container_name_rewrite = %+v", rules)
 	}
-	// The stack's own rule keeps the name (it is there to drop the id).
 	stack := regexp.MustCompile(rules[0].Match)
 	for _, name := range []string{"ozymandias-gid-probe", "ozy-smoke-long", "ozy-smoke-redis"} {
 		if !stack.MatchString(name) || stack.ReplaceAllString(name, rules[0].Replace) != name {
@@ -383,7 +380,6 @@ func TestAgent_ValidateLogs(t *testing.T) {
 			t.Errorf("%s: %v, want %q", name, err, c.want)
 		}
 	}
-	// A disabled section is not validated: a broken source is dormant, not fatal.
 	a := Default()
 	a.Logs.Sources = []LogSource{{Type: "kafka"}}
 	if err := a.Validate(); err != nil {

@@ -152,7 +152,6 @@ func TestOpenAll_QuarantinesEachKindOfDamage(t *testing.T) {
 			if _, err := os.Stat(victim); !os.IsNotExist(err) {
 				t.Errorf("the damaged block is still at its own name: %v", err)
 			}
-			// Nothing deleted, nothing edited: every file is there with the same bytes.
 			after := snapshot(t, q.MovedTo)
 			if len(after) != len(before) {
 				t.Errorf("the quarantine holds %d files, the block had %d", len(after), len(before))
@@ -162,7 +161,6 @@ func TestOpenAll_QuarantinesEachKindOfDamage(t *testing.T) {
 					t.Errorf("%s changed in the move", name)
 				}
 			}
-			// The neighbour is whole and answers.
 			if blocks[0].Dir() != neighbour {
 				t.Errorf("the block that opened is %s, want the neighbour %s", blocks[0].Dir(), neighbour)
 			}
@@ -172,7 +170,6 @@ func TestOpenAll_QuarantinesEachKindOfDamage(t *testing.T) {
 			}
 			_ = want
 
-			// A second start: the set-aside block is left alone and still counted.
 			for _, b := range blocks {
 				_ = b.Close()
 			}
@@ -276,12 +273,10 @@ func TestOpenAll_AFailedQuarantineIsAnErrorNotASkip(t *testing.T) {
 // A quarantined directory is nobody's to open, clean or delete, whatever it looks like inside.
 func TestQuarantinedDirectoriesAreLeftAlone(t *testing.T) {
 	parent, victim, neighbour, _ := twoBlocks(t)
-	// Set the healthy one aside by hand: it still has a perfectly good meta.json.
 	set := victim + QuarantineMark + "1"
 	if err := os.Rename(victim, set); err != nil {
 		t.Fatal(err)
 	}
-	// And an empty one and a meta-less one, which CleanTmp would otherwise remove.
 	for _, name := range []string{"01JEMPTY" + QuarantineMark + "1", "01JNOMETA" + QuarantineMark + "1"} {
 		if err := os.MkdirAll(filepath.Join(parent, name), 0o755); err != nil {
 			t.Fatal(err)
@@ -414,7 +409,6 @@ func TestQuarantine_ASecondOneInTheSameSecondGetsAFreeName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// "Restore" it under its old name and damage it again, then set it aside in the same second.
 	if err := os.Rename(first.MovedTo, victim); err != nil {
 		t.Fatal(err)
 	}
@@ -458,7 +452,6 @@ func TestBlock_ADamagedReadNamesTheBlock(t *testing.T) {
 	if damaged.Block != blocks[0].Meta().ULID || damaged.Dir != dir || !errors.Is(err, ErrCorrupt) {
 		t.Errorf("the error names %v at %q, want %v at %q (and wrap ErrCorrupt)", damaged.Block, damaged.Dir, blocks[0].Meta().ULID, dir)
 	}
-	// An error that is not damage is passed through as it is, not dressed up as one.
 	plain := errors.New("plain")
 	if got := blocks[0].damaged(plain); !errors.Is(got, plain) || errors.As(got, new(*DamagedError)) {
 		t.Errorf("a plain error became %v", got)

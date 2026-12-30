@@ -15,12 +15,9 @@ pytestmark = pytest.mark.skipif(not hasattr(os, "fork"), reason="platform has no
 
 
 def test_child_restarts_flusher_and_sends(make_client: ClientFactory, agent: FakeAgent) -> None:
-    # Short timer so the child's *background* flusher (not an explicit
-    # flush) must deliver its metric.
     client = make_client(flush_interval=0.05)
 
-    # Parent: get the flusher running, then fork while holding the buffer
-    # lock with an unsent line in the buffer: the worst moment to fork.
+    # Fork while holding the buffer lock, with a line unsent.
     client.increment("parent.started")
     assert agent.recv() == "parent.started:1|c"
     parent_thread = client._thread
@@ -32,8 +29,7 @@ def test_child_restarts_flusher_and_sends(make_client: ClientFactory, agent: Fak
         client._buffer.append("parent.unflushed:1|c")
         client._buffer_size += len("parent.unflushed:1|c")
         with warnings.catch_warnings():
-            # 3.12+ warns that forking a multi-threaded process may deadlock;
-            # surviving exactly that is what this test is about.
+            # 3.12+ warns that forking a multi-threaded process may deadlock.
             warnings.simplefilter("ignore", DeprecationWarning)
             pid = os.fork()
 
@@ -65,7 +61,6 @@ def test_child_restarts_flusher_and_sends(make_client: ClientFactory, agent: Fak
         finally:
             os._exit(status)
 
-    # parent
     os.close(write_fd)
     _, wait_status = os.waitpid(pid, 0)
     report = os.read(read_fd, 16)
@@ -73,12 +68,10 @@ def test_child_restarts_flusher_and_sends(make_client: ClientFactory, agent: Fak
     assert report == b"ok"
     assert os.waitstatus_to_exitcode(wait_status) == 0
 
-    # The child's datagram arrives exactly once, alone.
     received = []
     client.flush()  # parent sends its own buffered line
     while (d := agent.recv_or_none(0.5)) is not None:
         received.extend(d.split("\n"))
     assert received.count("child.metric:1|c") == 1
     assert received.count("parent.unflushed:1|c") == 1
-    # The parent's flusher is unaffected.
     assert parent_thread.is_alive()

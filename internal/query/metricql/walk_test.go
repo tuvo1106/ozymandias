@@ -16,8 +16,6 @@ func TestWalk_ReachesEveryNode(t *testing.T) {
 	}
 	var seen []string
 	Walk(expr, func(n Node) { seen = append(seen, n.String()) })
-	// Parents before children, and nothing left out: two queries, three
-	// numbers, the call, the negation and the two operators.
 	for _, want := range []string{"sum:a{*}", "max:b{*}", "2", "3", "abs(sum:a{*} + max:b{*} / 2)"} {
 		if !slices.Contains(seen, want) {
 			t.Errorf("Walk never visited %q; saw %v", want, seen)
@@ -45,11 +43,9 @@ func TestVariables(t *testing.T) {
 		{`sum:a{$env}`, []string{"env"}},
 		{`sum:a{$env,$env}`, []string{"env"}},
 		{`sum:a{$Env}`, []string{"env"}},
-		// Both sides of arithmetic, and inside a function's arguments.
 		{`sum:a{$env} / sum:b{$region}`, []string{"env", "region"}},
 		{`top(sum:a{$env,service:x} by {route}, 5, "mean")`, []string{"env"}},
 		{`-abs(sum:a{$b} + sum:c{$a})`, []string{"a", "b"}},
-		// A variable is a matcher, not a value: `k:$v` is the literal "$v".
 		{`sum:a{k:$v}`, nil},
 	} {
 		t.Run(tc.query, func(t *testing.T) {
@@ -81,8 +77,6 @@ func TestParse_AVariableNameIsLowerCased(t *testing.T) {
 		if got := q.Filter[0].Var; got != "env" {
 			t.Errorf("%s lexed to Var = %q, want %q", written, got, "env")
 		}
-		// And the canonical spelling folds too, so two dashboards that differ
-		// only in the case of a variable compare equal as text.
 		if got := expr.String(); got != "sum:x{$env}" {
 			t.Errorf("%s printed as %q", written, got)
 		}

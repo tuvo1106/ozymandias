@@ -157,14 +157,13 @@ class TraceWriter:
     # -- flusher side --------------------------------------------------------------
 
     def _run(self, stop: threading.Event, wake: threading.Event) -> None:
-        # The events are arguments, not attributes read each loop, so a thread left over
-        # from before a fork or a close() can never wait on (or act for) newer state.
+        # Arguments, not attributes: a thread from before a fork or a close() must not act on new
+        # state.
         while not stop.is_set():
             woken = wake.wait(self._interval)
             if woken:
                 wake.clear()
             self._flush(self._timeout)
-        # One last drain after stop, within the exit budget.
         self._flush(min(self._timeout, EXIT_BUDGET))
 
     def flush(self) -> None:
@@ -227,7 +226,7 @@ class TraceWriter:
                 self.chunks_sent += len(batch)
                 self._read_rates(payload)
             else:
-                # 429 means the agent is already decoding 8 bodies: drop and move on.
+                # The agent is busy: drop and move on.
                 with self._lock:
                     self.chunks_dropped += len(batch)
                 self.send_errors += 1

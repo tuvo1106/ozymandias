@@ -170,7 +170,6 @@ function drawOver(u: uPlot, a: ChartAnnotations | undefined) {
     ctx.moveTo(x, top);
     ctx.lineTo(x, top + height);
     ctx.stroke();
-    // A small flag at the top, so a marker on top of a line is still seen.
     ctx.fillStyle = resolveColor(m.color);
     ctx.beginPath();
     ctx.moveTo(x, top);
@@ -205,9 +204,6 @@ export function buildOptions(
         time: true,
         range: (_u, min, max) => xRange.current ?? [min, max],
       },
-      // Only for a chart that asks to include values; every other chart
-      // keeps uPlot's own auto-range, which the dashboards were tuned with.
-      // Whether it asks is part of the chart's rebuild key.
       ...(includesY
         ? { y: { range: (_u: uPlot, min: number, max: number) => yRangeIncluding(min, max, annotations.current?.yInclude) } }
         : pin?.min !== undefined || pin?.max !== undefined
@@ -227,9 +223,7 @@ export function buildOptions(
         stroke: resolveColor(style.colors[i] ?? seriesColor(i)),
         width: 1.6,
         show: !style.hidden?.has(id),
-        // Markers only where the line cannot draw the value on its own. Always
-        // showing them clutters a dense chart; never showing them makes a
-        // series of isolated samples look like no data at all.
+        // Without markers, isolated samples look like no data.
         points: {
           show: (u: uPlot, seriesIdx: number) => hasIsolatedValues(u.data[seriesIdx] as (number | null)[]),
         },
@@ -238,9 +232,7 @@ export function buildOptions(
     legend: { show: false },
     cursor: {
       drag: { x: false, y: false },
-      // "x" and null: match the x scale by value, leave y alone. Two widgets
-      // on one dashboard share a time axis and nothing else, so syncing y
-      // would drag a percentage chart onto a byte chart's scale.
+      // null: widgets share a time axis, not a y scale.
       ...(syncKey ? { sync: { key: syncKey, scales: ["x", null] as [string | null, string | null] } } : {}),
     },
   };
@@ -291,9 +283,7 @@ export function TimeseriesChart({ data, labels, names, colors, unit, yPin, legen
     hiddenRef.current = hidden;
   });
 
-  // Build (and rebuild) the chart whenever something uPlot can't change in
-  // place does. The latest data is read from a ref so this effect doesn't
-  // depend on it; the effect below handles data-only updates.
+  // The latest data is read from a ref: data-only updates belong to the next effect.
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -315,9 +305,7 @@ export function TimeseriesChart({ data, labels, names, colors, unit, yPin, legen
     plotRef.current?.setData(data as uPlot.AlignedData, true);
   }, [data, xRange]);
 
-  // New annotations. Only a change to the values the y axis must include
-  // needs a rescale (setData); new markers or bands only need a redraw, and
-  // the first run is the chart just built, which has drawn them already.
+  // Only a change to yInclude needs a rescale.
   const yKey = JSON.stringify(annotations?.yInclude ?? []);
   const drawnY = useRef(yKey);
   const firstAnnotations = useRef(true);
@@ -332,7 +320,7 @@ export function TimeseriesChart({ data, labels, names, colors, unit, yPin, legen
       drawnY.current = yKey;
       plot.setData(dataRef.current as uPlot.AlignedData, true);
     } else {
-      // true: without it uPlot drops a layout that is still pending, and the draw throws on axes not measured yet.
+      // true: otherwise uPlot drops a pending layout, and the draw throws on unmeasured axes.
       plot.redraw(false, true);
     }
   }, [annotations, yKey]);

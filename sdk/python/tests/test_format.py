@@ -68,7 +68,6 @@ def test_format_line_order_and_omissions() -> None:
 
 
 def test_set_member_comma_becomes_underscore(make_client: ClientFactory, agent: FakeAgent) -> None:
-    # wire-protocol §A: '|', ',' and newline become '_' in set members.
     client = make_client()
     client.set("users.unique", "a,b")
     client.flush()

@@ -52,7 +52,6 @@ def test_a_sync_request_is_a_span_and_carries_the_trace_headers(traced: FakeTrac
     assert span["meta"]["http.status_code"] == "200"
     assert span["meta"]["span.kind"] == "client"
     assert span["error"] == 0
-    # The downstream service continues the trace *from the client span*, not from the root.
     (request,) = seen
     ctx = ozy.tracer.extract(dict(request.headers))
     assert ctx is not None
@@ -181,7 +180,6 @@ def test_unavailable_library_is_a_noop(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_by_default_no_host_receives_the_propagation_headers(traced: FakeTraceAgent) -> None:
-    # A trace id and a sampling decision are not for third parties; the Node SDK agrees.
     INTEGRATION.patch()
     seen: list[httpx.Request] = []
     with httpx.Client(transport=httpx.MockTransport(make_handler(seen))) as client:

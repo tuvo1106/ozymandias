@@ -104,7 +104,7 @@ func (d *DB) Observe(ctx context.Context, metric string, kind wire.Kind, interva
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if m, ok := d.metrics[metric]; ok { // lost a race with another writer
+	if m, ok := d.metrics[metric]; ok {
 		return conflict(m, kind)
 	}
 	m = Metric{Name: metric, Type: kind, Interval: interval, FirstSeen: time.Unix(now.Unix(), 0)}
@@ -139,9 +139,8 @@ func (d *DB) Ping(ctx context.Context) error { return d.db.PingContext(ctx) }
 // file, without the -wal and -shm files a plain copy of a live SQLite database
 // would need and could get wrong.
 func (d *DB) Backup(ctx context.Context, path string) error {
-	// No txMu: VACUUM INTO reads one transaction's snapshot by itself, and holding
-	// the writers' lock around it would stall every dashboard save, key change and
-	// type registration for the length of the copy for no consistency gain.
+	// No txMu: VACUUM INTO reads one snapshot, and the lock would stall every writer for the whole
+	// copy.
 	if _, err := d.db.ExecContext(ctx, `VACUUM INTO ?`, path); err != nil {
 		return fmt.Errorf("meta: backup: %w", err)
 	}

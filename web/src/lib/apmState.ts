@@ -63,7 +63,7 @@ export function parseApmState(params: URLSearchParams): ApmState {
         : DEFAULT_APM_STATE.range;
   let minMs = nonNegative(params.get("min"));
   let maxMs = nonNegative(params.get("max"));
-  // An inverted range matches nothing, which reads as "no traces": drop the max instead.
+  // An inverted range would read as "no traces".
   if (minMs !== undefined && maxMs !== undefined && maxMs < minMs) maxMs = undefined;
   if (minMs === 0) minMs = undefined;
   return {

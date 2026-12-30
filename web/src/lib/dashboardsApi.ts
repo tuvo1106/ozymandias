@@ -373,8 +373,6 @@ export interface SketchResponse {
 }
 
 function isSketchBin(v: unknown): v is [unknown, unknown, number] {
-  // The bounds may be null (see [[binBound]]); the count may not — a bin
-  // without one says nothing at all.
   return (
     Array.isArray(v) &&
     v.length === 3 &&

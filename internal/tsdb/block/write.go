@@ -87,10 +87,7 @@ func (w *Writer) AddSeries(ref tsdb.SeriesRef, samples []tsdb.Sample) error {
 		return fmt.Errorf("block: %s: %w", ref.Key(), err)
 	}
 	bs := blockSeries{ref: ref}
-	// Re-encode into full chunks rather than copying the head's. A head chunk
-	// is cut early by a block boundary or by a restart, and a block is written
-	// once and read many times, so packing them full here is paid for by every
-	// later query.
+	// Repacked: head chunks are cut early, and a block is read many times.
 	for start := 0; start < len(samples); start += chunkenc.MaxSamplesPerChunk {
 		end := min(start+chunkenc.MaxSamplesPerChunk, len(samples))
 		ref, err := w.writeChunk(samples[start:end])
@@ -145,8 +142,6 @@ func (w *Writer) Close() (Meta, error) {
 		return Meta{}, w.abort(err)
 	}
 	if w.stats.Series == 0 {
-		// An empty block is not worth a directory, and a meta with
-		// minT > maxT would confuse every consumer.
 		return Meta{}, w.abort(ErrEmpty)
 	}
 	if err := w.ix.writeTo(w.tmpDir); err != nil {
@@ -179,8 +174,7 @@ func (w *Writer) Close() (Meta, error) {
 	if err := os.Rename(w.tmpDir, final); err != nil {
 		return Meta{}, w.abort(fmt.Errorf("block: publishing %s: %w", final, err))
 	}
-	// The rename itself needs the parent synced, or a crash can lose the
-	// directory entry for a block whose files are all safely on disk.
+	// Or a crash can lose the block's directory entry.
 	if err := syncDir(w.parent); err != nil {
 		return Meta{}, err
 	}

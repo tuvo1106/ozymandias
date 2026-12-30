@@ -23,23 +23,18 @@ describe("parseViewState", () => {
     expect(parse("live=0").live).toBe(false);
   });
 
-  // Number("") is 0, so a blank ?from= would otherwise be a valid window
-  // starting at the epoch and quietly query January 1970.
   it("ignores a half-written or backwards window", () => {
     expect(parse("from=&to=200").range).toEqual(DEFAULT_VIEW_STATE.range);
     expect(parse("from=300&to=200").range).toEqual(DEFAULT_VIEW_STATE.range);
     expect(parse("range=nonsense").range).toEqual(DEFAULT_VIEW_STATE.range);
   });
 
-  // The distinction the whole encoding exists for.
   it("tells an unchosen variable from one cleared on purpose", () => {
     expect(parse("").vars.env).toBeUndefined();
     expect(parse("var.env=").vars.env).toBe("");
     expect(parse("var.env=prod").vars.env).toBe("prod");
   });
 
-  // The lexer lower-cases a $name as it reads one and the API lower-cases
-  // var.<name> to match, so a link that shouts still resolves.
   it("lower-cases variable names", () => {
     expect(parse("var.Env=prod").vars.env).toBe("prod");
   });
@@ -68,8 +63,6 @@ describe("serializeViewState", () => {
     expect(serializeViewState(DEFAULT_VIEW_STATE).toString()).toBe("");
   });
 
-  // Omitting this one would make a cleared selector snap back to the
-  // definition's default on the next render, which makes it unusable.
   it("keeps a variable that was cleared on purpose", () => {
     expect(serializeViewState({ ...DEFAULT_VIEW_STATE, vars: { env: "" } }).toString()).toBe("var.env=");
   });
@@ -83,13 +76,10 @@ describe("serializeViewState", () => {
 describe("withViewState", () => {
   const next = (qs: string, s: DashboardViewState) => withViewState(new URLSearchParams(qs), s).toString();
 
-  // The editor's seed, and whatever a page adds after it: nothing lists them.
   it("keeps every parameter the view state does not own", () => {
     expect(next("copy=38&panel=w1", { ...DEFAULT_VIEW_STATE, live: false })).toBe("copy=38&panel=w1&live=0");
   });
 
-  // Including the ones the new state leaves at their default: a stale range
-  // or a variable no longer chosen must not outlive the change.
   it("replaces all of the view state, not just the keys it writes", () => {
     expect(next("from=1&to=2&range=4h&live=0&var.env=prod&copy=3", DEFAULT_VIEW_STATE)).toBe("copy=3");
     expect(next("var.env=prod", { ...DEFAULT_VIEW_STATE, vars: { region: "eu" } })).toBe("var.region=eu");
@@ -124,8 +114,6 @@ describe("bindVars", () => {
     expect(bindVars(vars, DEFAULT_VIEW_STATE)).toEqual({ env: ["deployment_environment:prod"] });
   });
 
-  // An unbound $var is an error, not a silently wider query — so every
-  // declared variable is sent even when it resolves to nothing.
   it("binds a cleared variable to no filter rather than leaving it out", () => {
     const vars: TemplateVar[] = [{ name: "env", tag: "env" }];
     expect(bindVars(vars, DEFAULT_VIEW_STATE)).toEqual({ env: [] });

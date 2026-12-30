@@ -63,7 +63,6 @@ func TestSpan_NameResourceAndType(t *testing.T) {
 		{kindConsumer, []attr{s("messaging.system", "their-own-queue")}, "queue.job", "op", "worker"},
 		{kindConsumer, []attr{s("messaging.system", "celery"), s("celery.task_name", "mail.send")}, "celery.job", "mail.send", "worker"},
 		{kindProducer, []attr{s("messaging.system", "sidekiq"), s("messaging.sidekiq.job_class", "MailJob")}, "sidekiq.enqueue", "MailJob", "queue"},
-		// What opentelemetry-instrumentation-celery sends: no messaging.system.
 		{kindProducer, []attr{s("celery.action", "apply_async"), s("celery.task_name", "mail.send"), s("messaging.destination", "celery")}, "celery.enqueue", "mail.send", "queue"},
 		{kindConsumer, []attr{s("celery.action", "run"), s("celery.task_name", "mail.send"), s("messaging.message.id", "1")}, "celery.job", "mail.send", "worker"},
 		{kindInternal, nil, "internal", "op", "custom"},

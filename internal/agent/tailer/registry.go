@@ -81,10 +81,7 @@ func (r *Registry) Set(key string, e Entry) {
 		if old == e {
 			return
 		}
-		// Only the liveness stamp moved: every poll of every tracked file says "seen
-		// now", and writing (and fsyncing) the whole registry each second for that
-		// is steady disk wear that grows with the number of files. The stamp only
-		// has to be fresher than the prune cutoff, which is days.
+		// Not worth an fsync per poll: the stamp only has to beat the prune cutoff, which is days.
 		if e.LastSeen-old.LastSeen < lastSeenRefresh && old.Path == e.Path && old.Offset == e.Offset && old.TS == e.TS {
 			return
 		}
@@ -155,7 +152,7 @@ func (r *Registry) Flush() error {
 	if err != nil {
 		return fmt.Errorf("tailer: registry temp file: %w", err)
 	}
-	defer func() { _ = os.Remove(tmp.Name()) }() // a no-op once renamed
+	defer func() { _ = os.Remove(tmp.Name()) }()
 	if _, err := tmp.Write(data); err != nil {
 		_ = tmp.Close()
 		return fmt.Errorf("tailer: writing registry: %w", err)

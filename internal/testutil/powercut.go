@@ -90,7 +90,7 @@ func (st *SyncTracker) PowerCut(t testing.TB, src, logDir string, extra int64) s
 			return err
 		}
 		if inDir(path, logDir) {
-			keep := st.synced[path] + extra // never synced: nothing durable
+			keep := st.synced[path] + extra
 			if keep < int64(len(b)) {
 				b = b[:keep]
 			}

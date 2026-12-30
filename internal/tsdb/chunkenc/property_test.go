@@ -35,8 +35,6 @@ func TestChunk_RoundTripProperty(t *testing.T) {
 			t.Fatalf("NumSamples = %d, appended %d", got, len(times))
 		}
 
-		// Read back through Bytes/FromBytes, the path a block takes, so the
-		// encoding is exercised and not just the in-memory state.
 		decoded, err := FromBytes(c.Bytes())
 		if err != nil {
 			t.Fatalf("FromBytes: %v", err)
@@ -50,8 +48,7 @@ func TestChunk_RoundTripProperty(t *testing.T) {
 			if gotT != times[i] {
 				t.Fatalf("sample %d: t = %d, want %d", i, gotT, times[i])
 			}
-			// Compare the bits, not the values: NaN != NaN, and -0 == +0,
-			// but neither may be silently changed by a round trip.
+			// As bits: NaN != NaN, and -0 == 0.
 			if math.Float64bits(gotV) != math.Float64bits(values[i]) {
 				t.Fatalf("sample %d at t=%d: v bits = %#016x, want %#016x",
 					i, gotT, math.Float64bits(gotV), math.Float64bits(values[i]))
@@ -197,7 +194,6 @@ func genFloat() *rapid.Generator[float64] {
 		rapid.Just(1.0),
 		rapid.Float64(),
 		rapid.Custom(func(t *rapid.T) float64 {
-			// Values close together, so the window-reuse path is taken.
 			return 0.5 + float64(rapid.IntRange(0, 100).Draw(t, "wobble"))*1e-9
 		}),
 	)
@@ -217,14 +213,9 @@ func TestChunk_ResumeAChunkWithNoSpareCapacity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// One sample: varint timestamp plus a whole float64 ends exactly on a
-	// byte boundary, which is the case where the old cursor arithmetic ran
-	// past the end of the slice.
 	if err := a.Append(1000, 1.0); err != nil {
 		t.Fatal(err)
 	}
-	// An exact-capacity copy, which is what reading a record out of a block's
-	// chunks.dat produces.
 	exact := make([]byte, len(c.Bytes()))
 	copy(exact, c.Bytes())
 	if cap(exact) != len(exact) {

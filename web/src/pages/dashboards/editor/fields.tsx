@@ -32,8 +32,7 @@ export function TextField({
         type="text"
         value={value ?? ""}
         placeholder={placeholder}
-        // Empty means absent: an optional text field left blank is not saved
-        // as "", which for `name` would be a blank column header.
+        // A blank optional field is absent, not "".
         onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value)}
         className="rounded-md border border-edge bg-panel px-2 py-1"
       />

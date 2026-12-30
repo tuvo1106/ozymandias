@@ -71,7 +71,6 @@ func TestEndToEnd_TracesStatsBeforeSamplingAndOneTraceAcrossServices(t *testing.
 		}
 	}
 
-	// 200 requests with the head sampler keeping 10% (priority 1), 20 of them failing.
 	const total, failing = 200, 20
 	for i := 1; i <= total; i++ {
 		extra := map[string]any{}
@@ -84,7 +83,6 @@ func TestEndToEnd_TracesStatsBeforeSamplingAndOneTraceAcrossServices(t *testing.
 		}
 		post([]map[string]any{span(i, i, "shop", "GET /items/:id", time.Duration(10+i%40)*time.Millisecond, extra)})
 	}
-	// One trace across two services, kept by the head sampler, delivered in two requests.
 	post([]map[string]any{span(9001, 1, "gateway", "POST /checkout", 80*time.Millisecond,
 		map[string]any{"metrics": map[string]float64{"_top_level": 1, "_sampling_priority": 1}})})
 	post([]map[string]any{span(9001, 2, "billing", "charge", 30*time.Millisecond,
@@ -99,9 +97,6 @@ func TestEndToEnd_TracesStatsBeforeSamplingAndOneTraceAcrossServices(t *testing.
 		out["_code"] = float64(rec.Code)
 		return out
 	}
-	// arr and obj read the JSON with a failure that shows the response, not
-	// a type-assertion panic: an error answer ({"status":"error",...}) has
-	// none of the keys a test reads.
 	arr := func(m map[string]any, key string) []any {
 		t.Helper()
 		v, ok := m[key].([]any)
@@ -125,10 +120,8 @@ func TestEndToEnd_TracesStatsBeforeSamplingAndOneTraceAcrossServices(t *testing.
 	for shop == nil && time.Now().Before(deadline) {
 		clk.Advance(time.Second)
 		for _, r := range arr(get("/api/v1/services?env=e2e&"+window), "services") {
-			// Sketches travel on their own hop, and the API reads p50, p95
-			// and p99 with three separate queries, so a sketch landing
-			// between two of them gives a row with some percentiles and
-			// not others. Wait for all three.
+			// Three queries, so a sketch landing between them gives some percentiles and not
+			// others.
 			row := obj(r)
 			if row["service"] == "shop" && row["requests"] == float64(total) &&
 				row["p50_ms"] != nil && row["p95_ms"] != nil && row["p99_ms"] != nil {
@@ -141,10 +134,6 @@ func TestEndToEnd_TracesStatsBeforeSamplingAndOneTraceAcrossServices(t *testing.
 		t.Fatalf("the service table never reached the full request count: %v / metrics %v", get("/api/v1/services?env=e2e&"+window), get("/api/v1/metrics?prefix=trace."))
 	}
 
-	// Every environment, the APM page's default and Home's service cards: no
-	// matcher at all, which once built `sum:trace.x.hits by {…}` with no
-	// selector, a parse error, so the table failed for everyone who had not
-	// picked an env.
 	all := get("/api/v1/services?" + window)
 	if all["_code"] != 200.0 {
 		t.Fatalf("services with no env: %v", all)
@@ -159,17 +148,8 @@ func TestEndToEnd_TracesStatsBeforeSamplingAndOneTraceAcrossServices(t *testing.
 		t.Errorf("services with no env: shop = %v, want %d requests", everyEnv, total)
 	}
 
-	// A later window with no requests has no latency: the percentiles once read
-	// every sketch from the epoch on (one bucket that wide), so an idle service
-	// kept showing its old p95.
 	later := fmt.Sprintf("from=%d&to=%d", clk.Now().Add(2*time.Hour).UnixMilli(), clk.Now().Add(3*time.Hour).UnixMilli())
-	// The same holds for the counts: a window starting just after the traffic,
-	// inside the same sparkline bucket, counts none of it. One row describes
-	// one window, so it cannot carry requests from before it beside
-	// percentiles from within it.
-	// The clock starts at 1790000000, a multiple of 1000. A 30000 s window has
-	// 1000 s sparkline buckets, so one starting 500 s after the clock's start
-	// has its first bucket begin at the start, over the traffic, every run.
+	// The window starts just after the traffic, inside the same sparkline bucket.
 	from := time.Unix(1790000000+500, 0)
 	justAfter := fmt.Sprintf("from=%d&to=%d", from.UnixMilli(), from.Add(30000*time.Second).UnixMilli())
 	for _, r := range arr(get("/api/v1/services?env=e2e&"+justAfter), "services") {
@@ -190,12 +170,6 @@ func TestEndToEnd_TracesStatsBeforeSamplingAndOneTraceAcrossServices(t *testing.
 	if shop["errors"] != float64(failing) || shop["error_pct"] != 10.0 {
 		t.Errorf("errors = %v (%v%%), want exactly %d: statistics must not be sampled", shop["errors"], shop["error_pct"], failing)
 	}
-	// Durations were 10..49 ms in equal numbers: the median is about 29 and p95 about 48.
-	// This pins the values, not the grid: the data here happens to sit in the first bucket, so
-	// reverting wholeWindow to to-from does NOT fail this test (checked by mutation). The one-bucket
-	// property is by construction: 2^31 seconds exceeds any unix time.
-	// The wait above only accepts a row with all three, and JSON numbers
-	// decode as float64, so these assertions cannot fail.
 	p50, p95, p99 := shop["p50_ms"].(float64), shop["p95_ms"].(float64), shop["p99_ms"].(float64)
 	if p99 < p95 || p99 > 52 {
 		t.Errorf("p99 = %v ms: want at least p95 (%v) and at most the slowest request", p99, p95)
@@ -204,8 +178,6 @@ func TestEndToEnd_TracesStatsBeforeSamplingAndOneTraceAcrossServices(t *testing.
 		t.Errorf("p50 = %v, p95 = %v ms: want about 29 and 48 over the whole window", p50, p95)
 	}
 
-	// The store holds a sample: far fewer than 200, but every failing request's
-	// trace is a candidate for the error sampler and the first of the resource is rare.
 	list := arr(get("/api/v1/traces?service=shop&env=e2e&"+window), "traces")
 	if len(list) == 0 || len(list) >= total/2 {
 		t.Errorf("%d shop traces stored of %d sent: want a sample", len(list), total)
@@ -215,11 +187,7 @@ func TestEndToEnd_TracesStatsBeforeSamplingAndOneTraceAcrossServices(t *testing.
 		t.Error("no error trace kept although 20 requests failed")
 	}
 
-	// The cross-service trace is one trace of two spans, and the map has the edge.
-	// Wait for it: the agent flushes spans on its own timer, and under load the
-	// listing above can be answered before this trace has been stored. Wait for both
-	// spans, not for the first: the two services flush separately, and a 200 for the
-	// gateway's span alone is a trace that is still arriving, not a trace of one span.
+	// Both spans: the two services flush separately.
 	var tr map[string]any
 	testutil.Eventually(t, 5*time.Second, func() bool {
 		tr = get("/api/v1/traces/" + fmt.Sprintf("%032x", 9001))
@@ -243,7 +211,6 @@ func TestEndToEnd_TracesStatsBeforeSamplingAndOneTraceAcrossServices(t *testing.
 		t.Errorf("a malformed id: %v", code)
 	}
 
-	// Resource table for one service.
 	res := arr(get("/api/v1/services/shop/resources?env=e2e&"+window), "services")
 	if len(res) != 1 || obj(res[0])["resource"] != "get /items/:id" || obj(res[0])["requests"] != float64(total) {
 		t.Errorf("resources = %v", res)

@@ -24,9 +24,6 @@ import (
 // failed *after* reserving the memory. The error was never the problem.
 func TestDecodeSeries_ATagCountCannotReserveMoreThanTheRecord(t *testing.T) {
 	const size = 1 << 20
-	// id, an empty metric name, then a tag count equal to the record length —
-	// the largest the old bound would accept. The rest is zero bytes, which
-	// decode as empty strings, so nothing else here allocates.
 	rec := binary.AppendUvarint(nil, 1)
 	rec = binary.AppendUvarint(rec, 0)
 	rec = binary.AppendUvarint(rec, size)
@@ -37,7 +34,6 @@ func TestDecodeSeries_ATagCountCannotReserveMoreThanTheRecord(t *testing.T) {
 	_, _, _ = decodeSeries(rec)
 	runtime.ReadMemStats(&after)
 
-	// Generous: the point is 32x versus a small constant, not a tight bound.
 	if grew := after.TotalAlloc - before.TotalAlloc; grew > 4*size {
 		t.Errorf("decoding a %d-byte record allocated %d bytes (%.1fx); the tag count "+
 			"it claimed was reserved before any of it was parsed", size, grew, float64(grew)/size)
@@ -76,9 +72,6 @@ func FuzzRecordDecoders(f *testing.F) {
 
 	f.Fuzz(func(t *testing.T, rec []byte) {
 		if _, ref, err := decodeSeries(rec); err == nil {
-			// It parsed. Then what it claimed has to fit in what it was given,
-			// because the bound on the count is the only thing standing
-			// between a corrupt record and an arbitrary allocation.
 			if 2*len(ref.Tags) > len(rec) {
 				t.Fatalf("accepted %d tags from a %d-byte record", len(ref.Tags), len(rec))
 			}

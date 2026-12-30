@@ -60,16 +60,13 @@ export function MonitorsIndex() {
     else next.delete(k);
     setParams(next, { replace: true });
   };
-  // Typed filters are asked about once typing pauses, not per keystroke.
-  // Each string on its own: an object literal is new every render, which
-  // would restart the timer forever.
+  // Each string on its own: an object literal is new every render and would restart the timer.
   const askedQ = useDebouncedValue(q, 250);
   const askedTag = useDebouncedValue(tag, 250);
   const list = useMonitorList({ q: askedQ || undefined, tag: askedTag || undefined, status });
   const rows = useMemo(() => (list.data ? sortMonitors(list.data) : undefined), [list.data]);
   const filtered = Boolean(q || tag || status);
-  // "Now" for the mute wording is when the list was fetched: render stays a
-  // function of the data, and the list refetches every 15 seconds.
+  // Not the clock: render stays a function of the data.
   const now = list.dataUpdatedAt / 1000;
 
   return (

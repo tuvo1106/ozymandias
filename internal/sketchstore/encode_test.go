@@ -30,8 +30,6 @@ func TestProperty_ValueRoundTrip(t *testing.T) {
 			if rapid.Bool().Draw(t, "negative") {
 				v = -v
 			}
-			// A fractional weight is the sampled case, and the one that
-			// decides whether the counts can travel as varints.
 			w := 1.0
 			if rapid.Bool().Draw(t, "sampled") {
 				w = rapid.Float64Range(0.1, 5).Draw(t, "weight")
@@ -174,8 +172,6 @@ func TestDecode_RejectsCorruptValues(t *testing.T) {
 // computed. Claiming more buckets than the store can hold must be refused
 // before anything is allocated for them.
 func TestDecode_RefusesAnImpossibleBucketCount(t *testing.T) {
-	// A hand-built payload: version, six aggregates, then a bucket run
-	// claiming 2^40 buckets.
 	p := make([]byte, 0, 64)
 	p = append(p, formatVersion)
 	for _, f := range []float64{1.02, 0, 0, 0, 0, 0} {
@@ -238,8 +234,6 @@ func TestSketchValue_Golden(t *testing.T) {
 		}
 	}
 
-	// And the bytes themselves, so a change in the *encoder* is also news
-	// rather than something only a future reader finds out about.
 	fresh, err := encodeValue(want)
 	if err != nil {
 		t.Fatal(err)
@@ -289,9 +283,6 @@ func FuzzDecodeValue(f *testing.F) {
 		if err != nil {
 			return
 		}
-		// Whatever survives must be a usable sketch: re-encoding it and
-		// reading it back has to give the same answers, or the decoder has
-		// accepted something it cannot represent.
 		again, err := encodeValue(got)
 		if err != nil {
 			t.Fatalf("a decoded sketch does not re-encode: %v", err)

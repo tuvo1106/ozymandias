@@ -40,7 +40,7 @@ func ValidMetricName(name string) bool {
 // space in an app's metric name should cost it nothing but a cosmetic '_'.
 func NormalizeMetricName(name string) (string, bool) {
 	if ValidMetricName(name) {
-		return name, true // the common case allocates nothing
+		return name, true
 	}
 	if name == "" || len(name) > MaxMetricNameLen || !isLetter(name[0]) {
 		return "", false

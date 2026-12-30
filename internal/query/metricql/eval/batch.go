@@ -182,9 +182,6 @@ func (s *selections) put(key string, series []bucketed) {
 	}
 	size := 0
 	for _, b := range series {
-		// The values are the weight; the ref is a handful of short strings
-		// beside them. Counted as the slice's own bytes rather than its cap,
-		// because bucketize allocates exactly g.n floats.
 		size += len(b.values) * 8
 	}
 	if size > s.budget {
@@ -221,7 +218,7 @@ func selectionKey(sel tsdb.Selector, post postFilter, g grid, method rollup, st 
 	}
 	fmt.Fprintf(&b, " g=%d/%d/%d r=%q", g.first, g.interval, g.n, method)
 	if st != nil && st.clamp != nil {
-		// A clamped read holds different samples from the whole grid's.
+		// A clamped read holds different samples.
 		from, to := st.readRange(g)
 		fmt.Fprintf(&b, " w=%d/%d", from, to)
 	}
@@ -266,11 +263,7 @@ func (e *Evaluator) selectBucketed(
 		if values == nil {
 			continue
 		}
-		// The ref is cloned because a store is entitled to reuse the tag slice
-		// it handed out for the next series, and a cached entry outlives the
-		// iterator it came from. Sharing a selection with a later query that
-		// reads another query's tags is the kind of bug that looks like
-		// corrupted data, not like a cache.
+		// The store may reuse the tag slice.
 		series = append(series, bucketed{ref: cloneRef(ref), values: values})
 	}
 	if err := set.Err(); err != nil {

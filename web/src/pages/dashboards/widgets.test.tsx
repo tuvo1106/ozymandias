@@ -52,8 +52,6 @@ const widget = (over: Partial<Widget> = {}): Widget => ({
 });
 
 describe("a widget that has not heard back", () => {
-  // "No data" before anything has arrived tells the reader their service is
-  // silent. It is the one thing a dashboard must not say by accident.
   it.each([
     ["timeseries", TimeseriesWidget],
     ["query_value", QueryValueWidget],
@@ -69,10 +67,6 @@ describe("a widget that has not heard back", () => {
     expect(screen.getByText("No data")).toBeInTheDocument();
   });
 
-  // Nothing was ever sent for a blank query, so no answer is coming and the
-  // wait would never end — but "No data" would claim the service is silent,
-  // when the widget has not asked anybody. Every new widget in the editor
-  // starts here, which is where the browser check caught it.
   it.each([
     ["timeseries", TimeseriesWidget],
     ["query_value", QueryValueWidget],
@@ -107,8 +101,6 @@ describe("a widget with one refused query", () => {
 });
 
 describe("reducers", () => {
-  // Each query carries its own rule. One taken from queries[0] and applied to
-  // every line ranks the rows by two different questions.
   it("reduces each toplist row by its own query's reducer", () => {
     const w = widget({
       type: "toplist",
@@ -119,11 +111,9 @@ describe("reducers", () => {
     });
     const { container } = render(<ToplistWidget widget={w} results={[ok(0, [line({ r: "a" }, [1, 9])]), ok(1, [line({ r: "b" }, [1, 9])])]} />);
     const rows = [...container.querySelectorAll("ol > li")].map((li) => li.textContent);
-    // max of [1,9] is 9; sum of [1,9] is 10 — not 9 and 9, and not 10 and 10.
     expect(rows).toEqual(["b10", "a9"]);
   });
 
-  // The first line belongs to the second query whenever the first errored.
   it("reduces a query_value by the reducer of the query the line came from", () => {
     const w = widget({
       type: "query_value",
@@ -136,10 +126,7 @@ describe("reducers", () => {
     expect(screen.getByText("6")).toBeInTheDocument();
   });
 
-  // React renders both rows either way and complains to the console instead,
-  // so the duplicate key is only visible there — and what it costs is
-  // reconciliation reusing the wrong row on the next refresh, which a render
-  // of a static tree cannot show.
+  // React renders both rows either way, and only complains to the console.
   it("gives two rows for the same group two different keys", () => {
     const complain = vi.spyOn(console, "error").mockImplementation(() => {});
     const w = widget({
@@ -157,8 +144,6 @@ describe("reducers", () => {
 });
 
 describe("a precision toFixed would throw on", () => {
-  // The server refuses it, but an imported draft reaches the preview before
-  // any server has seen it, and a RangeError here unmounts the editor.
   it.each([101, -1, 2.5])("draws %s as if it were absent", (precision) => {
     const results = [ok(0, [line({}, [1, 2, 1234.5678])])];
     const q = [{ q: "sum:x{*}", reducer: "last" as const }];
@@ -175,9 +160,6 @@ describe("a precision toFixed would throw on", () => {
 });
 
 describe("a reducer this build does not know", () => {
-  // Same route as the unknown widget type below, one level down: a definition
-  // is served back from the store without being re-validated, so `reducer` is
-  // whatever is in the row.
   it("draws a dash rather than taking the page down", () => {
     const w = widget({
       type: "query_value",
@@ -189,12 +171,6 @@ describe("a reducer this build does not know", () => {
     expect(screen.getByText(/cannot apply a "median" reducer/)).toBeInTheDocument();
   });
 
-  // Dropping the row silently is the failure to avoid: null already means
-  // "this line had nothing measurable", so a reader would see a short ranking
-  // and believe that was all the data. The row still goes; the widget says so.
-  // "No data" means the service is not reporting (docs/ui.md §3). A toplist
-  // whose every reducer is unknown has no rows *and* has series, so saying it
-  // would tell the reader a reporting service is silent.
   it("does not also say No data when nothing could be reduced", () => {
     const w = widget({
       type: "toplist",
@@ -214,14 +190,10 @@ describe("a reducer this build does not know", () => {
       ],
     });
     render(<TableWidget widget={w} results={[ok(0, [line({ r: "a" }, [5])]), ok(1, [line({ r: "a" }, [1, 2])])]} />);
-    // The column is still drawn, with a dash in it — so the message must not
-    // say the query was "left out".
     expect(screen.getAllByRole("columnheader")).toHaveLength(3);
     expect(screen.getByText(/nothing is shown for that query/)).toBeInTheDocument();
   });
 
-  // The server accepts conditional_formats on a table; until the editor
-  // mirrored its rules, the table drew none of them.
   it("colours a table's cells by its conditional formats, first match wins", () => {
     const w = widget({
       type: "table",
@@ -241,7 +213,6 @@ describe("a reducer this build does not know", () => {
     const cell = (group: string) => within(screen.getByRole("row", { name: new RegExp(group) })).getByRole("cell");
     expect(cell("hot").className).toMatch(/text-bad/);
     expect(cell("warm").className).toMatch(/text-warn/);
-    // A colour this build does not have draws the value plainly, not not at all.
     expect(cell("odd")).toHaveTextContent("0.5");
     expect(cell("odd").className).not.toMatch(/text-(red|amber|emerald|sky)/);
     expect(cell("cold").className).not.toMatch(/text-(red|amber)/);
@@ -262,10 +233,6 @@ describe("a reducer this build does not know", () => {
 });
 
 describe("a widget type this build does not know", () => {
-  // The client validates `type` as "a string" because the server validates
-  // definitions. A server newer than the bundle therefore produces one with no
-  // renderer, and `<undefined />` throws through React Router's default
-  // boundary, taking the whole application with it.
   it("says so in its own frame and leaves its neighbours alone", () => {
     const widgets = [
       widget({ id: "known", title: "Known" }),

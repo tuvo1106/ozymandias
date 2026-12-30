@@ -29,8 +29,6 @@ func withinAlpha(got, want, alpha float64) bool {
 	if want == 0 {
 		return got == 0
 	}
-	// A hair of slack for the floating-point error in pow/log, which is not
-	// what the guarantee is about.
 	return math.Abs(got-want) <= alpha*math.Abs(want)*(1+1e-9)+1e-12
 }
 
@@ -211,8 +209,6 @@ func TestSketch_MergeRejectsADifferentGamma(t *testing.T) {
 	if err := a.Merge(b); !errors.Is(err, ErrIncompatible) {
 		t.Errorf("Merge across gammas = %v, want ErrIncompatible", err)
 	}
-	// A nil merge is a no-op rather than a panic: a query that found no
-	// sketches for one series should not have to special-case that.
 	if err := a.Merge(nil); err != nil {
 		t.Errorf("Merge(nil) = %v, want nil", err)
 	}
@@ -225,8 +221,6 @@ func TestSketch_MergeDoesNotAliasItsSource(t *testing.T) {
 	if err := a.Merge(b); err != nil {
 		t.Fatal(err)
 	}
-	// b must be untouched: a query merges the same stored sketch into several
-	// groups, and a merge that wrote through would corrupt the second one.
 	if b.Count() != 3 {
 		t.Errorf("the source sketch now has count %v, want 3", b.Count())
 	}
@@ -241,8 +235,6 @@ func TestSketch_EmptySketch(t *testing.T) {
 	if got := s.Count(); got != 0 {
 		t.Errorf("Count = %v, want 0", got)
 	}
-	// NaN rather than 0: there is no value to be within alpha of, and 0 is a
-	// plausible-looking lie that a dashboard would plot.
 	got, err := s.Quantile(0.5)
 	if err != nil {
 		t.Fatal(err)
@@ -288,8 +280,6 @@ func TestNew_RejectsAnImpossibleAlpha(t *testing.T) {
 }
 
 func TestNewWithGamma(t *testing.T) {
-	// The wire carries gamma, not alpha, so a decoder rebuilds from it — and
-	// the round trip must land on the same bucket boundaries.
 	want := NewDefault()
 	got, err := NewWithGamma(want.Gamma())
 	if err != nil {
@@ -333,7 +323,6 @@ func TestSketch_SampledObservationsWeighNonIntegerAmounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Ten of the twelve and a half observations are 100, so the median is.
 	if !withinAlpha(got, 100, DefaultAlpha) {
 		t.Errorf("median = %v, want ~100", got)
 	}
@@ -385,9 +374,6 @@ func TestSketch_AddBinIgnoresEmptyBuckets(t *testing.T) {
 	if got := len(s.NegativeBins()); got != 0 {
 		t.Errorf("negative bins: got %d, want 0", got)
 	}
-	// The stores, not just the bins: a zero count admitted here would give the
-	// sketch a bucket that every walk skips and every encoding re-emits, which
-	// the accessors above cannot see because they filter empty buckets out.
 	if !s.pos.isEmpty() || !s.neg.isEmpty() {
 		t.Errorf("an empty bin created a bucket: pos=%+v neg=%+v", s.pos, s.neg)
 	}
@@ -398,9 +384,7 @@ func TestSketch_AddBinIgnoresEmptyBuckets(t *testing.T) {
 // answers. The negative walk runs descending through the store to go ascending
 // through the values, so it gets its own case rather than trusting symmetry.
 func TestSketch_QuantileAtAnExactRankBoundary(t *testing.T) {
-	// Four observations put rank q*(count-1) at exactly 1.0 for q = 1/3, so the
-	// cumulative count equals the rank after the first bucket. The answer is
-	// the second-smallest value: the first bucket holds rank 0, not rank 1.
+	// The rank for q = 1/3 is exactly 1.0, the cumulative count after the first bucket.
 	for _, tc := range []struct {
 		name   string
 		values []float64
@@ -519,9 +503,6 @@ func TestSketch_DecoderEntryPointsRejectCorruptInput(t *testing.T) {
 				if err := s.AddBin(tc.bin, false); !errors.Is(err, ErrBadBin) {
 					t.Fatalf("AddBin(%+v): got %v, want ErrBadBin", tc.bin, err)
 				}
-				// Rejected means untouched: a later append must not inherit a
-				// store the bad bin half-built. An unbounded index makes the
-				// width arithmetic overflow and panics here.
 				mustAdd(t, s, 1)
 				if got := s.Count(); got != 1 {
 					t.Errorf("count after a rejected bin: got %v, want 1", got)
@@ -555,7 +536,6 @@ func TestSketch_DecoderEntryPointsRejectCorruptInput(t *testing.T) {
 		}
 	})
 
-	// The sentinels an empty sketch legitimately carries are not corruption.
 	t.Run("an empty sketch keeps its sentinels", func(t *testing.T) {
 		s := NewDefault()
 		if err := s.SetAggregates(0, 0, math.Inf(1), math.Inf(-1), 0); err != nil {

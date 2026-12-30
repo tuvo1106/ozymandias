@@ -132,7 +132,7 @@ var lineRef = regexp.MustCompile(`line (\d+): `)
 // of a conf.d fragment. The setting's name is what the user can find. A
 // line inside a nested value belongs to the top-level key above it.
 func nameLines(msg string, data []byte) string {
-	var keyAt []string // keyAt[i] is line i+1's setting
+	var keyAt []string
 	key := ""
 	for _, line := range strings.Split(string(data), "\n") {
 		if line != "" && line[0] != ' ' && line[0] != '-' {
@@ -339,8 +339,7 @@ func (i *instance) Collect(ctx context.Context, emit Emit) error {
 		return i.inner.Collect(ctx, emit)
 	}
 	return i.inner.Collect(ctx, func(m Metric) {
-		// Kept, not merely added: the cap trims the check's own tags
-		// first. A fresh slice: the check may reuse its slices.
+		// A fresh slice: the check may reuse its own.
 		m.Keep = append(slices.Clip(m.Keep), i.tags...)
 		emit(m)
 	})
@@ -409,9 +408,6 @@ func tagInstance(c Collector, check string, seen map[string]bool) error {
 	if !ok {
 		return nil
 	}
-	// An instance tag the instance's own tags give is taken as is, but
-	// recorded like a derived one: tags [instance:b] on instance a beside
-	// an instance named b would otherwise both say instance:b.
 	for _, t := range in.tags {
 		if k, _ := wire.SplitTag(t); k == instanceTag {
 			if seen[check+"|"+t] {

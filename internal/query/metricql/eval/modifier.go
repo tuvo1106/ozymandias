@@ -17,14 +17,7 @@ func applyModifiers(f frame, q *metricql.Query, g grid, kind wire.Kind, st *stat
 	for _, m := range q.Modifiers {
 		switch m.Kind {
 		case metricql.ModRollup:
-			// The width was consumed by the planner and the method by the
-			// time aggregation — except on a percentile, which has no choice
-			// of method: its buckets are merged sketches, and a merge is the
-			// only reduction that keeps the error bound. Saying so is the
-			// point. The milestone's own example writes `.rollup(max, 60)` on
-			// a p95, and silently dropping half of what somebody typed is
-			// exactly the confident-wrong-answer habit this package keeps
-			// deciding against.
+			// Merging is the only reduction that keeps a percentile's error bound.
 			if isPercentile && m.Method != "" {
 				st.warnf(
 					"%s merges sketches, so the rollup method %q is not used; the bucket width still is",
@@ -36,11 +29,7 @@ func applyModifiers(f frame, q *metricql.Query, g grid, kind wire.Kind, st *stat
 			}
 			scale := 1 / float64(g.interval)
 			if m.Kind == metricql.ModAsCount {
-				// A count is already the count over its bucket, so as_count
-				// is the identity on one; on a rate it is the rate times the
-				// width. Making it the identity rather than an error lets a
-				// dashboard write `.as_count()` on a metric it does not know
-				// the type of and get the number it meant either way.
+				// A count is already the count over its bucket.
 				if kind != wire.KindRate {
 					continue
 				}
@@ -68,8 +57,6 @@ func rateApplies(q *metricql.Query, mod metricql.ModKind, kind wire.Kind) error 
 	case wire.KindCount, wire.KindRate:
 		return nil
 	case "":
-		// Unknown: the metric has not been seen, so there is nothing to
-		// contradict. The query returns no data anyway.
 		return nil
 	default:
 		return badf("%s is a %s, so .%s() does not apply to it — only a count or a rate has one",
@@ -120,19 +107,13 @@ func fill(f frame, mode fillMode, limit int64, g grid) {
 			if !math.IsNaN(v[i]) {
 				continue
 			}
-			// The gap is [i, j), with v[i-1] the real value behind it.
 			j := i
 			for j < len(v) && math.IsNaN(v[j]) {
 				j++
 			}
 			switch {
 			case i == 0:
-				// Nothing behind this run. `zero` is the one mode that does
-				// not need a value behind it — it asserts that absence means
-				// zero rather than carrying anything forward — so it fills,
-				// but only when no limit was given: a limit is a statement
-				// about distance from real data, and here there is none to
-				// measure from.
+				// Zero needs no value behind it, but a limit has nothing to measure from.
 				if mode == fillZero && limit == 0 {
 					for k := range j {
 						v[k] = 0
@@ -147,8 +128,7 @@ func fill(f frame, mode fillMode, limit int64, g grid) {
 					v[k] = v[i-1]
 				}
 			case mode == fillLinear && j < len(v):
-				// linear needs a point ahead to aim at; without one the gap
-				// stays a gap.
+				// linear needs a point ahead.
 				lo, step := v[i-1], (v[j]-v[i-1])/float64(j-i+1)
 				for k := i; k < j && k-i < reach; k++ {
 					v[k] = lo + step*float64(k-i+1)

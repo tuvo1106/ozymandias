@@ -54,8 +54,6 @@ func (m *Metrics) Register(mux *http.ServeMux) {
 		m.Logger = slog.New(slog.DiscardHandler)
 	}
 	m.eval = &eval.Evaluator{Store: m.Store, Sketches: m.Sketches, Types: m.Types}
-	// POST takes the same query as GET, in a JSON body: a generated dashboard
-	// query outgrows a URL long before it outgrows metricql's 8 KiB limit.
 	mux.HandleFunc("GET /api/v1/query", m.query)
 	mux.HandleFunc("POST /api/v1/query", m.query)
 	mux.HandleFunc("GET /api/v1/query/sketch", m.querySketch)
@@ -162,13 +160,7 @@ func writeJSON(w http.ResponseWriter, code int, v any) { _ = writeJSONErr(w, cod
 func writeJSONErr(w http.ResponseWriter, code int, v any) error {
 	body, err := json.Marshal(v)
 	if err != nil {
-		// Nothing useful can be said about our own encoder to a caller, but a
-		// 500 is at least honest, and callers can tell it from an empty 200.
-		//
-		// Written by hand rather than with http.Error, which would set
-		// text/plain around a JSON body and skip Cache-Control — on the one
-		// status a client is most likely to parse defensively. Every response
-		// from this API is JSON, including the ones apologising.
+		// Not http.Error, which would set text/plain.
 		body, code = []byte(`{"status":"error","error":"the response could not be encoded"}`),
 			http.StatusInternalServerError
 	}

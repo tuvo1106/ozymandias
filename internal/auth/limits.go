@@ -154,8 +154,7 @@ func (c *dayCounter) add(n int64, now time.Time) (bool, time.Duration) {
 		c.day, c.used = d, 0
 	}
 	if c.used+n > c.limit && c.used > 0 {
-		// A single request bigger than the whole day's allowance is let through
-		// once, on an empty day: refusing it for ever would wedge the sender.
+		// A request bigger than a day's allowance passes once, or its sender is wedged for ever.
 		next := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, time.UTC)
 		return false, next.Sub(now)
 	}

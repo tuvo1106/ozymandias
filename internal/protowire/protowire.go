@@ -111,7 +111,7 @@ func field(b []byte) (Field, int, error) {
 		if err != nil {
 			return Field{}, 0, err
 		}
-		// Compared as uint64: a size above MaxInt64 would turn negative as an int.
+		// A size above MaxInt64 would turn negative as an int.
 		if size > uint64(len(rest)-m) {
 			return Field{}, 0, ErrTruncated
 		}

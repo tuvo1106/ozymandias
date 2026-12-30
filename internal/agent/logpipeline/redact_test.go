@@ -19,19 +19,15 @@ func defaultRedactor(t testing.TB) *Redactor {
 func TestRedactor_RedactsSecretsAndKeepsTheRestOfTheLine(t *testing.T) {
 	r := defaultRedactor(t)
 	for in, want := range map[string]string{
-		// JWTs
 		"token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk ok": "token [REDACTED] ok",
-		// Authorization headers, in a few shapes
-		"Authorization: Bearer abc123.def":                "Authorization: [REDACTED]",
-		`headers={"authorization": "Basic dXNlcjpwdw=="}`: `headers={"authorization": "[REDACTED]"}`,
-		"authorization=token ghp_xxxx next":               "authorization=[REDACTED] next",
-		"Proxy-Authorization: Basic abc":                  "Proxy-Authorization: [REDACTED]",
-		// reset / verify links: only the secret parameter value
-		"send https://app.test/reset?token=s3cr3t&lang=en now": "send https://app.test/reset?token=[REDACTED]&lang=en now",
-		"GET /cb?code=abc123&state=xyz HTTP/1.1":               "GET /cb?code=[REDACTED]&state=xyz HTTP/1.1",
-		"https://x.test/v?signature=ZZ&expires=9":              "https://x.test/v?signature=[REDACTED]&expires=9",
-		"/p?api_key=K1&password=P2":                            "/p?api_key=[REDACTED]&password=[REDACTED]",
-		// key=value forms
+		"Authorization: Bearer abc123.def":                                  "Authorization: [REDACTED]",
+		`headers={"authorization": "Basic dXNlcjpwdw=="}`:                   `headers={"authorization": "[REDACTED]"}`,
+		"authorization=token ghp_xxxx next":                                 "authorization=[REDACTED] next",
+		"Proxy-Authorization: Basic abc":                                    "Proxy-Authorization: [REDACTED]",
+		"send https://app.test/reset?token=s3cr3t&lang=en now":              "send https://app.test/reset?token=[REDACTED]&lang=en now",
+		"GET /cb?code=abc123&state=xyz HTTP/1.1":                            "GET /cb?code=[REDACTED]&state=xyz HTTP/1.1",
+		"https://x.test/v?signature=ZZ&expires=9":                           "https://x.test/v?signature=[REDACTED]&expires=9",
+		"/p?api_key=K1&password=P2":                                         "/p?api_key=[REDACTED]&password=[REDACTED]",
 		"login password=hunter2 failed":                                     "login password=[REDACTED] failed",
 		`{"password": "correct horse battery"}`:                             `{"password": "[REDACTED]"}`,
 		`{'api_key': 'abc def'}`:                                            `{'api_key': '[REDACTED]'}`,
@@ -40,7 +36,6 @@ func TestRedactor_RedactsSecretsAndKeepsTheRestOfTheLine(t *testing.T) {
 		"access_token=aaa refresh_token=bbb":                                "access_token=[REDACTED] refresh_token=[REDACTED]",
 		"csrftoken=abc authtoken: def":                                      "csrftoken=[REDACTED] authtoken: [REDACTED]",
 		"ssn=123-45-6789":                                                   "ssn=[REDACTED]",
-		// what Postgres says about a row or key it refused
 		"Failing row contains (2, ask for (Pat).\n at noon, +15555550123, null).\nCONTEXT:  SQL":         "Failing row contains ([REDACTED])",
 		"DETAIL:  Failing row contains (2, x).\n\nThe above exception was the direct cause":              "DETAIL:  Failing row contains ([REDACTED]).\n\nThe above exception was the direct cause",
 		"Key (address)=(Pat Doe, 1 Main St":                                                              "Key (address)=([REDACTED])",
@@ -55,8 +50,7 @@ func TestRedactor_RedactsSecretsAndKeepsTheRestOfTheLine(t *testing.T) {
 		"Key (store_id)=(9) is not present in table \"stores\".":                                         "Key (store_id)=([REDACTED]) is not present in table \"stores\".",
 		"Key (lower((name)::text), day)=(pat, 2026-12-27) conflicts with existing key (x)=(y).":          "Key (lower((name)::text), day)=([REDACTED]).",
 		"DETAIL:  Key (a)=(Pat (VIP), +15555550123, cut":                                                 "DETAIL:  Key (a)=([REDACTED])",
-		// emails
-		"user jane.doe+tag@example.co.uk signed in": "user [REDACTED] signed in",
+		"user jane.doe+tag@example.co.uk signed in":                                                      "user [REDACTED] signed in",
 	} {
 		if got, _ := r.String(in); got != want {
 			t.Errorf("redact(%q)\n got  %q\n want %q", in, got, want)
@@ -127,7 +121,6 @@ func TestRedactor_Attrs(t *testing.T) {
 	if attrs["message"] != "see https://x.test/r?token=[REDACTED]" {
 		t.Errorf("message = %v", attrs["message"])
 	}
-	// Redacting what is already redacted is a no-op (so a pipeline can run twice).
 	if r.Attrs(attrs) {
 		t.Error("a second pass changed already-redacted attrs")
 	}

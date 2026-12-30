@@ -52,8 +52,7 @@ export const DEFAULT_VIEW_STATE: DashboardViewState = {
 export const VAR_PREFIX = "var.";
 
 function parseRange(params: URLSearchParams): TimeRange {
-  // Number("") is 0, so a blank ?from= would otherwise be a valid absolute
-  // range starting at the epoch — the same trap explorerState documents.
+  // Number("") is 0, so a blank ?from= would be 1970.
   const int = (name: string): number => {
     const raw = params.get(name);
     return raw === null || raw.trim() === "" ? NaN : Number(raw);

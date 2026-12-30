@@ -93,7 +93,6 @@ func TestCheck_Up(t *testing.T) {
 	if _, ok := g["network.http.ssl.days_left"]; ok {
 		t.Error("days_left for plain http")
 	}
-	// The query string (a token) never reaches a tag.
 	tags := g["network.http.up"].Tags
 	if len(tags) != 1 || tags[0] != "url:"+strings.ToLower(srv.URL)+"/health" {
 		t.Errorf("tags = %v", tags)
@@ -210,7 +209,6 @@ func TestCheck_TLS(t *testing.T) {
 	leaf := srv.Certificate()
 	fc := testutil.NewFakeClock(leaf.NotAfter.Add(-36 * time.Hour))
 
-	// Trusted: the certificate's remaining life, on the injected clock.
 	pool := x509.NewCertPool()
 	pool.AddCert(leaf)
 	c, err := build(Config{URL: srv.URL}, fc, &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12})
@@ -222,17 +220,12 @@ func TestCheck_TLS(t *testing.T) {
 		t.Fatalf("%v %v", g, err)
 	}
 
-	// Untrusted: the check fails, unless told not to verify — but the
-	// server was reached, and its certificate's life is still reported.
 	g, err = run(t, newCheck(t, map[string]any{"url": srv.URL}, fc))
 	if err == nil || g.value(t, "network.http.can_connect") != 1 || g.value(t, "network.http.up") != 0 ||
 		g.value(t, "network.http.ssl.days_left") != 1.5 {
 		t.Fatalf("untrusted certificate: %v %v", g, err)
 	}
 
-	// Expired: verification fails, and days_left goes below zero rather
-	// than silent — the moment it exists for. The TLS stack checks expiry
-	// against its own clock, set here past the certificate's end.
 	late := leaf.NotAfter.Add(48 * time.Hour)
 	c, err = build(Config{URL: srv.URL}, testutil.NewFakeClock(late),
 		&tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12, Time: func() time.Time { return late }})
@@ -318,8 +311,6 @@ func TestCheck_ErrorsHideSecrets(t *testing.T) {
 		w.WriteHeader(http.StatusServiceUnavailable)
 	}))
 	defer unavailable.Close()
-	// A redirect to a dead address: the client's error then names the
-	// redirect target, which carries its own token.
 	redirect := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "http://u:secret@"+closed+"/cb?token=abc", http.StatusFound)
 	}))

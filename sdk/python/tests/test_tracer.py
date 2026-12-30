@@ -56,7 +56,6 @@ def test_span_has_wire_shaped_ids_and_defaults(
 
 
 def test_ids_are_never_zero(make_tracer: TracerFactory) -> None:
-    # An all-zero draw is invalid on the wire, so it is redrawn rather than sent.
     draws = iter([bytes(16), b"\x00" * 15 + b"\x07", bytes(8), bytes(8), b"\x00" * 7 + b"\x01"])
     tracer = make_tracer(random_bytes=lambda n: next(draws))
     with tracer.trace("op") as span:
@@ -144,7 +143,6 @@ def test_an_exception_with_a_broken_str_is_still_recorded(
     tracer = make_tracer()
     with pytest.raises(Evil), tracer.trace("op"):
         raise Evil()
-    # Describing the exception failed inside the SDK; that must neither raise nor lose the span.
     (span,) = sent(trace_agent, tracer)
     assert span["error"] == 1
     assert span["meta"]["error.message"] == "<unprintable Evil>"
@@ -261,12 +259,10 @@ def test_activate_false_leaves_the_active_span_alone(make_tracer: TracerFactory)
 def test_finishing_from_another_context_is_harmless(make_tracer: TracerFactory) -> None:
     tracer = make_tracer()
     span = tracer.start_span("a")
-    # A ContextVar token would raise here ("created in a different Context").
     done = threading.Thread(target=span.finish)
     done.start()
     done.join()
     assert span.finished
-    # This context still *holds* the finished span, but nothing treats it as active.
     assert tracer.current_span() is None
     with tracer.trace("next") as nxt:
         assert nxt.parent_id is None
@@ -289,7 +285,6 @@ def test_context_survives_await_and_is_copied_into_tasks(
             assert tracer.current_span() is not None
             assert await asyncio.create_task(child()) == "root"
 
-            # A span opened inside the task cannot disturb the spawner.
             async def inner() -> None:
                 async with tracer.trace("in-task"):
                     await asyncio.sleep(0)
@@ -386,7 +381,6 @@ def test_wrap_executor_carries_the_context_into_the_thread(
 
             assert wrapped.submit(work).result() == root.trace_id
             assert list(wrapped.map(lambda x: x * 2, [1, 2])) == [2, 4]  # Executor.map works
-        # ...whereas the bare pool does not.
         with tracer.trace("root2") as root2:
             assert pool.submit(lambda: tracer.current_span()).result() is None
             assert root2.span_id
@@ -433,7 +427,6 @@ def test_child_of_a_span_object(make_tracer: TracerFactory, trace_agent: FakeTra
     tracer = make_tracer()
     with tracer.trace("a") as a:
         pass
-    # a is finished, but a detached child may still name it as parent.
     late = tracer.start_span("late", child_of=a, activate=False)
     late.finish()
     spans = by_name(sent(trace_agent, tracer))
@@ -499,8 +492,6 @@ def test_partial_flush_past_500_finished_spans(
         tracer.flush()
         (partial,) = trace_agent.chunks()
         assert len(partial) == 501
-        # A partial chunk has no root to carry the decision, so its first span does:
-        # without it the agent's priority sampler would judge the chunk by nothing.
         assert partial[0]["metrics"]["_sampling_priority"] == 0
     tracer.flush()
     chunks = trace_agent.chunks()
@@ -711,8 +702,6 @@ def test_the_agents_normalization_limits_are_applied_in_the_sdk(
     assert len(wire["meta"]) == 100
     assert "k" * 101 not in wire["meta"]
     assert len(wire["metrics"]) == 50
-    # Dropped in sorted key order, so the same span always normalizes the same way, and the
-    # reserved keys the agent relies on survive the cut.
     assert wire["metrics"]["_top_level"] == 1
     assert wire["metrics"]["_sampling_priority"] == 1
     assert "m000" in wire["metrics"]
@@ -724,7 +713,6 @@ def test_truncation_never_splits_a_character(
     make_tracer: TracerFactory, trace_agent: FakeTraceAgent
 ) -> None:
     tracer = make_tracer()
-    # 2-byte characters: 5000 bytes is 2500 of them; an odd cut would be invalid UTF-8.
     with tracer.trace("op", resource="é" * 3000) as span:
         span.set_tag("emoji", "😀" * 2000)
     (wire,) = sent(trace_agent, tracer)
@@ -1031,8 +1019,6 @@ W3C = "00-" + "a" * 32 + "-" + "b" * 16 + "-{}"
 
 
 def test_traceparent_joins_the_trace_and_the_span_decides(make_tracer: TracerFactory) -> None:
-    # The flag says "not sampled", as a load balancer's does: it must not drop the trace,
-    # and a set one must not bypass our rate. The rate is that of the span's own service.
     tracer = make_tracer(trace_sample_rate=1.0)
     tracer._set_rates({f"service:worker,env:{tracer._config.env or ''}": 0.0})
     for flags in ("00", "01"):

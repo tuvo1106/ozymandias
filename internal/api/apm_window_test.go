@@ -61,7 +61,6 @@ func TestServices_NumbersAreTheWindowAndTheSparklineIsWhole(t *testing.T) {
 	mux := http.NewServeMux()
 	(&APM{Store: store, Types: md, Clock: testutil.NewFakeClock(now)}).Register(mux)
 
-	// 30000 s: 1000 s sparkline buckets, the first [t0, t0+1000).
 	from, to := t0+300, t0+300+30000
 	_, body := call(mux, fmt.Sprintf("/api/v1/services?from=%d&to=%d", from*1000, to*1000))
 	rows, _ := body["services"].([]any)
@@ -103,7 +102,6 @@ func TestServices_LatencyWithoutRequestsMakesNoRow(t *testing.T) {
 	}
 	tags := []string{"service:shop", "env:e2e"}
 	if _, err := store.Append(ctx, []tsdb.SeriesSamples{
-		// The service is known (its hits metric exists) but counted nothing in the window.
 		{Series: tsdb.NewSeriesRef("trace.http.request.hits", tags), Samples: []tsdb.Sample{{T: (t0 + 100) * 1000, V: 5}}},
 		{Series: tsdb.NewSeriesRef("trace.http.request.duration"+wire.SuffixCount, tags), Samples: []tsdb.Sample{{T: (t0 + 500) * 1000, V: 3}}},
 	}); err != nil {
@@ -168,7 +166,6 @@ func TestServices_PercentilesAreOneReadOfTheSketches(t *testing.T) {
 	if _, err := store.Append(ctx, []tsdb.SeriesSamples{{
 		Series: tsdb.NewSeriesRef("trace.http.request.hits", tags), Samples: []tsdb.Sample{{T: (t0 + 500) * 1000, V: 4}},
 	}, {
-		// A percentile query selects on the sketch's .count series.
 		Series:  tsdb.NewSeriesRef("trace.http.request.duration"+wire.SuffixCount, tags),
 		Samples: []tsdb.Sample{{T: (t0 + 500) * 1000, V: 10}, {T: (t0 + 510) * 1000, V: 10}},
 	}}); err != nil {

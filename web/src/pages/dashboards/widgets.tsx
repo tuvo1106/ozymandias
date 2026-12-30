@@ -284,14 +284,7 @@ export function QueryValueWidget({
 }: WidgetProps) {
   const error = firstError(results) ?? reducerProblem(widget);
   const lines = linesOf(widget, results);
-  // A query_value shows one number, so a query that grouped has more answers
-  // than the widget has room for. Showing the first would be a lie by
-  // omission; the reducer is applied to the first line and the count is shown.
-  //
-  // The reducer comes from the line's *own* query, not from `queries[0]`: when
-  // the first query errors or selects nothing, the first line belongs to the
-  // second query, and reducing it by the first query's rule would answer a
-  // question nobody asked.
+  // By the line's own query: queries[0] may have failed or selected nothing.
   const first = lines[0];
   const value = first?.query.reducer
     ? reduceSeries(
@@ -341,9 +334,7 @@ export function ToplistWidget({
   hiddenWarnings,
 }: WidgetProps) {
   const error = firstError(results) ?? reducerProblem(widget);
-  // Each line by its own query's reducer. A toplist may carry several queries
-  // and each carries its own rule, so one taken from `queries[0]` and applied
-  // to all of them ranks the rows by two different questions.
+  // Each line by its own query's reducer.
   const lines = linesOf(widget, results);
   const names = shortNames(lines);
   const rows = lines
@@ -373,9 +364,7 @@ export function ToplistWidget({
     >
       <ol className="h-full overflow-auto text-sm">
         {rows.map((row) => (
-          // Keyed by position as well as label: two queries on one toplist can
-          // legitimately return the same group, and a duplicate key makes
-          // React reuse the wrong row.
+          // Two queries can return the same group.
           <li
             key={row.key}
             className="pb-2"

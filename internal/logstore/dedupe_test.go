@@ -66,8 +66,7 @@ func TestAppend_RedeliveryAfterRestartIsStoredOnce(t *testing.T) {
 	if err := s.Append(context.Background(), batch); err != nil {
 		t.Fatal(err)
 	}
-	// Not Close: that seals the head into a block, which is the window this
-	// store does not cover. A crash leaves the entries in the WAL only.
+	// Not Close, which would seal the head into a block.
 	s, _ = openStore(t, crashCopy(t, dir), dedupe)
 	defer func() { _ = s.Close() }()
 	if err := s.Append(context.Background(), batch); err != nil {

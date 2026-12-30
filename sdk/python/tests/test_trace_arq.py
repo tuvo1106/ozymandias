@@ -60,7 +60,6 @@ def test_inject_adds_the_carrier_inside_an_enqueue_span(traced: FakeTraceAgent) 
     assert enqueue["resource"] == "judge"
     assert enqueue["meta"]["span.kind"] == "producer"
     assert enqueue["parent_id"] == root.span_id
-    # The enqueue span is the parent the job will attach to.
     assert carrier == {
         "trace_id": root.trace_id,
         "parent_id": enqueue["span_id"],
@@ -465,9 +464,7 @@ def test_patched_enqueue_with_a_broken_tracer_still_enqueues(
 
     async def run() -> None:
         async with ozy.tracer.trace("request"):
-            # From here on every span the integration starts is broken.
-            # On the class: pytest undoes an instance setattr by leaving the bound method in the
-            # instance dict, which would shadow class-level patches in every later test.
+            # On the class: pytest undoes an instance setattr by leaving the bound method behind.
             monkeypatch.setattr(Tracer, "start_span", lambda *a, **k: Broken())
             await pool.enqueue_job("judge", x=1)
 

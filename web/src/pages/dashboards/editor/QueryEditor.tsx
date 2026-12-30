@@ -46,12 +46,8 @@ export function QueryEditor({ label, value, onChange, variables, onSubmit }: Que
   const [caret, setCaret] = useState(value.length);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  // The last text this box handed out through [[emit]]. A value that differs
-  // from it was put here from outside — the Explorer's back/forward, a Format
-  // click — and what was recorded for the old text describes some other
-  // query: the caret is a position in it, and the list and its highlight are
-  // its completions, which Enter would insert. The caret goes to the end and
-  // the list closes, as for a box that has just been handed new text.
+  // The last text typed here. Any other value came from outside, so the caret and the list are
+  // stale.
   const [own, setOwn] = useState(value);
   if (value !== own) {
     setOwn(value);
@@ -59,7 +55,6 @@ export function QueryEditor({ label, value, onChange, variables, onSubmit }: Que
     setOpen(false);
     setActive(-1);
   }
-  /** Every edit made *in* this box goes through here, and nothing else does. */
   const emit = (text: string) => {
     setOwn(text);
     onChange(text);
@@ -68,14 +63,9 @@ export function QueryEditor({ label, value, onChange, variables, onSubmit }: Que
   const list = useCompletions(ctx, variables);
   const verdict = useQueryValidation(value);
   const items = list.status === "ready" ? list.items : [];
-  // "none" draws no popup at all; every other state draws one that says
-  // what it is, so an empty popup never stands in for "nothing exists".
   const shown = open && list.status !== "none";
 
-  // Where the caret goes once a chosen completion's text is on screen. Set in
-  // a layout effect keyed on the value, so it happens in the same commit as
-  // the text — a requestAnimationFrame could fire after the next keystroke
-  // and pull the caret back into the middle of what was just typed.
+  // In a layout effect: a later frame could pull the caret back into what was just typed.
   const pendingCaret = useRef<number | null>(null);
   useLayoutEffect(() => {
     const at = pendingCaret.current;
@@ -93,7 +83,6 @@ export function QueryEditor({ label, value, onChange, variables, onSubmit }: Que
     emit(next.text);
     setCaret(next.caret);
     setActive(-1);
-    // Keep completing: after `sum:` comes a metric, after a metric a key.
     setOpen(true);
     pendingCaret.current = next.caret;
   };
@@ -155,15 +144,12 @@ export function QueryEditor({ label, value, onChange, variables, onSubmit }: Que
           onFocus={() => setOpen(true)}
           onBlur={() => setOpen(false)}
           onKeyDown={onKeyDown}
-          // A variable only where there are variables: the Explorer has none,
-          // and would refuse the example it offered.
           placeholder={`sum:http.request.count{${variables[0] ? `$${variables[0]}` : "*"}} by {route}.as_rate()`}
           className="w-full resize-y rounded-md border border-edge bg-panel px-2 py-1 font-mono text-xs outline-none focus:border-accent aria-[invalid=true]:border-bad"
         />
         {shown ? <Suggestions id={listId} list={list} active={active} onChoose={choose} /> : null}
       </div>
-      {/* Not emit: a reformat is new text handed to the box, and the caret
-          and list should be treated as for any other. */}
+      {/* Not emit: this is new text handed to the box. */}
       <Verdict id={`${id}-verdict`} text={value} verdict={verdict} onFormat={onChange} />
     </div>
   );
@@ -205,8 +191,7 @@ function Suggestions({
                     id={`${id}-${i}`}
                     role="option"
                     aria-selected={i === active}
-                    // mousedown, not click: it fires before the textarea's
-                    // blur closes the list, and preventDefault keeps focus.
+                    // mousedown fires before the blur that closes the list.
                     onMouseDown={(e) => {
                       e.preventDefault();
                       onChoose(item);
@@ -294,7 +279,6 @@ function ParseError({ text, verdict }: { text: string; verdict: Extract<Validati
   }
   const at = verdict.index;
   const { line, column } = lineAndColumn(text, at);
-  // One line of context: the line the error is on.
   const start = text.lastIndexOf("\n", at - 1) + 1;
   const endNl = text.indexOf("\n", at);
   const end = endNl === -1 ? text.length : endNl;
@@ -307,8 +291,6 @@ function ParseError({ text, verdict }: { text: string; verdict: Extract<Validati
       <pre data-testid="parse-error" className="mt-0.5 overflow-x-auto font-mono text-dim">
         {text.slice(start, at)}
         <mark aria-label="error here" className="bg-transparent text-bad underline decoration-bad decoration-wavy">
-          {/* The end of the query has no character to underline, so a
-              placeholder stands in for "here, where something is missing". */}
           {culprit || "␣"}
         </mark>
         {text.slice(at + culprit.length, end)}

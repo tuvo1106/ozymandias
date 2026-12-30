@@ -82,9 +82,6 @@ func Provision(ctx context.Context, store Store, paths []string, now time.Time, 
 		files, err := jsonFiles(dir)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
-			// Not yet mounted. Say so once, at Info: it is worth seeing when
-			// you are wondering where your dashboards went, and it is not a
-			// problem in itself.
 			log.Info("provisioning: no such directory, skipping", "path", dir)
 			continue
 		case err != nil:
@@ -94,7 +91,6 @@ func Provision(ctx context.Context, store Store, paths []string, now time.Time, 
 		}
 		for _, file := range files {
 			if err := provisionFile(ctx, store, file, now, &res); err != nil {
-				// Deliberately Error and continue: see the doc comment.
 				log.Error("provisioning: skipping a dashboard", "file", file, "err", err)
 				res.Failed++
 			}
@@ -116,10 +112,7 @@ func provisionFile(ctx context.Context, store Store, file string, now time.Time,
 	if err != nil {
 		return err
 	}
-	// A uid is what "upsert by uid" is keyed on. Defaulting it to the filename
-	// would look helpful and then bite: renaming the file would create a second
-	// dashboard rather than update the first, and the old one would stay
-	// forever with nobody sure whether it is still wanted.
+	// Defaulted to the filename, a rename would create a second dashboard.
 	if d.UID == "" {
 		return fmt.Errorf(`a provisioned dashboard needs a "uid": it is what the upsert is keyed on, so that editing this file updates the dashboard instead of adding another`)
 	}

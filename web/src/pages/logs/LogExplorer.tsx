@@ -39,7 +39,7 @@ export function LogExplorer() {
     [state, setParams],
   );
   const [draft, setDraft] = useState(state.q);
-  // The URL can change under the box (a facet click, a saved view, back): the draft follows it.
+  // The URL can change under the box.
   const [seenQ, setSeenQ] = useState(state.q);
   if (seenQ !== state.q) {
     setSeenQ(state.q);

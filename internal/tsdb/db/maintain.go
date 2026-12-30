@@ -27,9 +27,6 @@ import (
 func (db *DB) maintain() {
 	defer db.wg.Done()
 
-	// Checking for a cut every block range would mean a full range of latency
-	// on the first cut after startup; a tenth of it is frequent enough to be
-	// prompt and rare enough to cost nothing.
 	check := db.opts.Clock.NewTicker(maxDuration(db.opts.BlockRange/10, time.Second))
 	defer check.Stop()
 
@@ -41,10 +38,7 @@ func (db *DB) maintain() {
 			if err := db.CutBlock(); err != nil && !errors.Is(err, errNothingToCut) {
 				db.opts.Logger.Error("cutting a block failed", "error", err)
 			}
-			// Compaction before retention: a merge can produce a block that
-			// retention then immediately deletes, which wastes the work, but
-			// the reverse order can leave sources that retention would have
-			// removed being merged into a block that outlives them.
+			// The reverse could merge sources that retention would have removed.
 			if _, err := db.Compact(); err != nil {
 				db.opts.Logger.Error("compaction failed", "error", err)
 			}
@@ -72,10 +66,6 @@ func (db *DB) syncLoop() {
 	for {
 		select {
 		case <-db.closed:
-			// A final sync on the way out: the log is what a restart reads,
-			// and the samples of the last interval are only in the page
-			// cache. [wal.WAL.Close] syncs too, so this is belt and braces —
-			// it exists to say so in the log if it is the part that fails.
 			if err := db.Sync(); err != nil {
 				db.opts.Logger.Error("final log sync failed", "error", err)
 			}
@@ -150,49 +140,21 @@ func (db *DB) CutBlock() error {
 	if st.Samples == 0 || st.MaxT-st.MinT < rangeMs*cutThreshold/2 {
 		return errNothingToCut
 	}
-	// Cut on a range boundary so blocks tile the timeline without gaps or
-	// overlaps, and so no chunk has to be split: the head already cut its
-	// chunks at these same boundaries.
+	// On a range boundary, so that blocks tile and no chunk is split.
 	cutAt := tsdb.BlockOf(st.MinT, rangeMs)*rangeMs + rangeMs
-	// Never freeze the head above wall-clock time. The 1.5x threshold bounds
-	// cutAt by MaxT, not by now, and wire.MaxFutureSkew lets an accepted
-	// sample sit ten minutes ahead of this process's clock. With the default
-	// two-hour block range that can never push cutAt past now, but block_range
-	// is operator-configurable and the shipped config invites shortening it:
-	// at block_range 1m, a single client whose clock is five minutes fast
-	// moves MaxT far enough that cutAt lands in the future, and Freeze then
-	// refuses every real-time sample with ErrOutOfBounds until the clock
-	// catches up — minutes of acknowledging nothing, from one skewed point.
-	//
-	// cutAt above the current boundary means MinT is in the current block or
-	// later, so there is no complete range to cut in the first place. Waiting
-	// is right, and a later tick will do it.
+	// Never above now: one sample from a fast clock moves MaxT, and freezing past now refuses every
+	// real-time sample.
 	if nowBoundary := tsdb.BlockOf(db.opts.Clock.Now().UnixMilli(), rangeMs) * rangeMs; cutAt > nowBoundary {
 		return errNothingToCut
 	}
-	// Close the range before reading it. Everything below cutAt is refused
-	// from here on, so the snapshot below cannot miss a sample that an
-	// appender slips in while the block is being written — that sample would
-	// be acknowledged, left out of the block, and then dropped by the
-	// Truncate at the end. See [head.Head.Freeze].
+	// Before reading: a sample added meanwhile would be acknowledged and then truncated.
 	db.head.Freeze(cutAt)
 
-	// The block must cover *exactly* what the Truncate at the end throws away,
-	// and that is everything below cutAt, with no lower bound. Using st.MinT
-	// here instead looks equivalent and is not: [head.Head.Stats] walks the
-	// series without holding a lock across the whole walk, so a series created
-	// while it ran contributes no samples to MinT, and its samples — already
-	// acknowledged — would fall below the snapshot's floor and be truncated
-	// away unwritten. st.MinT decides *whether* to cut; it does not get to
-	// decide what the cut contains.
+	// No lower bound: the block must hold everything that Truncate drops, and st.MinT can miss a
+	// series created since.
 	series, err := db.head.Select(tsdb.Selector{}, math.MinInt64, cutAt-1)
 	if err != nil {
-		// Freeze has already happened, so the range below cutAt is closed to
-		// new samples until a later cut succeeds — but nothing has been
-		// written or forgotten. Aborting leaves every sample where it is, in
-		// the head and in the log; writing a block from a partial read would
-		// put it in neither, because the Truncate below trusts the block to
-		// hold everything under cutAt.
+		// A block cut from a partial read would lose the rest to Truncate.
 		return fmt.Errorf("tsdb: reading the head for a block cut: %w", err)
 	}
 	if len(series) == 0 {
@@ -210,20 +172,13 @@ func (db *DB) CutBlock() error {
 	writtenDir := filepath.Join(blocksDir, meta.ULID.String())
 	b, err := block.Open(writtenDir)
 	if err != nil {
-		// Take it back, so the cut is all-or-nothing. Returning here leaves
-		// the head untruncated, so the next tick recomputes the same cutAt and
-		// writes a *second* block holding the same samples under a new ULID.
-		// Neither names the other as a compaction source, so dropSuperseded
-		// cannot reap it: both are opened at every restart, both charged
-		// against MaxBytes, and compaction is handed an overlapping run at the
-		// same level. Queries stay correct because Select deduplicates, which
-		// is precisely why this would never announce itself.
+		// Or the next tick writes a second block of the same samples, which nothing would ever
+		// remove.
 		return errors.Join(
 			fmt.Errorf("tsdb: opening the block just written: %w", err),
 			block.Delete(writtenDir))
 	}
-	// Visible before the head forgets anything, so no query can fall into a
-	// gap between the two.
+	// Before the head forgets, so that no query falls in between.
 	db.mu.Lock()
 	db.blocks = append(db.blocks, b)
 	sortBlocks(db.blocks)
@@ -237,9 +192,7 @@ func (db *DB) CutBlock() error {
 		"headSeriesDropped", droppedSeries, "headChunksDropped", droppedChunks)
 
 	if err := db.truncateLog(); err != nil {
-		// The data is safe — it is in the block. A log that is longer than it
-		// needs to be only costs disk and replay time, so this is reported,
-		// not fatal.
+		// The block has the data; a long log only costs disk and replay time.
 		db.opts.Logger.Error("truncating the log failed", "error", err)
 	}
 	return nil
@@ -287,14 +240,10 @@ func (db *DB) Compact() (bool, error) {
 	mergedDir := filepath.Join(blocksDir, meta.ULID.String())
 	merged, err := block.Open(mergedDir)
 	if err != nil {
-		// The sources are untouched, so nothing is lost — but the merged block
-		// is on disk with nothing referencing it, and the next tick would plan
-		// the identical run and write another copy of it, every tick, all of
-		// it charged against MaxBytes. Take it back.
+		// Or every tick would write the same merged block again.
 		return false, errors.Join(fmt.Errorf("tsdb: opening the merged block: %w", err), block.Delete(mergedDir))
 	}
-	// Swap the sources out for their replacement in one step, so no query can
-	// see both or neither.
+	// In one step, so that no query sees both or neither.
 	condemned := make(map[string]bool, len(plan.Sources))
 	for _, b := range plan.Sources {
 		condemned[b.Meta().ULID.String()] = true
@@ -313,18 +262,12 @@ func (db *DB) Compact() (bool, error) {
 	sortBlocks(db.blocks)
 	db.mu.Unlock()
 
-	// Only now are the sources expendable: until the swap above, they were
-	// the blocks queries read. A failure here is disk that was not reclaimed,
-	// not data that was lost — each source is tombstoned, so CleanCondemned
-	// finishes the job at startup — and the merged block is already serving,
-	// so failing the compaction over it would re-plan work that is done.
+	// Only now expendable. What is left on disk by a failure, CleanCondemned removes at startup.
 	if err := compact.DeleteSources(plan); err != nil {
 		db.opts.Logger.Error("deleting compacted source blocks", "error", err)
 	}
 
-	// Unlinked but still open: closing after the swap means no *new* query can
-	// find them; one already in flight is holding a reader reference, and the
-	// close waits for it.
+	// The close waits for queries still reading it.
 	for _, b := range replaced {
 		_ = b.Close()
 	}
@@ -344,17 +287,11 @@ func (db *DB) Compact() (bool, error) {
 // why the block range is a retention-granularity decision as much as a
 // compaction one.
 func (db *DB) ApplyRetention() error {
-	// The same lock a block cut and a compaction take. Retention closes and
-	// unlinks blocks, and compaction spends seconds reading the ones it is
-	// merging; without this they are only ever safe because maintain() happens
-	// to call them one after another, and both are exported precisely so that
-	// a test or an operator can call them when it does not.
+	// Retention unlinks blocks that a compaction may be reading.
 	db.cutMu.Lock()
 	defer db.cutMu.Unlock()
 
-	// The two rules are independent: turning off time-based retention must not
-	// also turn off the disk backstop, which is the one that keeps the process
-	// alive when a metric explodes.
+	// Independent: the size cap must hold with time retention off.
 	var expired []*block.Block
 	if db.opts.Retention >= 0 {
 		cutoff := db.opts.Clock.Now().Add(-db.opts.Retention).UnixMilli()
@@ -371,10 +308,7 @@ func (db *DB) ApplyRetention() error {
 		db.mu.Unlock()
 	}
 
-	// Out of the slice first, so no new query can find them. A query already
-	// reading one holds a reader reference and keeps the file descriptor
-	// alive; the unlink underneath it is safe, because on Unix an open file
-	// outlives its directory entry.
+	// Out of the slice before the unlink; a query still reading keeps its descriptor.
 	var errs []error
 	for _, b := range expired {
 		if err := db.drop(b, "past the retention window"); err != nil {
@@ -402,7 +336,7 @@ func (db *DB) applySizeCap() error {
 		return err
 	}
 	var errs []error
-	for _, b := range db.Blocks() { // oldest first
+	for _, b := range db.Blocks() {
 		if used <= db.opts.MaxBytes {
 			break
 		}

@@ -43,14 +43,8 @@ export function MetricsExplorer() {
   const client = useQueryClient();
   const autoRefresh = shouldAutoRefresh(state);
 
-  // An M1 link, translated: from here on it is an ordinary `q` link. Replace,
-  // not push — back should not return to parameters that mean the same.
-  //
-  // Its answer seeds the chart, unless the cache already holds one at least
-  // as new: reopening a link whose translation is cached would otherwise
-  // write that old answer over the chart's own, stamped as if just fetched.
-  // `updatedAt` records the seed's true age too, though as the cache is
-  // pruned today a seed is only ever written the moment it arrives.
+  // Replace, not push: back must not return to the old parameters. The answer seeds the chart
+  // unless the cache holds a newer one.
   const translation = legacy.data?.query ? legacy.data : undefined;
   const translatedAt = legacy.dataUpdatedAt;
   useEffect(() => {
@@ -61,14 +55,8 @@ export function MetricsExplorer() {
     setParams(serializeExplorerState({ ...state, q: translation.query, legacy: "" }), { replace: true });
   }, [state, translation, translatedAt, client, setParams]);
 
-  // The draft follows the URL when the URL changes under it — back/forward,
-  // a pasted link — and otherwise is the author's. Adjusted during render,
-  // not by remounting the box, which would drop the focus on every run.
-  //
-  // One change is not the URL moving: an M1 link's translation landing is
-  // the page catching up with what was already asked, and the author may
-  // have typed while it was on its way. What they typed stays theirs; the
-  // box then reads as an edit of the translated query, and says so.
+  // During render, since remounting would drop the focus. A translated old link does not replace
+  // what was typed meanwhile.
   const [draft, setDraft] = useState(state.q);
   const [synced, setSynced] = useState({ q: state.q, legacy: state.legacy });
   if (synced.q !== state.q || synced.legacy !== state.legacy) {
@@ -77,9 +65,7 @@ export function MetricsExplorer() {
     if (!(translationLanded && draft.trim() !== "")) setDraft(state.q);
   }
   const edited = draft.trim() !== state.q;
-  // One guard for the button and the key. A blank box runs nothing: there
-  // is nothing to ask — a refetch would send `q=` for a 400 nobody sees —
-  // and "run" must not quietly mean "clear the chart"; Clear says that.
+  // A blank box must not run, or quietly clear the chart.
   const canRun = draft.trim() !== "";
   const clear = () => {
     setDraft("");
@@ -203,9 +189,7 @@ function ChartArea({ q, query }: ChartAreaProps) {
   return (
     <>
       {query.error ? (
-        // TanStack keeps the last answer when a refresh fails, and that
-        // answer is still true of its own window — so it stays, with the
-        // time it was true at, rather than the page blanking or pretending.
+        // The last answer is still true of its own window.
         <p role="alert" className="text-sm text-bad">
           The last refresh failed ({query.error.message}). Showing the answer from{" "}
           {new Date(query.dataUpdatedAt).toLocaleTimeString()}.
@@ -232,8 +216,6 @@ function ChartArea({ q, query }: ChartAreaProps) {
 function LegacyArea({ legacy, translation }: { legacy: string; translation: ReturnType<typeof useLegacyTranslation> }) {
   const shown = [...new URLSearchParams(legacy)].map(([k, v]) => `${k}=${v}`).join("&");
   const params = <code className="font-mono">{shown}</code>;
-  // Not "run it again": the box is empty, and nothing on this page asks
-  // again without a reload.
   if (translation.error)
     return <Failure error={translation.error} what={<>this link's M1 parameters, {params}</>} retry="Reload the page to ask again." />;
   if (translation.data && !translation.data.query)
@@ -259,8 +241,7 @@ function Failure({
   /** How to ask again on this page, said only when asking again might help. */
   retry?: string;
 }) {
-  // 400 is the query's fault: asking again will get the same answer. Anything
-  // else — 503 out of time, 500, no answer at all — might not.
+  // A 400 would get the same answer again.
   const refused = error instanceof ApiError && error.status === 400;
   return (
     <div role="alert" className="text-sm text-bad">
@@ -281,7 +262,6 @@ function Answer({ answer }: { answer: ExplorerAnswer }) {
       {result.warnings.length ? (
         <ul aria-label="Warnings" className="list-disc pl-5 text-xs text-warn">
           {result.warnings.map((w, i) => (
-            // Indexed: nothing promises two warnings differ.
             <li key={`${i}-${w}`}>{w}</li>
           ))}
         </ul>
@@ -309,9 +289,7 @@ function Answer({ answer }: { answer: ExplorerAnswer }) {
 function ResultChart({ result }: { result: QueryResult }) {
   const data = useMemo(() => alignSeries(result.series), [result]);
   const labels = useMemo(() => result.series.map(seriesLabel), [result]);
-  // Start at the first bucket, not at result.from: the server floors the range
-  // start to the interval, so whenever from % interval != 0 the first bucket
-  // begins *before* from and would fall outside the scale and never be drawn.
+  // The first bucket can begin before result.from.
   const xRange = useMemo((): [number, number] => {
     const first = data[0]?.[0];
     return [first !== undefined ? first : result.from, result.to];

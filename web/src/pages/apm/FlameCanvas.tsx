@@ -57,7 +57,7 @@ export function FlameCanvas({ layout, view, onView, selected, onSelect, critical
     return () => ro.disconnect();
   }, []);
 
-  // A wheel listener must be non-passive to stop the page scrolling under a zoom, and React's onWheel is passive.
+  // React's onWheel is passive, so it could not stop the page from scrolling.
   useEffect(() => {
     const el = canvas.current;
     if (!el) return;
@@ -87,7 +87,7 @@ export function FlameCanvas({ layout, view, onView, selected, onSelect, critical
       mute: role("mute"), edge: role("edge"), raised: role("raised"), panel: role("panel"), ink: role("ink"), dim: role("dim"),
       bad: role("bad"), warn: role("warn"), accent: role("accent"), onService: role("on-service"),
     };
-    const colors = new Map<string, string>(); // a hash per rect per paint adds up at 5000 spans
+    const colors = new Map<string, string>();
     const colorOf = (service: string) => {
       let c = colors.get(service);
       if (!c) colors.set(service, (c = serviceColor(service)));
@@ -98,7 +98,7 @@ export function FlameCanvas({ layout, view, onView, selected, onSelect, critical
     ctx.font = "11px ui-sans-serif, system-ui, sans-serif";
     ctx.textBaseline = "middle";
 
-    // Queue-wait gaps first, so a bar drawn over their edge wins.
+    // First, so that a bar over their edge wins.
     const hatch = document.createElement("canvas");
     hatch.width = hatch.height = 8;
     const h = hatch.getContext("2d");
@@ -148,7 +148,7 @@ export function FlameCanvas({ layout, view, onView, selected, onSelect, critical
         ctx.lineWidth = 1;
       }
       if (r.clamped) {
-        // A small notch at the left edge: this bar was pulled inside its parent (clock skew).
+        // Pulled inside its parent (clock skew).
         ctx.fillStyle = C.warn;
         ctx.fillRect(x, y, 3, 3);
       }

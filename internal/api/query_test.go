@@ -62,7 +62,6 @@ func TestQuery_Expression(t *testing.T) {
 	if got := series[0]["scope"]; got != "route:/a" {
 		t.Errorf("scope %v, want route:/a — a legend should not have to join the tags itself", got)
 	}
-	// The response echoes what was evaluated, canonically spelled.
 	if got := out["query"]; got != "sum:http.request.count{*} by {route}" {
 		t.Errorf("query %q, want the canonical spelling", got)
 	}
@@ -88,7 +87,6 @@ func TestQuery_Arithmetic(t *testing.T) {
 	if v := points[0].([]any)[1]; v != 100.0 {
 		t.Errorf("value %v, want 100", v)
 	}
-	// The unmatched group is reported rather than silently dropped.
 	warnings := out["warnings"].([]any)
 	if len(warnings) != 1 || !strings.Contains(warnings[0].(string), "route:/b") {
 		t.Errorf("warnings %v, want one naming the dropped group", warnings)
@@ -153,8 +151,6 @@ func TestQueryValidate(t *testing.T) {
 	if !strings.Contains(e["msg"].(string), "expected") {
 		t.Errorf("msg %q", e["msg"])
 	}
-	// The column is what the editor underlines, so it must not carry the
-	// "col N:" prefix that Error() adds for a terminal.
 	if strings.Contains(e["msg"].(string), "col ") {
 		t.Errorf("msg %q repeats the column", e["msg"])
 	}
@@ -171,8 +167,6 @@ func TestQuery_StructuredParametersStillWork(t *testing.T) {
 	if len(seriesOf(t, out)) != 2 {
 		t.Fatalf("got %v", out)
 	}
-	// And the response says what they became, which is how somebody migrating
-	// finds out what to write.
 	if got := out["query"]; got != "sum:http.request.count{env:dev} by {route}" {
 		t.Errorf("query %q, want the translation", got)
 	}
@@ -431,7 +425,6 @@ func TestQuery_TheEpochIsAWindowNotAnAbsentField(t *testing.T) {
 		t.Errorf("from %v, want 0 — an explicit epoch is a value, not a missing field", out["from"])
 	}
 
-	// And a `to` on its own still takes the default range back from it.
 	code, out = post(t, h, "/api/v1/query", `{"q":"sum:http.request.count{*}","to":1790000000}`)
 	if code != 200 {
 		t.Fatalf("%d %v", code, out)
@@ -454,7 +447,6 @@ func TestQuery_AnOversizedBodySaysSo(t *testing.T) {
 		t.Errorf("error %q, want it to say the body was too large", msg)
 	}
 
-	// Two objects in one body is not a request with the first one in it.
 	if code, out := post(t, h, "/api/v1/query", `{"q":"sum:x{*}"} {"q":"sum:y{*}"}`); code != 400 {
 		t.Errorf("%d %v, want 400 for trailing content", code, out)
 	}
@@ -532,7 +524,6 @@ func TestQuery_VariableNamesAreCaseInsensitive(t *testing.T) {
 	h, _ := metricsAPI(t)
 	q := urlEncode("sum:http.request.count{$Env} by {route}")
 
-	// GET: the parameter is capitalised, the query is not, and vice versa.
 	for _, param := range []string{"&var.Env=env:dev", "&var.env=env:dev", "&var.ENV=env:dev"} {
 		code, out := get(t, h, "/api/v1/query?q="+q+window+param)
 		if code != 200 {
@@ -543,7 +534,6 @@ func TestQuery_VariableNamesAreCaseInsensitive(t *testing.T) {
 		}
 	}
 
-	// POST: the JSON object's keys fold the same way.
 	code, out := post(t, h, "/api/v1/query", `{
 		"q": "sum:http.request.count{$env} by {route}",
 		"from": 1789999980, "to": 1790000000, "interval": 20,

@@ -111,9 +111,7 @@ func (in *Intake) ingestSketches(ctx context.Context, valid []wire.SketchSeries,
 func (in *Intake) admitSketches(ctx context.Context, valid []wire.SketchSeries, now time.Time, errs []string) (accepted []wire.SketchSeries, decoded [][]sketchstore.Point, _ []string, _ error) {
 	for _, s := range valid {
 		s.Tags = in.filterTags(s.Metric, s.Tags)
-		// The key's limit first, as for series: a refused sketch registers no metric names.
-		// One sketch is one series against the limits, though it is stored as several
-		// (the percentiles' .count, .sum and so on).
+		// Before the registry, as for series.
 		p := auth.FromContext(ctx)
 		if ok, why := p.AdmitSeries(s.Metric, s.Tags); !ok {
 			errs = append(errs, fmt.Sprintf("%q: %s", s.Metric, why))
@@ -155,15 +153,8 @@ func (in *Intake) storeSketches(ctx context.Context, accepted []wire.SketchSerie
 		in.opts.Logger.Error("intake: storing sketch aggregates", "err", err, "series", len(batch))
 		return wire.IntakeResponse{}, errors.New("store unavailable")
 	}
-	// A bucket whose count the TSDB refused is not selectable, so a sketch
-	// stored for it could never be found — and a bucket whose count it stored
-	// must have one, or the count chart has data where the percentile is
-	// null. Both stores have to end up holding the same set of buckets.
-	//
-	// The TSDB reports rejection per *series*, once, however many of that
-	// series' samples it refused — and it stores the rest. So a series named
-	// here is "some of these buckets did not land", not "none of them did",
-	// and asking which is the only way to keep the two in step.
+	// The TSDB reports a series once, however many of its samples it refused. Ask which buckets
+	// landed: both stores must hold the same ones.
 	refused := map[string]string{}
 	for _, rj := range res.Rejected {
 		refused[rj.Series.Key()] = rj.Reason
@@ -245,8 +236,7 @@ func (in *Intake) storedPoints(ctx context.Context, s wire.SketchSeries, points 
 	}
 	defer set.Close()
 
-	// The matchers select every series carrying these tags, which includes
-	// ones carrying more. Only this exact series counts.
+	// The matchers also select series that carry more tags.
 	want := tsdb.NewSeriesRef(s.Metric+wire.SuffixCount, s.Tags).Key()
 	stored := map[int64]struct{}{}
 	for set.Next() {
@@ -278,9 +268,7 @@ func (in *Intake) storedPoints(ctx context.Context, s wire.SketchSeries, points 
 // registry. It returns a reason to reject the series, or an error if the
 // registry itself is unavailable.
 func (in *Intake) observeSketch(ctx context.Context, s wire.SketchSeries, now time.Time) (string, error) {
-	// The derived names carry a suffix, so a metric near the length limit
-	// produces a name that is not one. Better to say so than to write three
-	// of the four series and drop the fourth.
+	// A suffix can take a name past the length limit.
 	for _, sc := range scalars {
 		if !wire.ValidMetricName(s.Metric + sc.suffix) {
 			return fmt.Sprintf("%s%s is not a valid metric name; the name is too long to carry the suffix",

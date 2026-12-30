@@ -35,8 +35,6 @@ describe("fetchDashboards", () => {
     await expect(fetchDashboards(f)).resolves.toEqual({ dashboards: [], unreadable: [] });
   });
 
-  // The contract, not whatever arrived: a drifted server is a sentence in the
-  // page rather than a crash inside a chart.
   it("refuses a row that is not a dashboard", async () => {
     const { f } = fakeFetch({ dashboards: [{ id: 1, title: "no widgets" }] });
     await expect(fetchDashboards(f)).rejects.toBeInstanceOf(ApiError);
@@ -81,8 +79,6 @@ describe("fetchServiceDashboards", () => {
     expect(calls[0]?.url).toBe("/api/v1/dashboards/service/checkout");
   });
 
-  // A tag value is free text, so a service can be named "a/b" — and an
-  // unescaped slash would be two path segments and a router 404.
   it("escapes a service name that needs it", async () => {
     const { f, calls } = fakeFetch({ dashboards: [] });
     await fetchServiceDashboards("a/b", f);
@@ -106,8 +102,6 @@ describe("fetchBatch", () => {
     });
   });
 
-  // The rule the whole endpoint exists for: one typo in one widget must not
-  // blank the other eleven, so a failed *query* is a successful *request*.
   it("resolves when a query failed but the request did not", async () => {
     const { f } = fakeFetch({
       status: "ok",
@@ -181,9 +175,6 @@ describe("fetchSketch", () => {
     expect(res.series[0]?.buckets[0]?.gamma).toBe(1.02);
   });
 
-  // An empty sketch reports its min as +Inf, which the server writes as null.
-  // Read as a number that would become a silent 0 — a tooltip claiming the
-  // fastest request took no time at all.
   it("keeps a null min as null rather than as zero", async () => {
     const bucket = { t: 1, gamma: 1.02, count: 0, sum: null, min: null, max: null, bins: [] };
     const { f } = fakeFetch({ ...body, series: [{ ...body.series[0], buckets: [bucket] }] });
@@ -197,17 +188,11 @@ describe("fetchSketch", () => {
     await expect(fetchSketch("dist:lat{*}", range, {}, f)).resolves.toMatchObject({ bins: 0, warnings: [] });
   });
 
-  // Unlike the batch, a refused query here is a refused request: there is no
-  // per-query status to put the failure in.
   it("rejects with the server's own explanation", async () => {
     const { f } = fakeFetch({ error: "http.request.count is not a distribution" }, 400);
     await expect(fetchSketch("dist:http.request.count{*}", range, {}, f)).rejects.toThrow("is not a distribution");
   });
 
-  // The server writes a bound it cannot express as a float64 as null, and says
-  // so in its own comment: a bucket index near the wire format's limit
-  // overflows gamma^k. Refusing the bin would lose the whole distribution over
-  // one bound nobody can plot anyway.
   it("reads a null bound as NaN rather than refusing the response", async () => {
     const bins = [[null, 1e308, 3], [1, 2, 4]];
     const { f } = fakeFetch({ ...body, series: [{ ...body.series[0], buckets: [{ t: 1, gamma: 1.02, bins }] }] });

@@ -81,8 +81,6 @@ func TestFragments_ShapeMismatchesAreErrors(t *testing.T) {
 		"list over scalar": {"conf.d/1.yaml": "name: x\n", "conf.d/2.yaml": "name: [y]\n"},
 		"map over scalar":  {"conf.d/1.yaml": "name: x\n", "conf.d/2.yaml": "name: {y: 1}\n"},
 	} {
-		// The strict pass rejects these as type errors before merging even
-		// starts; either way the load must fail.
 		if _, err := loadFrag(t, files); err == nil {
 			t.Errorf("%s: want error", name)
 		}

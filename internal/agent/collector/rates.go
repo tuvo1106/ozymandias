@@ -45,9 +45,7 @@ func NewRates() *Rates { return &Rates{last: map[string]reading{}} }
 // when no time has passed, or when either value is not finite.
 func (r *Rates) Observe(key string, value float64, at time.Time) (rate float64, ok bool) {
 	if math.IsNaN(value) || math.IsInf(value, 0) {
-		// Not a reading. Forgetting the key, rather than storing it, means
-		// the next finite value starts afresh instead of being subtracted
-		// from NaN — which would lose that interval too.
+		// A stored NaN would lose the next interval too.
 		delete(r.last, key)
 		return 0, false
 	}

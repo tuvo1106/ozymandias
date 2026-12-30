@@ -33,7 +33,6 @@ describe("statusTimeline", () => {
     expect(statusTimeline([], [st("*", "ALERT", -50)], 0, 1000)[0]!.segments).toEqual([{ from: 0, to: 1000, status: "ALERT" }]);
   });
 
-  // A group created part-way through was not OK before it existed.
   it("is unknown before a group's state began", () => {
     expect(statusTimeline([], [st("*", "OK", 600)], 0, 1000)[0]!.segments).toEqual([
       { from: 0, to: 600, status: null },
@@ -79,7 +78,6 @@ describe("describeEvent", () => {
 describe("statusTimeline and expiry", () => {
   const expiredAt = (ts: number, group: string, from = "NO_DATA") => ({ id: ts + 0.5, ts: iso(ts), kind: "group_expired", monitor_id: 1, group, from, value: null }) as MonitorEvent;
 
-  // Forgotten at 600: what it was before is read back; after, it is unknown.
   it("ends a group's life at its expiry", () => {
     const out = statusTimeline([tr(300, "q:gone", "OK", "NO_DATA"), expiredAt(600, "q:gone")], [], 0, 1000);
     expect(out[0]!.segments).toEqual([
@@ -108,8 +106,6 @@ describe("statusTimeline and expiry", () => {
     ]);
   });
 
-  // The usual case: the transition into NO_DATA was a day before the expiry,
-  // out of range, so the event's own `from` is all there is.
   it("reads the status before expiry from the event, with no transition in range", () => {
     const out = statusTimeline([expiredAt(600, "q:old")], [st("q:a", "OK", -1)], 0, 1000);
     expect(out.map((g) => g.group)).toEqual(["q:a", "q:old"]);

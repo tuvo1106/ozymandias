@@ -169,7 +169,6 @@ func TestQueued_AStoreFailureIsRetriedNotSkipped(t *testing.T) {
 		t.Fatalf("%d", rec.Code)
 	}
 	q.start(t, TopicLogs)
-	// Let it fail at least once, then heal the store and advance the retry timer.
 	waitFor(t, func() bool { return q.clk.Waiters() > 0 })
 	if q.pending[TopicLogs].Load() == 0 {
 		t.Fatal("a consumer stuck on a record reported no pending record: lag_seconds would read 0 in an outage")

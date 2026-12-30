@@ -138,7 +138,6 @@ func TestNormalizeSpan_CutsTypesLimitsAndSurplus(t *testing.T) {
 	if _, ok := sp.Meta[strings.Repeat("k", 101)]; ok {
 		t.Error("an over-long key survived")
 	}
-	// Deterministic: the same span always loses the same entries.
 	again := Span{Meta: meta}
 	NormalizeSpan(&again)
 	for k := range sp.Meta {
@@ -195,7 +194,6 @@ func TestSampleKeep_KeepsAboutTheRateAndIsMonotonicInIt(t *testing.T) {
 		}
 		prev = kept
 	}
-	// A trace kept at a low rate is kept at every higher one.
 	for _, id := range ids[:2000] {
 		if SampleKeep(id, 0.1) && !SampleKeep(id, 0.5) {
 			t.Fatalf("%s kept at 0.1 but not 0.5", id)
@@ -365,7 +363,6 @@ func TestGolden_HopsBAndF(t *testing.T) {
 	if err != nil || len(rejects) != 0 || len(p.Spans) != 4 || p.Env != "dev" || p.Host != "host-1" {
 		t.Fatalf("hop F: %v %v %+v", err, rejects, p)
 	}
-	// Re-encoding what hop B decoded gives a body that decodes to the same spans.
 	out, _ := json.Marshal(TracesPayload{Traces: chunks})
 	_, again, rejects, err := DecodeTraces(out, opts)
 	if err != nil || len(rejects) != 0 || len(again) != 2 || again[1][0].Metrics["queue.wait_ms"] != 69.5 || again[0][0].ParentID != "" {

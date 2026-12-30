@@ -33,7 +33,6 @@ const ts1 = "2026-10-04T12:00:00.123456789Z"
 
 func TestDemux_FramesSplitLinesAndStreamsInterleave(t *testing.T) {
 	var b bytes.Buffer
-	// One line split over three frames, with stderr's line arriving in between.
 	b.Write(frame(1, ts1+" hel"))
 	b.Write(frame(2, "2026-10-04T12:00:00.5Z oops\n"))
 	b.Write(frame(1, "lo wo"))
@@ -93,7 +92,6 @@ func TestDemux_AMalformedStreamIsAnErrorNotAGuess(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	// A stream cut inside a frame is an error to retry, not a clean end.
 	for name, in := range map[string][]byte{
 		"inside header":  {1, 0, 0},
 		"inside payload": frame(1, "abcdef")[:11],
@@ -111,7 +109,6 @@ func TestDemux_LinesWithoutATimestampKeepTheLastOne(t *testing.T) {
 	if len(lines) != 2 || lines[1].text != "no stamp here" || lines[1].ts != lines[0].ts {
 		t.Fatalf("%+v", lines)
 	}
-	// A first word that merely looks like one is not stripped.
 	lines, _ = drain(t, newDemuxer(bytes.NewReader(frame(1, "not-a-time at all\n")), false))
 	if lines[0].text != "not-a-time at all" || lines[0].ts != 0 {
 		t.Fatalf("%+v", lines[0])

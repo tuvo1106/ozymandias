@@ -91,17 +91,11 @@ class UdpTransport:
                 family, _type, _proto, _canon, sockaddr = infos[0]
                 self._addr, self._resolve_error = (family, sockaddr), None
             except (OSError, UnicodeError) as exc:
-                # socket.gaierror is an OSError, but getaddrinfo raises
-                # UnicodeError for a malformed DNS label (empty, or over 63
-                # characters). Letting that escape would leave _addr unset
-                # while _resolved_at had advanced, so every send for the next
-                # 60 s would fail the assert below instead of raising the
-                # OSError this class promises.
+                # getaddrinfo raises UnicodeError for a malformed label.
                 self._addr = None
                 self._resolve_error = exc if isinstance(exc, OSError) else OSError(str(exc))
         if self._resolve_error is not None:
-            # A fresh exception each time: re-raising the cached object would
-            # grow its traceback on every send for the next 60 s.
+            # A fresh exception: re-raising the cached one would grow its traceback on every send.
             raise OSError(f"resolving {self._host!r}: {self._resolve_error}")
         assert self._addr is not None
         return self._addr

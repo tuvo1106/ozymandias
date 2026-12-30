@@ -62,8 +62,6 @@ func TestEval_SameAnswerOverTheTSDBAndTheNaiveStore(t *testing.T) {
 		}
 		defer func() { _ = oracle.Close() }()
 
-		// Random series: a subset of host x route, each with random points over
-		// the last ten minutes, at ten-second steps with random gaps.
 		var data []tsdb.SeriesSamples
 		for _, h := range hosts {
 			for _, r := range routes {
@@ -131,8 +129,7 @@ func TestEval_SameAnswerOverTheTSDBAndTheNaiveStore(t *testing.T) {
 		}
 	})
 
-	// Agreement on nothing is not agreement. Most generated cases must have had a
-	// real answer to compare, or this has stopped testing the evaluator.
+	// Agreement on nothing is not agreement.
 	if compared == 0 || nonEmpty*2 < compared {
 		t.Fatalf("only %d of %d compared answers had any line in them", nonEmpty, compared)
 	}
@@ -161,8 +158,6 @@ func drawQuery(t *rapid.T, i int) string {
 		"", ".as_rate()", ".as_count()", ".rollup(max)", ".fill(zero)", ".as_rate().fill(last)",
 	}).Draw(t, fmt.Sprintf("mod%d", i))
 	q := fmt.Sprintf("%s:m{%s}%s%s", agg, filter, by, mod)
-	// A ratio of two selections of the same metric, the shape an error-rate
-	// widget has, so the join's group matching is compared too.
 	if rapid.IntRange(0, 4).Draw(t, fmt.Sprintf("ratio%d", i)) == 0 {
 		q = fmt.Sprintf("sum:m{route:x}%s / sum:m{*}%s * 100", by, by)
 	}

@@ -104,7 +104,6 @@ func TestFiles_ACrashAtAnyPointLosesNothingAndRepeatsAtMostOneBatchPerCrash(t *t
 				f.Poll(context.Background())
 			}
 			if c == crashes {
-				// The last incarnation is not killed: it drains whatever is left.
 				for i := 0; i < 3; i++ {
 					clk.Advance(time.Second)
 					f.Poll(context.Background())

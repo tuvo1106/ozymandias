@@ -66,7 +66,6 @@ describe("QueryEditor verdicts", () => {
     mockApi(validator);
     renderEditor({ initial: "sum:m{a:café!!}" });
     const mark = await screen.findByLabelText("error here");
-    // Byte column 14 (é is two bytes) is string index 12, the first "!".
     expect(mark).toHaveTextContent("!");
     expect(screen.getByTestId("parse-error")).toHaveTextContent("sum:m{a:café!!}");
     expect(screen.getByText(/line 1, column 13/)).toBeInTheDocument();
@@ -144,9 +143,6 @@ describe("QueryEditor completions", () => {
     expect(screen.queryByText(/No metric starts/)).not.toBeInTheDocument();
   });
 
-  // The answer for "h" is capped at SUGGESTION_LIMIT names, so filtering it
-  // for "hz" can miss a metric the store has. Until "hz" itself is answered
-  // the list is loading, never "no metric starts with hz".
   it("does not answer a longer prefix from a shorter prefix's capped list", async () => {
     mockApi((path, params, body) => {
       if (path === "/api/v1/metrics") return { body: { metrics: params.get("prefix") === "hz" ? ["hzz"] : ["h1"] } };
@@ -207,7 +203,6 @@ describe("QueryEditor submit", () => {
 });
 
 describe("QueryEditor text set from outside", () => {
-  // The caret recorded for the old text is a position in some other query.
   it("completes at the end of the new text, not at the old caret", async () => {
     mockApi((path) =>
       path === "/api/v1/metrics"
@@ -219,19 +214,15 @@ describe("QueryEditor text set from outside", () => {
     let set: ((q: string) => void) | undefined;
     const box = renderEditor({ outside: (s) => (set = s) });
     await userEvent.type(box, "avg:x");
-    // Back/forward while the box is not focused: React reports selection
-    // changes only for the focused element, so nothing re-reads the caret…
+    // React reports selection changes only for the focused element.
     act(() => box.blur());
     act(() => set?.("sum:m{env:"));
     expect(box.value).toBe("sum:m{env:");
-    // …and focus coming back opens the list before any key-up or click would.
     fireEvent.focusIn(box);
     expect(await screen.findByRole("option", { name: /^prod/ })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: /^mmm/ })).not.toBeInTheDocument();
   });
 
-  // The old list's highlight is an index into completions of other text:
-  // Enter would insert whatever now sits at that index.
   it("closes the list and drops its highlight, so Enter is a newline again", async () => {
     mockApi((path) => (path === "/api/v1/metrics" ? { body: { metrics: ["m1", "m2", "m3"] } } : validator(path, new URLSearchParams(), { q: "" })));
     let set: ((q: string) => void) | undefined;
@@ -240,8 +231,6 @@ describe("QueryEditor text set from outside", () => {
     await screen.findByRole("option", { name: /^m2/ });
     await userEvent.keyboard("{ArrowDown}{ArrowDown}");
     expect(box).toHaveAttribute("aria-activedescendant");
-    // New text whose end is also a metric, so its own list would be ready
-    // to draw — and the old highlight would pick from it.
     act(() => set?.("sum:m"));
     expect(box).toHaveAttribute("aria-expanded", "false");
     expect(box).not.toHaveAttribute("aria-activedescendant");
@@ -249,7 +238,6 @@ describe("QueryEditor text set from outside", () => {
     expect(box.value).toBe("sum:m\n");
   });
 
-  // The example must be one the page would accept.
   it("puts a variable in the placeholder only where there are variables", () => {
     mockApi(validator);
     expect(renderEditor()).toHaveAttribute("placeholder", "sum:http.request.count{*} by {route}.as_rate()");

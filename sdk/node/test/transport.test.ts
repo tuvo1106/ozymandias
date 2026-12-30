@@ -131,14 +131,12 @@ describe("UdpTransport", () => {
     await tick();
     expect(t.lookups).toHaveLength(1);
 
-    // TTL expired, same address: refresh in the background, keep the socket.
     t.advance(1);
     t.transport.send(payload("3"));
     await tick();
     expect(t.lookups).toHaveLength(2);
     expect(t.sockets).toHaveLength(1);
 
-    // TTL expired again, address moved: new socket to the new address.
     t.advance(DNS_TTL_MS);
     t.addresses[0] = "10.0.0.2";
     t.transport.send(payload("4"));
@@ -225,7 +223,6 @@ describe("UdpTransport", () => {
     s.errorListener!(new Error("EACCES"));
     expect(s.closed).toBe(true);
     expect(t.counters).toMatchObject({ dropped: 1, errors: 1 });
-    // A late connect callback from the abandoned socket is ignored.
     s.connectCallback!();
     expect(s.sent).toEqual([]);
   });
@@ -274,7 +271,6 @@ describe("UdpTransport", () => {
     await p;
     expect(t.sockets[0]!.closed).toBe(true);
     expect(t.counters.sent).toBe(1);
-    // Closed: further sends are dropped; close() stays resolved.
     t.transport.send(payload("b"));
     expect(t.counters.dropped).toBe(1);
     await t.transport.close();

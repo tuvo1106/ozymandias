@@ -55,8 +55,7 @@ func TestStore_SequenceNumbersSurviveARestartWithAnEmptyWAL(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(dir, "wal")); err != nil {
 		t.Fatal(err)
 	}
-	// Blocks big enough that the new entries stay in the WAL: the case where recovery
-	// has to tell them from the sealed old ones by number alone.
+	// Big enough that the new entries stay in the WAL.
 	keepInWAL := func(o *Options) { o.NoSync = false; o.BlockBytes = 1 << 30 }
 	r, _ := openStore(t, dir, keepInWAL)
 	defer func() { _ = r.Close() }()
@@ -153,7 +152,6 @@ func TestFacets_LimitDuplicatesAndTheCap(t *testing.T) {
 		t.Errorf("@tags facet = %v; a log listing a value twice counts it once", got)
 	}
 
-	// Past MaxFacetValues distinct values the facet stops tracking new ones and says so.
 	var many []wire.Log
 	for i := 0; i < MaxFacetValues+50; i++ {
 		l := mkLog(base+1, "web", "info", "m", 0)

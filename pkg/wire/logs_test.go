@@ -67,7 +67,6 @@ func TestDecodeLogs_AttrsTooLargeIsRejectedAndNumbersKeepEveryDigit(t *testing.T
 	if logs, rejects, _ := decodeLogs(t, `{"logs":[`+big+`]}`); len(logs) != 0 || len(rejects) != 1 {
 		t.Errorf("oversized attrs: logs=%d rejects=%v", len(logs), rejects)
 	}
-	// 2^53 + 1 is not a float64: the id must survive as written.
 	logs, _, _ := decodeLogs(t, `{"logs":[{"ts":1790000000000,"message":"m","status":"info","service":"s","attrs":{"order_id":9007199254740993}}]}`)
 	if len(logs) != 1 {
 		t.Fatal("log refused")
@@ -81,7 +80,6 @@ func TestDecodeLogs_AttrsTooLargeIsRejectedAndNumbersKeepEveryDigit(t *testing.T
 // The flag truncation adds must not push attrs over their own limit: whatever
 // DecodeLogs returns has to pass ValidateLog again.
 func TestDecodeLogs_TruncationLeavesRoomForItsFlag(t *testing.T) {
-	// Attrs sized to the exact limit once serialized: {"x":"aaa…"} is 8 bytes of frame.
 	attrs := map[string]any{"x": strings.Repeat("a", MaxAttrsBytes-8)}
 	body, _ := json.Marshal(map[string]any{"logs": []any{map[string]any{
 		"ts": 1790000000000, "message": strings.Repeat("m", MaxMessageBytes+1), "status": "info", "service": "s", "attrs": attrs}}})
@@ -89,7 +87,6 @@ func TestDecodeLogs_TruncationLeavesRoomForItsFlag(t *testing.T) {
 	if len(logs) != 0 || len(rejects) != 1 {
 		t.Fatalf("a long message with full attrs: logs=%d rejects=%v (the flag would not fit)", len(logs), rejects)
 	}
-	// The same attrs with a short message are fine, and re-validate.
 	body, _ = json.Marshal(map[string]any{"logs": []any{map[string]any{
 		"ts": 1790000000000, "message": "short", "status": "info", "service": "s", "attrs": attrs}}})
 	logs, _, _ = DecodeLogs(body, DecodeOptions{Now: logNow})
@@ -99,7 +96,6 @@ func TestDecodeLogs_TruncationLeavesRoomForItsFlag(t *testing.T) {
 }
 
 func TestDecodeLogs_LongMessageIsTruncatedAndFlagged(t *testing.T) {
-	// A multibyte rune straddling the cut must not be split.
 	msg := strings.Repeat("a", MaxMessageBytes-1) + "é" // é is 2 bytes: starts at the last allowed byte
 	body, _ := json.Marshal(map[string]any{"logs": []any{map[string]any{
 		"ts": 1790000000000, "message": msg, "status": "info", "service": "s"}}})
@@ -113,7 +109,6 @@ func TestDecodeLogs_LongMessageIsTruncatedAndFlagged(t *testing.T) {
 	if logs[0].Attrs["_truncated"] != true {
 		t.Errorf("attrs._truncated = %v, want true", logs[0].Attrs["_truncated"])
 	}
-	// An exactly-at-the-limit message is left alone and unflagged.
 	exact := strings.Repeat("b", MaxMessageBytes)
 	body, _ = json.Marshal(map[string]any{"logs": []any{map[string]any{
 		"ts": 1790000000000, "message": exact, "status": "info", "service": "s"}}})

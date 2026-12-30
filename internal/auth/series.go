@@ -87,10 +87,8 @@ func (t *seriesTracker) admit(metric string, tags []string, now time.Time) (ok b
 		return true, "", ""
 	}
 	if t.perMetric > 0 && t.count[metric] >= t.perMetric || len(t.seen) >= t.total {
-		// About to refuse: make sure it is not on the strength of series that expired since
-		// the last sweep, or a key that rotated a tag would stay refused for up to a quarter
-		// window longer than the hour the docs promise. At most once a minute, so a flood of
-		// refusals does not turn every request into a pass over the whole set.
+		// Expired series must not cause a refusal. At most once a minute, or a flood sweeps the set
+		// each time.
 		t.sweepLocked(now, time.Minute)
 	}
 	if t.perMetric > 0 && t.count[metric] >= t.perMetric {

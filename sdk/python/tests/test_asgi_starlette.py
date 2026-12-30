@@ -52,7 +52,6 @@ def call(app: Any, path: str, method: str = "GET") -> list[dict[str, Any]]:
         "client": ("test", 1),
         "server": ("test", 80),
     }
-    # ServerErrorMiddleware re-raises after sending its 500, as a server expects.
     with contextlib.suppress(RuntimeError):
         asyncio.run(app(scope, receive, send))
     return sent

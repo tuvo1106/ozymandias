@@ -93,7 +93,7 @@ export function fromLocalInputValue(value: string): number | undefined {
   if (!m) return undefined;
   const [, y, mo, d, h, mi, s] = m.map(Number) as [number, number, number, number, number, number, number];
   const date = new Date(y, mo - 1, d, h, mi, Number.isNaN(s) ? 0 : s);
-  // Date rolls "Feb 31" over into March; treat that as invalid, not as a date.
+  // Date rolls "Feb 31" over into March.
   if (date.getMonth() !== mo - 1 || date.getDate() !== d) return undefined;
   return Math.floor(date.getTime() / 1000);
 }

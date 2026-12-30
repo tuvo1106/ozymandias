@@ -77,8 +77,6 @@ func TestDecodeSketches_TheDocumentedExample(t *testing.T) {
 // golden file pins for the *bytes*; this pins the values.
 func TestSketch_JSONRoundTrip(t *testing.T) {
 	in := goodSeries()
-	// Canonical tags going in, so any difference coming out is the encoding's
-	// and not the decoder's documented re-ordering.
 	in.Tags = CanonicalTags(in.Tags)
 	in.Points[0].Sketch.NegBins = []SketchBin{{Index: -3, Count: 1.5}}
 	in.Points[0].Sketch.Zeros = 2
@@ -247,8 +245,6 @@ func TestSketchBin_JSON(t *testing.T) {
 			}
 		})
 	}
-	// A count with no JSON form must fail loudly rather than write bytes no
-	// decoder can read back.
 	if _, err := json.Marshal(SketchBin{Index: 1, Count: math.Inf(1)}); err == nil {
 		t.Error("marshalling an infinite count succeeded")
 	}

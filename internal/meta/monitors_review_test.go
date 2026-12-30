@@ -23,7 +23,6 @@ func TestMonitors_QueryChangeResetsStates(t *testing.T) {
 		}
 	}
 	seed()
-	// Same query, other fields: states stay.
 	m.Name = "renamed"
 	if _, err := d.UpdateMonitor(ctx, m.ID, m, t0); err != nil {
 		t.Fatal(err)
@@ -43,7 +42,6 @@ func TestMonitors_QueryChangeResetsStates(t *testing.T) {
 		t.Fatalf("reset events %+v", evs)
 	}
 
-	// Provisioning does the same.
 	p := mon("p")
 	p.UID = "p"
 	pr, _, err := d.UpsertProvisionedMonitor(ctx, p, t0)
@@ -88,8 +86,6 @@ func TestMonitors_CommitRefusesDeletedOrDisabled(t *testing.T) {
 	if _, err := d.Commit(ctx, c(off.ID)); !errors.Is(err, ErrNotRunnable) {
 		t.Fatalf("disabled: %v", err)
 	}
-	// Changed under it: the evaluation of the old query is refused, one of
-	// the current query is not.
 	ch, _ := d.CreateMonitor(ctx, mon("changed"), t0)
 	stale := c(ch.ID)
 	stale.Query = "avg(last_5m):avg:old{*} > 1"
@@ -143,7 +139,6 @@ func TestMonitors_Release(t *testing.T) {
 	if len(evs) != 1 || evs[0].MonitorID != orphan.ID || evs[0].MonitorID == api.ID {
 		t.Fatalf("events %+v", evs)
 	}
-	// Idempotent: an already released monitor gets no second event.
 	if err := d.ReleaseMonitors(ctx, []string{"orphan"}, t0); err != nil {
 		t.Fatal(err)
 	}

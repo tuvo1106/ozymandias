@@ -51,8 +51,7 @@ func TestParseInfo_Goldens(t *testing.T) {
 				"uptime_in_seconds": 3600, "connected_slaves": 0,
 			},
 			role: "slave",
-			// subexpiry is new in 7 and ignored.
-			dbs: []DBStats{{DB: 0, Keys: 42, Expires: 2, AvgTTL: 15000}},
+			dbs:  []DBStats{{DB: 0, Keys: 42, Expires: 2, AvgTTL: 15000}},
 		},
 	} {
 		info := golden(t, tc.file)
@@ -67,7 +66,6 @@ func TestParseInfo_Goldens(t *testing.T) {
 		if got := info.Keyspace(); !reflect.DeepEqual(got, tc.dbs) {
 			t.Errorf("%s: keyspace = %+v, want %+v", tc.file, got, tc.dbs)
 		}
-		// No value keeps the CR of its CRLF.
 		for section, fields := range info {
 			for k, v := range fields {
 				if strings.ContainsAny(k+v, "\r\n") {

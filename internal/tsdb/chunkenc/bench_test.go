@@ -11,12 +11,8 @@ func BenchmarkAppender_Append(b *testing.B) {
 		name  string
 		value func(i int) float64
 	}{
-		// A counter that does not move: one bit for the timestamp, one for the
-		// value. The cheapest and by far the most common case.
 		{"constant", func(int) float64 { return 1 }},
-		// A gauge wobbling in its low bits: the window-reuse path.
 		{"wobbling", func(i int) float64 { return 0.5 + float64(i%97)*1e-9 }},
-		// Values sharing nothing: the full leading/trailing header every time.
 		{"random", func(i int) float64 { return float64(i) * 1.7320508 }},
 	}
 	for _, c := range cases {

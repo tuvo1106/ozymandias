@@ -61,11 +61,9 @@ func envFor(t *testing.T, name string) []string {
 		"OZY_AGENT_CONFD_PATH=" + t.TempDir(),
 		"OZY_AGENT_HOSTNAME=test-host",
 		"OZY_AGENT_LOG_FORMAT=json",
-		// Never the real statsd port or a real ozyd.
 		"OZY_AGENT_STATSD_ADDR=127.0.0.1:0",
 		"OZY_AGENT_INTAKE_URL=http://127.0.0.1:1",
 		"OZY_AGENT_FORWARDER_SHUTDOWN_TIMEOUT=1s",
-		// Nor the machine's Docker daemon.
 		"OZY_AGENT_COLLECTORS_DOCKER_ENABLED=false",
 	}
 }
@@ -156,7 +154,6 @@ func TestRun_RuntimeFailureExitsWithFailureCode(t *testing.T) {
 }
 
 func TestRun_StartupErrorExitsWithFailureCode(t *testing.T) {
-	// ozyd's startup check: an unusable data dir.
 	env := []string{"OZY_DATA_DIR=/dev/null/impossible", "OZY_HTTP_ADDR=127.0.0.1:0"}
 	if code := Ozyd(context.Background(), nil, env, io.Discard, io.Discard, nil); code != ExitFailure {
 		t.Errorf("unusable data dir: exit = %d, want %d", code, ExitFailure)
@@ -201,7 +198,6 @@ func TestNewLogger_TextFormat(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	Ozyd(ctx, nil, cfgEnv, io.Discard, &buf, nil)
-	// At warn level only the unknown-variable warning is printed, as text.
 	if out := buf.String(); !strings.Contains(out, "level=WARN") || strings.Contains(out, "listening") {
 		t.Fatalf("log output = %q", out)
 	}

@@ -13,8 +13,6 @@ func (a *Agent) intakeKey() string {
 	if name == "" {
 		name = "OZYMANDIAS_API_KEY"
 	}
-	// A key from a secret file or `$(cat file)` often ends in a newline, which
-	// net/http rejects as a header value; the operator would be sent to look at
-	// connectivity instead of the key.
+	// A trailing newline is not a valid header value.
 	return strings.TrimSpace(os.Getenv(name))
 }

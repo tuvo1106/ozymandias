@@ -56,7 +56,6 @@ describe("layoutTrace", () => {
     expect(r("b").row).toBe(3); // lane 1 starts below lane 0's tallest subtree (a + a1/a2 = 2 rows)
     expect(r("c").row).toBe(1);
     expect(r("a1").row).toBe(2);
-    // No two rects occupy the same cell.
     for (const x of l.rects) {
       for (const o of l.rects) {
         if (o !== x && o.row === x.row) expect(o.x >= x.x + x.w || x.x >= o.x + o.w).toBe(true);
@@ -181,8 +180,7 @@ describe("layoutTrace", () => {
     const l = layoutTrace(spans);
     const took = performance.now() - t;
     expect(l.rects).toHaveLength(5000);
-    // A guard against an accidental O(n^2) (which takes seconds), not a speed claim: ~10-50 ms measured,
-    // and a loaded CI machine moves that by 2x.
+    // A guard against an accidental O(n²), not a speed claim.
     expect(took).toBeLessThan(500);
   });
 

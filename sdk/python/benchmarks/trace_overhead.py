@@ -65,7 +65,7 @@ def make_tracer(mode: str) -> Tracer:
 
 def per_span_us(fn: Any, spans_per_call: int, n: int, repeats: int = 5) -> float:
     """Median over ``repeats`` of the mean microseconds per span."""
-    fn(max(10, n // 50))  # warm up
+    fn(max(10, n // 50))
     runs = []
     for _ in range(repeats):
         started = time.perf_counter_ns()

@@ -146,14 +146,7 @@ func (w *Watcher) Run(ctx context.Context) {
 	var lastErr string
 	for {
 		connected := w.clock.Now()
-		// The first attempt asks for events from now (zero); every later one
-		// resumes from the last event seen, or, if none was, from the first
-		// attempt, so what happened while disconnected is replayed. since is
-		// on the daemon's clock, so the first attempt's time is the
-		// daemon's too: taken from the agent's, a skewed VM clock would
-		// replay events from before the watcher began, or skip some after.
-		// Until the daemon has answered, there is no such time to resume
-		// from, and nothing it could have sent was missed.
+		// On the daemon's clock: the agent's may be skewed, and would replay or skip events.
 		var since time.Time
 		switch {
 		case w.last.Action != "":
@@ -162,11 +155,8 @@ func (w *Watcher) Run(ctx context.Context) {
 			since = w.began
 		default:
 			if t, err := w.api.Now(ctx); err == nil {
-				// The daemon's Date is whole seconds, truncated: the true
-				// time is up to a second later. Resuming from the truncated
-				// second could replay a die a previous agent already
-				// counted; rounding up can only skip what this stream
-				// would have delivered before it dropped.
+				// Date is truncated to the second; resuming from it could replay a die already
+				// counted.
 				w.began = t.Add(time.Second)
 			}
 		}
@@ -179,9 +169,6 @@ func (w *Watcher) Run(ctx context.Context) {
 			w.log.Warn("docker event stream failed; retrying", "error", err)
 			lastErr = err.Error()
 		}
-		// A stream that stayed up a while was healthy: start the backoff
-		// over rather than waiting 30s after a routine daemon restart, and
-		// forget the last error, so the same failure days later is logged.
 		if w.clock.Now().Sub(connected) > maxBackoff {
 			backoff = minBackoff
 			lastErr = ""
@@ -245,8 +232,7 @@ func (w *Watcher) handle(ctx context.Context, ev dockerapi.Event) error {
 			w.onStart(id)
 		}
 	case "oom":
-		// Emptied on die; bounded on its own too, for an oom whose die
-		// never arrives (lost in a long disconnect).
+		// Bounded: an oom's die may never arrive.
 		if len(w.oom) >= maxTracked {
 			clear(w.oom)
 		}
@@ -268,12 +254,7 @@ func (w *Watcher) died(ctx context.Context, ev dockerapi.Event) {
 	if n, ok := ev.ExitCode(); ok {
 		code = strconv.Itoa(n)
 	}
-	// The kernel's OOM kill arrives as an oom event just before the die.
-	// When the start was seen on this stream, so was any oom, and the maps
-	// are the whole answer — no call to the daemon, which matters when
-	// short-lived containers exit several times a second and each inspect
-	// holds the stream. Otherwise (connected after the start, or a die
-	// replayed after a reconnect) inspect supplies the start and the flag.
+	// An inspect holds the stream, so the daemon is asked only when the start was not seen on it.
 	oom := w.oom[id]
 	start, seen := w.started[id]
 	if !seen {

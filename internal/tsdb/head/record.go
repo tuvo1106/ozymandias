@@ -41,12 +41,7 @@ func decodeSeries(b []byte) (uint64, tsdb.SeriesRef, error) {
 	if d.err != nil {
 		return 0, ref, d.err
 	}
-	// A tag is two length-prefixed strings, so it costs at least two bytes.
-	// Bounding by len(b) alone was enough to stop a wild count but not enough
-	// to stop the allocation below from being wild: tsdb.Tag is 32 bytes, so a
-	// 16 MiB record — the wal.MaxRecordSize ceiling — could ask for half a
-	// gigabyte before the first d.str() failed and threw it away. The bound is
-	// what makes the preallocation safe, so the two belong together.
+	// A tag is at least two bytes. Without this a small record could allocate half a gigabyte.
 	if n > uint64(len(b)/2) {
 		return 0, ref, fmt.Errorf("head: series record claims %d tags in %d bytes", n, len(b))
 	}
@@ -81,9 +76,7 @@ func decodeSamples(b []byte, out []Sample) ([]Sample, error) {
 	if d.err != nil {
 		return out, d.err
 	}
-	// Each sample is at least 3 bytes, so a count larger than the record can
-	// hold is corruption, not a huge batch. Without this a bad length would
-	// make us allocate arbitrarily.
+	// A sample is at least 3 bytes.
 	if n > uint64(len(b)/3)+1 {
 		return out, fmt.Errorf("head: samples record claims %d samples in %d bytes", n, len(b))
 	}
@@ -191,9 +184,7 @@ func keepForCheckpoint(minValid int64) func(wal.Record) bool {
 		case RecordSamples:
 			decoded, err := decodeSamples(r.Data, buf[:0])
 			if err != nil {
-				// Unreadable here, but it framed and checksummed correctly, so
-				// something is wrong that this function is not equipped to
-				// judge. Keep the bytes and let replay be the one to complain.
+				// Framed and checksummed correctly, so let replay complain.
 				return true
 			}
 			buf = decoded

@@ -520,8 +520,6 @@ func TestEval_FillLimitAppliesToZeroToo(t *testing.T) {
 			t.Errorf("%s:\n got %q\nwant %q", tc.query, got, tc.want)
 		}
 	}
-	// A leading run has no real data behind it to measure a limit from, so a
-	// limited fill leaves it alone while an unlimited one takes it.
 	e := fixture()
 	e.Store.(*memStore).series = []tsdb.SeriesSamples{
 		series("req.count", []string{"route:/z"}, sec(30, 7)),
@@ -549,9 +547,6 @@ func TestEval_FillRunsAfterTheSeriesAreCombined(t *testing.T) {
 		series("req.count", []string{"host:a"}, sec(0, 10, 30, 10)),
 		series("req.count", []string{"host:b"}, sec(0, 20)), // stops reporting
 	}
-	// Bucket 1: only host:a reported, so the average of what reported is 10.
-	// Filled per series it would be (10+0)/2 = 5 — a number about a host that
-	// said nothing.
 	got := lines(run(t, e, "avg:req.count{*}.fill(zero)", 0, 59, 30))
 	if len(got) != 1 || got[0] != "*: 15,10" {
 		t.Errorf("got %q, want *: 15,10", got)
@@ -569,8 +564,6 @@ func TestErrBadQuery_ClassifiesWithoutPrefixingTheMessage(t *testing.T) {
 	if got := err.Error(); got != "x.count is a count, not a distribution" {
 		t.Errorf("message %q", got)
 	}
-	// And it survives being given more context on the way up, which is how
-	// the evaluator names the node a refusal came from.
 	wrapped := fmt.Errorf("evaluating %s: %w", "sum:x{*}", err)
 	if !errors.Is(wrapped, ErrBadQuery) {
 		t.Error("wrapping lost the classification")
@@ -578,7 +571,6 @@ func TestErrBadQuery_ClassifiesWithoutPrefixingTheMessage(t *testing.T) {
 	if !strings.Contains(wrapped.Error(), "evaluating sum:x{*}: x.count is a count") {
 		t.Errorf("wrapped message %q", wrapped)
 	}
-	// A store failure must not be mistaken for one.
 	if errors.Is(errors.New("sql: database is closed"), ErrBadQuery) {
 		t.Error("a store failure classified as a bad query")
 	}
@@ -623,8 +615,6 @@ func TestEval_AnEmptySelectionIsNoSeriesRatherThanZero(t *testing.T) {
 			t.Errorf("%s drew %q, want nothing at all", q, got)
 		}
 	}
-	// And so the ratio every error-rate widget wants to be is dropped, with a
-	// warning that says which side had no match.
 	res := run(t, fixture(), "sum:req.count{route:/nope} / sum:req.count{*} * 100", 0, 59, 10)
 	if got := lines(res); len(got) != 0 {
 		t.Fatalf("the ratio drew %q, want nothing", got)
@@ -632,8 +622,6 @@ func TestEval_AnEmptySelectionIsNoSeriesRatherThanZero(t *testing.T) {
 	if len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "no match on the left") {
 		t.Errorf("warnings %q do not say which side matched nothing", res.Warnings)
 	}
-	// The other way round is the same answer, so a template author cannot fix
-	// it by swapping the operands.
 	if got := lines(run(t, fixture(), "sum:req.count{*} / sum:req.count{route:/nope}", 0, 59, 10)); len(got) != 0 {
 		t.Errorf("a missing denominator drew %q, want nothing", got)
 	}
@@ -667,7 +655,6 @@ func TestEval_ComplementOfARatioIsZeroWhenNothingMatchesAndBlankWhenEverythingDo
 		t.Fatal("no bucket had a direct answer, so nothing was compared")
 	}
 
-	// Nothing matches the thing: the complement is 0, in at least one real bucket.
 	none := run(t, fixture(), "100 - sum:req.count{!route:/nope} / "+total+" * 100", 0, 59, 10)
 	if len(none.Series) != 1 {
 		t.Fatalf("complement drew %q, want one line of zeros", lines(none))
@@ -686,14 +673,11 @@ func TestEval_ComplementOfARatioIsZeroWhenNothingMatchesAndBlankWhenEverythingDo
 		t.Error("the complement drew a line with no value in it, so 0 was never checked")
 	}
 
-	// Everything matches the thing: the complement's selection is empty, so
-	// nothing is drawn, while the direct ratio draws 100.
 	all := "sum:req.count{!route:/x,!route:/y} / " + total + " * 100"
 	if got := lines(run(t, fixture(), "100 - "+all, 0, 59, 10)); len(got) != 0 {
 		t.Errorf("when everything matches, the complement drew %q, want nothing (the limit this test documents)", got)
 	}
 
-	// No traffic at all is no answer either way.
 	if got := lines(run(t, fixture(), "100 - sum:req.count{!route:/nope,host:zzz} / sum:req.count{host:zzz} * 100", 0, 59, 10)); len(got) != 0 {
 		t.Errorf("with no traffic at all it drew %q, want nothing", got)
 	}

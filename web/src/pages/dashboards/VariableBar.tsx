@@ -27,10 +27,7 @@ interface VariableSelectProps {
 
 function VariableSelect({ variable, metric, value, onChange }: VariableSelectProps) {
   const values = useVariableValues(metric, variable.tag);
-  // The chosen value is offered even when the list has not arrived or no
-  // longer contains it: a link pinned to a service that stopped reporting
-  // should still show which service it was pinned to, not silently widen to
-  // every service.
+  // The chosen value stays on offer, or a pinned link would widen to every service.
   const options = [...new Set([...values, ...(value ? [value] : [])])].sort();
   return (
     <label className="flex h-7.5 items-center rounded-md border border-edge bg-panel pl-2.5 focus-within:border-accent">

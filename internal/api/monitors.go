@@ -251,11 +251,7 @@ func toMonitorJSON(r meta.MonitorRow, states []meta.StateRow, now time.Time, pro
 		u := r.MutedUntil.Unix()
 		out.MutedUntil = &u
 	}
-	// A disabled monitor's stored states describe the last time it ran, not
-	// now: it has no status, so an ALERT it was disabled in does not stay red
-	// in the list forever. (The states are kept, so re-enabling resumes
-	// rather than re-announcing; /states still shows them.)
-	// A skipped monitor's states are equally stale: it is not running.
+	// Stored states describe the last run, not now.
 	if !r.Enabled || problem != "" {
 		return out
 	}
@@ -292,8 +288,6 @@ func (m *Monitors) list(w http.ResponseWriter, r *http.Request) {
 	ids := map[int64]bool{}
 	for _, row := range rows {
 		ids[row.ID] = true
-		// The cheap filters first, so a filtered list compiles only what it
-		// returns.
 		if (tag != "" && !slices.Contains(row.Tags, tag)) ||
 			(name != "" && !strings.Contains(strings.ToLower(row.Name), name)) {
 			continue
@@ -307,7 +301,7 @@ func (m *Monitors) list(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, j)
 	}
-	m.forget(0, ids) // monitors deleted by anyone, not only through this API
+	m.forget(0, ids)
 	writeJSON(w, http.StatusOK, map[string]any{"monitors": out})
 }
 
@@ -393,7 +387,7 @@ func (m *Monitors) create(w http.ResponseWriter, r *http.Request) {
 		m.fail(w, r, "creating a monitor", err)
 		return
 	}
-	m.remember(row, "") // readDefinition just compiled it
+	m.remember(row, "")
 	m.reload()
 	w.Header().Set("Location", "/api/v1/monitors/"+strconv.FormatInt(row.ID, 10))
 	writeJSON(w, http.StatusCreated, toMonitorJSON(row, nil, m.Clock.Now(), ""))
@@ -413,7 +407,7 @@ func (m *Monitors) update(w http.ResponseWriter, r *http.Request) {
 		m.fail(w, r, "updating a monitor", err)
 		return
 	}
-	m.remember(row, "") // readDefinition just compiled it
+	m.remember(row, "")
 	m.reload()
 	states, _ := m.Store.States(r.Context(), id)
 	writeJSON(w, http.StatusOK, toMonitorJSON(row, states, m.Clock.Now(), m.problemOf(row)))
@@ -445,7 +439,7 @@ func (m *Monitors) mute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Until *int64 `json:"until"` // unix seconds; omitted = until unmuted
+		Until *int64 `json:"until"`
 	}
 	if r.ContentLength != 0 {
 		if err := readBody(w, r, &body); err != nil {
@@ -589,15 +583,10 @@ func (m *Monitors) validate(w http.ResponseWriter, r *http.Request) {
 		err = m.checkMentions(c.Template.Recipients())
 	}
 	if err != nil {
-		// 200 with valid:false, not 400: validating is this endpoint's job,
-		// and "your monitor is invalid, here is why" is its successful answer.
 		writeJSON(w, http.StatusOK, map[string]any{"valid": false, "errors": strings.Split(err.Error(), "\n")})
 		return
 	}
 	now := m.Clock.Now()
-	// The window an evaluation at now reads, which the editor shades: with
-	// the delay, it ends before now, and that gap is the most common answer
-	// to "why has it not fired yet".
 	wf, wt := eval.Window(c, now)
 	resp := map[string]any{"valid": true, "query": c.Parsed.String(), "grouped": c.Parsed.Grouped(),
 		"levels": levelsJSON(c.Levels), "mentions": nonNil(c.Template.Recipients()),
@@ -636,7 +625,7 @@ const backtestTimeout = 30 * time.Second
 func (m *Monitors) backtest(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Monitor monitorDef `json:"monitor"`
-		ID      int64      `json:"id"` // the saved monitor's id, for its phase
+		ID      int64      `json:"id"`
 		From    int64      `json:"from"`
 		To      int64      `json:"to"`
 	}
@@ -661,8 +650,7 @@ func (m *Monitors) backtest(w http.ResponseWriter, r *http.Request) {
 	if body.From == 0 {
 		from = to.Add(-24 * time.Hour)
 	}
-	// Its own deadline: a backtest reads up to a week, and the server has no
-	// write timeout to stop it.
+	// The server has no write timeout to stop it.
 	ctx, cancel := context.WithTimeout(r.Context(), backtestTimeout)
 	defer cancel()
 	res, err := m.Engine.Backtest(ctx, c, body.ID, from, to)
@@ -727,7 +715,7 @@ func (m *Monitors) status(w http.ResponseWriter, r *http.Request) {
 	worst := map[int64]string{}
 	for _, ms := range enabled {
 		if m.problemOf(ms.Row) != "" {
-			continue // not running: its stored states are stale
+			continue
 		}
 		for _, st := range ms.Statuses {
 			if cur, ok := worst[ms.Row.ID]; !ok || severity[st] > severity[cur] {

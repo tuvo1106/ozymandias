@@ -209,8 +209,7 @@ func (s *Store) Backup(dst string) error {
 	if s.closed.Load() {
 		return errors.New("tracestore: backup of a closed store")
 	}
-	// Do and not Write, although the checkpoint commits a record to the log: a store that damage stopped can still be copied, and one
-	// that refused would fail the backup of every other store with it.
+	// Do, not Write: a store that damage stopped can still be copied.
 	_, err := pebbledir.Do(s.db, func() (struct{}, error) { return struct{}{}, backup.PebbleCheckpoint(s.db.DB, dst) })
 	if err != nil {
 		return fmt.Errorf("tracestore: backup: %w", err)
@@ -301,8 +300,6 @@ func (s *Store) append(ctx context.Context, spans []wire.Span) error {
 	b := s.db.NewBatch()
 	defer func() { _ = s.db.CloseBatch(b) }()
 
-	// What the batch says about each trace, before any span is written, so a
-	// failing child marks the entry span of its own chunk.
 	traceErr := map[string]bool{}
 	byID := make(map[string]*wire.Span, len(spans))
 	firstHour := map[string]uint32{}
@@ -365,17 +362,8 @@ func (s *Store) append(ctx context.Context, spans []wire.Span) error {
 		fmt.Sscanf(sp.Meta["http.status_code"], "%d", &sum.StatusCode) //nolint:errcheck // absent or malformed leaves 0
 		val, _ := json.Marshal(sum)
 		ek := entryKey(env, sp.Service, sp.Start, trace, span)
-		// Reserve first, then look: checking before reserving lets a concurrent resend
-		// slip in between another call's commit and its release and count the call again.
-		// A call that finds the key reserved by another call does not write it: only the
-		// claimant publishes the key, together with its edge in one commit. Were a
-		// duplicate to write it, its commit could land before the claimant's look (so
-		// neither counts the edge), or the claimant's commit could fail after the
-		// duplicate's succeeded (so the retry finds the key and skips the edge). The
-		// duplicate then waits for the claimant before it reports success, and fails if
-		// the claimant did, so that the agent resends. The claimant-fails case is pinned
-		// by a test; the other is covered by the concurrent test only, which is
-		// probabilistic.
+		// Reserve, then look: otherwise a concurrent resend could count the call again. Only the
+		// claimant writes the key; a duplicate waits for it, and fails if it did.
 		s.mu.Lock()
 		c, reserved := s.inflight[string(ek)]
 		_, mine := own[string(ek)]
@@ -443,7 +431,7 @@ func (s *Store) append(ctx context.Context, spans []wire.Span) error {
 			return err
 		}
 	}
-	// A span in this batch may be the parent somebody parked earlier.
+	// It may be the parent of a parked child.
 	for i := range spans {
 		key := spans[i].TraceID + spans[i].SpanID
 		for _, d := range s.takePending(key) {
@@ -464,8 +452,7 @@ func (s *Store) append(ctx context.Context, spans []wire.Span) error {
 		err = s.db.Write(func() error { return b.Commit(s.appendOpts()) })
 	}
 	if err != nil {
-		// The agent will resend the batch; the children it had been waiting on must
-		// still be waiting when it does, or their edges are lost without a trace.
+		// The agent resends the batch, and these children must still be waiting when it does.
 		parkedBack := make([]parkedEdge, len(taken))
 		for i, d := range taken {
 			parkedBack[i] = parkedEdge{key: takenKeys[i], edge: d}
@@ -483,8 +470,7 @@ func (s *Store) append(ctx context.Context, spans []wire.Span) error {
 	s.park(parked)
 	s.spansAppended.Add(int64(len(spans)))
 	s.edgesRecorded.Add(int64(len(edges)))
-	// Last, after this call's own writes are durable and booked: a failed claimant or a
-	// cancelled context must not cost this call its parked edges or its counters.
+	// After this call's own writes are booked: a failed claimant must not cost them.
 	for _, c := range deferred {
 		select {
 		case <-c.done:

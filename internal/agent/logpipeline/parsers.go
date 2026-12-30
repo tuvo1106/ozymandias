@@ -197,7 +197,7 @@ func buildParsers(source string, custom []GrokSpec) ([]parser, error) {
 		b := builtinGroks[n]
 		g, err := newGrok(n, b.pattern, b.message)
 		if err != nil {
-			return nil, err // a built-in that does not compile is a bug, found by the tests
+			return nil, err
 		}
 		out = append(out, g)
 	}

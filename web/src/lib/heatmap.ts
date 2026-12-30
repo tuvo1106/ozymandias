@@ -83,10 +83,7 @@ export function valueExtent(
     for (const [lower, upper, count] of bucket.bins) {
       if (!(count > 0)) continue;
       if (positiveOnly && lower <= 0) continue;
-      // No guard for a bound the server could not write as a number: it
-      // arrives as NaN, and every comparison with NaN is false, so both tests
-      // below reject it without being asked to. [[unboundedCount]] is where
-      // that bin is counted.
+      // A bound the server could not write arrives as NaN, which both tests reject.
       if (lower < lo) lo = lower;
       if (upper > hi) hi = upper;
     }
@@ -160,8 +157,6 @@ export function cellsFor(
   for (const bucket of buckets) {
     const left = Math.round(toX(bucket.t));
     const w = Math.max(Math.round(toX(bucket.t + intervalMs)) - left, 1);
-    // Reset per bucket: merging is about pixels sharing a column, and two
-    // columns' bins never overlap however close their values are.
     let open: HeatCell | undefined;
     for (const [lower, upper, count] of bucket.bins) {
       if (!(count > 0)) continue;
@@ -171,17 +166,13 @@ export function cellsFor(
         offAxis += count;
         continue;
       }
-      // Bins arrive in ascending value order and a bigger value is a smaller
-      // y, so `top` walks up the canvas as the loop runs — which is why the
-      // merge below grows the open cell upwards.
+      // Bins ascend, so `top` walks up the canvas.
       const top = Math.round(Math.min(a, b));
       const bottom = Math.max(
         Math.round(Math.max(a, b)),
         top + MIN_CELL_HEIGHT,
       );
-      // `bottom > open.y`, strictly: two bins that merely touch — which every
-      // pair of neighbouring bins does, one's upper bound being the next one's
-      // lower — do not overlap, and merging them would be merging everything.
+      // Strictly: neighbouring bins touch, and must not merge.
       if (open && bottom > open.y) {
         open.h = open.y + open.h - top;
         open.y = top;
@@ -214,13 +205,7 @@ export function offAxisCount(
   let total = 0;
   for (const bucket of buckets) {
     for (const [lower, , count] of bucket.bins) {
-      // The lower bound, not the upper: a bin is off the axis as soon as one
-      // of its edges has no log, and it is the lower edge that reaches zero
-      // first. Testing `upper` instead would agree with [[cellsFor]] on the
-      // zero bin and disagree on a first positive bin whose lower bound is 0.
-      //
-      // A bound that is NaN is not counted here — it is [[unboundedCount]]'s,
-      // because it is off *any* axis and for a different reason worth saying.
+      // The lower edge is the one that reaches zero. A NaN is [[unboundedCount]]'s.
       if (count > 0 && lower <= 0) total += count;
     }
   }
@@ -281,9 +266,6 @@ function stop(i: number): Rgb {
  * observation paints it at the top of the ramp instead of dividing by zero.
  */
 export function heatColor(count: number, max: number): string {
-  // `max(max, 1)` two lines up is what makes the divisor non-zero, so there is
-  // no guard for it here: the check would be dead code, and a dead check reads
-  // as though the case were possible.
   const span = Math.log1p(Math.max(max, 1));
   const fraction = Math.min(
     Math.max(Math.log1p(Math.max(count, 0)) / span, 0),

@@ -154,7 +154,6 @@ export function layoutTrace<S extends FlameSpan>(spans: readonly S[], opts: Layo
     if (!byId.has(s.span_id)) byId.set(s.span_id, newNode(s.span_id, s, s.start, s.start + Math.max(0, s.duration)));
   }
 
-  // Link children to parents. A span is a root, or an orphan (parent unknown, or itself).
   const roots: Node<S>[] = [];
   const synthetic = new Map<string, Node<S>>();
   const attachOrphan = (n: Node<S>, parentId: string) => {
@@ -179,8 +178,7 @@ export function layoutTrace<S extends FlameSpan>(spans: readonly S[], opts: Layo
       p.children.push(n);
     } else attachOrphan(n, pid);
   }
-  // A cycle has no root above it, so a walk from the roots never reaches it:
-  // whatever it misses is re-attached as an orphan, which breaks the cycle.
+  // A cycle has no root: what the walk misses is re-attached as an orphan, which breaks it.
   const reach = new Set<Node<S>>();
   const walk = (from: Node<S>[]) => {
     const stack = [...from];
@@ -199,7 +197,6 @@ export function layoutTrace<S extends FlameSpan>(spans: readonly S[], opts: Layo
     walk([n]);
   }
 
-  // A synthetic node spans its orphans; its extent is set before sorting.
   for (const m of synthetic.values()) {
     m.start = Math.min(...m.children.map((c) => c.start));
     m.end = Math.max(...m.children.map((c) => c.end));
@@ -208,7 +205,6 @@ export function layoutTrace<S extends FlameSpan>(spans: readonly S[], opts: Layo
   const order = (a: Node<S>, b: Node<S>) => a.start - b.start || a.end - b.end || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   roots.sort(order);
 
-  // Pre-order (parents first). Siblings are sorted by start here, once.
   const pre: Node<S>[] = [];
   const stack = [...roots].reverse();
   for (let n = stack.pop(); n; n = stack.pop()) {
@@ -225,7 +221,6 @@ export function layoutTrace<S extends FlameSpan>(spans: readonly S[], opts: Layo
   }
   const duration = Math.max(1, t1 - t0);
 
-  // Pass 1, top-down: clamp each child inside its (already clamped) parent.
   let clampedCount = 0;
   for (const n of pre) {
     const p = n.parent;
@@ -241,7 +236,6 @@ export function layoutTrace<S extends FlameSpan>(spans: readonly S[], opts: Layo
     n.end = e;
   }
 
-  // Pass 2, bottom-up: lanes for overlapping siblings, and subtree heights.
   const folded = (n: Node<S>) => opts.collapsed?.has(n.id) === true;
   const packLanes = (items: Node<S>[]): number[] => {
     const laneEnd: number[] = [];
@@ -271,7 +265,6 @@ export function layoutTrace<S extends FlameSpan>(spans: readonly S[], opts: Layo
     n.laneOffsets = offsets;
   }
 
-  // Pass 3, top-down: rows. Roots are packed like the lanes of an imaginary parent.
   const rootOffsets = packLanes(roots);
   rootOffsets.pop();
   for (const r of roots) r.row = rootOffsets[r.lane]!;
@@ -282,14 +275,12 @@ export function layoutTrace<S extends FlameSpan>(spans: readonly S[], opts: Layo
     }
   }
 
-  // Critical path: from the root that ends last, follow the child that ends last.
   const later = (a: Node<S>, b: Node<S>) => (b.end > a.end || (b.end === a.end && b.end - b.start > a.end - a.start) ? b : a);
   const critical = new Set<Node<S>>();
   for (let cur: Node<S> | undefined = roots.reduce(later); cur; cur = cur.children.length ? cur.children.reduce(later) : undefined) {
     critical.add(cur);
   }
 
-  // Emit, skipping everything under a fold.
   const rects: FlameRect<S>[] = [];
   const gaps: QueueGap[] = [];
   const hidden = new Set<Node<S>>();

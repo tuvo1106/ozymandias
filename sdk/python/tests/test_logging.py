@@ -68,8 +68,6 @@ def test_an_extra_cannot_overwrite_a_field_the_pipeline_relies_on() -> None:
     out = one(
         render("real message", level_="x", status="warn", trace_id="a" * 32, span_id="b" * 16)
     )
-    # `level` and `message` are not valid `extra` keys for logging itself; the
-    # reserved ones that are allowed are kept apart rather than replacing ours.
     assert out["message"] == "real message"
     assert out["trace_id"] == "a" * 32
     assert out["span_id"] == "b" * 16

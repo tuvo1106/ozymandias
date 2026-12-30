@@ -166,8 +166,7 @@ func (f *Files) Run(ctx context.Context, every time.Duration) {
 	for {
 		select {
 		case <-ctx.Done():
-			// Shutdown: deliver what is pending, with a fresh context, because
-			// the one we were given is already cancelled.
+			// ctx is cancelled, and what is pending must still go out.
 			sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			f.Shutdown(sctx)
 			cancel()
@@ -189,8 +188,7 @@ func (f *Files) Shutdown(ctx context.Context) {
 			if end, err := t.st.deliver(ctx, evs, t.committed, now, nil); err == nil {
 				t.committed = end
 			}
-			// Open Rails requests have no file offset to commit against; they are
-			// delivered best-effort.
+			// Open Rails requests have no offset to commit against.
 			if logs := t.st.pl.FlushAll(); len(logs) > 0 {
 				_ = t.st.sink.Send(ctx, logs)
 			}
@@ -258,7 +256,7 @@ func (f *Files) scan(now time.Time) {
 			present[id] = p
 			if t := src.tail[id]; t != nil {
 				if t.path != p {
-					t.path = p // renamed within the glob: the inode follows the file
+					t.path = p
 				}
 				t.gone = time.Time{}
 				continue
@@ -285,10 +283,10 @@ func (f *Files) open(src *fileSource, id fileID, path string, size int64, mtime,
 	case known:
 		off = e.Offset
 		if off > size {
-			off = 0 // truncated while we were away
+			off = 0
 		}
 	case f.started:
-		off = 0 // appeared after the agent started: a rotation product
+		off = 0
 	case src.cfg.StartPosition == "beginning":
 		off = 0
 	default:
@@ -360,19 +358,16 @@ func (f *Files) pollOne(ctx context.Context, src *fileSource, t *tracked, now ti
 	if err != nil {
 		f.stats.SendErrors++
 		f.opts.Logger.Warn("tailer: delivery failed, will retry", "path", t.path, "err", err)
-		// Rewind to the last acknowledged byte: the lines are read again next poll.
 		t.r.seek(t.committed)
 		t.st.ml.reset()
 		return
 	}
-	// Requests the Rails grouper has held too long come out here, with no offset.
 	if logs := t.st.pl.Flush(now); len(logs) > 0 {
 		if err := t.st.sink.Send(ctx, logs); err != nil {
 			f.stats.SendErrors++
 		}
 	}
 	f.commit(t, now)
-	// A rotated-away file is closed once it has been quiet for IdleClose.
 	if !t.gone.IsZero() && now.Sub(t.idle) >= f.opts.IdleClose && now.Sub(t.gone) >= f.opts.IdleClose {
 		f.close(src, t)
 	}

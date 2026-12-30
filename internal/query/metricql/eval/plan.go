@@ -119,11 +119,10 @@ const (
 // defaultRollup is how a metric's samples reduce over time when the query does
 // not say.
 //
-// A count sums: ten ten-second counts are one hundred-second count, and that
-// is the only reading under which "requests in the last hour" is a number. A
-// gauge averages: it is a level, and the level over a bucket is its mean.
-// A rate sums, which is the plan's choice and is what M1's engine does — it
-// makes `.as_rate()` on either kind mean the same thing.
+// A count sums: ten ten-second counts are one hundred-second count, and that is
+// the only reading under which "requests in the last hour" is a number. A gauge
+// averages: it is a level, and the level over a bucket is its mean. A rate
+// sums, which makes `.as_rate()` on either kind mean the same thing.
 func defaultRollup(kind wire.Kind) rollup {
 	switch kind {
 	case wire.KindCount, wire.KindRate:

@@ -63,18 +63,14 @@ func ConsumerName(topic string) string { return consumerPrefix + "-" + topic }
 func (in *Intake) RunConsumer(ctx context.Context, topic string, c *queue.Consumer, pending *atomic.Int64) error {
 	poisoned := in.opts.Metrics.Counter("ozy.consumer.poison_records", "topic:"+topic)
 	failures := in.opts.Metrics.Counter("ozy.consumer.queue_errors", "topic:"+topic)
-	// Registered only for a topic that has something to sync: in direct-sync mode a
-	// counter that can never move would read as a zero that means health.
+	// A counter that can never move would read as health.
 	syncers := in.opts.CommitSync[topic]
 	var syncs, syncFailures *selfmetrics.Counter
 	if len(syncers) > 0 {
 		syncs = in.opts.Metrics.Counter("ozy.consumer.syncs", "topic:"+topic)
 		syncFailures = in.opts.Metrics.Counter("ozy.consumer.sync_errors", "topic:"+topic)
 	}
-	// pause waits out a failure of the queue (a Poll read error, a Commit fsync
-	// error) or of a store's sync, and counts it. Giving up would leave intake
-	// answering 202 for a store nobody feeds, with every health signal green
-	// until the topic fills.
+	// Giving up would leave intake answering 202 for a store that nobody feeds.
 	delay := retryMin
 	pause := func(op string, err error, count *selfmetrics.Counter) bool {
 		count.Add(1)
@@ -95,8 +91,6 @@ func (in *Intake) RunConsumer(ctx context.Context, topic string, c *queue.Consum
 			if ctx.Err() != nil || errors.Is(err, queue.ErrClosed) {
 				return nil
 			}
-			// A broken topic never recovers until restart; polling it again is
-			// harmless and keeps the failure counted.
 			if !pause("queue poll", err, failures) {
 				return nil
 			}
@@ -136,9 +130,6 @@ func (in *Intake) RunConsumer(ctx context.Context, topic string, c *queue.Consum
 			}
 		}
 		delay = retryMin
-		// pending is left as is: the lag_seconds gauge reads 0 on its own when
-		// nothing is uncommitted, and between batches of a backlog the last
-		// batch's age is the best available answer, where 0 would be wrong.
 	}
 }
 

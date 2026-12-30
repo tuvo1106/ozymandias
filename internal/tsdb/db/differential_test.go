@@ -92,12 +92,8 @@ func TestDB_MatchesTheNaiveStore(t *testing.T) {
 				compareStrings(t, "MetricNames",
 					mustStrings(t, func() ([]string, error) { return real.MetricNames(ctx, "", 0) }),
 					mustStrings(t, func() ([]string, error) { return oracle.MetricNames(ctx, "", 0) }))
-				// Only real metric names: the two stores disagree on what an
-				// empty metric means (the TSDB reads it as "no restriction",
-				// the naive store as an exact match on ""), and the HTTP layer
-				// rejects it before either store sees it. Left unspecified
-				// rather than settled under a differential test's thumb; see
-				// the M2 notes.
+				// Only real metric names: the two stores disagree on what an empty one means, and
+				// the HTTP layer refuses it.
 				for _, m := range []string{"a.count", "b.gauge"} {
 					compareStrings(t, "TagKeys("+m+")",
 						mustStrings(t, func() ([]string, error) { return real.TagKeys(ctx, m) }),
@@ -108,9 +104,6 @@ func TestDB_MatchesTheNaiveStore(t *testing.T) {
 							mustStrings(t, func() ([]string, error) { return oracle.TagValues(ctx, m, k, 0) }))
 					}
 				}
-				// The cardinality view: counts of distinct series, which the
-				// TSDB has to dedupe across head and blocks and the naive
-				// store gets from a GROUP BY.
 				for _, prefix := range []string{"", "a", "b.g", "zz"} {
 					compareCounts(t, fmt.Sprintf("SeriesCounts(%q)", prefix),
 						must(t, func() ([]tsdb.MetricSeriesCount, error) { return real.SeriesCounts(ctx, prefix) }),
@@ -125,7 +118,6 @@ func TestDB_MatchesTheNaiveStore(t *testing.T) {
 			}
 		}
 
-		// Finally, a restart: everything acknowledged must come back.
 		before := selectAll(t, real, tsdb.Selector{Metric: "a.count"}, 0, 1<<62)
 		if err := real.Close(); err != nil {
 			t.Fatal(err)
@@ -148,16 +140,11 @@ func drawBatch(t *rapid.T, base int64, step int) []tsdb.SeriesSamples {
 		label := fmt.Sprintf("e%d_%d", step, i)
 		metric := rapid.SampledFrom([]string{"a.count", "b.gauge"}).Draw(t, "metric"+label)
 		tags := rapid.SliceOfNDistinct(
-			// "canary" is a bare tag: it counts toward its key's series in
-			// the cardinality view and not toward its values.
 			rapid.SampledFrom([]string{"env:prod", "env:dev", "host:h1", "host:h2", "canary"}),
 			0, 3, func(s string) string { return s[:3] },
 		).Draw(t, "tags"+label)
 
 		entry := tsdb.SeriesSamples{Series: tsdb.NewSeriesRef(metric, tags)}
-		// Timestamps are drawn independently and then sorted: sorted is what a
-		// well-behaved client sends, and the draws still collide across
-		// batches, which is where the interesting disagreements live.
 		ts := rapid.SliceOfN(rapid.Int64Range(0, 30), 1, 5).Draw(t, "ts"+label)
 		sort.Slice(ts, func(a, b int) bool { return ts[a] < ts[b] })
 		for _, sec := range ts {
@@ -210,8 +197,6 @@ func compareAppend(t *rapid.T, got, want tsdb.AppendResult) {
 	if got.Series != want.Series {
 		t.Fatalf("counted %d series, naive counted %d", got.Series, want.Series)
 	}
-	// The reason strings are each store's own prose; which series were refused
-	// is the contract.
 	gotKeys, wantKeys := rejectedKeys(got), rejectedKeys(want)
 	if fmt.Sprint(gotKeys) != fmt.Sprint(wantKeys) {
 		t.Fatalf("rejected %v, naive rejected %v", gotKeys, wantKeys)

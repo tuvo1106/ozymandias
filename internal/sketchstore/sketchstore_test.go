@@ -200,9 +200,7 @@ func TestStore_RejectsAnIDCollision(t *testing.T) {
 	held := ref("d", "k:v")
 	mustAppend(t, s, Entry{Series: held, Points: []Point{{TimeMs: 1000, Sketch: sketchOf(t, 1)}}})
 
-	// Forge the collision: claim the held id for a different series by
-	// writing that series' id into the map. This is what a genuine FNV
-	// collision would look like from the store's side.
+	// What an FNV collision looks like from the store's side.
 	other := ref("other.metric", "k:v")
 	s.mu.Lock()
 	s.ids[SeriesID(other)] = held.Key()
@@ -223,7 +221,6 @@ func TestStore_RejectsAnIDCollision(t *testing.T) {
 	if res.Series != 0 {
 		t.Errorf("stored %d series, want 0", res.Series)
 	}
-	// And the held series' data is untouched.
 	got, err := s.Read(context.Background(), held, 0, 10_000)
 	if err != nil || len(got) != 1 || got[0].Sketch.Count() != 1 {
 		t.Fatalf("the held series changed: %v %+v", err, got)
@@ -330,8 +327,6 @@ func TestStore_TruncateDropsOldPointsAndEmptySeries(t *testing.T) {
 		t.Fatalf("series: got %d, want 2", got)
 	}
 
-	// Cutoff at 5000s: the old series loses its only point, the fresh one
-	// keeps the newer of its two.
 	dropped, err := s.Truncate(context.Background(), 5_000_000)
 	if err != nil {
 		t.Fatalf("Truncate: %v", err)
@@ -357,7 +352,6 @@ func TestStore_TruncateDropsOldPointsAndEmptySeries(t *testing.T) {
 // Sweep is Truncate with the cutoff taken from the clock, and a negative
 // retention means the sweep does nothing at all.
 func TestStore_Sweep(t *testing.T) {
-	// Clock at 10000s with an hour of retention puts the cutoff at 6400s.
 	clk := testutil.NewFakeClock(time.Unix(10_000, 0))
 	s := open(t, Options{Clock: clk, Retention: time.Hour})
 	old, fresh := ref("d", "age:old"), ref("d", "age:fresh")
@@ -489,9 +483,7 @@ func TestStore_RejectsMalformedKeys(t *testing.T) {
 		r := ref("d", "k:v")
 		mustAppend(t, s, Entry{Series: r, Points: []Point{{TimeMs: 1000, Sketch: sketchOf(t, 1)}}})
 
-		// One byte too long, and inside the scanned range: a key shorter
-		// than the format sorts before the lower bound and is never read,
-		// which is not the case worth worrying about.
+		// Too long: a key that is too short sorts before the scanned range.
 		long := append(pointKey(SeriesID(r), 2), 0xff)
 		if err := s.db.Set(long, []byte{codecRaw}, nil); err != nil {
 			t.Fatal(err)
@@ -522,10 +514,8 @@ func TestStore_RejectsMalformedKeys(t *testing.T) {
 // expired, so counts linger, and sketches have to linger at least as long or
 // the percentile goes null under a line the count chart still draws.
 func TestStore_SweepHonoursGrace(t *testing.T) {
-	// Cutoff at 10000s - 1h = 6400s; a two-hour grace moves it to 2800s.
 	clk := testutil.NewFakeClock(time.Unix(10_000, 0))
 	r := ref("d", "age:between")
-	// 4000s: past the bare cutoff, inside the grace.
 	point := []Point{{TimeMs: 4_000_000, Sketch: sketchOf(t, 1)}}
 
 	strict := open(t, Options{Clock: clk, Retention: time.Hour})
@@ -602,7 +592,6 @@ func TestStore_SweepingWhileAppending(t *testing.T) {
 	clk := testutil.NewFakeClock(time.Unix(10_000, 0))
 	s := open(t, Options{Clock: clk, Retention: time.Hour})
 	r := ref("d", "k:v")
-	// Old enough that a sweep will find the series empty and want to drop it.
 	mustAppend(t, s, Entry{Series: r, Points: []Point{{TimeMs: 1_000_000, Sketch: sketchOf(t, 1)}}})
 
 	var wg sync.WaitGroup
@@ -631,8 +620,6 @@ func TestStore_SweepingWhileAppending(t *testing.T) {
 	}()
 	wg.Wait()
 
-	// Every fresh point is inside the window, so a final sweep must leave
-	// them — and must still know the series exists to sweep it at all.
 	if _, err := s.Sweep(context.Background()); err != nil {
 		t.Fatalf("Sweep: %v", err)
 	}

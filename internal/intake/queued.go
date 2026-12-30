@@ -85,15 +85,11 @@ func (in *Intake) enqueue(w http.ResponseWriter, r *http.Request, topic string, 
 	if _, err := prod.Produce(r.Context(), payload); err != nil {
 		switch {
 		case errors.Is(err, queue.ErrFull):
-			// Not a failure to retry blindly: the queue is full of data we
-			// already acknowledged and will not drop. Tell the sender to back off.
 			w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter/time.Second)))
 			writeError(w, http.StatusTooManyRequests, "the "+topic+" queue is full")
 		case errors.Is(err, queue.ErrClosed):
 			writeError(w, http.StatusServiceUnavailable, "the server is shutting down")
 		case errors.Is(err, context.Canceled):
-			// The sender went away. Not counted as a fault; if the record became
-			// durable first, its retry is a redelivery the stores absorb.
 			writeError(w, http.StatusServiceUnavailable, "request cancelled")
 		default:
 			in.opts.Logger.Error("intake: queueing", "topic", topic, "err", err)
@@ -207,7 +203,7 @@ func (in *Intake) Apply(ctx context.Context, topic string, payload []byte) error
 		kept := v[:0]
 		for _, s := range v {
 			points, reason := decodeSketchPoints(s)
-			if reason != "" { // validated at intake; reaching here means the record changed
+			if reason != "" {
 				in.opts.Logger.Error("consumer: sketch no longer decodes", "metric", s.Metric, "reason", reason)
 				continue
 			}
@@ -219,8 +215,7 @@ func (in *Intake) Apply(ctx context.Context, topic string, payload []byte) error
 		return err
 	case TopicLogs:
 		var v []wire.Log
-		// UseNumber, as wire.DecodeLogs does: attrs must keep numbers exact
-		// (ids above 2^53, 1.50 vs 1.5), or the two modes store different bytes.
+		// attrs must keep numbers exact, as in wire.DecodeLogs.
 		dec := json.NewDecoder(bytes.NewReader(payload))
 		dec.UseNumber()
 		if err := dec.Decode(&v); err != nil {
@@ -229,9 +224,7 @@ func (in *Intake) Apply(ctx context.Context, topic string, payload []byte) error
 		if err := in.opts.Logs.Append(ctx, v); err != nil {
 			return err
 		}
-		// After the store, as in direct mode: a tail never shows a log a crash
-		// could lose. A redelivery publishes again; live tail is best effort
-		// and a repeat line there is the price of not tracking offsets in it.
+		// After the store: a tail must never show a log that a crash could lose.
 		if in.opts.LogHub != nil {
 			in.opts.LogHub.Publish(v)
 		}

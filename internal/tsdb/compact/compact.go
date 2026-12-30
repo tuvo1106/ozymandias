@@ -74,7 +74,6 @@ func Next(blocks []*block.Block, opts Options) *Plan {
 	opts.setDefaults()
 	maxRange := opts.MaxBlockRange.Milliseconds()
 
-	// Oldest first, so the run found is the oldest one.
 	sorted := append([]*block.Block(nil), blocks...)
 	sort.Slice(sorted, func(i, j int) bool {
 		a, b := sorted[i].Meta(), sorted[j].Meta()
@@ -86,8 +85,7 @@ func Next(blocks []*block.Block, opts Options) *Plan {
 
 	for start := 0; start < len(sorted); start++ {
 		m := sorted[start].Meta()
-		// A rollup block sits beside its source at the same time range, so it
-		// must only ever merge with blocks of its own resolution.
+		// A rollup block must only merge with its own resolution.
 		level, resolution := m.Compaction.Level, m.ResolutionS
 		run := []*block.Block{sorted[start]}
 		minT, maxT := m.MinTime, m.MaxTime
@@ -95,14 +93,8 @@ func Next(blocks []*block.Block, opts Options) *Plan {
 		for i := start + 1; i < len(sorted); i++ {
 			next := sorted[i].Meta()
 			if next.Compaction.Level != level || next.ResolutionS != resolution {
-				// Skip it, do not stop. The list is ordered by MinTime alone,
-				// and a rollup block sits beside its source at the same time
-				// range, so once rollups exist the order interleaves:
-				// raw(t0), roll(t0), raw(t1), roll(t1), ... Breaking here ends
-				// every run at length one, no run ever reaches MinBlocks, and
-				// compaction stops permanently for *both* resolutions while
-				// the file count keeps growing. Today levels happen to be
-				// segregated in time, which is the only reason breaking works.
+				// Skip, do not stop: raw and rollup blocks interleave, so stopping would end every
+				// run at one.
 				continue
 			}
 			if max(maxT, next.MaxTime)-minT > maxRange {

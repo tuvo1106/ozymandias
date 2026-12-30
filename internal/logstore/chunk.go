@@ -345,8 +345,7 @@ func readFooter(r io.ReaderAt, size int64, ver uint16) (ChunkIndex, bool) {
 		if ver >= 2 {
 			m.BloomLen = binary.BigEndian.Uint32(e[44:])
 		}
-		// The index does not carry the block's crc (the block header does,
-		// and decoding checks it); it must still tile the file.
+		// Decoding checks the crc; here the blocks must tile the file.
 		if m.Offset != prevEnd || !m.plausible(off) {
 			return ChunkIndex{}, false
 		}
@@ -481,10 +480,8 @@ func openChunk(path string, noSync bool) (*chunkWriter, error) {
 	}
 	ix, err := readIndex(f, st.Size())
 	if errors.Is(err, ErrCorruptChunk) {
-		// A header torn by a crash (the file exists, its first fsync never happened)
-		// or damaged since. Recovery already skipped this file, and retrying the open
-		// on every seal would wedge the stream-day for good while its head grows in
-		// memory and pins the WAL. Set it aside for inspection and start a fresh file.
+		// A header torn by a crash. Retrying the open on every seal would wedge the stream-day for
+		// good.
 		_ = f.Close()
 		quarantine := fmt.Sprintf("%s.corrupt-%d", path, time.Now().Unix())
 		if rerr := os.Rename(path, quarantine); rerr != nil {
@@ -523,8 +520,7 @@ func (w *chunkWriter) appendBlock(m BlockMeta, comp, bloom []byte) (BlockMeta, e
 	buf = append(buf, comp...)
 	buf = append(buf, bloom...)
 	if _, err := w.f.WriteAt(buf, w.end); err != nil {
-		// A partial block is a torn tail; cut it off so the next one lands
-		// where the reader expects.
+		// A partial block is a torn tail.
 		_ = w.f.Truncate(w.end)
 		return BlockMeta{}, fmt.Errorf("logstore: writing block: %w", err)
 	}

@@ -45,7 +45,7 @@ func (s *Store) Sweep(ctx context.Context) (int, error) {
 			break
 		}
 	}
-	// Edges are keyed by hour first, so they go with one range delete.
+	// Edge keys start with the hour.
 	return total, s.db.Write(func() error {
 		s.sweepMu.Lock()
 		defer s.sweepMu.Unlock()

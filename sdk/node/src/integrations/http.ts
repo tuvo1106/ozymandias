@@ -155,7 +155,6 @@ export function expressRoute(req: IncomingMessage): string | undefined {
     const name = byValue.get(seg);
     return name === undefined ? seg : `:${name}`;
   });
-  // normalizePath leaves `:name` alone (it is not id-like) and turns the rest into `:id`.
   const prefix = normalizePath(segs.join("/"));
   return pattern === "/" ? prefix : prefix + pattern;
 }
@@ -188,9 +187,7 @@ export function traceRequests(
   opts: TraceRequestsOptions = {},
 ): (req: IncomingMessage, res: ServerResponse, next: Next) => void {
   const excluded = opts.excludePaths ?? [];
-  // A bare string is one path, not its characters.
-  // Compared the way Express routes: case-insensitively and without a trailing slash, so a probe of
-  // `/Healthz/` is excluded when `/healthz` is.
+  // As Express routes: ignoring case and a trailing slash.
   const exclude = new Set(
     [...(typeof excluded === "string" ? [excluded] : excluded)].map(excludeKey),
   );
@@ -217,8 +214,7 @@ export function traceRequests(
     let path = "/";
     let method = "OTHER";
     let started = 0;
-    // `next()` is called only after the setup below, never inside it: a plain handler that
-    // throws synchronously would otherwise land in the `catch` and be run a second time.
+    // Never inside the try: a handler that throws would run twice.
     let passThrough = false;
     try {
       const r = req as IncomingMessage & ExpressFields;
@@ -269,9 +265,7 @@ export function traceRequests(
     try {
       tracer.scope().activate(span, () => next());
     } catch (err) {
-      // Express catches its handlers' errors itself; a plain handler's
-      // reaches here. It is the app's, so it goes on unchanged, and the span
-      // names it if the response turns out to be a 5xx.
+      // Express catches its handlers' errors; a plain handler's goes on unchanged.
       (req as IncomingMessage & ExpressFields)[ERROR] = err;
       throw err;
     }
@@ -285,8 +279,7 @@ export function traceRequests(
     method: string,
     elapsedMs: number,
   ): void {
-    // The connection closing before any header went out is the client
-    // leaving; after the headers, the status sent stands.
+    // No headers went out: the client left.
     const status =
       !res.writableFinished && !res.headersSent ? CLIENT_CLOSED : statusOf(res);
     let route: string;

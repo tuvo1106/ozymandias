@@ -30,9 +30,7 @@ func powerCut(t *testing.T, fs *vfs.MemFS, s *Store, o Options) *Store {
 func openOnStrictFS(t *testing.T, mod func(*Options)) (*Store, *vfs.MemFS, Options) {
 	t.Helper()
 	fs := vfs.NewStrictMem()
-	// The directory itself must be durable before the test starts, or a power cut takes the
-	// whole store with it and every case reads as "lost": that is the test's fixture, not the
-	// store's behaviour under test.
+	// Or a power cut takes the whole store with it, and every case reads as lost.
 	if err := fs.MkdirAll("traces", 0o755); err != nil {
 		t.Fatal(err)
 	}

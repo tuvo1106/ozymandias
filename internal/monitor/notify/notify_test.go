@@ -225,7 +225,6 @@ func TestBuild(t *testing.T) {
 	if !IsPermanent(err) || !strings.Contains(err.Error(), "UNSET_VAR") {
 		t.Errorf("broken notify %v", err)
 	}
-	// Infos carry names, types and the variable name; never a value.
 	b, _ := json.Marshal(infos)
 	for _, secret := range []string{"http://h", "t0k", "http://d", "smtp.secret.host"} {
 		if bytes.Contains(b, []byte(secret)) {

@@ -205,7 +205,6 @@ func TestHandler_LogsOzydDidNotTakeAreTheSendersToRetry(t *testing.T) {
 	if w.Code != 503 || w.Header().Get("Retry-After") == "" || reg.Counter("ozy.agent.otlp.logs_received").Value() != 0 || reg.Counter("ozy.agent.otlp.requests_invalid").Value() != 0 {
 		t.Errorf("%d %v", w.Code, w.Header())
 	}
-	// The body is a google.rpc.Status: code UNAVAILABLE (14) and a message.
 	if b := w.Body.Bytes(); len(b) < 4 || b[0] != 0x08 || b[1] != 14 || b[2] != 0x12 {
 		t.Errorf("% x", b)
 	}
@@ -271,7 +270,6 @@ func BenchmarkTraces(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	// Repeated top-level messages concatenate into one valid request.
 	body = bytes.Repeat(body, 100)
 	h, err := New(Options{Spans: &discard{}, Clock: captured})
 	if err != nil {

@@ -52,12 +52,12 @@ type Reader struct {
 // be the start of a record (an earlier Position.Offset, or 0).
 //
 // It is strict: any damage is ErrCorrupt, never a torn tail. That is right for
-// its one caller, M7's queue, which reads a segment the writer may still be
+// its one caller, the queue, which reads a segment the writer may still be
 // appending to and so must never read past the last *synced* record — and
 // everything before that point is whole by construction. A reader that met a
-// short record there would be looking at lost acknowledged data, not at a
-// crash in progress. Stopping at the synced end is the caller's job: this
-// reader returns false at the end of the bytes it finds.
+// short record there would be looking at lost acknowledged data, not at a crash
+// in progress. Stopping at the synced end is the caller's job: this reader
+// returns false at the end of the bytes it finds.
 func NewSegmentReader(dir string, seg int, off int64) *Reader {
 	return &Reader{
 		dir:      dir,
@@ -138,7 +138,6 @@ func (r *Reader) Next() bool {
 		if done {
 			return false
 		}
-		// End of this file: move to the next one.
 		_ = r.f.Close()
 		r.f, r.br = nil, nil
 	}
@@ -159,8 +158,6 @@ func (r *Reader) openNext() bool {
 	}
 	var src io.Reader = f
 	if r.idx == 0 && r.startOff > 0 {
-		// A section reader rather than a Seek: it starts reading at the
-		// offset without an error path for a seek that cannot fail.
 		src = io.NewSectionReader(f, r.startOff, math.MaxInt64-r.startOff)
 		r.off = r.startOff
 	}
@@ -177,10 +174,8 @@ func (r *Reader) readRecord() (bool, bool) {
 	n, err := io.ReadFull(r.br, hdr[:])
 	switch {
 	case errors.Is(err, io.EOF) && n == 0:
-		return false, false // clean end of file
+		return false, false
 	case err != nil:
-		// A short header at the very end of the last file is a torn write.
-		// ReadFull came up short, so this *is* the end of the file.
 		return false, r.torn(fmt.Errorf("short header (%d bytes)", n), r.off+int64(n))
 	}
 	length := binary.BigEndian.Uint32(hdr[0:4])
@@ -188,10 +183,7 @@ func (r *Reader) readRecord() (bool, bool) {
 	want := binary.BigEndian.Uint32(hdr[5:9])
 
 	if typ == 0 || length > MaxRecordSize {
-		// Zero type is reserved, so a run of zeros (a pre-allocated or
-		// partially written tail) lands here rather than being replayed.
-		// The header is nonsense, so how far the damage runs is unknowable;
-		// one record is the most an interrupted append can have left.
+		// Zero is reserved, so a run of zeros lands here. How far the damage runs is unknowable.
 		return false, r.torn(fmt.Errorf("implausible header: type %d, length %d", typ, length),
 			r.off+headerSize+MaxRecordSize)
 	}
@@ -203,9 +195,7 @@ func (r *Reader) readRecord() (bool, bool) {
 		return false, r.torn(fmt.Errorf("short payload (%d of %d bytes)", n, length), r.off+headerSize+int64(n))
 	}
 	if got := crc32.Checksum(payload, castagnoli); got != want {
-		// Every byte the header promised was there, so the damaged region
-		// ends exactly where the record does — and anything past that is a
-		// record written after it, which a torn tail cannot have.
+		// The record is whole, so anything behind it was written later: not a torn tail.
 		return false, r.torn(fmt.Errorf("crc mismatch: got %08x, want %08x", got, want),
 			r.off+headerSize+int64(length))
 	}

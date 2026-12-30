@@ -18,16 +18,11 @@ import (
 // function in one and not the other is the bug that arrangement exists to make
 // impossible, and the default arm is what says so out loud.
 func (e *Evaluator) call(ctx context.Context, c *metricql.Call, g grid, st *state) (frame, error) {
-	// timeshift is the one function that changes what its argument is
-	// evaluated over rather than what comes back, so it runs before the
-	// argument does.
+	// timeshift changes what its argument is evaluated over, so it runs first.
 	if c.Func == "timeshift" {
 		return e.timeshift(ctx, c, g, st)
 	}
-	// A string argument names a mode — a reducer, a sort direction — and is
-	// read straight from the AST by whichever function asked for it. It is not
-	// a value and has nothing to evaluate, so it gets an empty slot rather
-	// than a trip through node, which would rightly refuse it.
+	// A mode name, not a value.
 	args := make([]frame, len(c.Args))
 	for i, a := range c.Args {
 		if _, isString := a.(*metricql.String); isString {
@@ -100,8 +95,6 @@ func pointwise(f frame, label string, fn func(float64) float64) frame {
 // at one bucket depends on its neighbours.
 func perLine(f frame, label string, fn func([]float64) []float64) frame {
 	if f.isScalar {
-		// A scalar is a flat line; every one of these functions is either
-		// zero or the identity on one, and fn says which.
 		flat := fn([]float64{f.scalar, f.scalar})
 		return frame{scalar: flat[len(flat)-1], isScalar: true, metric: label}
 	}
@@ -195,9 +188,7 @@ func top(f frame, label string, c *metricql.Call) (frame, error) {
 	for _, grp := range f.groups {
 		scored = append(scored, ranked{g: grp, score: reduce(grp.values, reducer)})
 	}
-	// A line that is null throughout has no score and cannot be ranked
-	// against one that has; it sorts last whichever direction is asked for,
-	// so that `asc` does not fill up with empty lines.
+	// A line of nulls sorts last in both directions.
 	slices.SortStableFunc(scored, func(a, b ranked) int {
 		switch {
 		case math.IsNaN(a.score) && math.IsNaN(b.score):
@@ -272,19 +263,14 @@ func reduce(v []float64, how string) float64 {
 // is the whole point of the function.
 func (e *Evaluator) timeshift(ctx context.Context, c *metricql.Call, g grid, st *state) (frame, error) {
 	offset := int64(literal(c.Args[1]))
-	// Snap to the grid. An offset that is not a whole number of buckets would
-	// compare bucket [0,60) against [-90,-30), which is not the same shape of
-	// window and would show as a phase error nobody could explain.
+	// Off the grid it would compare windows of different shapes.
 	if offset%g.interval != 0 {
 		return frame{}, badf(
 			"timeshift by %ds is not a whole number of %ds buckets; use a multiple of the interval so the two windows line up",
 			offset, g.interval)
 	}
 	shifted := grid{first: g.first + offset, interval: g.interval, n: g.n}
-	// The same bound plan applies to From and To, and for the same reason: the
-	// grid multiplies back out to milliseconds, and an offset is an unbounded
-	// number the caller chose. Without this, a large enough shift overflows
-	// int64 and hands the store a range that may be inverted.
+	// Unbounded, a large shift overflows and inverts the range.
 	end := shifted.first + int64(shifted.n)*shifted.interval
 	if shifted.first < 0 || end > maxTime || end < shifted.first {
 		return frame{}, badf(
@@ -317,8 +303,6 @@ func histogramQuantile(f frame, label string, q float64, g grid) (frame, error) 
 	if f.isScalar {
 		return frame{}, badf("histogram_quantile needs a query grouped by %q, not a number", upperBound)
 	}
-	// Group the lines by everything except the bucket boundary: each of those
-	// is one histogram, spread over as many lines as it has buckets.
 	type hist struct {
 		tags   map[string]string
 		bounds []float64
@@ -343,10 +327,7 @@ func histogramQuantile(f frame, label string, q float64, g grid) (frame, error) 
 				rest[k] = v
 			}
 		}
-		// group.key, not the printed scope: Scope joins tags with ',' and no
-		// escaping, so {a: "x,b:y"} and {a: "x", b: "y"} render identically
-		// and two different histograms would be pooled into one, giving a
-		// quantile over a mixture.
+		// Not Scope, which joins tags without escaping: two histograms could be pooled.
 		key := (&group{tags: rest}).key()
 		h := hists[key]
 		if h == nil {
@@ -451,13 +432,10 @@ func interpolate(bounds, counts []float64, q float64) float64 {
 		}
 		switch {
 		case math.IsInf(bounds[i], 1):
-			// The quantile is in the open-ended bucket. There is no upper
-			// bound to interpolate towards, so the best answer available is
-			// the largest boundary that does have one.
+			// There is no upper bound to interpolate towards.
 			return lowerBound
 		case first && bounds[i] <= 0:
-			// See the note above: interpolating from an assumed zero floor
-			// towards a bound at or below zero would run backwards.
+			// Interpolating from 0 would run backwards.
 			return bounds[i]
 		case c == lowerCount:
 			return bounds[i]

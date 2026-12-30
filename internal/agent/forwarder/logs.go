@@ -90,7 +90,6 @@ func (s *LogSink) Deliver(ctx context.Context, logs []wire.Log) (refused int, er
 	}
 	raw, err := json.Marshal(wire.LogsPayload{Logs: logs})
 	if err != nil {
-		// A log that cannot be marshalled can never be sent; drop the batch, loudly.
 		s.refused.Inc()
 		s.log.Error("logs: dropping a batch that cannot be encoded", "err", err, "logs", len(logs))
 		return len(logs), nil
@@ -134,8 +133,6 @@ func (s *LogSink) Deliver(ctx context.Context, logs []wire.Log) (refused int, er
 		s.log.Error("logs: ozyd refused a batch; dropping it", "status", resp.StatusCode, "logs", len(logs), "body", string(bytes.TrimSpace(b)))
 		return len(logs), nil
 	case resp.StatusCode == http.StatusUnauthorized:
-		// Kept, not dropped: the tailer leaves its offset and sends it again once
-		// the key is fixed. Counted apart so the cause is visible.
 		s.unauthorized.Inc()
 		return 0, fmt.Errorf("ozyd refused the API key (intake.key_env): %s", bytes.TrimSpace(b))
 	default:

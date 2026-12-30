@@ -38,10 +38,7 @@ type Lookup interface {
 // the complement of a possibly huge list.
 func Select(l Lookup, sel tsdb.Selector) []uint64 {
 	var positive [][]uint64
-	// An empty metric is "no restriction" here, which is how a block cut asks
-	// for every series in the head. It is *not* what [tsdb.Selector.Matches]
-	// does with the same input — see that type's doc for why the two are
-	// allowed to differ and why nothing can reach the difference.
+	// Empty is every series here, unlike [tsdb.Selector.Matches].
 	if sel.Metric != "" {
 		positive = append(positive, l.Postings(MetricName, sel.Metric))
 	}
@@ -78,8 +75,7 @@ func Select(l Lookup, sel tsdb.Selector) []uint64 {
 			ids = subtract(ids, union(l, m.Key, m.Value))
 		}
 	}
-	// Copy: callers must not be able to mutate the index's own slices, and
-	// `ids` may still alias a postings list when no work was done.
+	// ids may alias the index's own slice.
 	return append([]uint64(nil), ids...)
 }
 

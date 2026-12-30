@@ -18,9 +18,7 @@ export function Histogram({ data, onSelect }: HistogramProps) {
   if (!data || data.buckets.length === 0) {
     return <div className="flex h-28 items-center justify-center rounded-lg border border-line bg-panel text-mute">{data?.truncated ? "No logs found before the scan budget ran out" : "No logs in this range"}</div>;
   }
-  // The axis is the window that was queried: 40 logs in four seconds of "the last hour"
-  // are one thin bar at the right edge, not a block as wide as the page. Bars are aligned
-  // to multiples of the interval, so the first slot starts at the window's start rounded down.
+  // The axis is the window that was queried, from the interval its start falls in.
   const first = Math.floor(data.from / data.interval_ms) * data.interval_ms;
   const slots = Math.max(1, Math.ceil((data.to + 1 - first) / data.interval_ms));
   const total = (c: Record<string, number>) => Object.values(c).reduce((a, b) => a + b, 0);

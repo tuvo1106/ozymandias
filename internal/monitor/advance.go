@@ -95,9 +95,7 @@ func absent(key string, g spec.Group, prev state.Group, cfg state.Config, absent
 	obs := state.Observation{Now: now, WindowEnd: windowEnd}
 	v := math.NaN()
 	if absentIsZero {
-		// Zero, without moving LastData: no line matched, which is a value,
-		// but not new data — so the group still ages out once it has been
-		// quiet for GroupTTL.
+		// Zero is a value but not new data: the group still ages out.
 		obs.Present, obs.Value, v = true, 0, 0
 	}
 	next, res := state.Step(prev, obs, cfg)

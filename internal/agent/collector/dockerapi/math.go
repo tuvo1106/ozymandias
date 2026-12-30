@@ -69,8 +69,7 @@ func (m MemoryStats) Breakdown() (mem Memory, ok bool) {
 			inactive = m.Stats["inactive_file"]
 		}
 	}
-	// Subtract only when it makes sense: a counter sampled a moment after
-	// usage can exceed it, and unsigned subtraction would wrap.
+	// Sampled a moment later, the counter can exceed usage, and the subtraction would wrap.
 	if inactive < mem.Usage {
 		mem.Usage -= inactive
 	}

@@ -47,9 +47,9 @@
 // # How real systems differ
 //
 // Prometheus's `tsdb.DB` is the direct model, including the 1.5-range cut
-// threshold and the WAL checkpoint. It adds what this does not have yet:
-// leveled compaction, an out-of-order write path, and memory-mapped head
-// chunks. Commercial backends split the job across processes instead — intake,
-// storage and query are separate services — which buys scale and costs exactly
-// the simplicity that makes this package readable in one sitting.
+// threshold and the WAL checkpoint. It adds what this does not have: an
+// out-of-order write path and memory-mapped head chunks. Commercial backends
+// split the job across processes instead — intake, storage and query are
+// separate services — which buys scale and costs exactly the simplicity that
+// makes this package readable in one sitting.
 package db

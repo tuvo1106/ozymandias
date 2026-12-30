@@ -382,7 +382,6 @@ func (m *mapper) pointTags(in []attr) []string {
 		if !ok {
 			continue
 		}
-		// Normalized first: Host, or "env:x", becomes one of these there.
 		switch key, _ := wire.SplitTag(tag); key {
 		case "env", "host", "service", "version":
 			tag = "attr." + tag

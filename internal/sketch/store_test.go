@@ -14,8 +14,6 @@ import (
 // of the distribution nobody queries.
 func TestStore_CollapsesTheLowestBucketsNotTheHighest(t *testing.T) {
 	var s store
-	// One more bucket than the cap, added low to high, so the overflow is
-	// forced at the top and the fold has to happen at the bottom.
 	for k := 0; k <= MaxBins; k++ {
 		s.add(k, 1)
 	}
@@ -26,12 +24,10 @@ func TestStore_CollapsesTheLowestBucketsNotTheHighest(t *testing.T) {
 		t.Errorf("total = %v, want %v — collapsing must fold counts, not drop them",
 			s.total, MaxBins+1)
 	}
-	// The two lowest buckets are now one, holding both counts.
 	if s.counts[0] != 2 {
 		t.Errorf("the floor bucket holds %v, want 2 (its own count plus the one folded in)",
 			s.counts[0])
 	}
-	// The top is untouched and still separable.
 	if got := s.counts[len(s.counts)-1]; got != 1 {
 		t.Errorf("the top bucket holds %v, want 1 — the tail must not be collapsed", got)
 	}
@@ -119,8 +115,6 @@ func TestStore_CloneDoesNotShareBacking(t *testing.T) {
 // minimum however far below the floor it fell.
 func TestSketch_CollapseKeepsTheAggregatesExact(t *testing.T) {
 	s := NewDefault()
-	// A range wide enough to need more than MaxBins buckets: at gamma ~1.02,
-	// 2048 buckets span about 10^17, so 10^-12 to 10^12 overflows it.
 	values := []float64{1e-12, 1e-6, 1, 1e6, 1e12}
 	var sum float64
 	for _, v := range values {
@@ -147,10 +141,6 @@ func TestSketch_CollapseKeepsTheAggregatesExact(t *testing.T) {
 	if q0 != 1e-12 || q1 != 1e12 {
 		t.Errorf("extremes after collapse: [%v, %v], want [1e-12, 1e12]", q0, q1)
 	}
-	// And the top of the distribution still has its guarantee. With five
-	// observations the rank for q=0.99 is 0.99*(5-1) = 3.96, so the answer is
-	// the fourth value and not the fifth — the collapse is at the *other* end,
-	// which is the point.
 	for _, q := range []float64{0.5, 0.75, 0.99} {
 		got, _ := s.Quantile(q)
 		if want := exactQuantile(values, q); !withinAlpha(got, want, DefaultAlpha) {
@@ -329,8 +319,6 @@ func TestStore_AFallingStreamBelowTheCapAmortisesItsGrowth(t *testing.T) {
 	s.add(0, 1)
 
 	k := -1
-	// ~1000 adds keeps the whole run under MaxBins, so this measures the
-	// growth strategy rather than the short-circuit at the cap.
 	allocs := testing.AllocsPerRun(1000, func() {
 		s.add(k, 1)
 		k--

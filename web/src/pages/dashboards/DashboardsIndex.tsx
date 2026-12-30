@@ -15,11 +15,7 @@ import { useDashboardList, useServices } from "../../lib/useDashboards";
 export function DashboardsIndex() {
   const list = useDashboardList();
   const services = useServices();
-  // A template is not shown as itself — it has no data of its own, only the
-  // services below. So the empty state counts the rows that are *drawn*: a
-  // deployment provisioning nothing but templates has rows and an empty list,
-  // and a panel that is blank without saying why is the thing this message is
-  // for.
+  // Templates are not drawn, so they do not count.
   const saved = list.data?.dashboards.filter((d) => !d.template);
 
   return (
@@ -74,9 +70,7 @@ export function DashboardsIndex() {
             </li>
           ))}
         </ul>
-        {/* A row that exists and cannot be rendered is worth naming: the
-            response tells us it is there, and silence would make it look
-            deleted. */}
+        {/* Silence would make it look deleted. */}
         {list.data?.unreadable.length ? (
           <p className="text-xs text-warn">
             {list.data.unreadable.length} stored dashboard(s) could not be read

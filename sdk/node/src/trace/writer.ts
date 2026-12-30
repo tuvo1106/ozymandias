@@ -214,7 +214,6 @@ export class TraceWriter {
                 const parsed = JSON.parse(Buffer.concat(parts).toString("utf8")) as { rate_by_service?: unknown };
                 done(true, parsed.rate_by_service);
               } catch {
-                // A 200 with an unreadable body still delivered the spans.
                 done(true);
               }
             });

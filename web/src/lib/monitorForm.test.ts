@@ -3,7 +3,6 @@ import { definitionOf, emptyForm, formOf, previewDefinitionOf, splitTags } from 
 import type { MonitorDefinition } from "./monitorsApi";
 
 describe("definitionOf", () => {
-  // An untouched box is the server's default, not 0.
   it("sends only the options that were filled in", () => {
     const r = definitionOf({ ...emptyForm(), name: " Backlog ", renotify_interval_m: "60" });
     expect(r).toEqual({
@@ -42,7 +41,6 @@ describe("definitionOf", () => {
 });
 
 describe("formOf", () => {
-  // A stored monitor opened and saved untouched sends what it was stored as.
   it("round-trips a definition", () => {
     const def: MonitorDefinition = {
       uid: "jobs",

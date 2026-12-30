@@ -153,12 +153,9 @@ func TestDB_RejectionsAreReportedPerSeries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Two: the new sample for h:1 and the first for h:2. The late samples and
-	// the over-limit series contribute nothing.
 	if res.Samples != 2 {
 		t.Errorf("stored %d samples, want 2", res.Samples)
 	}
-	// One entry per series with a problem, not one per bad sample.
 	if len(res.Rejected) != 4 {
 		t.Fatalf("rejected %d entries: %+v", len(res.Rejected), res.Rejected)
 	}
@@ -175,7 +172,6 @@ func TestDB_RejectionsAreReportedPerSeries(t *testing.T) {
 	if got := reasons["m|h:4"]; !strings.Contains(got, "non-finite") {
 		t.Errorf("a NaN gave reason %q", got)
 	}
-	// And the good data in the same batch landed.
 	set, _ := db.Select(ctx, tsdb.Selector{Metric: "m"}, 0, 5000)
 	if got := dump(t, set); got != "m|h:1=1000:1,2000:2; m|h:2=1000:1" {
 		t.Fatalf("got %s", got)
@@ -230,7 +226,6 @@ func TestDB_CutBlockMovesTheOldestRangeToDisk(t *testing.T) {
 	db, _, dir := open(t, Options{BlockRange: time.Minute})
 	r := ref("m", "env:prod")
 
-	// Nothing to cut until the head spans 1.5 ranges.
 	fill(t, db, r, 0, 1000, 60) // 0..59s, exactly one range
 	if err := db.CutBlock(); !errors.Is(err, errNothingToCut) {
 		t.Fatalf("cut too early: %v", err)
@@ -251,7 +246,6 @@ func TestDB_CutBlockMovesTheOldestRangeToDisk(t *testing.T) {
 	if m.Stats.Samples != 60 {
 		t.Errorf("the block holds %d samples, want 60", m.Stats.Samples)
 	}
-	// It is on disk, complete, under blocks/.
 	entries, err := os.ReadDir(filepath.Join(dir, blocksDirName))
 	if err != nil || len(entries) != 1 {
 		t.Fatalf("blocks dir holds %v, err %v", entries, err)
@@ -260,11 +254,9 @@ func TestDB_CutBlockMovesTheOldestRangeToDisk(t *testing.T) {
 		t.Errorf("the block on disk is not readable: %v", err)
 	}
 
-	// The head gave up exactly what the block took, and nothing else.
 	if hs := db.HeadStats(); hs.MinT < rangeMs {
 		t.Errorf("the head still holds samples from before the cut (minT %d)", hs.MinT)
 	}
-	// A sample in the cut range is now out of bounds, because the block owns it.
 	res := mustAppend(t, db, ss("m", []string{"env:prod"}, sm(30_000, 1)))
 	if len(res.Rejected) != 1 || !strings.Contains(res.Rejected[0].Reason, "older than") {
 		t.Errorf("a sample inside the cut range gave %+v", res)
@@ -272,9 +264,6 @@ func TestDB_CutBlockMovesTheOldestRangeToDisk(t *testing.T) {
 }
 
 func TestDB_AQueryDoesNotNoticeTheCut(t *testing.T) {
-	// The point of the whole exercise: where a sample lives is not the
-	// caller's problem. The same query must answer identically before and
-	// after its data moves from memory to disk.
 	db, _, _ := open(t, Options{BlockRange: time.Minute})
 	r := ref("m", "env:prod")
 	fill(t, db, r, 0, 1000, 95)
@@ -302,7 +291,6 @@ func TestDB_AQueryDoesNotNoticeTheCut(t *testing.T) {
 		t.Errorf("the cut changed the answer:\nbefore %s\nafter  %s", beforeDump, got)
 	}
 
-	// Including a window that straddles the boundary.
 	straddle, err := db.Select(ctx, sel, 55_000, 65_000)
 	if err != nil {
 		t.Fatal(err)
@@ -314,9 +302,6 @@ func TestDB_AQueryDoesNotNoticeTheCut(t *testing.T) {
 }
 
 func TestDB_MetadataSpansBlocksAndHead(t *testing.T) {
-	// A metric that stopped reporting lives only in a block; one that just
-	// started lives only in the head. Autocomplete has to see both, and this
-	// is the test that fails if metadata is answered from the head alone.
 	db, _, _ := open(t, Options{BlockRange: time.Minute})
 	fill(t, db, ref("old.metric", "env:prod"), 0, 1000, 95)
 	if err := db.CutBlock(); err != nil {
@@ -362,7 +347,6 @@ func TestDB_RetentionDeletesWholeBlocks(t *testing.T) {
 	if len(db.Blocks()) != 1 {
 		t.Fatal("expected a block to age out")
 	}
-	// Not yet: the block's newest sample is minutes old, not hours.
 	if err := db.ApplyRetention(); err != nil {
 		t.Fatal(err)
 	}
@@ -381,7 +365,6 @@ func TestDB_RetentionDeletesWholeBlocks(t *testing.T) {
 	if len(entries) != 0 {
 		t.Errorf("the block directory still holds %v", entries)
 	}
-	// The head's data is untouched: retention is about blocks.
 	set, _ := db.Select(ctx, tsdb.Selector{Metric: "m"}, 0, math.MaxInt64)
 	if got := dump(t, set); got == "" {
 		t.Error("retention took the head's samples too")
@@ -430,7 +413,6 @@ func TestDB_ReopenRecoversEverything(t *testing.T) {
 	if n := len(reopened.Blocks()); n != 1 {
 		t.Errorf("%d blocks after the reopen, want 1", n)
 	}
-	// Appending still works and continues where it left off.
 	res := mustAppend(t, reopened, ss("m", []string{"env:prod"}, sm(200_000, 7)))
 	if res.Samples != 1 {
 		t.Errorf("a new sample after the reopen: %+v", res)
@@ -438,14 +420,10 @@ func TestDB_ReopenRecoversEverything(t *testing.T) {
 }
 
 func TestDB_ACrashBetweenTheBlockAndTheLogTruncationDoesNotDuplicate(t *testing.T) {
-	// The window CutBlock deliberately leaves open: the block is on disk but
-	// the log still holds the same samples. Replay must not double them, and
-	// the block's copy is the one that wins.
 	dir := t.TempDir()
 	db, _, _ := open(t, Options{Dir: dir, BlockRange: time.Minute, SyncOnAppend: true})
 	fill(t, db, ref("m", "env:prod"), 0, 1000, 95)
 
-	// Write the block, but stop before the log is truncated.
 	blocksDir := filepath.Join(dir, blocksDirName)
 	series, err := db.head.Select(tsdb.Selector{}, 0, 59_999)
 	if err != nil {
@@ -510,8 +488,6 @@ func TestDB_OpenErrors(t *testing.T) {
 	if _, err := Open(Options{}); err == nil {
 		t.Error("Open without a Dir succeeded")
 	}
-	// A block of another version is not damage: it is whole, a different build wrote it, and moving
-	// it aside would hide good data. It still stops startup, loudly, with the block where it was.
 	t.Run("a block of a version this build does not read stops startup", func(t *testing.T) {
 		dir := t.TempDir()
 		db, _, _ := open(t, Options{Dir: dir, BlockRange: time.Minute})
@@ -547,11 +523,7 @@ func TestDB_CloseIsIdempotentAndStopsMaintenance(t *testing.T) {
 }
 
 func TestDB_MaintenanceRunsOnTheClock(t *testing.T) {
-	// The background goroutine is the same code the tests call directly, so
-	// this only has to prove it is wired to the clock at all.
-	// Retention off: these timestamps are near the unix epoch, and against a
-	// 2026 clock a real retention window would delete the block as fast as
-	// maintenance created it.
+	// Retention off: these timestamps are near the epoch.
 	db, fake, _ := openTicking(t, Options{
 		BlockRange: time.Minute, SyncInterval: 50 * time.Millisecond, Retention: -1,
 	})
@@ -621,13 +593,10 @@ func TestDB_StatsAndBlockOrdering(t *testing.T) {
 	if err := db.CutBlock(); err != nil {
 		t.Fatal(err)
 	}
-	// Stats span both halves, so the total is unchanged by where data lives.
 	if after := db.Stats(); after.Samples != inHead.Samples {
 		t.Errorf("the cut changed the sample count: %d then %d", inHead.Samples, after.Samples)
 	}
 
-	// A second cut, and the blocks stay in time order — which is what lets
-	// Select merge them by concatenation.
 	fill(t, db, ref("m", "env:prod"), 120_000, 1000, 95)
 	if err := db.CutBlock(); err != nil {
 		t.Fatal(err)
@@ -639,7 +608,6 @@ func TestDB_StatsAndBlockOrdering(t *testing.T) {
 	if blocks[0].Meta().MinTime > blocks[1].Meta().MinTime {
 		t.Error("blocks are not in time order")
 	}
-	// And a query across both blocks and the head is still one sorted answer.
 	set, err := db.Select(ctx, tsdb.Selector{Metric: "m"}, 0, math.MaxInt64)
 	if err != nil {
 		t.Fatal(err)
@@ -651,9 +619,6 @@ func TestDB_StatsAndBlockOrdering(t *testing.T) {
 }
 
 func TestDB_OpenClosesWhatItOpenedWhenItFails(t *testing.T) {
-	// A failure partway through Open must not leak the blocks and log it had
-	// already opened; on Windows an unclosed file would also block the next
-	// attempt from cleaning up.
 	dir := t.TempDir()
 	db, _, _ := open(t, Options{Dir: dir, BlockRange: time.Minute, Retention: -1})
 	fill(t, db, ref("m", "env:prod"), 0, 1000, 95)
@@ -663,7 +628,6 @@ func TestDB_OpenClosesWhatItOpenedWhenItFails(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	// Corrupt the log so replay fails after the blocks are already open.
 	walDir := filepath.Join(dir, walDirName)
 	entries, err := os.ReadDir(walDir)
 	if err != nil || len(entries) == 0 {
@@ -680,9 +644,6 @@ func TestDB_OpenClosesWhatItOpenedWhenItFails(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// Whether this particular damage is fatal depends on where it landed; the
-	// requirement is only that Open never returns both a nil DB and a nil
-	// error, and never panics.
 	reopened, err := Open(Options{Dir: dir, BlockRange: time.Minute, Retention: -1})
 	if err == nil {
 		if reopened == nil {
@@ -693,10 +654,6 @@ func TestDB_OpenClosesWhatItOpenedWhenItFails(t *testing.T) {
 }
 
 func TestSortBlocks_TiesBreakOnTheID(t *testing.T) {
-	// Two blocks can share a minTime — a rollup beside its source, or a
-	// compaction that starts at the same instant. Without a tiebreak the order
-	// would depend on map iteration, and Select's merge would stop being
-	// deterministic.
 	parent := t.TempDir()
 	var blocks []*block.Block
 	for i := 0; i < 3; i++ {
@@ -714,7 +671,6 @@ func TestSortBlocks_TiesBreakOnTheID(t *testing.T) {
 		t.Cleanup(func() { _ = b.Close() })
 		blocks = append(blocks, b)
 	}
-	// Reverse, then sort: same minTime throughout, so only the id can order them.
 	blocks[0], blocks[2] = blocks[2], blocks[0]
 	sortBlocks(blocks)
 	for i := 1; i < len(blocks); i++ {
@@ -732,8 +688,6 @@ func TestDB_DiskUsageOnAVanishedDirectory(t *testing.T) {
 	if err := os.RemoveAll(dir); err != nil {
 		t.Fatal(err)
 	}
-	// Retention or an operator can remove things under us; reporting zero
-	// beats failing a self-metrics collection.
 	if _, err := db.DiskUsage(); err != nil {
 		t.Errorf("DiskUsage on a missing directory: %v", err)
 	}
@@ -743,7 +697,6 @@ func TestDB_CompactionIsInvisibleThroughTheStore(t *testing.T) {
 	db, _, _ := open(t, Options{BlockRange: time.Minute, Retention: -1})
 	r := ref("m", "env:prod")
 
-	// Four cuts, so three adjacent level-0 blocks exist to merge.
 	for i := int64(0); i < 4; i++ {
 		fill(t, db, r, i*100_000, 1000, 95)
 		if err := db.CutBlock(); err != nil {
@@ -766,7 +719,6 @@ func TestDB_CompactionIsInvisibleThroughTheStore(t *testing.T) {
 	if after := dumpOf(t, db, sel); after != before {
 		t.Errorf("compaction changed the answer:\nbefore %s\nafter  %s", before, after)
 	}
-	// The merged block replaced its sources rather than joining them.
 	var levels []int
 	for _, b := range db.Blocks() {
 		levels = append(levels, b.Meta().Compaction.Level)
@@ -774,7 +726,6 @@ func TestDB_CompactionIsInvisibleThroughTheStore(t *testing.T) {
 	if len(db.Blocks()) >= 4 {
 		t.Errorf("block count did not fall: %d blocks at levels %v", len(db.Blocks()), levels)
 	}
-	// And the files on disk match what the DB thinks it has.
 	entries, err := os.ReadDir(filepath.Join(db.dir, blocksDirName))
 	if err != nil {
 		t.Fatal(err)
@@ -782,7 +733,6 @@ func TestDB_CompactionIsInvisibleThroughTheStore(t *testing.T) {
 	if len(entries) != len(db.Blocks()) {
 		t.Errorf("%d directories on disk for %d open blocks", len(entries), len(db.Blocks()))
 	}
-	// It survives a reopen, which is where a dangling source would show up.
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -804,8 +754,6 @@ func TestDB_OverlappingBlocksMergeInsteadOfHidingEachOther(t *testing.T) {
 	dir := t.TempDir()
 	blocksDir := filepath.Join(dir, blocksDirName)
 	r := ref("m", "env:prod")
-	// Same range, interleaved: neither block is a prefix of the other, and
-	// they agree at t=2000 so the dedup has something to do too.
 	even := []tsdb.SeriesSamples{{Series: r, Samples: []tsdb.Sample{sm(0, 0), sm(2000, 2), sm(4000, 4)}}}
 	odd := []tsdb.SeriesSamples{{Series: r, Samples: []tsdb.Sample{sm(1000, 1), sm(2000, 2), sm(3000, 3), sm(5000, 5)}}}
 	for _, series := range [][]tsdb.SeriesSamples{even, odd} {
@@ -855,8 +803,7 @@ func TestDB_CompactionSurvivesASourceThatWillNotDelete(t *testing.T) {
 	sel := tsdb.Selector{Metric: "m"}
 	before := dumpOf(t, db, sel)
 
-	// Read-only, so the tombstone write inside block.Delete fails. The merge
-	// itself only reads, so it is unaffected.
+	// Read-only, so that the tombstone write fails.
 	stuck := db.Blocks()[0].Dir()
 	if err := os.Chmod(stuck, 0o500); err != nil {
 		t.Fatal(err)
@@ -878,11 +825,6 @@ func TestDB_CompactionSurvivesASourceThatWillNotDelete(t *testing.T) {
 			t.Error("a source that could not be deleted is still being served")
 		}
 	}
-	// The leftover is resolved at the next startup, not by another
-	// compaction. (Restoring the permissions first is the realistic case: a
-	// full disk clears, an operator fixes a mode. dropSuperseded still
-	// cannot delete what the filesystem refuses, and it treats that as
-	// fatal — a separate question from this one.)
 	if err := os.Chmod(stuck, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -911,19 +853,14 @@ func TestDB_SyncsContinueWhileMaintenanceIsBusy(t *testing.T) {
 	db, fake, _ := openTicking(t, Options{BlockRange: time.Minute, Retention: -1, SyncInterval: 10 * time.Millisecond})
 	fill(t, db, ref("m", "env:prod"), 0, 1000, 91) // enough that a cut is due
 
-	// Both loops are armed before the clock moves (see FakeClock's doc).
 	testutil.Eventually(t, 2*time.Second, func() bool { return fake.Waiters() >= 2 }, "tickers not armed")
 
 	db.cutMu.Lock()
 	defer db.cutMu.Unlock()
 	fake.Advance(10 * time.Second) // the check ticker fires; CutBlock blocks on cutMu
 
-	// Let every tick that advance delivered be consumed before the baseline is
-	// taken. Without this the baseline can be read before a tick that was
-	// already in flight lands, and that one arrival alone satisfies the
-	// assertion — which is how this test first passed against the very shape
-	// it is meant to reject. The clock only moves when a test moves it, so
-	// "unchanged while it is still" is a real quiescence check.
+	// A tick already in flight must land before the baseline is read, or it alone satisfies the
+	// assertion.
 	settle := func() uint64 {
 		last, stable := db.Syncs(), 0
 		for stable < 5 {
@@ -961,15 +898,12 @@ func TestDB_SizeCapDeletesTheOldestBlocks(t *testing.T) {
 	if len(db.Blocks()) != 1 {
 		t.Fatal("expected a block")
 	}
-	// A cap of one byte cannot be met — the log alone is larger — but every
-	// block must still go, and the pass must not spin or fail.
 	if err := db.ApplyRetention(); err != nil {
 		t.Fatal(err)
 	}
 	if n := len(db.Blocks()); n != 0 {
 		t.Errorf("%d blocks survived a 1-byte cap", n)
 	}
-	// The head still answers: the cap evicts blocks, not live data.
 	if got := dumpOf(t, db, tsdb.Selector{Metric: "m"}); got == "" {
 		t.Error("the size cap took the head's samples too")
 	}
@@ -990,9 +924,6 @@ func TestDB_SizeCapLeavesRoomAlone(t *testing.T) {
 }
 
 func TestDB_OpenReleasesTheBlocksItOpenedBeforeFailing(t *testing.T) {
-	// Open opens the blocks before the log. If the log then fails, those file
-	// handles have to go back — otherwise a retry loop leaks a descriptor per
-	// block per attempt.
 	dir := t.TempDir()
 	db, _, _ := open(t, Options{Dir: dir, BlockRange: time.Minute, Retention: -1})
 	fill(t, db, ref("m", "env:prod"), 0, 1000, 95)
@@ -1002,8 +933,6 @@ func TestDB_OpenReleasesTheBlocksItOpenedBeforeFailing(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	// A plain file where the log directory belongs: the blocks open, the log
-	// cannot.
 	if err := os.RemoveAll(filepath.Join(dir, walDirName)); err != nil {
 		t.Fatal(err)
 	}

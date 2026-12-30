@@ -170,7 +170,6 @@ func TestForwarder_SplitsBySeriesCountAndBytes(t *testing.T) {
 	if total != 10 || len(ps) < 3 {
 		t.Fatalf("by bytes: %d payloads carrying %d series", len(ps), total)
 	}
-	// A single series larger than the limit still goes, alone.
 	f = New(Options{MaxPayloadBytes: 10, Registry: selfmetrics.NewRegistry()})
 	if ps, _ := encodeSeries(f, series(2)); len(ps) != 2 {
 		t.Fatalf("oversized series: %d payloads", len(ps))
@@ -207,7 +206,6 @@ func TestForwarder_RetriesNetworkErrors(t *testing.T) {
 }
 
 func TestForwarder_GivesUpOnOtherClientErrors(t *testing.T) {
-	// 401 is not here: it is retried (key_test.go), because the key is the operator's to fix.
 	for _, code := range []int{400, 403, 404, 413} {
 		h := start(t, Options{}, status(code))
 		h.f.Submit(series(2))
@@ -242,7 +240,6 @@ func TestForwarder_DropsOldestAtTheMemoryCap(t *testing.T) {
 	size := len(one[0].body)
 	reg := selfmetrics.NewRegistry()
 	f = New(Options{Registry: reg, MaxSeriesPerPayload: 1, MaxQueueBytes: 3*size + size/2})
-	// Not started: everything stays queued.
 	f.Submit(series(5))
 	n, b := f.Queued()
 	if n != 3 || b > 3*size+size/2 {

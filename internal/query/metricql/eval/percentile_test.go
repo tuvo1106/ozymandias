@@ -100,19 +100,14 @@ func TestEval_PercentileMergesRatherThanAverages(t *testing.T) {
 		"host:b": {0: sketchOf(t, slow...)},
 	})
 
-	// Merged, the 200 values are 100 ones and 100 thousands, so the median is
-	// at the boundary: 1, the last value of the lower half.
 	res := run(t, e, "p50:lat{*}", 0, 59, 60)
 	got := res.Series[0].Points[0].V
 	if math.Abs(got-1) > 0.01 {
 		t.Errorf("merged p50 = %v, want ~1", got)
 	}
-	// The mean of the two hosts' medians would be ~500.5 — a number that
-	// describes neither host and no host.
 	if math.Abs(got-500.5) < 100 {
 		t.Errorf("p50 = %v, which looks like the mean of two medians", got)
 	}
-	// And p99 of the merge is up in the slow host's values.
 	res = run(t, e, "p99:lat{*}", 0, 59, 60)
 	if v := res.Series[0].Points[0].V; v < 900 {
 		t.Errorf("merged p99 = %v, want ~1000", v)
@@ -148,13 +143,10 @@ func TestEval_PercentileMergesAcrossBuckets(t *testing.T) {
 			30: sketchOf(t, 100, 100, 100, 100),
 		},
 	})
-	// Two 30s buckets keep them apart.
 	if got := lines(run(t, e, "p99:lat{*}", 0, 59, 30)); len(got) != 1 ||
 		!strings.HasPrefix(got[0], "*: ") || strings.Count(got[0], ",") != 1 {
 		t.Fatalf("got %q, want two buckets", got)
 	}
-	// One 60s bucket has to merge them: the 99th percentile of eight values,
-	// four of which are 100, is up at 100.
 	res := run(t, e, "p99:lat{*}", 0, 59, 60)
 	if v := res.Series[0].Points[0].V; v < 90 {
 		t.Errorf("p99 over the merged bucket = %v, want ~100", v)
@@ -176,8 +168,6 @@ func TestEval_PercentileGroupsAndFiltersLikeAnyQuery(t *testing.T) {
 	if v := res.Series[0].Points[0].V; math.Abs(v-2) > 0.05 {
 		t.Errorf("/x p50 = %v, want ~2", v)
 	}
-	// And a filter narrows it to one, through the same index and matchers as
-	// any other query.
 	res = run(t, e, "p50:lat{route:/y} by {route}", 0, 59, 60)
 	if len(res.Series) != 1 || res.Series[0].Scope != "route:/y" {
 		t.Errorf("got %q, want only /y", lines(res))
@@ -195,9 +185,6 @@ func TestEval_PercentileGapsAndEmptySeries(t *testing.T) {
 		t.Errorf("got %q, want one value then gaps", got)
 	}
 
-	// The count series exists in the window but its sketches do not, which is
-	// the transient the intake's write order creates. It must draw nothing rather
-	// than a line of nulls.
 	e.Sketches = &memSketches{}
 	res = run(t, e, "p95:lat{*}", 0, 59, 10)
 	if len(res.Series) != 0 {
@@ -221,18 +208,12 @@ func TestEval_PercentileRefusesIncompatibleSketches(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "different gamma") {
 		t.Fatalf("got %v, want an incompatibility error", err)
 	}
-	// It is the stored data that disagrees, not the query. Classifying this as
-	// ErrBadQuery would hand the caller a 400 and send them rewriting a query
-	// that was never the problem; the fix belongs to whoever is running the
-	// writer that used the other accuracy.
 	if !errors.Is(err, ErrSketchesDisagree) {
 		t.Errorf("%v does not classify as ErrSketchesDisagree", err)
 	}
 	if errors.Is(err, ErrBadQuery) {
 		t.Errorf("%v classifies as the caller's mistake, which it is not", err)
 	}
-	// And the metric is named, because that is what an operator goes looking
-	// with.
 	if !strings.Contains(err.Error(), "lat") {
 		t.Errorf("%v does not name the metric", err)
 	}
@@ -286,7 +267,6 @@ func TestEval_RollupMethodOnAPercentileWarns(t *testing.T) {
 	if len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "max") {
 		t.Errorf("warnings %q, want one naming the discarded method", res.Warnings)
 	}
-	// A rollup that names no method has nothing to discard and nothing to say.
 	res, err = runErr(e, "p95:lat{*}", 0, 59, 30, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -302,8 +282,6 @@ func TestEval_SketchesOffTheGridDrawNothing(t *testing.T) {
 	e := sketchEnv(t, map[string]map[int64]*sketch.Sketch{
 		"host:a": {0: sketchOf(t, 1)},
 	})
-	// Widen what the reader hands back to include a point outside the window,
-	// the way a store with a coarser range than the grid would.
 	reader := e.Sketches.(*memSketches)
 	for key := range reader.points {
 		reader.points[key] = append(reader.points[key],
@@ -319,7 +297,6 @@ func TestEval_SketchesOffTheGridDrawNothing(t *testing.T) {
 		t.Errorf("p95 = %v, want ~1: the off-grid sketch must not be merged", v)
 	}
 
-	// And a series whose *only* sketches are off the grid draws nothing.
 	e2 := sketchEnv(t, map[string]map[int64]*sketch.Sketch{"host:a": {0: sketchOf(t, 1)}})
 	r2 := e2.Sketches.(*memSketches)
 	for key := range r2.points {
@@ -367,15 +344,12 @@ func TestEval_ClampToWindowReadsOnlyTheWindow(t *testing.T) {
 		}
 		return math.NaN()
 	}
-	// The last hour holds only the fast requests.
 	if got := last(ask(now-3600, now, true)); math.Abs(got-0.05) > 0.01 {
 		t.Errorf("clamped p95 over the last hour = %v, want ~0.05", got)
 	}
-	// Unclamped, the month-old slow requests leak in: what the APM table did.
 	if got := last(ask(now-3600, now, false)); got < 1 {
 		t.Errorf("unclamped p95 = %v; the test no longer shows the leak it guards against", got)
 	}
-	// A window with no requests has no p95, not an old one.
 	if got := last(ask(now-300, now, true)); !math.IsNaN(got) {
 		t.Errorf("p95 over an empty window = %v, want none", got)
 	}

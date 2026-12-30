@@ -31,9 +31,8 @@ const show = (v: number | undefined) => (v === undefined ? "" : String(v));
 /** A labelled numeric input that never writes what it cannot read. */
 export function NumberField({ label, value, onChange, integer, min, max, placeholder, className = "" }: NumberFieldProps) {
   const id = useId();
-  // Text plus the value it was last in step with, so a change from outside
-  // (an import, an undo, a drag) replaces the text — adjusting state during
-  // render, which React supports for exactly this — while typing does not.
+  // The text and the value it was in step with, so that an outside change replaces it and typing
+  // does not.
   const [state, setState] = useState({ text: show(value), synced: value });
   let text = state.text;
   if (state.synced !== value) {
@@ -64,9 +63,6 @@ export function NumberField({ label, value, onChange, integer, min, max, placeho
       />
       {reading.kind === "invalid" ? (
         <p role="note" className="text-xs text-bad">
-          {/* Says what the definition holds meanwhile — typing "1.5" passed
-              through "1", which was written — so the box and the save never
-              disagree without the page saying so. */}
           Must be {reading.reason}. Until it is, the dashboard keeps {value === undefined ? "no value here" : value}.
         </p>
       ) : null}

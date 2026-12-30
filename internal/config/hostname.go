@@ -26,10 +26,7 @@ func ResolveHostname(configured string, lookup func() (string, error)) (name, ta
 			return "", "", errors.New("hostname is not configured and the OS hostname is empty")
 		}
 	}
-	// NormalizeTag keeps surrounding spaces and drops a trailing ':', so
-	// these would make a valid tag that is not the name: "mac " would be a
-	// second host value beside "mac", and "mac:" would be reported as one
-	// name and tagged as another.
+	// NormalizeTag keeps spaces and drops a trailing ':', so the tag would not be the name.
 	if strings.TrimSpace(name) != name || strings.HasSuffix(name, ":") {
 		return "", "", fmt.Errorf("hostname %q has surrounding whitespace or a trailing ':'", name)
 	}

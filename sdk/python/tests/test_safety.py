@@ -61,7 +61,6 @@ def test_explicitly_empty_host_disables(monkeypatch: pytest.MonkeyPatch) -> None
 
 
 def test_closed_port_never_raises_and_counts_errors(make_client: ClientFactory) -> None:
-    # Bind then close to get a port with (almost certainly) no listener.
     probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     probe.bind(("127.0.0.1", 0))
     port = probe.getsockname()[1]
@@ -73,8 +72,7 @@ def test_closed_port_never_raises_and_counts_errors(make_client: ClientFactory) 
         client.flush()  # must not raise
         time.sleep(0.02)  # let the ICMP "port unreachable" come back
     stats = client.stats()
-    # The first send succeeds locally; later ones see ECONNREFUSED on a
-    # connected UDP socket (Linux and macOS both report it).
+    # The first send succeeds locally; later ones see ECONNREFUSED.
     assert stats.sent + stats.dropped == 5
     assert stats.errors >= 1
     assert stats.errors == stats.dropped
@@ -193,7 +191,6 @@ def test_full_socket_buffer_drops_and_keeps_socket(make_client: ClientFactory) -
 
 
 def test_calls_return_fast_when_agent_is_stuck(make_client: ClientFactory) -> None:
-    # The sender is blocked inside a send: callers only enqueue.
     client = make_client(max_payload=16)
     with client._send_lock:
         start = time.perf_counter()
@@ -277,7 +274,6 @@ def test_close_from_flusher_thread_does_not_deadlock(make_client: ClientFactory)
     client = make_client(flush_interval=0.01)
     client.increment("a")
     assert client._thread is not None
-    # close() must not try to join the thread it is running on.
     done = threading.Event()
     client._thread = threading.current_thread()
     client.close()
@@ -292,10 +288,6 @@ class TestFailuresStayInsideTheSdk:
     def test_malformed_hostname_raises_oserror_not_assertionerror(
         self, make_client: ClientFactory
     ) -> None:
-        # getaddrinfo raises UnicodeError, not OSError, for a DNS label that
-        # is empty or over 63 characters. Catching only OSError left the
-        # resolver marked "resolved" with no address, so every send for the
-        # next 60 s hit an assert instead of the documented OSError.
         client = make_client(agent_host="agent..local")
         client.increment("nope")
         client.flush()
@@ -328,8 +320,6 @@ class TestFailuresStayInsideTheSdk:
     def test_close_still_closes_the_socket_when_the_final_flush_fails(
         self, make_client: ClientFactory, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # close() flushes first. When that raised, @_safe swallowed it and the
-        # socket was never closed while the client already looked shut down.
         client = make_client()
         client.increment("x")
         transport = client._transport
@@ -345,8 +335,6 @@ class TestFailuresStayInsideTheSdk:
     def test_the_flusher_thread_does_not_keep_a_discarded_client_alive(
         self, agent: FakeAgent
     ) -> None:
-        # A thread started on a bound method holds a strong reference for as long as it
-        # runs — i.e. forever.
         import gc
         import weakref
 

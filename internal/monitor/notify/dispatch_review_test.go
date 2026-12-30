@@ -47,18 +47,15 @@ func TestStaleCopiesAreNotRedelivered(t *testing.T) {
 	defer stop()
 	testutil.Eventually(t, 5*time.Second, func() bool { return calls.Load() == 1 }, "in flight")
 
-	// A rescan reads the row while it is in flight, and is held there.
 	wait := make(chan struct{})
 	ob.hold <- wait
 	rescanned := make(chan struct{})
 	go func() { d.rescan(context.Background()); close(rescanned) }()
 	testutil.Eventually(t, 5*time.Second, func() bool { return len(ob.hold) == 0 }, "rescan read")
-	// The delivery completes and the row is deleted; then the rescan goes on.
 	close(release)
 	waitEvents(t, ob.memOutbox, 1)
 	close(wait)
 	<-rescanned
-	// And the committer's Enqueue arrives late with its copy.
 	d.Enqueue(context.Background(), []meta.OutboxRow{r})
 	time.Sleep(50 * time.Millisecond)
 	if c := calls.Load(); c != 1 {

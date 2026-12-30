@@ -59,7 +59,6 @@ const defaultApi: Api = (url) => {
     case "/api/v1/query/validate":
       return { body: { ok: true, query: "x" } };
     case "/api/v1/query": {
-      // An M1 request answers with its translation in `query`, as ozyd does.
       const metric = url.searchParams.get("metric");
       return { body: queryBody(metric ? `${url.searchParams.get("agg") ?? "avg"}:${metric}{*}` : (url.searchParams.get("q") ?? "")) };
     }
@@ -152,8 +151,6 @@ describe("MetricsExplorer", () => {
     expect(box()).toHaveValue(Q);
   });
 
-  // M1 wrote structured parameters. The server is the one translator: its
-  // answer's `query` replaces them, and that answer draws the chart.
   it("asks ozyd what an M1 link means, and becomes that query without asking twice", async () => {
     const f = mockApi(
       over((u) =>
@@ -172,8 +169,6 @@ describe("MetricsExplorer", () => {
     expect(Object.fromEntries(calls[0]!.searchParams)).toMatchObject({ metric: "http.request.count", by: "route", agg: "sum", filter: "env:dev" });
   });
 
-  // What ozyd refuses, the page says it refused, in its words; nothing is
-  // charted in its place.
   it("says ozyd refused an M1 link's parameters, and keeps them in the URL", async () => {
     mockApi(over((u) => (u.searchParams.get("metric") ? { status: 400, body: { error: 'agg "sum:other{*} + avg": want one of avg, sum' } } : undefined)));
     const user = userEvent.setup();
@@ -186,14 +181,12 @@ describe("MetricsExplorer", () => {
     await user.selectOptions(screen.getByRole("combobox", { name: "Time range" }), "4h");
     await waitFor(() => expect(params(router).get("range")).toBe("4h"));
     expect(params(router).get("agg")).toBe("sum:other{*} + avg");
-    // And Clear is the way out of a link that cannot be charted.
     await user.click(screen.getByRole("button", { name: "Clear" }));
     await waitFor(() => expect(params(router).has("metric")).toBe(false));
     expect(params(router).has("agg")).toBe(false);
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   });
 
-  // The box is empty and Run is off: "run it again" would be false here.
   it("tells an unanswered M1 link to reload, not to run", async () => {
     mockApi(over((u) => (u.searchParams.get("metric") ? { status: 503, body: { error: "out of time" } } : undefined)));
     renderAt("/metrics/explorer?metric=m");
@@ -203,7 +196,6 @@ describe("MetricsExplorer", () => {
     expect(alert).not.toHaveTextContent(/Run it again/);
   });
 
-  // Typed while the translation was on its way: the author's, not the page's.
   it("keeps what was typed while an M1 link was being translated", async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
@@ -223,8 +215,6 @@ describe("MetricsExplorer", () => {
     const M1 = "/metrics/explorer?metric=m&live=0";
     afterEach(() => vi.useRealTimers());
 
-    // Reopened minutes later, the link's chart is asked again, not taken as
-    // fresh from a cached translation.
     it("refetches when the same link is reopened minutes later", async () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(1_790_000_000_000);
@@ -239,7 +229,6 @@ describe("MetricsExplorer", () => {
       await waitFor(() => expect(posts(f)).toHaveLength(1));
     });
 
-    // A fresher answer to the same query is not replaced by an older one.
     it("leaves a newer answer in the cache alone", async () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(1_790_000_000_000);
@@ -277,7 +266,6 @@ describe("MetricsExplorer", () => {
     );
   });
 
-  // Nothing to ask, and "run" must not mean "clear the chart".
   it("runs nothing from a blank box, by button or by key", async () => {
     const f = mockApi();
     const user = userEvent.setup();
@@ -285,7 +273,6 @@ describe("MetricsExplorer", () => {
     await user.click(await screen.findByRole("combobox", { name: "Query" }));
     await user.keyboard("{Control>}{Enter}{/Control}");
     expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
-    // The empty page's own case: Ctrl+Enter must not refetch a query of "".
     await new Promise((r) => setTimeout(r, 50));
     expect(queryCalls(f)).toHaveLength(0);
 
@@ -297,14 +284,11 @@ describe("MetricsExplorer", () => {
     expect(params(router).get("q")).toBe(Q);
     expect(screen.getByTestId("chart")).toBeInTheDocument();
     expect(queryCalls(f).filter((u) => u.searchParams.get("q") === "")).toHaveLength(0);
-    // It says what the empty box means, rather than "edited, not run".
     expect(screen.getByText(/The box is empty; the chart is still the query in the URL/)).toBeInTheDocument();
     expect(screen.queryByText(/Edited, not run/)).not.toBeInTheDocument();
-    // An empty box is not an edit that Save to dashboard would be passing over.
     expect(screen.queryByText(/Saves the charted query/)).not.toBeInTheDocument();
   });
 
-  // Clearing is its own action, now that Run never does it.
   it("clears the chart with Clear", async () => {
     mockApi();
     const user = userEvent.setup();
@@ -332,8 +316,6 @@ describe("MetricsExplorer", () => {
     await waitFor(() => expect(screen.queryByText(/Edited, not run/)).not.toBeInTheDocument());
   });
 
-  // Back and forward step through runs; the box has to follow, or it would
-  // show one query over another's chart.
   it("follows the URL when it changes under the box", async () => {
     mockApi();
     const router = renderAt(at(Q));
@@ -384,7 +366,6 @@ describe("MetricsExplorer", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Run it again to retry.");
   });
 
-  // A previous query's lines under a failing query's text would read as its answer.
   it("does not draw the previous answer under a query that failed", async () => {
     mockApi(over((u) => (u.pathname === "/api/v1/query" && u.searchParams.get("q") === "bad" ? { status: 400, body: { error: "no" } } : undefined)));
     const router = renderAt(at(Q));
@@ -400,7 +381,6 @@ describe("MetricsExplorer", () => {
     const user = userEvent.setup();
     renderAt(at(Q));
     await screen.findByTestId("chart");
-    // Run on an unedited box asks the same question again.
     await user.click(screen.getByRole("button", { name: "Run" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/The last refresh failed \(out of time\)\. Showing the answer from/);
     expect(screen.getByTestId("chart")).toBeInTheDocument();
@@ -483,7 +463,6 @@ describe("Save to dashboard", () => {
     expect(link()).toHaveAttribute("href", `/dashboards/4/edit?${new URLSearchParams({ add: Q })}`);
   });
 
-  // An edit saved to a provisioned dashboard is undone at the next restart.
   it("lists a provisioned dashboard as not choosable, rather than hiding it", async () => {
     mockApi();
     renderAt(at(Q));

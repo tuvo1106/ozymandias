@@ -155,12 +155,7 @@ export class StatsdClient {
    * @param opts - tags and sample rate.
    */
   metric(type: MetricType, name: string, value: number, opts: MetricOptions | undefined): void {
-    // A type check, not `Number(value)`. The CJS build ships to untyped
-    // callers, and coercion turns their mistakes into plausible-looking data:
-    // `null` and `[]` both become 0, `"5"` becomes 5. A gauge that silently
-    // reads 0 is worse than one that is absent, and the Python SDK refuses
-    // exactly these (see _format.format_number), so refusing them here is
-    // what makes "the same call behaves the same way" true.
+    // Not Number(value): null and [] would become 0.
     const numeric = typeof value === "number" || typeof value === "bigint";
     const formatted = numeric ? formatNumber(Number(value)) : null;
     if (formatted === null) {
@@ -235,8 +230,7 @@ export class StatsdClient {
     if (this.closed) return;
     const requested = opts?.sampleRate;
     const rate = typeof requested === "number" && !(requested >= 1) ? requested : 1;
-    // Send when random() < rate. Written negated so a NaN, 0 or negative
-    // rate never sends (every comparison with NaN is false).
+    // Negated, so that NaN, 0 and negative rates never send.
     if (rate !== 1 && !(this.random() < rate)) return;
     const line = formatLine(String(name), value, type, rate, opts?.tags, this.global);
     this.append(line);
@@ -250,8 +244,7 @@ export class StatsdClient {
       this.append(line);
       return;
     }
-    // A single line larger than the limit still goes out, alone: the agent
-    // reads datagrams up to 8192 bytes, and truncating would corrupt it.
+    // Sent alone: truncating would corrupt it, and the agent reads datagrams up to 8192 bytes.
     this.buffer.push(line);
     this.bufferBytes += added;
     this.bufferMessages++;
@@ -265,8 +258,7 @@ export class StatsdClient {
         try {
           this.flush();
         } catch (err) {
-          // Backstop: an exception escaping a timer callback would be an
-          // uncaught exception in the host app.
+          // An exception escaping a timer is uncaught in the host app.
           this.recordError(err);
         }
       }, this.config.flushIntervalMs);

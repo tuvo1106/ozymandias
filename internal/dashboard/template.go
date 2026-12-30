@@ -111,14 +111,8 @@ func (d *Dashboard) Instantiate(service string) (Dashboard, error) {
 	out.Template = false
 	out.UID = ""
 	out.Title = instanceTitle(d.Title, service)
-	// Cloned because the loop below writes to an element: TemplateVars is a
-	// slice, so *d's copy shares its backing array, and binding in place would
-	// edit the template every future instance is made from.
-	//
-	// Widgets is deliberately *not* cloned. Nothing here writes to a widget —
-	// that is the whole point of binding rather than rewriting — so the two
-	// definitions sharing them costs nothing and copying a hundred of them,
-	// each with its own nested slices, would need a deep copy to mean anything.
+	// Cloned because the loop writes to its elements. Widgets are shared, since nothing writes to
+	// them.
 	out.TemplateVars = slices.Clone(d.TemplateVars)
 	bound := false
 	for i := range out.TemplateVars {
@@ -144,10 +138,7 @@ func (d *Dashboard) Instantiate(service string) (Dashboard, error) {
 // including its key, cannot be — trims the name itself.
 func instanceTitle(title, service string) string {
 	suffix := ": " + service
-	// `>= 0`, not `> 0`: a suffix that exactly fills the limit leaves room for
-	// no title and is still a title. Written as `> 0` first, which dropped the
-	// ": " from a 198-byte service name and was found by the sweep in
-	// template_test.go rather than by reading this.
+	// A suffix that exactly fills the limit is still a title.
 	if room := MaxTitle - len(suffix); room >= 0 {
 		return truncate(title, room) + suffix
 	}

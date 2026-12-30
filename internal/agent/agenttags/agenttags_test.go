@@ -68,7 +68,6 @@ func TestDecorateKeeping_TheCapTrimsOwnTagsFirst(t *testing.T) {
 			t.Errorf("%s was cut: %v", want, got)
 		}
 	}
-	// 55 own (one also kept) + 2 kept + env + host = 59 distinct; 50 fit.
 	if dropped != 9 {
 		t.Errorf("dropped %d, want 9", dropped)
 	}
@@ -77,12 +76,10 @@ func TestDecorateKeeping_TheCapTrimsOwnTagsFirst(t *testing.T) {
 	if again, _ := DecorateKeeping(rev, keep, []string{"env:dev"}, "host:mac"); !slices.Equal(got, again) {
 		t.Fatal("the cap kept a different subset for a different order")
 	}
-	// A check that reports another machine's host keeps it.
 	got, _ = DecorateKeeping(append(own, "host:db1"), keep, nil, "host:mac")
 	if !slices.Contains(got, "host:db1") || slices.Contains(got, "host:mac") {
 		t.Fatalf("own host tag: %v", got)
 	}
-	// Nothing to keep: exactly Decorate.
 	a, da := DecorateKeeping(slices.Clone(own), nil, nil, "host:mac")
 	b, db := Decorate(slices.Clone(own), nil, "host:mac")
 	if !slices.Equal(a, b) || da != db {
@@ -117,7 +114,6 @@ func TestExportClashes_RenamesClashingOwnTags(t *testing.T) {
 	if slices.Contains(got, "service:checkout") {
 		t.Errorf("the scraped service kept its key: %v", got)
 	}
-	// Past the cap too.
 	own := []string{"service:checkout"}
 	for i := range wire.MaxTagsPerPoint {
 		own = append(own, fmt.Sprintf("k%03d:v", i))

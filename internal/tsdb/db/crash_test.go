@@ -60,8 +60,6 @@ func TestDB_CrashLoop(t *testing.T) {
 		if err := child.Start(); err != nil {
 			t.Fatal(err)
 		}
-		// Wait for it to be up and writing; killing during startup would make
-		// the iteration prove nothing.
 		if !waitForFile(filepath.Join(dir, "ready"), 30*time.Second) {
 			_ = child.Process.Kill()
 			_ = child.Wait()
@@ -81,8 +79,7 @@ func TestDB_CrashLoop(t *testing.T) {
 			deepest = n
 		}
 	}
-	// A loop where every child died before writing anything would pass every
-	// assertion above and prove nothing at all.
+	// If every child died before writing anything, the assertions above prove nothing.
 	if nonEmpty < iterations*3/4 {
 		t.Errorf("only %d of %d iterations recovered any data; the kills are landing too early",
 			nonEmpty, iterations)
@@ -100,8 +97,6 @@ func checkPrefix(t *testing.T, iteration int, dir string) int {
 	}
 	defer func() { _ = db.Close() }()
 
-	// Nothing half-written may be visible: an interrupted block write leaves a
-	// .tmp directory, and Open is what is supposed to have swept it.
 	entries, err := os.ReadDir(filepath.Join(dir, blocksDirName))
 	if err != nil && !os.IsNotExist(err) {
 		t.Fatalf("iteration %d: %v", iteration, err)
@@ -141,7 +136,6 @@ func checkPrefix(t *testing.T, iteration int, dir string) int {
 		t.Errorf("iteration %d: %d samples recovered, not a whole number of batches — a torn record was accepted",
 			iteration, n)
 	}
-	// And it is a database again, not a museum piece.
 	res, err := db.Append(ctx, []tsdb.SeriesSamples{{
 		Series:  ref("m", "host:a"),
 		Samples: []tsdb.Sample{{T: crashBase + int64(n) + 1_000_000, V: -1}},
@@ -177,8 +171,7 @@ func TestDB_CrashChild(t *testing.T) {
 	db, err := Open(Options{
 		Dir:        dir,
 		BlockRange: crashBlockRange,
-		// Wall-clock retention against 2020 timestamps would delete every
-		// block as fast as it was cut, and there would be nothing to recover.
+		// Wall-clock retention would delete the 2020 timestamps as fast as they were cut.
 		Retention:     -1,
 		MaxBlockRange: time.Second,
 		SyncOnAppend:  true,
@@ -186,8 +179,6 @@ func TestDB_CrashChild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Cut and compact in a tight loop rather than on the maintenance ticker,
-	// so the few tens of milliseconds the child lives contain many of both.
 	go func() {
 		for {
 			_ = db.CutBlock()
@@ -206,8 +197,7 @@ func TestDB_CrashChild(t *testing.T) {
 			t.Fatalf("child append at %d: %v %+v", k, err, res.Rejected)
 		}
 		if k == 0 {
-			// Only now: the parent may kill us the instant this appears, and
-			// an empty database would make its prefix check vacuous.
+			// Only now: the parent may kill us the instant this appears.
 			if err := os.WriteFile(filepath.Join(dir, "ready"), nil, 0o644); err != nil {
 				t.Fatal(err)
 			}

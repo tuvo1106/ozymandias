@@ -27,7 +27,7 @@ import (
 const (
 	headerSize = 4 + 1 + 4
 	// RecordOverhead is the framing each record adds to its payload on disk,
-	// for callers that budget bytes before writing (M7's queue cap).
+	// for callers that budget bytes before writing (the queue's cap).
 	RecordOverhead = headerSize
 	// MaxRecordSize bounds one record, so a corrupt length cannot make the
 	// reader allocate an arbitrary amount of memory. Callers batch below this.
@@ -192,8 +192,7 @@ func (w *WAL) openSegment(n int) error {
 		_ = f.Close()
 		return fmt.Errorf("wal: stat %s: %w", path, err)
 	}
-	// A new file needs its directory entry synced, or a crash can lose the
-	// file itself while its contents are safely on disk.
+	// Or a crash can lose the file's directory entry.
 	if info.Size() == 0 {
 		if err := syncDir(w.dir); err != nil {
 			_ = f.Close()
@@ -234,7 +233,7 @@ func (w *WAL) Log(recs ...Record) error {
 		}
 		total += int64(headerSize + len(r.Data))
 	}
-	// Roll before writing, never in the middle of a batch.
+	// Never in the middle of a batch.
 	if w.size > 0 && w.size+total > w.segmentSize {
 		if err := w.roll(); err != nil {
 			return err
@@ -382,7 +381,7 @@ func (w *WAL) Sync() error {
 	if !w.syncing {
 		w.syncing = true
 		w.gmu.Unlock()
-		g := &syncGroup{} // nobody else is in it: no channels until someone is
+		g := &syncGroup{}
 		w.runGroup(g)
 		return g.err
 	}
@@ -488,8 +487,7 @@ func (w *WAL) Close() error {
 	w.fmu.Lock() // waits out a group fsync still running on the segment
 	defer w.fmu.Unlock()
 	if w.broken != nil {
-		// A stopped log may hold a file a failed rollover already closed;
-		// syncing it would report a made-up fsync failure over the real cause.
+		// A failed rollover may have closed it, and a sync would hide the real cause.
 		_ = w.f.Close()
 		return w.broken
 	}
@@ -505,10 +503,10 @@ func (w *WAL) Close() error {
 	return err
 }
 
-// End returns the position just past the last record written, in the
-// segment currently being written. A caller that serializes its own Log calls
-// (M7's queue does) learns from it where each record ended, which is what a
-// later [NewSegmentReader] bounds its reads by.
+// End returns the position just past the last record written, in the segment
+// currently being written. A caller that serializes its own Log calls (the
+// queue does) learns from it where each record ended, which is what a later
+// [NewSegmentReader] bounds its reads by.
 //
 // The position is of bytes *written*, not synced: pair it with Sync before
 // treating anything up to it as durable.
@@ -547,7 +545,7 @@ func listNumbered(dir, prefix, ext string) ([]int, error) {
 		}
 		n, err := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(name, prefix), ext))
 		if err != nil {
-			continue // not ours
+			continue
 		}
 		out = append(out, n)
 	}

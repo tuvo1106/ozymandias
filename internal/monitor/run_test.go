@@ -126,8 +126,7 @@ func TestManyMonitorsManyGroups(t *testing.T) {
 	stop := runScheduler(t, h.s, h.clk)
 	for k := 1; k <= 3; k++ {
 		want := int64(200 * k)
-		// Advancing only while the pool is idle keeps "skipped == 0" a
-		// statement about the scheduler, not about the test outrunning it.
+		// Only while the pool is idle, or the test outruns the scheduler and it skips.
 		stepUntil(t, h.clk, func() bool { return idle(h.s) },
 			func() bool { return h.s.evaluations.Value() >= want && idle(h.s) }, fmt.Sprint("round ", k))
 	}
@@ -158,8 +157,6 @@ func TestPoolBoundAndOverrunSkip(t *testing.T) {
 	h.s = New(Options{Store: h.db, Evaluator: syn, Clock: h.clk, Workers: 2})
 	stop := runScheduler(t, h.s, h.clk)
 	stepUntil(t, h.clk, nil, func() bool { return syn.calls.Load() == 2 }, "two running")
-	// The two running monitors are due again: skipped, not queued behind
-	// themselves. The four waiting in the queue are not re-queued either.
 	stepUntil(t, h.clk, nil, func() bool { return h.s.skipped.Value() >= 6 }, "skips counted")
 	if c := syn.calls.Load(); c != 2 {
 		t.Fatalf("%d evaluations started with 2 workers blocked", c)
@@ -211,7 +208,6 @@ func TestWatchdog(t *testing.T) {
 	h.clk.Advance(10 * time.Second)
 	testutil.Eventually(t, 5*time.Second, func() bool { return !h.s.Health().Stalled }, "recovered")
 	stop()
-	// No monitors, no stall.
 	empty := New(Options{Store: newHarness(t).db, Evaluator: syn, Clock: h.clk})
 	if empty.Health().Stalled {
 		t.Error("empty scheduler stalled")

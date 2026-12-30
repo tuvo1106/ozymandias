@@ -3,8 +3,7 @@
 # Expected (M7 §6): the per-metric series limit holds, other metrics are unaffected,
 # and memory stays bounded.
 #
-# Per-key limits (a tenant's own cap) are not built yet: the limit under test is the
-# global storage.max_series_per_metric. See docs/notes/M7.md.
+# The limit under test is the global storage.max_series_per_metric, not a key's own.
 #
 #   CHAOS_SERIES   series the bomb tries to create (default 200000; the acceptance run is 1000000)
 source "$(dirname "$0")/lib.sh"

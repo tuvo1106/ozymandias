@@ -128,8 +128,6 @@ func TestProperty_BucketsAreAlignedToTheInterval(t *testing.T) {
 		if len(base.Series) == 0 || len(moved.Series) == 0 {
 			return
 		}
-		// The later window's buckets are a suffix of the earlier one's, with
-		// the same timestamps and the same values.
 		offset := int(shift / interval)
 		for i, p := range base.Series[0].Points {
 			q := moved.Series[0].Points[i+offset]
@@ -187,8 +185,6 @@ func TestEval_TheMilestonesExampleQueries(t *testing.T) {
 		`top(sum:req.count{host:a} by {host}, 5, "mean", "desc")`,
 	} {
 		t.Run(q, func(t *testing.T) {
-			// lat has no sketch store in the fixture, so that one is expected
-			// to refuse with a reason rather than answer.
 			_, err := runErr(e, q, 0, 59, 60, nil)
 			if err != nil && !isNoSketchStore(err) {
 				t.Errorf("%v", err)

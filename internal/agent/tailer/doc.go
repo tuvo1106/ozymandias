@@ -41,9 +41,9 @@
 // heard of needs no agent config.
 //
 // Discovery polls the container list on the scan interval instead of sharing
-// the M3 event watcher: the watcher answers "what happened", while log
-// collection needs "what is running now", and a poll cannot miss a start
-// event. The cost is up to one scan interval before a new container is
+// the Docker collector's event watcher: the watcher answers "what happened",
+// while log collection needs "what is running now", and a poll cannot miss a
+// start event. The cost is up to one scan interval before a new container is
 // followed, and its first lines are not lost because a container that starts
 // after the agent is read from its first line.
 //

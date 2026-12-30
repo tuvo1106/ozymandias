@@ -138,8 +138,6 @@ func TestStreams_AddUpToWhatHappened(t *testing.T) {
 				}
 			case 2:
 				if baseline || len(sent) > 0 {
-					// Forgotten while idle: the next report is only a new baseline, unless
-					// the process is new too.
 					clock = clock.Add(2 * streamExpiry)
 					s.mu.Lock()
 					s.sweep(clock)
@@ -274,8 +272,6 @@ func TestHandler_Metrics(t *testing.T) {
 	if n := len(sink.samples); n != 5 {
 		t.Errorf("%d samples: %+v", n, sink.samples)
 	}
-	// The capture is from another time than the clock, so all of it is refused: the
-	// answer is protobuf, and says how many.
 	if w := post(h, "/v1/metrics", typeProto, pb, ""); w.Code != 200 || !strings.Contains(w.Body.String(), "clock") {
 		t.Errorf("protobuf: %d %q", w.Code, w.Body)
 	}

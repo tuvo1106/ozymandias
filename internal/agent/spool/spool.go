@@ -129,7 +129,6 @@ func Open(opts Options) (*Spool, error) {
 		return nil, fmt.Errorf("spool: %w", err)
 	}
 	s.w = w
-	// The WAL appends to the newest segment; make sure the index has one.
 	if len(s.segs) == 0 || s.segs[len(s.segs)-1].n != w.Segment() {
 		s.segs = append(s.segs, segment{n: w.Segment()})
 	}
@@ -167,8 +166,7 @@ func (s *Spool) scan() error {
 		}
 		_ = r.Close()
 		if i == len(nums)-1 && sg.goodEnd < sg.size {
-			// The newest segment's torn or damaged tail would sit in front of
-			// everything appended next. Cut it.
+			// Anything appended behind a damaged tail is unreachable.
 			if err := os.Truncate(filepath.Join(s.opts.Dir, wal.SegmentName(n)), sg.goodEnd); err != nil {
 				return fmt.Errorf("spool: cutting a damaged tail: %w", err)
 			}
@@ -195,8 +193,7 @@ func decodeSeries(r wal.Record) (int, bool) {
 // oldest segments are dropped; dropped is how many series that lost.
 func (s *Spool) Put(series int, body []byte) (dropped int, err error) {
 	if int64(wal.RecordOverhead+headerLen+len(body)) > s.opts.SegmentSize {
-		// A record bigger than a segment would sit alone in one, and the cap can
-		// never evict the newest segment, so the spool could stay over its cap.
+		// The cap can never evict the newest segment.
 		return 0, fmt.Errorf("spool: a payload of %d bytes does not fit a %d-byte segment", len(body), s.opts.SegmentSize)
 	}
 	rec := make([]byte, headerLen+len(body))
@@ -217,9 +214,6 @@ func (s *Spool) Put(series int, body []byte) (dropped int, err error) {
 	}
 	if err := logf(s.w, wal.Record{Type: recordType, Data: rec}); err != nil {
 		if errors.Is(err, wal.ErrSync) || errors.Is(err, wal.ErrBroken) {
-			// The log has stopped itself (a rollover's fsync failed, or a
-			// partial write could not be cut back). Say so, so that Broken()
-			// and spool_enabled stop reporting a healthy buffer.
 			s.broken = fmt.Errorf("spool: the log has stopped: %w", err)
 			return 0, s.broken
 		}
@@ -230,10 +224,8 @@ func (s *Spool) Put(series int, body []byte) (dropped int, err error) {
 		sync = (*wal.WAL).Sync
 	}
 	if err := sync(s.w); err != nil {
-		// The record is in the file but not in the index, and the WAL has
-		// stopped (StopOnSyncError), so no later Put can make it reachable. A
-		// restart will find it and deliver it; the caller was told it failed, so
-		// that is a repeat, never a loss.
+		// In the file but not in the index: a restart delivers it, which is a repeat and never a
+		// loss.
 		s.broken = fmt.Errorf("spool: stopped after a failed fsync: %w", err)
 		return 0, s.broken
 	}
@@ -289,9 +281,9 @@ func (s *Spool) Peek() (it Item, ok bool, skipped int, err error) {
 		sg := s.segs[0]
 		if s.off >= sg.goodEnd {
 			if len(s.segs) == 1 {
-				return Item{}, false, skipped, nil // the active segment, fully delivered
+				return Item{}, false, skipped, nil
 			}
-			skipped += s.dropOldestLocked() // a finished or damaged segment, nothing left in it
+			skipped += s.dropOldestLocked()
 			continue
 		}
 		r := wal.NewSegmentReader(s.opts.Dir, sg.n, s.off)
@@ -299,9 +291,7 @@ func (s *Spool) Peek() (it Item, ok bool, skipped int, err error) {
 			err := r.Err()
 			_ = r.Close()
 			if !errors.Is(err, wal.ErrCorrupt) {
-				// A read that failed for another reason (no file descriptors, an
-				// I/O error) says nothing about the record. Leave everything as
-				// it is and try again on the next call.
+				// A failed read says nothing about the record.
 				s.log.Warn("spool: cannot read the next payload; will retry", "segment", sg.n, "err", err)
 				return Item{}, false, skipped, err
 			}
@@ -342,7 +332,7 @@ func (s *Spool) Holds(it Item) bool {
 // at the cursor and the log reopened, which starts appending after the cut.
 func (s *Spool) skipDamagedLocked() int {
 	if len(s.segs) > 1 {
-		s.segs[0].goodEnd = s.off // the caller's next pass drops it, and dropOldestLocked counts what it held
+		s.segs[0].goodEnd = s.off
 		return 0
 	}
 	sg := &s.segs[0]
@@ -350,8 +340,7 @@ func (s *Spool) skipDamagedLocked() int {
 	_ = s.w.Close()
 	path := filepath.Join(s.opts.Dir, wal.SegmentName(sg.n))
 	if err := os.Truncate(path, s.off); err != nil {
-		// The damage is still in the file, so anything appended behind it would
-		// be lost at the next restart. Stop rather than pretend.
+		// Anything appended behind the damage would be lost at the next restart.
 		s.broken = fmt.Errorf("spool: cutting a damaged segment: %w", err)
 		s.log.Error("spool: cutting a damaged segment", "err", err)
 	}
@@ -375,7 +364,7 @@ func (s *Spool) Ack(it Item) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.peeked == nil || s.peeked.seg != it.seg || s.peeked.end != it.end {
-		return // dropped by the cap while it was in flight
+		return
 	}
 	s.peeked = nil
 	s.off = it.end
@@ -384,11 +373,10 @@ func (s *Spool) Ack(it Item) {
 	s.items--
 	s.series -= it.Series
 	if sg := s.segs[0]; s.off >= sg.goodEnd && len(s.segs) > 1 {
-		_ = s.dropOldestLocked() // nothing undelivered left, so nothing lost
+		_ = s.dropOldestLocked()
 		return
 	}
-	// The cursor is a file write and a rename; the next restart would repeat at
-	// most headEvery payloads without it, which the intake absorbs.
+	// A crash repeats at most headEvery payloads.
 	if s.sinceHead++; s.sinceHead >= headEvery {
 		s.writeHead()
 	}
@@ -425,7 +413,7 @@ func (s *Spool) Close() error {
 		return nil
 	}
 	s.closed = true
-	s.writeHead() // so a clean stop repeats nothing
+	s.writeHead()
 	return s.w.Close()
 }
 

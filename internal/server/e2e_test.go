@@ -102,7 +102,6 @@ func TestEndToEnd_StatsdToQuery(t *testing.T) {
 	if r := query("/api/v1/query?metric=e2e.depth&from=1790000000&to=1790000009&interval=10"); sumAt(r, 1790000000) != 4 {
 		t.Fatalf("gauge: %+v", r)
 	}
-	// The agent's own metrics took the same path.
 	self := "/api/v1/query?metric=ozy.agent.statsd.messages_received&agg=sum&from=1790000000&to=1790000019&interval=20&filter=host:box"
 	if r := query(self); sumAt(r, 1790000000) != 6 {
 		t.Fatalf("agent self-metric: %+v", r)

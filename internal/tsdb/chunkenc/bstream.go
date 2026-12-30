@@ -40,9 +40,7 @@ func (b *bstream) writeBits(u uint64, nbits int) {
 		u <<= 64 - uint(nbits) // left-align, so the next shift picks the top bit
 	}
 	for nbits >= 8 && b.count == 0 {
-		// Whole aligned byte: skip the per-bit loop entirely, which is what makes writing a raw
-		// float64 cheap. count is the *free* bits in the last byte, and writeBit sets it to 8 and
-		// decrements it in the same breath, so here it is always in [0,7]: aligned is 0, never 8.
+		// A whole aligned byte. count is in [0,7] here, never 8.
 		b.stream = append(b.stream, byte(u>>56))
 		u <<= 8
 		nbits -= 8
@@ -140,7 +138,6 @@ func (b *bstreamReader) readVarint() (int64, error) {
 			break
 		}
 	}
-	// Undo zig-zag.
 	i := int64(u >> 1)
 	if u&1 != 0 {
 		i = ^i

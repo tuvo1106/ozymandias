@@ -28,8 +28,7 @@ func (s *Sketch) ToWire() wire.Sketch {
 }
 
 func toWireBins(bins []Bin) []wire.SketchBin {
-	// Never nil: `"bins": null` and `"bins": []` are the same sketch, and
-	// only one of them reads as one.
+	// Never nil: null and [] differ to a client.
 	out := make([]wire.SketchBin, len(bins))
 	for i, b := range bins {
 		out[i] = wire.SketchBin{Index: b.Index, Count: b.Count}
@@ -63,9 +62,7 @@ func FromWire(w wire.Sketch) (*Sketch, error) {
 		}
 	}
 	if w.Count == 0 {
-		// Nothing was observed, so the aggregates stay at the sentinels a
-		// fresh sketch carries. Writing the zeros the wire uses for them
-		// would make the next Add compare against 0 and keep it.
+		// The next Add would compare against the wire's zeros and keep them.
 		return s, nil
 	}
 	if err := s.SetAggregates(w.Count, w.Sum, w.Min, w.Max, w.Zeros); err != nil {

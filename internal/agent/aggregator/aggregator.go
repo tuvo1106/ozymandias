@@ -32,8 +32,8 @@ const (
 )
 
 // Sample is one measurement handed to the aggregator by a source (the statsd
-// server today; checks and trace stats later). Names and tags are raw: the
-// aggregator is the one place they are normalized.
+// server, the trace concentrator, the OTLP receiver). Names and tags are raw:
+// the aggregator is the one place they are normalized.
 type Sample struct {
 	Name      string
 	Kind      Kind
@@ -222,9 +222,7 @@ func New(opts Options) *Aggregator {
 	a.watermark.Store(math.MinInt64)
 	a.first = math.MinInt64
 	if !opts.Started.IsZero() {
-		// Strictly after the start second, even when that second is a
-		// boundary: the agent before this one may have stopped in that same
-		// second and flushed the bucket it opens.
+		// The previous agent may have flushed the bucket that the start second opens.
 		a.first = selfmetrics.FirstBucket(opts.Started, a.interval)
 	}
 	return a
@@ -249,14 +247,7 @@ func (a *Aggregator) Add(s Sample, now time.Time) {
 	if !(rate > 0 && rate <= 1) {
 		rate = 1
 	}
-	// Everything below assumes finite arithmetic, and a bucket cannot recover
-	// from a NaN or an ±Inf: it survives every later add, and the flush
-	// carrying it then fails to encode (wire.Point rejects non-finite), so
-	// one poisoned context can discard a whole payload. The statsd parser
-	// rejects non-finite values but not a sample rate whose reciprocal is
-	// unusable — "x:1|c|@1e-320" scales one increment to +Inf. Drop such a
-	// sample as unusable rather than clamping the rate, which would invent a
-	// weight the client never asked for.
+	// One NaN or Inf makes the whole payload unencodable, and "x:1|c|@1e-320" scales to +Inf.
 	if !finite(s.Value/rate) || !finite(1/rate) {
 		a.samplesDropped.Inc()
 		return
@@ -266,17 +257,12 @@ func (a *Aggregator) Add(s Sample, now time.Time) {
 	sh.mu.Lock()
 	defer sh.mu.Unlock()
 
-	// Read the watermark under the shard lock: Flush advances it before
-	// taking any shard lock, so either this sample lands in a bucket that
-	// flush is about to emit, or it sees the new watermark. It can never
-	// land in a bucket that was already emitted.
+	// Read under the shard lock: Flush advances the watermark before taking any, so a sample cannot
+	// land in a bucket already emitted.
 	start := max(floorTo(ts, a.interval), a.first)
 	if wm := a.watermark.Load(); start < wm {
-		// The bucket this belongs to has been flushed. Counting it in the
-		// oldest open bucket keeps every counter increment (Σ is preserved)
-		// at the cost of shifting it in time by at most TimestampTolerance —
-		// better than re-emitting a flushed timestamp, which the store
-		// would treat as an overwrite and lose the earlier value.
+		// Its bucket is flushed. Counted late rather than lost: the store refuses a timestamp it
+		// already has.
 		a.lateSamples.Inc()
 		start = wm
 	}
@@ -313,12 +299,6 @@ func (a *Aggregator) update(kind Kind, b *bucket, s Sample, rate float64) {
 		}
 		b.members[s.SetMember] = struct{}{}
 	case Distribution:
-		// No reservoir and no cap on observations: a sketch is 2048 buckets
-		// whether it has seen ten values or ten billion, and every one of
-		// them is inside the relative error. That is the whole difference
-		// between a distribution and a histogram here — a histogram's p95 is
-		// this host's p95 of a sample, and cannot be combined with another
-		// host's; a distribution's merges exactly.
 		if b.sketch == nil {
 			b.sketch = sketch.New(a.alpha)
 		}
@@ -328,16 +308,6 @@ func (a *Aggregator) update(kind Kind, b *bucket, s Sample, rate float64) {
 			}
 			return
 		}
-		// The weight is 1/rate, so a sampled client still describes the true
-		// shape.
-		//
-		// Today this error cannot happen: AddWithCount rejects a non-finite
-		// value or a non-positive weight, and the finite() guard at the top
-		// of Add has already excluded both. It stays checked anyway because
-		// the alternative is an ignored error across a package boundary — if
-		// the sketch ever grows a rejection this one does not anticipate, a
-		// counted drop is a diagnosable bug and a swallowed one is a p95
-		// that is quietly wrong.
 		if err := b.sketch.AddWithCount(s.Value, 1/rate); err != nil {
 			a.samplesDropped.Inc()
 		}
@@ -351,9 +321,6 @@ func (a *Aggregator) update(kind Kind, b *bucket, s Sample, rate float64) {
 			b.values = append(b.values, s.Value)
 			return
 		}
-		// Reservoir sampling (Algorithm R): keep each of the n values seen
-		// with equal probability cap/n, in O(cap) memory. min, max, sum and
-		// count stay exact; only the median and p95 become estimates.
 		a.randMu.Lock()
 		j := a.rand.Int64N(b.n)
 		a.randMu.Unlock()
@@ -417,7 +384,7 @@ func contextKey(kind Kind, name string, tags []string) string {
 func (a *Aggregator) Flush(now time.Time, final bool) ([]wire.Series, []wire.SketchSeries) {
 	began := time.Now()
 	nowS := now.Unix()
-	cutoff := floorTo(nowS, a.interval) // buckets starting before this are closed
+	cutoff := floorTo(nowS, a.interval)
 	if cutoff > a.watermark.Load() {
 		a.watermark.Store(cutoff)
 	}
@@ -494,9 +461,6 @@ func (a *Aggregator) flushContext(out []wire.Series, sketches []wire.SketchSerie
 		case Set:
 			e.add("", wire.KindGauge, s, float64(len(b.members)))
 		case Distribution:
-			// Nothing derived here: the four exact aggregates ride inside
-			// the sketch, and ozyd writes them as .count/.sum/.min/.max so
-			// there is one place that decides what they are called.
 			if b.sketch != nil {
 				e.addSketch(s, b.sketch)
 			}
@@ -521,7 +485,6 @@ func (a *Aggregator) flushContext(out []wire.Series, sketches []wire.SketchSerie
 // inventing a value would be a lie.
 func (a *Aggregator) flushCounter(out []wire.Series, c *aggContext, cutoff int64, starts []int64) []wire.Series {
 	e := emitter{c: c, interval: a.interval}
-	// No bucket starts before next: Add lowers next when one would.
 	s, i := c.next, 0
 	for s < cutoff {
 		if b, ok := c.buckets[s]; ok {
@@ -531,8 +494,6 @@ func (a *Aggregator) flushCounter(out []wire.Series, c *aggContext, cutoff int64
 		} else if s <= c.lastData+a.expiry {
 			e.add("", wire.KindCount, s, 0)
 		} else {
-			// Past the zero-fill horizon: jump straight to the next bucket
-			// with data, so a long idle gap costs O(1), not O(gap/interval).
 			for i < len(starts) && starts[i] <= s {
 				i++
 			}
@@ -548,7 +509,6 @@ func (a *Aggregator) flushCounter(out []wire.Series, c *aggContext, cutoff int64
 	if s > c.next {
 		c.next = s
 	}
-	// final: whatever is still open (the current bucket, or a future |T).
 	for _, st := range starts {
 		if b, ok := c.buckets[st]; ok {
 			e.add("", wire.KindCount, st, b.sum)
@@ -630,9 +590,7 @@ func (a *Aggregator) Run(ctx context.Context, sink func([]wire.Series, []wire.Sk
 			sink(a.Flush(a.clock.Now(), true))
 			return
 		case <-t.C():
-			// Read the clock rather than trusting the tick's value: a ticker
-			// whose receiver fell behind delivers a stale tick and drops the
-			// rest, and the stale time could hold back a due flush.
+			// The tick is stale if the receiver fell behind.
 			now := a.clock.Now()
 			if c := floorTo(now.Unix(), a.interval); c > last {
 				last = c

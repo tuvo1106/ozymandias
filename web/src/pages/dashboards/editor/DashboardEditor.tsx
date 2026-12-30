@@ -109,18 +109,12 @@ export function EditDashboardPage() {
   const location = useLocation();
   const justSaved = (location.state as { saved?: boolean } | null)?.saved === true;
   const add = addParam(new URLSearchParams(location.search));
-  // What this arrival carried, remembered per id: the effect below clears
-  // both before the dashboard has loaded, and they are for when it has. Per
-  // id and not once per mount, because the router keeps this page mounted
-  // when only `:id` changes — which is what "save it as a new dashboard" does.
+  // Per id: the router keeps this page mounted when only `:id` changes.
   const [arrival, setArrival] = useState({ id, saved: justSaved, add });
   if (arrival.id !== id || (justSaved && !arrival.saved) || (add && add !== arrival.add))
     setArrival({ id, saved: justSaved, add });
   const navigate = useNavigate();
-  // Both are for the render they arrived with, and history keeps them across
-  // reloads — so they are cleared once read, or a reload that discarded
-  // unsaved edits would open under a "Saved." banner, and one after saving
-  // an added widget would add it again.
+  // History keeps these across reloads, so they are cleared once read.
   useEffect(() => {
     if (!justSaved && !add) return;
     const search = new URLSearchParams(location.search);
@@ -129,16 +123,12 @@ export function EditDashboardPage() {
     navigate({ pathname: location.pathname, search: rest ? `?${rest}` : "", hash: location.hash }, { replace: true, state: null });
   }, [justSaved, add, location, navigate]);
   if (!valid) return <Failed message={`"${id}" is not a dashboard id`} />;
-  // Data before error: TanStack keeps `data` and sets `error` when a
-  // *refetch* fails, and a failed refetch — ozyd gone for a moment, the
-  // invalidation after a save — must not unmount the editor and its draft.
+  // Data before error: a failed refetch must not unmount the draft.
   if (!query.data) {
     if (query.error) return <Failed message={(query.error as Error).message} />;
     return <Loading what="the dashboard" />;
   }
   if (query.data.provisioned) {
-    // The server would answer a save with 409; saying so before any editing
-    // is kinder than after it.
     return (
       <div className="flex flex-col gap-3">
         <h1 className="text-lg font-semibold">{query.data.title}</h1>
@@ -222,8 +212,7 @@ interface EditorProps {
 }
 
 function Editor({ base, add, storedId: initialId, initialSave }: EditorProps) {
-  // Read once, at mount, as everything below is: the pages above re-render
-  // on every refetch, and none of that should rebuild a draft.
+  // Once, at mount: a refetch must not rebuild the draft.
   const [start] = useState(() => opening(base, add));
   const [draft, dispatch] = useReducer(editDashboard, start.initial);
   const [baseline, setBaseline] = useState(start.baseline);
@@ -234,14 +223,11 @@ function Editor({ base, add, storedId: initialId, initialSave }: EditorProps) {
   const [addType, setAddType] = useState<WidgetType>("timeseries");
   const navigate = useNavigate();
   const client = useQueryClient();
-  // Memoised per side: the editor re-renders on every preview answer and
-  // every pointer move of a drag, and neither changes these.
+  // The editor re-renders on every pointer move of a drag.
   const baselineText = useMemo(() => canonical(baseline), [baseline]);
   const draftText = useMemo(() => canonical(draft), [draft]);
   const dirty = draftText !== baselineText;
 
-  // Leaving with unsaved changes asks first. Only the browser's own prompt:
-  // an in-app navigation is a link the author chose to click.
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -249,14 +235,10 @@ function Editor({ base, add, storedId: initialId, initialSave }: EditorProps) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  // The preview: a still copy of the draft, scoped by the URL like the view.
   const preview = useDebouncedValue(draft, PREVIEW_DEBOUNCE_MS);
   const [params, setParams] = useSearchParams();
   const state = useMemo(() => parseViewState(params), [params]);
-  // The view state is written *beside* the page's own parameters: on
-  // /dashboards/new the query string also holds the seed (?copy=, ?service=,
-  // ?template=), and replacing it wholesale would turn the page into a blank
-  // new dashboard — remounting the editor and discarding the draft.
+  // Beside the page's own parameters: replacing them would remount the editor and lose the draft.
   const update = (patch: Partial<DashboardViewState>) =>
     setParams(withViewState(params, { ...state, ...patch }), { replace: true });
   const requests = useMemo(() => collectRequests(preview.widgets), [preview.widgets]);
@@ -280,8 +262,7 @@ function Editor({ base, add, storedId: initialId, initialSave }: EditorProps) {
   }, [draft.widgets, preview.template_vars, data.byWidget, data.sketches]);
 
   const selected = panel.kind === "widget" ? draft.widgets.find((w) => w.id === panel.id) : undefined;
-  // Saving again after a create whose answer could not be read would create
-  // a second dashboard: the first exists, and this page does not know its id.
+  // The first create went through, and this page does not know its id.
   const locked = save.kind === "savedUnreadable" && save.created;
 
   const doSave = async (asNew: boolean) => {
@@ -291,7 +272,6 @@ function Editor({ base, add, storedId: initialId, initialSave }: EditorProps) {
     try {
       const r = id === undefined ? await createDashboard(sent) : await updateDashboard(id, sent);
       setBaseline(draft);
-      // Not awaited: the save is done when ozyd said so.
       void client.invalidateQueries({ predicate: (q) => staleAfterSave(q.queryKey) });
       if (r.kind === "unreadable") {
         setSave({ kind: "savedUnreadable", created: id === undefined });
@@ -424,8 +404,6 @@ function Editor({ base, add, storedId: initialId, initialSave }: EditorProps) {
               onClose={() => setPanel({ kind: "dashboard" })}
             />
           ) : (
-            // A selected widget that no longer exists (removed, or replaced by
-            // an import) falls back to the dashboard's own settings.
             <DashboardSettings dashboard={draft} dispatch={dispatch} />
           )}
         </div>
@@ -511,8 +489,7 @@ function SaveStatus({
         "alert",
       );
     case "unreachable":
-      // Not "nothing was written": a request can reach the server and lose
-      // its answer on the way back, and from here the two look the same.
+      // The request may have reached the server.
       return box(
         bad,
         <p>

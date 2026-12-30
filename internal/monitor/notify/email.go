@@ -46,8 +46,7 @@ func (e *Email) Notify(ctx context.Context, n Notification) error {
 		return err
 	}
 	defer conn.Close()
-	// net/smtp has no context, so the deadline is put on the connection: an
-	// SMTP server that accepts and then stalls must not hold the worker.
+	// net/smtp has no context, and a stalled server must not hold the worker.
 	if dl, ok := ctx.Deadline(); ok {
 		_ = conn.SetDeadline(dl)
 	}

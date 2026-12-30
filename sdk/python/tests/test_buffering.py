@@ -24,8 +24,6 @@ def test_messages_coalesce_with_newlines(make_client: ClientFactory, agent: Fake
 def test_payload_limit_splits_without_exceeding_it(
     make_client: ClientFactory, agent: FakeAgent
 ) -> None:
-    # Each line "m.<i>:1|c" is 8 bytes for i < 10; limit 30 fits three
-    # (8+1+8+1+8 = 26) but not four (35).
     client = make_client(max_payload=30)
     for i in range(7):
         client.increment(f"m.{i}")
@@ -43,12 +41,10 @@ def test_payload_limit_splits_without_exceeding_it(
 def test_full_buffer_wakes_flusher_without_explicit_flush(
     make_client: ClientFactory, agent: FakeAgent
 ) -> None:
-    # The timer is 60 s here, so only the "buffer full" wake-up can send.
     client = make_client(max_payload=20)
     client.increment("first.metric")
     client.increment("second.metric")  # does not fit: first is handed off
     assert agent.recv() == "first.metric:1|c"
-    # The fresh buffer is not sent early by the wake-up.
     assert agent.recv_or_none(0.2) is None
     client.flush()
     assert agent.recv() == "second.metric:1|c"
@@ -66,7 +62,6 @@ def test_oversized_message_goes_out_alone(make_client: ClientFactory, agent: Fak
 def test_utf8_size_counts_bytes_not_characters(
     make_client: ClientFactory, agent: FakeAgent
 ) -> None:
-    # "é" is 2 bytes: two "é:1|c" lines are 6+1+6 = 13 bytes, over a limit of 12.
     client = make_client(max_payload=12)
     client.increment("é")
     client.increment("é")
@@ -129,19 +124,16 @@ def test_pending_queue_is_bounded_and_drops_oldest(
     make_client: ClientFactory, agent: FakeAgent, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client = make_client(max_payload=8)
-    # No flusher thread: this is "the sender is stuck and nothing drains".
     monkeypatch.setattr(client, "_ensure_thread_locked", lambda: None)
     total = _statsd.MAX_PENDING_PAYLOADS + 5
     for i in range(total):
         client.increment(f"q{i:03d}")  # 9 bytes each: one payload per line
-    # total-1 payloads were queued (the last is still buffered); 4 evicted.
     assert client.stats().dropped == total - 1 - _statsd.MAX_PENDING_PAYLOADS
     assert len(client._pending) == _statsd.MAX_PENDING_PAYLOADS
     client.flush()
     received = []
     while (d := agent.recv_or_none(0.2)) is not None:
         received.append(d)
-    # The newest message survived; the oldest did not.
     assert received[0] == "q004:1|c"
     assert received[-1] == f"q{total - 1:03d}:1|c"
     stats = client.stats()

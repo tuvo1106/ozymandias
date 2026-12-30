@@ -21,7 +21,6 @@ func (m *mapper) logs(b batch[logRecord], host string, tags []string, now time.T
 		if t[1] == "" {
 			continue
 		}
-		// The sender is believed over the agent's default.
 		tags = slices.DeleteFunc(tags, func(have string) bool { return strings.HasPrefix(have, t[0]+":") })
 		if tag, ok := wire.NormalizeTag(wire.JoinTag(t[0], t[1])); ok {
 			tags = append(tags, tag)

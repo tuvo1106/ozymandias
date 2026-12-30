@@ -26,7 +26,6 @@ class FakeClock:
 
 @pytest.fixture
 def timed_client(make_client: ClientFactory) -> StatsdClient:
-    # Every clock read advances 0.25 s, so enter->exit is exactly 250 ms.
     return make_client(clock=FakeClock())
 
 
@@ -59,7 +58,6 @@ def test_nested_use_of_one_timer_object(timed_client: StatsdClient, agent: FakeA
     timer = timed_client.timed("nested")
     with timer, timer:
         pass
-    # inner: enter@t1, exit@t2 (250ms); outer: enter@t0, exit@t3 (750ms)
     assert sent(timed_client, agent) == "nested:250|ms\nnested:750|ms"
 
 

@@ -66,7 +66,6 @@ func TestEndToEnd_FileToSearchAndTail(t *testing.T) {
 	defer func() { cancel(); <-done }()
 	testutil.Eventually(t, 2*time.Second, func() bool { return clk.Waiters() >= 1 }, "log poller not started")
 
-	// A live tail, opened before the line exists.
 	req, _ := http.NewRequest("GET", ts.URL+"/api/v1/logs/tail?q="+url.QueryEscape("status:error"), nil)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -98,8 +97,7 @@ func TestEndToEnd_FileToSearchAndTail(t *testing.T) {
 		_ = json.Unmarshal(rec.Body.Bytes(), &out)
 		return out
 	}
-	// Each attempt is one poll tick: a single Advance can land before the poller has
-	// re-armed its timer on a loaded machine, and then nothing would ever tick again.
+	// A single Advance can land before the poller has re-armed its timer.
 	testutil.Eventually(t, 5*time.Second, func() bool {
 		clk.Advance(time.Second)
 		return len(search(url.Values{"q": {"service:web-api"}})["logs"].([]any)) == 2
@@ -118,7 +116,6 @@ func TestEndToEnd_FileToSearchAndTail(t *testing.T) {
 		t.Fatalf("agent tags missing: %v", l["tags"])
 	}
 
-	// The secret and the email never reached the store.
 	all, _ := json.Marshal(search(url.Values{"q": {"signed"}}))
 	if strings.Contains(string(all), "s3cr3t") || strings.Contains(string(all), "jane@example.test") {
 		t.Fatalf("a secret reached the store: %s", all)
@@ -127,7 +124,7 @@ func TestEndToEnd_FileToSearchAndTail(t *testing.T) {
 		t.Fatalf("expected redaction markers: %s", all)
 	}
 
-	// The tail saw the error log, and only it. Each attempt above moved the clock, so keep-alives may come first.
+	// Each attempt moved the clock, so keep-alives may come first.
 	ev, _ := br.ReadString('\n')
 	for strings.HasPrefix(ev, ":") {
 		_, _ = br.ReadString('\n')

@@ -121,7 +121,7 @@ type DecodeOptions struct {
 	// Now is the receiver's clock; points beyond Now+MaxFutureSkew are rejected.
 	Now time.Time
 	// MaxAge rejects points older than Now-MaxAge. Zero accepts any age (the
-	// M1 naive store has no retention window; M2's TSDB sets one).
+	// naive store has no retention window; the TSDB sets one).
 	MaxAge time.Duration
 }
 

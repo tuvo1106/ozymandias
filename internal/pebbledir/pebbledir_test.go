@@ -240,7 +240,6 @@ func TestCompactionDamage_StopsTheStoreAndTheNextStartHeals(t *testing.T) {
 	if !strings.Contains(log.String(), "checksum mismatch") {
 		t.Errorf("the log does not carry the cause the earlier run saw:\n%s", log)
 	}
-	// The marker is gone from the directory that was set aside, so that one renamed back opens.
 	aside := fmt.Sprintf("%s.corrupt-%d", dir, now.Unix())
 	if err := errors.Join(d.Close(), os.RemoveAll(dir), os.Rename(aside, dir)); err != nil {
 		t.Fatal(err)
@@ -399,7 +398,6 @@ func TestOpen_DamageMetByLoadSetsTheDatabaseAside(t *testing.T) {
 		}
 		return errors.Join(it.Error(), it.Close())
 	}
-	// A database set aside in the same second is already there: the name must not collide.
 	if err := os.Mkdir(fmt.Sprintf("%s.corrupt-%d", dir, now.Unix()), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -477,7 +475,6 @@ func TestDamagedInside_AgainstPebblesWriter(t *testing.T) {
 			t.Fatalf("cut at %d and zero-filled, called damaged at %d", cut, at)
 		}
 		pos := rapid.IntRange(0, lastStart-1).Draw(t, "flip")
-		// The zeros that pad the end of a block are nobody's data.
 		c := bytes.Clone(b)
 		c[pos] ^= 0xff
 		if _, bad := damagedInside(c, false, 0); !bad && !inPadding(b, pos) {
@@ -672,7 +669,6 @@ func TestWrite_AFullDiskStopsTheStoreAndLosesNothingAcknowledged(t *testing.T) {
 				t.Fatal(err)
 			}
 			fs.full.Store(true)
-			// Many at once: when one write fails, others are waiting behind it.
 			errs := make(chan error, 8)
 			for range cap(errs) {
 				go func() {
@@ -698,7 +694,6 @@ func TestWrite_AFullDiskStopsTheStoreAndLosesNothingAcknowledged(t *testing.T) {
 			after := make(chan struct{})
 			go func() {
 				defer close(after)
-				// The iterator opened before it all now closes, and that may need a lock that is held for good.
 				if _, err := Do(d, func() (int, error) { return 0, old.Close() }); !errors.Is(err, ErrBroken) {
 					t.Errorf("a read on a stopped store = %v, want ErrBroken", err)
 				}
@@ -713,7 +708,6 @@ func TestWrite_AFullDiskStopsTheStoreAndLosesNothingAcknowledged(t *testing.T) {
 				t.Fatal("a read, SpaceUsed or Close hangs")
 			}
 
-			// What a new process finds. The abandoned handle still holds this directory's lock, so look at a copy.
 			restarted := copyLive(t, dir)
 			d2, _ := mustOpen(t, restarted)
 			defer func() { _ = d2.Close() }()
@@ -901,7 +895,6 @@ func TestAMissingTableStopsTheStoreAndTheNextStartHeals(t *testing.T) {
 		})
 		stopped++
 		_ = d.Close()
-		// The abandoned handle holds the lock, so look at a copy, as a new process would find it.
 		restarted := copyLive(t, dir)
 		d2, _ := mustOpen(t, restarted)
 		if d2.Quarantined() != 1 || d2.Broken() != nil {

@@ -86,7 +86,6 @@ func TestSegmentReader_IsStrictAboutATornTail(t *testing.T) {
 		t.Errorf("Err() = %v, want ErrCorrupt", r.Err())
 	}
 
-	// The forgiving reader, for contrast, treats the same bytes as a torn tail.
 	lenient, err := NewReader(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -113,8 +112,6 @@ func TestSegmentReader_MissingSegmentAndBadSeekAreErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = w.Close()
-	// A negative offset is a caller bug; reading from 0 instead would
-	// silently redeliver the whole segment.
 	r = NewSegmentReader(dir, 0, -5)
 	if r.Next() || r.Err() == nil {
 		t.Fatalf("negative start offset: Next=true or Err=nil (%v)", r.Err())
@@ -226,8 +223,6 @@ func TestStopOnSyncError_MakesAFailedRolloverFsyncFinal(t *testing.T) {
 	if err := w.Sync(); !errors.Is(err, ErrBroken) {
 		t.Fatalf("Sync after it = %v, want ErrBroken (no second chance)", err)
 	}
-	// Close on a stopped log reports why it stopped, not a fake fsync
-	// failure on the file the rollover already closed.
 	want := w.broken
 	if err := w.Close(); want == nil || !errors.Is(err, want) {
 		t.Fatalf("Close on a stopped log = %v, want the error it stopped with (%v)", err, want)

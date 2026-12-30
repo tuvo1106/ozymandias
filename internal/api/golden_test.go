@@ -61,8 +61,6 @@ func TestQuery_Golden(t *testing.T) {
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, httptest.NewRequest(tc.method, tc.path, body))
 
-			// Indented, so a diff points at the field that moved rather than
-			// at one very long line.
 			var pretty bytes.Buffer
 			pretty.WriteString(http.StatusText(rec.Code) + "\n")
 			var v any

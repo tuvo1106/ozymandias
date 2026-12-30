@@ -68,7 +68,6 @@ describe("TraceWriter", () => {
   it("flushes early at 100 queued chunks", async () => {
     const w = new TraceWriter({ host: "127.0.0.1", port: agent.port, info, flushIntervalMs: 60_000 });
     for (let i = 0; i < FLUSH_AT_CHUNKS; i++) w.enqueue(chunk(`c${i}`));
-    // No explicit flush: the 100th chunk must trigger it, long before the 60 s timer.
     await eventually(() => agent.chunks().length === FLUSH_AT_CHUNKS);
   });
 
@@ -98,7 +97,6 @@ describe("TraceWriter", () => {
 
   it("drops the OLDEST chunk past 1000 and counts it", async () => {
     const big = new TraceWriter({ host: "127.0.0.1", port: await closedPort(), info, flushIntervalMs: 60_000 });
-    // Hold an in-flight flush so enqueue()'s early flush returns the same promise instead of draining.
     (big as unknown as { inflight: Promise<void> }).inflight = new Promise(() => {});
     for (let i = 0; i < MAX_QUEUE_CHUNKS + 25; i++) big.enqueue(chunk(`c${i}`));
     const s = big.stats();
@@ -112,7 +110,6 @@ describe("TraceWriter", () => {
 
   it("splits a full queue into requests the agent accepts (<= 1000 chunks, bounded bytes)", async () => {
     const w = new TraceWriter({ host: "127.0.0.1", port: agent.port, info, flushIntervalMs: 60_000 });
-    // 20 chunks of ~1 MiB each: 8 MiB cap means several requests.
     const fat = (i: number) => chunk(`f${i}`).map((s) => ({ ...s, resource: "x".repeat(900_000) }));
     (w as unknown as { inflight: Promise<void> }).inflight = new Promise(() => {});
     for (let i = 0; i < 20; i++) w.enqueue(fat(i));
@@ -219,7 +216,6 @@ describe("TraceWriter", () => {
   describe("in a real child process", () => {
     let dist: string;
     beforeAll(() => {
-      // Compile the SDK once; a child cannot import .ts directly because the sources use .js specifiers.
       dist = mkdtempSync(join(tmpdir(), "ozy-dist-"));
       execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.esm.json", "--outDir", dist], { stdio: "pipe" });
       writeFileSync(join(dist, "package.json"), '{"type":"module"}');

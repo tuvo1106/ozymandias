@@ -176,11 +176,7 @@ describe("saving", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Save it as a new dashboard" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/dashboards/9/edit"));
     expect(sent(f, "POST")).toHaveLength(1);
-    // The router keeps the page mounted across /2/edit → /9/edit, so a flag
-    // read once on mount would miss this arrival. #9's editor first: the
-    // banner #2's editor showed can still be mounted, and would pass this.
-    // Then findBy, not getBy: it retries if the banner lands a render after
-    // the heading, or if the old one is briefly still there beside it.
+    // The banner of #2's editor can still be mounted.
     await screen.findByText(/Editing dashboard #9/);
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
     await waitFor(() => expect(router.state.location.state).toBeNull());
@@ -195,7 +191,6 @@ describe("saving", () => {
     expect(alert).toHaveTextContent(/check the dashboard list before creating it again/);
   });
 
-  // A 2xx means the row exists. Saving again would create a second one.
   it("reports a create whose answer it cannot read as saved, and stops a second create", async () => {
     const f = mockApi(over((path, init) => (path === "/api/v1/dashboards" && init?.method === "POST" ? { status: 201, body: { weird: true } } : undefined)));
     renderAt("/dashboards/new");
@@ -228,8 +223,7 @@ describe("where a draft comes from", () => {
     await userEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/dashboards/7/edit"));
     expect(sent(f, "POST")[0]?.body).not.toHaveProperty("uid");
-    // The stored editor first: the create page shows its own "Saved." until
-    // it unmounts, and findByText can return that one just before it goes.
+    // The create page shows its own "Saved." until it unmounts.
     await screen.findByText(/Editing dashboard #7/);
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
   });
@@ -255,7 +249,6 @@ describe("what the editor shows of a definition", () => {
     const reducer = screen.getByRole("combobox", { name: "Reducer (over time)" }) as HTMLSelectElement;
     expect(reducer.selectedOptions[0]?.textContent).toBe('"p42" (not known to this build)');
     expect(screen.getByText(/This build does not know "p42"/)).toBeInTheDocument();
-    // Untouched, it is saved as it was.
     expect((await exported()).widgets[1].queries[0].reducer).toBe("p42");
   });
 
@@ -286,8 +279,6 @@ describe("what the editor shows of a definition", () => {
     const places = screen.getByRole("textbox", { name: "Decimal places" });
     await userEvent.clear(places);
     await userEvent.type(places, "1.5");
-    // "1.5" passed through "1", which was written; the page says so rather
-    // than implying the box and the definition agree.
     expect(screen.getByText("Must be a whole number. Until it is, the dashboard keeps 1.")).toBeInTheDocument();
     expect((await exported()).widgets[0].precision).toBe(1);
     await userEvent.click(screen.getByRole("region", { name: "Top routes" }));
@@ -336,9 +327,7 @@ describe("the preview", () => {
     await waitFor(() => expect(within(region).getByTestId("chart")).toHaveTextContent("http.request.count{*}"));
     await userEvent.click(region);
     await userEvent.type(screen.getByRole("combobox", { name: "Query 1" }), " / 2");
-    // Straight away: the preview has not asked yet, and says so.
     expect(within(screen.getByRole("region", { name: "Throughput" }).parentElement as HTMLElement).getByText("Updating preview…")).toBeInTheDocument();
-    // Once it has asked (and the answer hangs), the old line is gone, not relabelled.
     await waitFor(() => expect(calls).toBeGreaterThan(1));
     await waitFor(() => expect(within(screen.getByRole("region", { name: "Throughput" })).getByTestId("chart")).toHaveTextContent(/^$/));
   });
@@ -389,9 +378,7 @@ describe("review fixes: the draft survives", () => {
         if (path !== "/api/v1/dashboards/2") return undefined;
         if (init?.method === "PUT") return { body: stored };
         gets++;
-        // A 4xx, which the app does not retry, so the query really does end
-        // in error while holding its data — a 5xx would still be retrying
-        // when the assertions run, and the test would pin nothing.
+        // A 4xx: a 5xx would still be retrying when the assertions run.
         return gets === 1 ? { body: stored } : { status: 403, body: { error: "gone away" } };
       }),
     );
@@ -399,7 +386,6 @@ describe("review fixes: the draft survives", () => {
     await userEvent.type(screen.getByRole("textbox", { name: "Title" }), "!");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(gets).toBeGreaterThan(1));
-    // Give the failed refetch time to settle into the query's error state.
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.getByRole("heading", { name: "Checkout!" })).toBeInTheDocument();
     expect(screen.queryByText("gone away")).not.toBeInTheDocument();
@@ -477,7 +463,6 @@ describe("review fixes: what a create may do next", () => {
     );
     const router = renderAt("/dashboards/new");
     await userEvent.click(await screen.findByRole("button", { name: "Create" }));
-    // The stored editor's banner, not the create page's (see above).
     await screen.findByText(/Editing dashboard #7/);
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
     await waitFor(() => expect(router.state.location.state).toBeNull());
@@ -486,12 +471,9 @@ describe("review fixes: what a create may do next", () => {
 });
 
 describe("review fixes: download", () => {
-  // Firefox ignores a click on a detached anchor, and revoking the URL in the
-  // same task can pull the blob out from under the download.
   it("clicks an attached anchor and revokes the URL only afterwards", async () => {
     mockApi();
     const revoke = vi.fn();
-    // jsdom has neither; set them on the real URL and put it back after.
     const saved = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
     URL.createObjectURL = () => "blob:x";
     URL.revokeObjectURL = revoke;
@@ -506,7 +488,6 @@ describe("review fixes: download", () => {
     fireEvent.click(screen.getByRole("button", { name: "Download .json" }));
     expect(attached).toBe(true);
     expect(revoke).not.toHaveBeenCalled();
-    // Not the next task: a download may not have started reading by then.
     const deferred = timeout.mock.calls.find(([, ms]) => ms === REVOKE_AFTER_MS);
     expect(deferred).toBeDefined();
     (deferred?.[0] as () => void)();
@@ -519,9 +500,7 @@ describe("review fixes: download", () => {
 });
 
 describe("review fixes: the 'Saved.' banner across a real reload", () => {
-  // A memory router keeps state in memory; a reload keeps it in
-  // window.history. This runs the browser router over jsdom's History API,
-  // with a remount standing in for the reload.
+  // The browser router over jsdom's History: a memory router would not survive a reload.
   it("clears the flag from window.history, so a reload does not repeat the banner", async () => {
     mockApi();
     window.history.replaceState({ usr: { saved: true }, key: "k", idx: 0 }, "", "/dashboards/2/edit");
@@ -539,7 +518,6 @@ describe("review fixes: what a save invalidates", () => {
   it("refetches every definition, not the preview's data or another section's queries", () => {
     for (const k of [["dashboards", "list"], ["dashboards", "one", 2], ["dashboards", "services"], ["dashboards", "service", "checkout"]])
       expect(staleAfterSave(k)).toBe(true);
-    // A definition query added later is covered without being listed.
     expect(staleAfterSave(["dashboards", "byUid", "checkout"])).toBe(true);
     for (const k of [["dashboards", "batch", 2, "q"], ["dashboards", "sketches", 2, "q"], ["monitors", "list"], ["logs", "service", "x"]])
       expect(staleAfterSave(k)).toBe(false);
@@ -555,7 +533,6 @@ describe("?add=: a query from the Metrics Explorer", () => {
     const router = await openEditor(addTo("/dashboards/2/edit"));
     expect(await screen.findByRole("complementary", { name: `Edit ${Q}` })).toBeInTheDocument();
     expect(screen.getByText(/unsaved changes/)).toBeInTheDocument();
-    // Read once: a reload after saving must not add it again.
     await waitFor(() => expect(new URLSearchParams(router.state.location.search).has("add")).toBe(false));
     expect(screen.getByRole("complementary", { name: `Edit ${Q}` })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -582,7 +559,6 @@ describe("?add=: a query from the Metrics Explorer", () => {
     );
     const router = renderAt(addTo("/dashboards/new"));
     expect(await screen.findByRole("complementary", { name: `Edit ${Q}` })).toBeInTheDocument();
-    // On /new the parameter is the seed: a reload before creating keeps it.
     expect(new URLSearchParams(router.state.location.search).get("add")).toBe(Q);
     await userEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/dashboards/7/edit"));

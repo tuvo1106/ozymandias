@@ -36,7 +36,6 @@ describe("buffering", () => {
   });
 
   it("splits at maxPayloadBytes without exceeding it", async () => {
-    // Each line "m.NN:1|c" is 8 bytes; 3 lines + 2 newlines = 26 ≤ 30, a 4th would be 35.
     start({ maxPayloadBytes: 30 });
     for (let i = 10; i < 20; i++) statsd.increment(`m.${i}`);
     statsd.flush();

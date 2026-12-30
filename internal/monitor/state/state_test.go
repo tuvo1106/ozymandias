@@ -109,10 +109,8 @@ func TestMinConsecutiveFailures(t *testing.T) {
 	cfg := Config{Levels: noWarn, MinFailures: 3}
 	got, _ := run(t, cfg, 25, 25, 5, 25, 25, 25, 25)
 	eq(t, "needs three in a row", got, []Status{OK, OK, OK, OK, OK, Alert, Alert})
-	// With a warning level, the breaches before ALERT show as WARN.
 	got, _ = run(t, Config{Levels: above, MinFailures: 2}, 25, 25)
 	eq(t, "warn while counting", got, []Status{Warn, Alert})
-	// NO_DATA resets the count.
 	got, _ = run(t, Config{Levels: noWarn, MinFailures: 2, NoDataTimeframe: time.Minute}, 5, 25, math.NaN(), math.NaN(), 25, 25)
 	eq(t, "no-data resets", got, []Status{OK, OK, OK, NoData, OK, Alert})
 }
@@ -128,7 +126,6 @@ func TestHysteresisDoesNotFlap(t *testing.T) {
 	if len(notes) != 1 || notes[0].To != Alert {
 		t.Fatalf("notifications %v, want one ALERT", notes)
 	}
-	// Without the band (recovery == critical) the same values flap.
 	flappy := spec.Levels{Op: spec.OpGT, Critical: 20, CriticalRecovery: 20}
 	_, notes = run(t, Config{Levels: flappy, MinFailures: 1}, vals...)
 	if len(notes) < 100 {
@@ -143,7 +140,6 @@ func TestRenotify(t *testing.T) {
 		vals[i] = 25
 	}
 	_, notes := run(t, cfg, vals...)
-	// Alert at step 1 (t+30s), then every 2m: t+2m30 and t+4m30; the last step is t+6m.
 	if len(notes) != 3 || notes[0].Notify != NotifyTransition {
 		t.Fatalf("notes %v", notes)
 	}
@@ -152,7 +148,6 @@ func TestRenotify(t *testing.T) {
 			t.Fatalf("renotify %v", n)
 		}
 	}
-	// WARN does not renotify.
 	vals = make([]float64, 12)
 	for i := range vals {
 		vals[i] = 12
@@ -269,15 +264,12 @@ func TestStepProperties(t *testing.T) {
 					t.Fatalf("transition without notification: %v", r)
 				}
 			}
-			// NO_DATA only after data was seen, only with the option on.
 			if r.To == NoData && (cfg.NoDataTimeframe == 0 || obs[i].Present) {
 				t.Fatalf("NO_DATA at %d with cfg %+v, present %v", i, cfg, obs[i].Present)
 			}
-			// ALERT is never entered from a value that does not breach critical.
 			if r.Changed() && r.To == Alert && !cfg.Levels.Breach(obs[i].Value, cfg.Levels.Critical) {
 				t.Fatalf("entered ALERT at %g with %+v", obs[i].Value, cfg.Levels)
 			}
-			// Leaving ALERT for OK only past every recovery level.
 			if r.From == Alert && r.To == OK && obs[i].Present {
 				v := obs[i].Value
 				if cfg.Levels.Breach(v, cfg.Levels.CriticalRecovery) ||

@@ -62,7 +62,6 @@ func TestServe_GracefulShutdownFinishesInFlightAndRefusesNew(t *testing.T) {
 	<-started
 	cancel()
 
-	// New connections are refused while the old request is still running.
 	testutil.Eventually(t, 2*time.Second, func() bool {
 		c, err := net.DialTimeout("tcp", ln.Addr().String(), 100*time.Millisecond)
 		if err == nil {

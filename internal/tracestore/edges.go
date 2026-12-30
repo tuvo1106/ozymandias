@@ -48,8 +48,7 @@ type edgeMerge struct{ sum edgeVal }
 func (m *edgeMerge) add(v []byte) error {
 	e, ok := decodeEdge(v)
 	if !ok {
-		// A value that is not ours cannot be merged; dropping it keeps a corrupt
-		// operand from poisoning every later read of this key.
+		// A corrupt operand must not poison every later read of the key.
 		return nil
 	}
 	m.sum.calls += e.calls
@@ -84,7 +83,7 @@ func writeEdges(b *pebble.Batch, deltas []edgeDelta) error {
 	sums := map[string]*edgeVal{}
 	for _, d := range deltas {
 		if d.parent == d.child {
-			continue // an entry span's parent in its own service is not an edge
+			continue
 		}
 		k := string(edgeKey(d.hour, d.env, d.parent, d.child))
 		v := sums[k]

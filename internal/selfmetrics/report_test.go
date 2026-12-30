@@ -69,13 +69,11 @@ func TestReporter_DoesNotReemitABucketItAlreadyReported(t *testing.T) {
 		t.Fatalf("first collect = %+v", first)
 	}
 
-	// Three more events, then shutdown five seconds into the same bucket.
 	c.Add(3)
 	if got := r.Collect(time.Unix(105, 0)); got != nil {
 		t.Fatalf("second collect in the same bucket returned %+v, want nil", got)
 	}
 
-	// The next bucket reports everything since the last *reported* point.
 	next := r.Collect(time.Unix(110, 0))
 	if len(next) != 1 || next[0].Points[0].Value != 3 {
 		t.Fatalf("next bucket = %+v, want the 3 events since the last report", next)

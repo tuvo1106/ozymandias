@@ -164,7 +164,7 @@ class JSONFormatter(logging.Formatter):
         try:
             return json.dumps(fields, ensure_ascii=False, default=_default, separators=(",", ":"))
         except (TypeError, ValueError):
-            # An unpaired surrogate cannot be written as UTF-8; escaping it can.
+            # An unpaired surrogate cannot be written as UTF-8.
             return json.dumps(fields, ensure_ascii=True, default=_default, separators=(",", ":"))
 
     @staticmethod

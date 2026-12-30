@@ -112,7 +112,7 @@ def main() -> None:
             hold(ozy, run, 22, 20)
             stamp(f"swing {i + 1}/{args.swings}: 14 then 22; banded={ozy.status(banded)} naive={ozy.status(naive)}")
         until(ozy, run, 5, banded, "OK")
-        hold(ozy, run, 5, 30)  # let both settle and every delivery land
+        hold(ozy, run, 5, 30)
         b, n = ozy.events(banded, "notify_ok"), ozy.events(naive, "notify_ok")
         for name, mid, sent in (("with a recovery level:    ", banded, b), ("recovery at the threshold:", naive, n)):
             path = " ".join(e["to"] for e in ozy.events(mid, "transition"))
@@ -123,8 +123,6 @@ def main() -> None:
                 ozy.call("DELETE", f"/api/v1/monitors/{mid}")
             except Exception as e:  # report, and keep going: the original error matters more
                 print(f"could not delete monitor {mid}: {e}; delete it by hand", file=sys.stderr)
-    # The demo shows something only if both hold: the banded monitor notified once each way, and
-    # the naive one, on the same data, flapped.
     if len(b) != 2:
         sys.exit(f"expected exactly 2 notifications with a recovery level, got {len(b)}")
     if len(n) <= 2:

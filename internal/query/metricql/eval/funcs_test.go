@@ -20,8 +20,6 @@ func TestEval_Functions(t *testing.T) {
 		{"log2", "log2(sum:req.count{route:/y} by {route})", 30, []string{"route:/y: 6.643856189774724,8.643856189774725"}},
 		{"log10", "log10(sum:req.count{route:/y} by {route})", 30, []string{"route:/y: 2,2.602059991327962"}},
 		{
-			// log of zero is not a number, and -Inf would rescale a chart to
-			// nothing, so it is a gap.
 			"log of zero is null",
 			"log10(sum:req.count{route:/y} by {route}.fill(zero))", 10,
 			[]string{"route:/y: 2,_,_,2.602059991327962,_,_"},
@@ -30,7 +28,6 @@ func TestEval_Functions(t *testing.T) {
 		{"clamp_max", "clamp_max(sum:req.count{route:/x} by {route}, 100)", 30, []string{"route:/x: 66,100"}},
 		{"clamp_min with a negative bound", "clamp_min(-sum:req.count{route:/x} by {route}, -100)", 30, []string{"route:/x: -66,-100"}},
 		{
-			// The first bucket has no predecessor, so it has no increment.
 			"diff",
 			"diff(sum:req.count{route:/x} by {route})", 30,
 			[]string{"route:/x: _,99"},
@@ -102,8 +99,6 @@ func TestEval_Functions(t *testing.T) {
 // against the linear interpolation Prometheus does, because "it matches the
 // code" would be no test at all.
 func TestEval_HistogramQuantile(t *testing.T) {
-	// One histogram: 10 observations, cumulative — 2 at or below 1, 6 at or
-	// below 5, 10 at or below 10, 10 in total.
 	e := &Evaluator{
 		Store: &memStore{series: []tsdb.SeriesSamples{
 			series("lat.bucket", []string{"upper_bound:1"}, sec(0, 2)),
@@ -118,16 +113,10 @@ func TestEval_HistogramQuantile(t *testing.T) {
 		q    string
 		want string
 	}{
-		// rank 5 of 10 falls in (1,5]: 1 + (5-1)*(5-2)/(6-2) = 4
 		{"0.5", "*: 4"},
-		// rank 9 falls in (5,10]: 5 + (10-5)*(9-6)/(10-6) = 8.75
 		{"0.9", "*: 8.75"},
-		// rank 2 is exactly the top of the first bucket
 		{"0.2", "*: 1"},
-		// the maximum is the largest finite boundary; +Inf is not an answer
 		{"1", "*: 10"},
-		// q=0 interpolates from the assumed zero floor of the first bucket,
-		// which is what Prometheus does
 		{"0", "*: 0"},
 	} {
 		t.Run("q="+tc.q, func(t *testing.T) {
@@ -196,7 +185,6 @@ func TestEval_HistogramQuantileNegativeBounds(t *testing.T) {
 		Types:   types{"h": wire.KindGauge},
 		Timeout: -1,
 	}
-	// rank 2 of 4 is exactly the top of the (-10,0] bucket.
 	got := lines(run(t, e, "histogram_quantile(0.5, avg:h{*} by {upper_bound})", 0, 59, 60))
 	if len(got) != 1 || got[0] != "*: 0" {
 		t.Errorf("got %q, want the zero boundary", got)
@@ -263,9 +251,7 @@ func TestEval_ClampedTimeshiftForwardReadsItsWholeShiftedWindow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Data at 100, 130 and 155 s; the window [40, 99] shifted forward by 60 s is
-	// [100, 159], which holds all three, the last near its end. The window starts mid-bucket (30 s
-	// buckets from 30), so the clamp's lower bound is in play as well.
+	// The shifted window [100, 159] holds all three points, and starts mid-bucket.
 	e := &Evaluator{
 		Store: &memStore{series: []tsdb.SeriesSamples{
 			series("req.count", []string{"route:/x"}, sec(100, 7, 130, 9, 155, 4)),
@@ -284,9 +270,6 @@ func TestEval_ClampedTimeshiftForwardReadsItsWholeShiftedWindow(t *testing.T) {
 
 // The comparison timeshift exists for: this period over the one before it.
 func TestEval_ThisPeriodOverLast(t *testing.T) {
-	// Window [30,90) at 30s buckets. Now: 165 then nothing. Shifted back one
-	// bucket: 66 then 165. So the first bucket is 165/66 and the second has
-	// nothing to divide.
 	res := run(t, fixture(),
 		"sum:req.count{route:/x} by {route} / timeshift(sum:req.count{route:/x} by {route}, -30)", 30, 89, 30)
 	if got := lines(res); len(got) != 1 || got[0] != "route:/x: 2.5,_" {

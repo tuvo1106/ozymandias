@@ -192,20 +192,16 @@ describe("a stored dashboard", () => {
     expect(await screen.findByRole("heading", { name: "Checkout" })).toBeInTheDocument();
     expect(screen.getByText("the money path")).toBeInTheDocument();
 
-    // The line chart got its query's series; the query_value reduced its own.
     expect(await screen.findByTestId("chart")).toHaveTextContent("http.request.count{*}");
     expect(within(screen.getByRole("region", { name: "5xx rate" })).getByText("3.50")).toBeInTheDocument();
     expect(screen.getByText("Escalate to **oncall**")).toBeInTheDocument();
 
-    // One batch for the four batchable queries, one sketch for the heatmap.
     await waitFor(() => expect(bodies(f, "/api/v1/query/sketch")).toHaveLength(1));
     expect(bodies(f, "/api/v1/query/batch")).toHaveLength(1);
     expect(bodies(f, "/api/v1/query/batch")[0]?.queries).toEqual([
       { q: "sum:http.request.count{$env}.as_rate()" },
       { q: "sum:http.request.count{status:5*}.as_rate()" },
     ]);
-    // A note has no query, and the heatmap's is not in the batch: the two
-    // endpoints refuse each other's queries on purpose.
     expect(bodies(f, "/api/v1/query/sketch")[0]?.q).toBe("dist:http.request.duration{*}");
   });
 
@@ -215,15 +211,11 @@ describe("a stored dashboard", () => {
     const heatmap = await screen.findByTestId("heatmap");
     expect(heatmap.dataset.interval).toBe("60");
     expect(heatmap.dataset.log).toBe("true");
-    // The axis spans the bins, since the definition pinned neither end.
     expect(JSON.parse(heatmap.dataset.yrange!)).toEqual([0.0039, 1.9]);
     expect(JSON.parse(heatmap.dataset.buckets!)).toHaveLength(1);
-    // The window the server evaluated, so every chart on the page lines up.
     expect(JSON.parse(heatmap.dataset.xrange!)).toEqual([1_790_000_000, 1_790_003_600]);
   });
 
-  // The overlay is off by default, asks for the window the server evaluated
-  // when on, and marks each transition by the status it entered.
   it("marks monitor transitions on timeseries widgets when the overlay is on", async () => {
     const user = userEvent.setup();
     const f = mockApi((url, init) =>
@@ -309,9 +301,6 @@ describe("a stored dashboard", () => {
     expect(bodies(f, "/api/v1/query/batch")[1]?.vars).toEqual({ env: ["env:dev"] });
   });
 
-  // The page keeps the previous answer rather than emptying, and dims it to say
-  // that is what you are looking at. Not on an auto-refresh, which asks the
-  // same question again and would otherwise blink every ten seconds.
   it("dims what is on screen while it answers a new window", async () => {
     let hang = false;
     mockApi((url, init) => (hang && url.pathname.startsWith("/api/v1/query") ? { body: HANG } : defaultApi(url, init)));
@@ -324,7 +313,6 @@ describe("a stored dashboard", () => {
     hang = true;
     await user.selectOptions(screen.getByRole("combobox", { name: "Time range" }), "4h");
     await waitFor(() => expect(body()).toHaveClass("opacity-50"));
-    // And the previous answer is still there to look at.
     expect(screen.getByTestId("chart")).toBeInTheDocument();
   });
 
@@ -367,8 +355,6 @@ describe("a service dashboard", () => {
 });
 
 describe("a warning every widget carries", () => {
-  // The stock service dashboard repeated "$env resolved to no filter" on all
-  // six widgets. Said once above the grid, and not in any widget.
   const env = "$env resolved to no filter";
   const withWarning = (w: string[]) => ({
     ...batch,

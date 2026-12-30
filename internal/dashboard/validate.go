@@ -79,9 +79,6 @@ func (d *Dashboard) Validate() error {
 			errs = append(errs, invalidf("template_vars[%d]: %q is declared twice", i, name))
 			continue
 		}
-		// The tag key is what the selector lists values of, so it has to be a
-		// key the store could actually have. Lower-cased first, as the intake
-		// and the lexer both do.
 		tag := strings.ToLower(strings.TrimSpace(v.Tag))
 		if tag == "" {
 			errs = append(errs, invalidf("template_vars[%d] (%s): tag is required — it is the key the selector offers values of", i, name))
@@ -94,10 +91,7 @@ func (d *Dashboard) Validate() error {
 		errs = append(errs, invalidf("%d template variables; the limit is %d", len(d.TemplateVars), MaxTemplateVars))
 	}
 
-	// A template is instantiated once per value of a variable, so it needs one
-	// to be instantiated over. Without this check a "template": true dashboard
-	// stores fine and then appears nowhere at all, which is the least
-	// debuggable outcome available.
+	// Without a service variable a template stores fine and then appears nowhere.
 	if d.Template && !declared[TemplateVarService] {
 		errs = append(errs, invalidf(
 			"a template must declare a %q template variable: it is instantiated once per value of it", TemplateVarService))
@@ -151,14 +145,9 @@ func (w *Widget) validate(where string, declared map[string]bool) []error {
 		for i, k := range known {
 			strs[i] = string(k)
 		}
-		// Returning early: every check below is about a type, and "unknown
-		// type" followed by six complaints derived from not knowing it is
-		// noise, not help.
 		return append(errs, invalidf("%s: type %q is not one of %s", where, w.Type, strings.Join(strs, ", ")))
 	}
 
-	// A note draws no data, so queries on one are not "extra" — they are a
-	// sign the author believes this widget will show something it cannot.
 	if w.Type == TypeNote {
 		if strings.TrimSpace(w.Markdown) == "" {
 			errs = append(errs, invalidf("%s: a note needs markdown", where))
@@ -169,11 +158,6 @@ func (w *Widget) validate(where string, declared map[string]bool) []error {
 		if len(w.Queries) > 0 {
 			errs = append(errs, invalidf("%s: a note has no queries", where))
 		}
-		// Returning here without this would exempt a note from the rule every
-		// other type obeys, so a note carrying a limit, a precision, a yaxis
-		// and conditional formats would validate — while the docs say a field
-		// belonging to another type is an error. The exemption was an accident
-		// of where the early return sat.
 		errs = append(errs, w.foreignFields(where, "a note", false)...)
 		return append(errs, w.feedFields(where, "")...)
 	}
@@ -191,9 +175,6 @@ func (w *Widget) validate(where string, declared map[string]bool) []error {
 	case len(w.Queries) > MaxQueriesPerWidget:
 		errs = append(errs, invalidf("%s: %d queries; the limit is %d", where, len(w.Queries), MaxQueriesPerWidget))
 	}
-	// A heatmap draws one distribution's bins. Two would have to be drawn over
-	// each other, and a heatmap of two overlaid distributions is not readable
-	// by anybody — better to refuse than to draw something misleading.
 	if w.Type == TypeHeatmap && len(w.Queries) > 1 {
 		errs = append(errs, invalidf("%s: a heatmap draws one distribution; use two widgets", where))
 	}
@@ -270,15 +251,13 @@ func (w *Widget) validateFeed(where string) []error {
 	case w.Type == TypeAlertValue && strings.TrimSpace(w.MonitorUID) == "":
 		errs = append(errs, invalidf("%s: an alert_value needs monitor_uid", where))
 	case strings.TrimSpace(w.MonitorUID) != w.MonitorUID:
-		// A uid is matched exactly, so " judge-backlog" would name no monitor.
 		errs = append(errs, invalidf("%s: monitor_uid %q has spaces around it", where, w.MonitorUID))
 	}
 	if len(w.MonitorUID) > MaxTitle {
 		errs = append(errs, invalidf("%s: monitor_uid is %d bytes; the limit is %d", where, len(w.MonitorUID), MaxTitle))
 	}
 	if w.Type == TypeServiceSummary {
-		// The APM API refuses these in env, because a metric query cannot
-		// express them; refusing at save says so where it can be fixed.
+		// A metric query cannot express these.
 		if strings.ContainsAny(w.Env, EnvRefused) {
 			errs = append(errs, invalidf("%s: env %q cannot hold a comma, a brace or a line break", where, w.Env))
 		}
@@ -351,8 +330,6 @@ func (l Layout) validate(where string) []error {
 	if l.X < 0 || l.Y < 0 {
 		errs = append(errs, invalidf("%s: layout x and y cannot be negative, got (%d,%d)", where, l.X, l.Y))
 	}
-	// Past the right edge is a widget nobody can see, which stores happily and
-	// is then blamed on the browser.
 	if l.X >= 0 && l.W > 0 && l.X+l.W > Columns {
 		errs = append(errs, invalidf(
 			"%s: layout x+w is %d, past the %d-column grid", where, l.X+l.W, Columns))
@@ -367,24 +344,15 @@ func (q *Query) validate(where string, typ Type, declared map[string]bool) []err
 	}
 	expr, err := metricql.Parse(q.Q)
 	if err != nil {
-		// The parse error carries its column, and a dashboard editor wants it:
-		// wrapped rather than replaced so that the column survives to the UI.
 		return append(errs, fmt.Errorf("%w: %s: %w", ErrInvalid, where, err))
 	}
-	// The check that needs the whole dashboard: a `$var` is only meaningful
-	// against the declarations around it, so no amount of looking at this
-	// query alone would find this.
 	for _, v := range metricql.Variables(expr) {
 		if !declared[v] {
 			errs = append(errs, invalidf(
 				"%s: $%s is not declared in template_vars, so nothing would resolve it", where, v))
 		}
 	}
-	// A heatmap is drawn from /api/v1/query/sketch and every other widget from
-	// /api/v1/query, and those two endpoints refuse each other's queries. Before
-	// `dist:` existed neither mistake was expressible; now both are, and this is
-	// the one place that can catch them — otherwise the definition stores
-	// happily and every draw is a 400, which the reader blames on the browser.
+	// The sketch endpoint takes only `dist:` queries, and the other endpoint refuses them.
 	if leaf, ok := expr.(*metricql.Query); ok {
 		switch {
 		case typ == TypeHeatmap && leaf.Agg != metricql.Dist:
@@ -397,9 +365,6 @@ func (q *Query) validate(where string, typ Type, declared map[string]bool) []err
 				where, typ))
 		}
 	} else if typ == TypeHeatmap {
-		// An expression rather than one query: /api/v1/query/sketch answers one
-		// `dist:` query and nothing else, because merging is the only operation
-		// two distributions support.
 		errs = append(errs, invalidf(
 			"%s: a heatmap draws one dist: query, and %s is an expression", where, q.Q))
 	}
@@ -414,9 +379,6 @@ func (q *Query) validate(where string, typ Type, declared map[string]bool) []err
 		[]Reducer{ReducerLast, ReducerAvg, ReducerSum, ReducerMin, ReducerMax}, q.Reducer) {
 		errs = append(errs, invalidf("%s: reducer %q is not one of last, avg, sum, min, max", where, q.Reducer))
 	}
-	// The widgets that show one number per group have to be told which number.
-	// Defaulting silently would make a chart and a toplist of the same query
-	// disagree for a reason the reader cannot see.
 	if q.Reducer == "" && (typ == TypeQueryValue || typ == TypeToplist || typ == TypeTable) {
 		errs = append(errs, invalidf("%s: a %s needs a reducer (last, avg, sum, min or max)", where, typ))
 	}
@@ -448,8 +410,7 @@ func (y *YAxis) validate(where string, typ Type) []error {
 	if y.Scale != "" && y.Scale != "linear" && y.Scale != "log" {
 		errs = append(errs, invalidf("%s: yaxis scale %q is not linear or log", where, y.Scale))
 	}
-	// A log axis cannot show zero, and a chart whose axis silently clips its
-	// data at the bottom is worse than one that refuses to be configured.
+	// A log axis cannot show zero.
 	if y.Scale == "log" && y.Min != nil && *y.Min <= 0 {
 		errs = append(errs, invalidf("%s: a log axis cannot start at %g", where, *y.Min))
 	}

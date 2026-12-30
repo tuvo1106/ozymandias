@@ -39,10 +39,10 @@ CREATE TABLE IF NOT EXISTS samples (
 ) WITHOUT ROWID;
 `
 
-// Store is the naive MetricStore. It trades every kind of efficiency for
-// being obviously correct: one row per sample, selection by scanning a
-// metric's series and applying tsdb.Matcher's reference semantics in Go.
-// That is exactly what makes it a good oracle for M2's differential tests.
+// Store is the naive MetricStore. It trades every kind of efficiency for being
+// obviously correct: one row per sample, selection by scanning a metric's
+// series and applying tsdb.Matcher's reference semantics in Go. That is exactly
+// what makes it a good oracle for the differential tests.
 type Store struct {
 	db *sql.DB
 
@@ -58,9 +58,8 @@ var _ tsdb.MetricStore = (*Store)(nil)
 
 // Open opens (creating if needed) the store at path.
 func Open(path string) (*Store, error) {
-	// WAL lets readers (queries) proceed while a writer (intake) appends;
-	// synchronous=NORMAL is durable across process crashes, and across power
-	// loss up to the last checkpoint — fine for a store that's a stopgap.
+	// synchronous=NORMAL can lose the last commits in a power cut, which is fine for a reference
+	// store.
 	dsn := "file:" + path + "?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
@@ -89,8 +88,7 @@ func Open(path string) (*Store, error) {
 	for _, ik := range all {
 		s.ids[ik.key] = ik.id
 	}
-	// One pass to recover each series' newest sample. The bare columns beside
-	// MAX() are SQLite's documented "row that produced the max".
+	// SQLite takes the bare columns from the row that holds the MAX.
 	type lastRow struct {
 		id     int64
 		sample tsdb.Sample
@@ -151,8 +149,6 @@ func (s *Store) Append(ctx context.Context, batch []tsdb.SeriesSamples) (tsdb.Ap
 	defer func() { _ = tx.Rollback() }()
 	newIDs := map[string]int64{}
 
-	// DO NOTHING is belt and braces: the lastT check below already excludes
-	// every conflicting timestamp.
 	insSample, err := tx.PrepareContext(ctx, `INSERT INTO samples(series_id, t, v) VALUES(?, ?, ?)
 		ON CONFLICT(series_id, t) DO NOTHING`)
 	if err != nil {
@@ -183,16 +179,13 @@ func (s *Store) Append(ctx context.Context, batch []tsdb.SeriesSamples) (tsdb.Ap
 		var stored, refused int
 		for _, smp := range ss.Samples {
 			if seen && smp.T <= last.T {
-				// A sample the series already holds, with the same value, is a
-				// retried batch rather than a conflict. It has to be looked up
-				// rather than compared against the newest sample: an agent
-				// resends a whole batch, not just its last point.
+				// A retried batch, not a conflict.
 				var existing float64
 				err := tx.QueryRowContext(ctx,
 					`SELECT v FROM samples WHERE series_id = ? AND t = ?`, id, smp.T).Scan(&existing)
 				switch {
 				case err == nil && existing == smp.V:
-					continue // already stored; nothing to do
+					continue
 				case err != nil && !errors.Is(err, sql.ErrNoRows):
 					return tsdb.AppendResult{}, err
 				}
@@ -222,7 +215,7 @@ func (s *Store) Append(ctx context.Context, batch []tsdb.SeriesSamples) (tsdb.Ap
 	if err := tx.Commit(); err != nil {
 		return tsdb.AppendResult{}, err
 	}
-	// Only after commit: a rollback must not leave stale ids or timestamps.
+	// A rollback must not leave stale ids.
 	for k, id := range newIDs {
 		s.ids[k] = id
 	}

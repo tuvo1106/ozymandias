@@ -175,7 +175,7 @@ func (c *Check) Collect(ctx context.Context, emit collector.Emit) error {
 	}
 	for db := range c.dbs {
 		if !listed[db] {
-			keys(db, 0, 0) // emptied: INFO leaves it out
+			keys(db, 0, 0)
 		}
 	}
 	return nil
@@ -191,7 +191,6 @@ func (c *Check) info(ctx context.Context) (resp.Info, error) {
 		return nil, err
 	}
 	defer func() { _ = conn.Close() }()
-	// Plain INFO: its default sections hold every field used here, and
 	// Redis before 7 refuses more than one section argument.
 	info, err := conn.Info(ctx)
 	if err != nil {

@@ -32,7 +32,6 @@ CASES = load_cases()
 
 
 def test_goldens_are_nonempty() -> None:
-    # Guards against a silently empty parametrization (e.g. a renamed key).
     assert len(CASES) >= 20
 
 
@@ -62,9 +61,7 @@ def test_sdk_case(case: dict[str, Any], make_client: ClientFactory, agent: FakeA
     client.flush()
 
     if case["expect"] is None:
-        # Prove absence without a sleep: whatever arrives first must be a
-        # sentinel sent afterwards (the case's line would be in the same or
-        # an earlier datagram). The sentinel is sent without global tags.
+        # Absence without a sleep: a sentinel sent afterwards must arrive first.
         bare = make_client()
         bare.increment("contract.sentinel")
         bare.flush()

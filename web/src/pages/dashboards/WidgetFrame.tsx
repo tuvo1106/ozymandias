@@ -87,9 +87,7 @@ export function WidgetFrame({
         </p>
       ) : null}
       <div className="min-h-0 flex-1">
-        {/* Nothing to draw and no error: say so. Nothing to draw and an error:
-            the error has already said so, and "No data" under it reads as a
-            second, separate problem. */}
+        {/* "No data" under an error would read as a second problem. */}
         {unasked ? (
           <p role="status" className="text-xs text-mute">
             No query yet

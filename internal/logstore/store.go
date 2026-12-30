@@ -315,13 +315,8 @@ func (s *Store) recover() error {
 		s.streams[r.labels.key()], s.byID[r.id] = st, st
 	}
 
-	// sealed[stream, day] is the highest sequence number any block of that
-	// stream's chunk for that day holds. A WAL entry at or below it, for a
-	// timestamp on that day, is already in a chunk and must not be replayed
-	// into the head again. It is per day because a seal writes one block per
-	// day (see seal): a crash between two of them leaves one day sealed and
-	// the other not, and a single per-stream maximum would drop the second
-	// day's entries.
+	// Per day, not per stream: a crash between two blocks of a seal leaves one day sealed and the
+	// next not.
 	sealed := map[chunkKey]uint64{}
 	days, err := os.ReadDir(s.dir)
 	if err != nil {
@@ -344,9 +339,7 @@ func (s *Store) recover() error {
 			path := filepath.Join(s.dir, d.Name(), f.Name())
 			ix, err := indexFile(path)
 			if err != nil {
-				// A chunk that does not open is skipped, not fatal: one
-				// damaged day must not take the whole store down. It is
-				// left in place for inspection.
+				// One damaged day must not stop the store.
 				s.log.Warn("skipping unreadable chunk", "path", path, "error", err)
 				continue
 			}
@@ -396,8 +389,7 @@ func (s *Store) recover() error {
 			if seq <= sealed[chunkKey{st.id, dayOf(l.Ts)}] {
 				continue
 			}
-			// The reader reuses its buffer for the next record, and the body
-			// is a slice of it: keep a copy.
+			// The reader reuses its buffer.
 			e := rawEntry{Ts: l.Ts, Seq: seq, Body: bytes.Clone(body)}
 			if st.dedupe {
 				e.key = keyOf(e.Ts, e.Body)
@@ -443,8 +435,7 @@ func (s *Store) streamFor(l *wire.Log) (*stream, error) {
 		return st, nil
 	}
 	if len(s.streams) >= s.opts.MaxStreams {
-		// Fold: the folded set is bounded by statuses x envs, so this cannot recurse
-		// into creating unboundedly many streams.
+		// The folded set is bounded, so this cannot recurse without end.
 		s.folded.Add(1)
 		ls[0], ls[1], ls[2] = OverflowLabel, OverflowLabel, OverflowLabel
 		key = ls.key()
@@ -559,9 +550,7 @@ func (s *Store) Append(ctx context.Context, batch []wire.Log) error {
 	if err != nil {
 		return err
 	}
-	// Outside the write lock, so the next appender can write while this fsync runs and the fsync that
-	// follows answers both (group commit, ADR-0065). The logs are readable from the moment write
-	// returns and durable only after this; Append does not return before that.
+	// Outside the write lock, so that appends share fsyncs (ADR-0065).
 	if owed && !s.opts.NoSync && !s.opts.DeferSync {
 		if err := s.wal.Sync(); err != nil {
 			return fmt.Errorf("logstore: syncing WAL: %w", err)
@@ -587,17 +576,11 @@ func (s *Store) write(batch []wire.Log, bodies [][]byte) (owed bool, err error) 
 		streams[i] = st
 	}
 
-	// Drop what the head already holds. A queue consumer applies a batch, may
-	// crash before committing it, and applies it again: that must not show a
-	// line twice. The check is against the head as it was before this batch,
-	// so two identical lines inside one batch both survive (a real burst of
-	// the same message in one millisecond) while the same batch twice does
-	// not. The limit is the head: a batch whose first delivery was already
-	// sealed into a block is not recognized (docs/notes/M7.md).
+	// Against the head as it was before this batch, so that identical lines within one batch
+	// survive. A batch already sealed is not recognized (docs/notes/M7.md).
 	keys := make([]headKey, len(batch))
 	if s.opts.DedupeHead {
-		// Fresh slices: batch is the caller's, who may publish it to live tail
-		// afterwards and must see it as it passed it.
+		// batch is the caller's.
 		fresh := make([]wire.Log, 0, len(batch))
 		freshBodies := make([][]byte, 0, len(batch))
 		freshStreams := make([]*stream, 0, len(batch))
@@ -615,14 +598,10 @@ func (s *Store) write(batch []wire.Log, bodies [][]byte) (owed bool, err error) 
 		batch, bodies, streams, keys = fresh, freshBodies, freshStreams, freshKeys
 	}
 	if len(batch) == 0 {
-		// Every log was already here. They may be here because an earlier Append wrote them and has not
-		// synced yet (or its sync failed and this is the retry), so this call is owed a sync too: saying
-		// "stored" for logs a power cut could still take would be the ack-before-fsync bug.
+		// They may not be synced yet, so this call owes a sync too.
 		return true, nil
 	}
 
-	// One WAL record per ~8 MiB of bodies, numbered consecutively from the
-	// next sequence number. Nothing is handed out until the WAL has it.
 	base := s.seq + 1
 	var recs []wal.Record
 	for from := 0; from < len(bodies); {
@@ -637,11 +616,8 @@ func (s *Store) write(batch []wire.Log, bodies [][]byte) (owed bool, err error) 
 	if err := s.wal.Log(recs...); err != nil {
 		return false, fmt.Errorf("logstore: WAL: %w", err)
 	}
-	// The numbers are spent from here on, whether or not the sync below succeeds:
-	// the records may be on disk, and a retry that reused them would put two
-	// different logs under one sequence number, which breaks the (ts, seq) order
-	// and recovery's "already sealed" test. A failed sync can repeat logs after a
-	// restart (the caller was told to retry); it can never confuse two of them.
+	// Spent even if the sync fails: the records may be on disk, and reuse would put two logs under
+	// one number.
 	s.seq = base + uint64(len(batch)) - 1
 	seg := s.wal.Segment()
 	now := s.clk.Now()
@@ -662,8 +638,6 @@ func (s *Store) write(batch []wire.Log, bodies [][]byte) (owed bool, err error) 
 	}
 	for _, st := range full {
 		if err := s.seal(st); err != nil {
-			// The logs are durable in the WAL, so this is not a loss: the
-			// head stays and the next seal retries.
 			s.log.Error("sealing block", "stream", st.id, "error", err)
 		}
 	}
@@ -847,8 +821,7 @@ func (s *Store) loop() {
 		case <-s.stop:
 			return
 		case <-t.C():
-			// The clock's time, not the tick's: a tick that sat in its channel
-			// while the loop was busy carries the time it was due, not now.
+			// The tick may be stale.
 			now := s.clk.Now()
 			s.wmu.Lock()
 			if !s.closed {
@@ -941,9 +914,8 @@ func (s *Store) Backup(dst string) error {
 			n = cs.w.end
 		}
 		if err := backup.CopyPrefix(cs.path, filepath.Join(dst, rel), n); err != nil {
-			// Missing is fine only for a chunk that has never had a block: its file is
-			// created by the first write. A chunk the catalog says holds blocks and whose
-			// file is gone is damage, and a backup that skipped it would pass verification.
+			// Blocks without a file are damage, and a backup that skipped them would pass
+			// verification.
 			if errors.Is(err, os.ErrNotExist) && len(cs.blocks) == 0 {
 				continue
 			}

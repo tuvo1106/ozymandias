@@ -64,7 +64,6 @@ func TestPipeline_NumericStatusIsACodeNotASeverity(t *testing.T) {
 	if _, ok := l.Attrs["status"]; ok {
 		t.Fatal("status left in attrs")
 	}
-	// A line that has only a numeric status has no severity: it is info, not 503's class.
 	if l := one(t, p, `{"message":"m","status":200}`, meta()); l.Status != wire.StatusInfo {
 		t.Fatalf("%+v", l)
 	}
@@ -76,12 +75,10 @@ func TestPipeline_TraceIDs(t *testing.T) {
 	if l.TraceID != "0af7651916cd43dd8448eb211c80319c" || l.SpanID != "b7ad6b7169203331" {
 		t.Fatalf("%+v", l)
 	}
-	// Datadog's decimal ids are read as decimal: 1234567890123456 is 462d53c8abac0 in hex.
 	l = one(t, p, `{"message":"m","dd.trace_id":"1234567890123456","dd.span_id":"255"}`, meta())
 	if l.TraceID != "0000000000000000000462d53c8abac0" || l.SpanID != "00000000000000ff" {
 		t.Fatalf("%+v", l)
 	}
-	// An id that is not one is kept as an attribute rather than invented.
 	l = one(t, p, `{"message":"m","trace_id":"nope"}`, meta())
 	if l.TraceID != "" || l.Attrs["trace_id"] != "nope" {
 		t.Fatalf("%+v", l)
@@ -193,14 +190,11 @@ func TestRails_MemoryIsBounded(t *testing.T) {
 	if emitted != 10 || len(p.rails.groups) != maxRailsGroups {
 		t.Fatalf("emitted %d, %d open", emitted, len(p.rails.groups))
 	}
-	// Every line shares one received time, so only arrival order says which
-	// are oldest: exactly the first ten go, never one picked by map order.
 	for i := 0; i < 10; i++ {
 		if _, open := p.rails.groups[fmt.Sprintf("id%08d", i)]; open {
 			t.Fatalf("id%08d, among the oldest, is still open", i)
 		}
 	}
-	// One request cannot buffer unbounded lines either: absorb stops at the cap.
 	for i := 0; i < maxRailsLines*3; i++ {
 		p.Process(`[id00000500]   Parameters: {"n"=>1}`, meta())
 	}

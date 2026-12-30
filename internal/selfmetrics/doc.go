@@ -3,10 +3,10 @@
 // updates as it works (packets received, points dropped, fsync latency, …).
 //
 // Principle 6 of the plan is "dogfood": the system should be observable with
-// itself. In M0 the registry is only readable as JSON at GET /debug/vars on
-// both binaries. From M1 the agent also flushes it through its own pipeline,
-// so the ozymandias-self dashboard is built from exactly the same machinery as
-// any app's.
+// itself. The registry is readable as JSON at GET /debug/vars on both binaries,
+// and each flushes it through the ordinary metric pipeline, so the
+// ozymandias-self dashboard is built from exactly the same machinery as any
+// app's.
 //
 // Why not expvar or a Prometheus client? expvar has no tags, and a Prometheus
 // client library would be the one piece of metrics plumbing we didn't build —

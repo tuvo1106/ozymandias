@@ -50,7 +50,7 @@ func Compile(n Node) Filter {
 	case Attr:
 		return compileAttr(n)
 	}
-	panic("logql: unknown node type") // Node is closed; unreachable
+	panic("logql: unknown node type")
 }
 
 func compileAll(ns []Node) []Filter {
@@ -63,8 +63,7 @@ func compileAll(ns []Node) []Filter {
 
 // compileText matches the message, then every string attribute value.
 func compileText(t Text) Filter {
-	// A pattern with no literal part ("*", "**", "") has no segments, and
-	// containsWild with none is true: it matches every log.
+	// "*" has no segments, and matches every log.
 	segs := splitWild(strings.ToLower(t.Value))
 	return func(l *wire.Log) bool {
 		if containsWild(l.Message, segs) {
@@ -115,7 +114,7 @@ func LabelValue(l *wire.Log, key string) string {
 	case "trace_id":
 		return l.TraceID
 	case "env":
-		// Tags are canonical (sorted), so "the first env tag" is stable.
+		// Tags are sorted.
 		for _, t := range l.Tags {
 			if k, v := wire.SplitTag(t); k == "env" {
 				return v

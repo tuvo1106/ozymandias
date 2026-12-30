@@ -300,9 +300,7 @@ class Span:
         tb: TracebackType | None,
     ) -> None:
         """Finish the span; an ``Exception`` marks it as an error. Never swallows."""
-        # Falsy return: the exception that left the block keeps propagating, unchanged.
-        # A CancelledError is control flow, not a failure of the work, so it does not
-        # mark the span.
+        # A CancelledError is control flow, not a failure.
         if isinstance(exc, Exception):
             self.set_error(exc)
         self.finish()
@@ -440,8 +438,7 @@ class Tracer:
         self._register_process_hooks()
 
     def _register_process_hooks(self) -> None:
-        # Once per tracer, and only once enabled: a disabled SDK leaves no trace in the
-        # process. Weak references so a discarded tracer (common in tests) is collectable.
+        # Weak references, so that a discarded tracer can be collected.
         if self._hooks_registered:
             return
         self._hooks_registered = True
@@ -461,7 +458,7 @@ class Tracer:
         os.register_at_fork(after_in_child=after_fork_in_child)
 
     def _after_fork_in_child(self) -> None:
-        # A lock held by another thread at fork time stays held forever in the child.
+        # Held at the fork, it would stay held in the child.
         self._lock = threading.Lock()
         writer = self._writer
         if writer is not None:
@@ -653,9 +650,7 @@ class Tracer:
         return span
 
     def _finish(self, span: Span) -> None:
-        # Lock-free check-and-set: it only matters when two threads finish the *same*
-        # span in the same instant, which is a bug in the caller; the buffer is what
-        # needs the lock.
+        # No lock: two threads finishing one span is the caller's bug.
         if span._finished:
             return
         span._finished = True
@@ -680,8 +675,7 @@ class Tracer:
                 buf.spans.append(wire)
                 if len(buf.spans) > PARTIAL_FLUSH_SPANS:
                     chunk, buf.spans = buf.spans, []
-                    # The agent's priority sampler reads the chunk; a partial chunk has
-                    # no root to carry the decision, so its first span does.
+                    # A partial chunk has no root, and the agent reads the first span.
                     _stamp_priority(chunk[0], buf.priority)
         writer = self._writer
         if chunk is not None and writer is not None:
@@ -719,8 +713,7 @@ class Tracer:
             "meta": _limit(
                 meta, MAX_META_ENTRIES, (), lambda v: _clip(_meta_value(v), MAX_META_VALUE_BYTES)
             ),
-            # Finite only: one NaN written straight into ``span.metrics`` would make the
-            # whole chunk unencodable, and a non-finite metric is refused by the agent.
+            # One NaN would make the whole chunk unencodable.
             "metrics": _limit(
                 {
                     k: float(v)
@@ -834,8 +827,8 @@ class Tracer:
                 if priority is None:
                     priority = self._decide(ctx.trace_id, self._config.service or "unknown")
                 carrier[HEADER_PRIORITY] = str(priority)
-                # Always flagged as sampled: a dropped trace is recorded and counted too,
-                # and an OpenTelemetry service that saw the flag unset would record nothing.
+                # Always sampled: a dropped trace is still counted, and an OpenTelemetry service
+                # would record nothing.
                 carrier[HEADER_TRACEPARENT] = f"00-{ctx.trace_id}-{ctx.span_id}-01"
                 carrier[HEADER_TRACESTATE] = f"ozy=p:{max(priority, PRIORITY_AUTO_DROP)}"
         except Exception:

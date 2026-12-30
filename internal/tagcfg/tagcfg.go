@@ -86,9 +86,7 @@ func Validate(metric, mode string, keys []string) error {
 		return fmt.Errorf("keys: want 1-%d tag keys", MaxKeys)
 	}
 	for _, k := range keys {
-		// The wire's own grammar for a tag, so that every key a sender can use is a key a rule
-		// can name (a rule that cannot name the tag that is exploding is no use), and a bare
-		// key: `user`, not `user:1`.
+		// Any key that a sender can use must be one that a rule can name.
 		if strings.Contains(k, ":") || !wire.ValidTag(k) {
 			return fmt.Errorf("key %q: want a bare tag key (lowercase letter first, then letters, digits and _ . / -), not a key:value", k)
 		}

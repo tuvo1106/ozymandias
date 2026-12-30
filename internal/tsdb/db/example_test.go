@@ -49,8 +49,6 @@ func Example() {
 	}
 	fmt.Printf("stored %d samples across %d series\n", res.Samples, res.Series)
 
-	// A sample the store already has is refused rather than overwriting one:
-	// chunks are append-only (ADR-0011).
 	res, err = store.Append(ctx, []tsdb.SeriesSamples{{
 		Series:  tsdb.NewSeriesRef("http.request.count", []string{"env:prod", "route:/api"}),
 		Samples: []tsdb.Sample{{T: base, V: 999}},
@@ -61,7 +59,6 @@ func Example() {
 	fmt.Printf("backdated write: stored %d, rejected %d (%s)\n",
 		res.Samples, len(res.Rejected), res.Rejected[0].Reason)
 
-	// Selecting narrows by metric, by tag and by time, in that order.
 	set, err := store.Select(ctx, tsdb.Selector{
 		Metric:   "http.request.count",
 		Matchers: []tsdb.Matcher{{Key: "env", Value: "prod", Type: tsdb.Equal}},

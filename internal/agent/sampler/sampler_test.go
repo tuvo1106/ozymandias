@@ -32,11 +32,9 @@ func TestDecide_PriorityKeepsAndUserDropOverridesEverything(t *testing.T) {
 	if r := s.Decide(chunk("a", "r1", f(2), false), t0); r != Priority {
 		t.Errorf("priority 2: %q", r)
 	}
-	// Dropped by the head sampler, not an error, not rare: dropped.
 	if r := s.Decide(chunk("a", "r1", f(0), false), t0); r != Dropped {
 		t.Errorf("priority 0 on a seen route: %q", r)
 	}
-	// User drop beats an error and a first-seen resource.
 	if r := s.Decide(chunk("a", "brand-new", f(-1), true), t0); r != Dropped {
 		t.Errorf("user drop was overridden: %q", r)
 	}
@@ -54,7 +52,6 @@ func TestDecide_ErrorsAreKeptThroughATokenBucket(t *testing.T) {
 	if kept != 10 {
 		t.Fatalf("kept %d errors in one instant, want the bucket's 10", kept)
 	}
-	// One second later the bucket has refilled.
 	kept = 0
 	for i := 0; i < 100; i++ {
 		if s.Decide(chunk("a", "r", f(0), true), t0.Add(time.Second)) == Error {
@@ -64,7 +61,6 @@ func TestDecide_ErrorsAreKeptThroughATokenBucket(t *testing.T) {
 	if kept != 10 {
 		t.Fatalf("kept %d after a second, want 10", kept)
 	}
-	// Half a second refills half.
 	kept = 0
 	for i := 0; i < 100; i++ {
 		if s.Decide(chunk("a", "r", f(0), true), t0.Add(1500*time.Millisecond)) == Error {
@@ -90,8 +86,6 @@ func TestDecide_RareKeepsTheFirstOfEachResourcePerWindow(t *testing.T) {
 	if r := s.Decide(chunk("b", "GET /x", f(0), false), t0.Add(time.Minute)); r != Rare {
 		t.Errorf("the same resource in another service: %q", r)
 	}
-	// Continuous traffic must not keep postponing "rare": the window is measured
-	// from the last time it fired, not from the last sighting.
 	for _, m := range []int{2, 4} { // steady traffic in between
 		s.Decide(chunk("a", "GET /x", f(0), false), t0.Add(time.Duration(m)*time.Minute))
 	}
@@ -127,7 +121,6 @@ func TestDecide_NonTopLevelSpansAreNotRareCandidates(t *testing.T) {
 
 func TestRates_TargetOverObservedCappedAtOne(t *testing.T) {
 	s := New(Options{TargetTPS: 50, RateWindow: 10 * time.Second})
-	// 1000 traces/s for one service, 5/s for another, over a 10s window.
 	for sec := 0; sec < 10; sec++ {
 		at := t0.Add(time.Duration(sec) * time.Second)
 		for i := 0; i < 1000; i++ {

@@ -234,7 +234,6 @@ def test_close_is_bounded_by_its_budget_with_a_hung_agent(trace_agent: FakeTrace
     started = time.perf_counter()
     writer.close(0.3)
     assert time.perf_counter() - started < 1.5  # exit is never held hostage by a dead agent
-    # The flusher thread is a daemon: it can still be inside its request, and is not joined.
 
 
 def test_close_with_no_thread_flushes_inline(trace_agent: FakeTraceAgent) -> None:
@@ -287,7 +286,6 @@ def test_a_forked_child_gets_its_own_flusher_and_none_of_the_parents_queue(
     parent_thread = writer._thread
     assert parent_thread is not None
 
-    # Fork at the worst moment: the queue lock is held.
     with writer._lock, warnings.catch_warnings():
         warnings.simplefilter("ignore", DeprecationWarning)
         pid = os.fork()
@@ -311,7 +309,6 @@ def test_a_forked_child_gets_its_own_flusher_and_none_of_the_parents_queue(
     assert os.waitstatus_to_exitcode(wait_status) == 0
     tracer.flush()
     names = sorted(c[0]["name"] for c in trace_agent.chunks())
-    # Each chunk exactly once: the child did not re-send the parent's.
     assert names == ["child-trace", "parent-before-fork"]
 
 

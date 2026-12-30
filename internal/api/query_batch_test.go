@@ -77,12 +77,9 @@ func TestQueryBatch_AnswersEachQuery(t *testing.T) {
 			t.Errorf("result %d has no series: %v", i, r)
 		}
 	}
-	// The structured entry is translated, like it is on /api/v1/query.
 	if q, _ := results[2]["query"].(string); !strings.Contains(q, "queue.depth") {
 		t.Errorf("the M1 parameters were not translated: %q", q)
 	}
-	// The window belongs to the batch, so it is reported once — and the
-	// interval does not, because a rollup can put one query on its own grid.
 	if out["from"] != 1789999980.0 || out["to"] != 1790000000.0 {
 		t.Errorf("window %v/%v", out["from"], out["to"])
 	}
@@ -122,8 +119,6 @@ func TestQueryBatch_OneBadQueryDoesNotSinkTheBatch(t *testing.T) {
 	if msg, _ := bad["error"].(string); msg == "" {
 		t.Error("no error message, so nothing can be shown in the widget")
 	}
-	// A failed query carries no half-built answer — and says so with an empty
-	// list, because every result has the same fields.
 	series, ok := bad["series"].([]any)
 	if !ok {
 		t.Fatalf("the failed result has no series field: %v", bad)
@@ -147,7 +142,6 @@ func TestQueryBatch_AllQueriesBadIsStill200(t *testing.T) {
 			t.Errorf("result %d: %v", i, r)
 		}
 	}
-	// No grid was planned for either, and inventing one would be a lie.
 	for i, r := range resultsOf(t, out) {
 		if r["interval"] != 0.0 {
 			t.Errorf("result %d: interval %v, want 0 — it was never evaluated", i, r["interval"])
@@ -197,7 +191,6 @@ func TestQueryBatch_TooManyQueriesIs400(t *testing.T) {
 		t.Errorf("error %q does not say what the limit is", msg)
 	}
 
-	// The boundary itself is answered.
 	code, out = post(t, h, "/api/v1/query/batch",
 		`{"queries":[`+strings.Join(qs[:evalMaxQueriesPerBatch], ",")+`],`+batchWindow+`}`)
 	if code != 200 {
@@ -219,7 +212,6 @@ func TestQueryBatch_AnOversizedBodyIs400(t *testing.T) {
 	if !strings.Contains(msg, fmt.Sprint(maxBatchBodyBytes)) {
 		t.Errorf("error %q does not name the batch's limit", msg)
 	}
-	// And the single-query limit is still its own, smaller one.
 	if maxBatchBodyBytes <= maxBodyBytes {
 		t.Errorf("the batch limit (%d) is not larger than one query's (%d)", maxBatchBodyBytes, maxBodyBytes)
 	}
@@ -263,8 +255,6 @@ func TestQueryBatch_WarningsArePerQueryAndAlwaysPresent(t *testing.T) {
 			t.Errorf("result %d has no warnings array: %v", i, r)
 		}
 	}
-	// The bare `route` term is widened to `route:*`, and the warning that says
-	// so belongs to the query that caused it and to no other.
 	if n := len(results[0]["warnings"].([]any)); n != 0 {
 		t.Errorf("the first query collected %d warnings that are not its own", n)
 	}
@@ -325,8 +315,6 @@ func TestQueryBatch_ResponseShape(t *testing.T) {
 	if len(ok.Series[0].Points) == 0 || ok.Series[0].Scope == "" {
 		t.Errorf("the series is not renderable: %+v", ok.Series[0])
 	}
-	// Each point is the [t, v] pair the single-query endpoint already sends;
-	// a batch must not invent a second spelling of a point.
 	for i, p := range ok.Series[0].Points {
 		if len(p) != 2 {
 			t.Errorf("point %d is %d values, want [t, v]", i, len(p))
@@ -402,8 +390,6 @@ func TestBatchOutcome_ClassifiesFailures(t *testing.T) {
 			if tc.leaks != "" && strings.Contains(got.Error, tc.leaks) {
 				t.Errorf("error %q leaks %q to the caller", got.Error, tc.leaks)
 			}
-			// The index and the query survive: a widget has to know which of
-			// its twelve neighbours this belongs to.
 			if got.Index != 2 || got.Query != "p95:lat{*}" {
 				t.Errorf("%+v lost its identity", got)
 			}
@@ -413,8 +399,6 @@ func TestBatchOutcome_ClassifiesFailures(t *testing.T) {
 			if gotLogged := len(sink.records) > 0; gotLogged != tc.logged {
 				t.Errorf("logged = %v, want %v (records: %d)", gotLogged, tc.logged, len(sink.records))
 			}
-			// Whatever was hidden from the caller is in the log, or nobody
-			// can act on it.
 			if tc.leaks != "" && tc.logged {
 				found := false
 				for i := range sink.records {
@@ -484,7 +468,6 @@ func TestQueryBatch_AQueryWithItsOwnRollupReportsItsOwnInterval(t *testing.T) {
 	if plain == rolled {
 		t.Errorf("both results report %v; the rollup did not set its own grid", plain)
 	}
-	// And each result's points are on the grid it claims.
 	for i, r := range results {
 		series := r["series"].([]any)
 		if len(series) == 0 {

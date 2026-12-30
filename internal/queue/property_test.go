@@ -37,8 +37,7 @@ import (
 func TestProperty_ConsumedSequenceIsTheProducedSequence(t *testing.T) {
 	rapid.Check(t, func(rt *rapid.T) {
 		dir := t.TempDir()
-		// The largest record drawn is 9 + 16 + "p59-" + 20 four-byte
-		// runes = 109 bytes, and a segment must hold one.
+		// The largest record drawn is 109 bytes, and a segment must hold one.
 		segSize := int64(rapid.IntRange(110, 300).Draw(rt, "segSize"))
 		openTopic := func() *Topic {
 			tp, err := Open(Options{Dir: dir, SyncInterval: -1, SegmentSize: segSize})
@@ -123,10 +122,7 @@ func TestProperty_ConsumedSequenceIsTheProducedSequence(t *testing.T) {
 					rt.Fatalf("Close: %v", err)
 				}
 				if rapid.Bool().Draw(rt, "abandoned") {
-					// A whole record the crashed run wrote but never
-					// acknowledged (its producer was waiting on the fsync).
-					// It survives in the page cache, so the next run must
-					// deliver it under the next offset: at-least-once.
+					// Written but never acknowledged: it survives in the page cache.
 					p := fmt.Sprintf("abandoned%d", i)
 					w, err := wal.Open(wal.Options{Dir: dir, SegmentSize: segSize})
 					if err != nil {
@@ -155,7 +151,6 @@ func TestProperty_ConsumedSequenceIsTheProducedSequence(t *testing.T) {
 				attach()
 			}
 		}
-		// Drain both: everything acknowledged is still there.
 		for _, n := range names {
 			m := models[n]
 			for m.cursor < len(acked) {

@@ -36,7 +36,7 @@ export function NewMonitorPage() {
 export function EditMonitorPage() {
   const id = Number(useParams().id);
   if (!Number.isInteger(id)) return <ErrorText>Not a monitor id.</ErrorText>;
-  // Keyed by id: another monitor is a fresh mount, so a fresh read.
+  // Keyed by id: another monitor is a fresh mount.
   return <EditLoader key={id} id={id} />;
 }
 
@@ -92,9 +92,7 @@ export function MonitorEditor({ initial, id, provisioned = false }: { initial: M
   const asked = useDebouncedValue(preview, VALIDATE_DEBOUNCE_MS);
   const validation = useValidation(asked.ok ? asked.definition : undefined);
   const valid = validation.data?.valid === true ? validation.data : undefined;
-  // Backtest only what the server said is valid, and only the draft it said
-  // it about: a placeholder answer for an older draft must not start a replay
-  // of the newer one.
+  // A placeholder verdict is about an older draft.
   const backtestDef = valid && !validation.isPlaceholderData && asked.ok ? asked.definition : undefined;
   const backtest = useBacktest(backtestDef, id);
   const notifiers = useNotifiers();

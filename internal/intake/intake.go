@@ -42,8 +42,7 @@ type Options struct {
 	Traces SpanStore
 	// Queue, if set, switches intake to queued mode: a request is validated,
 	// made durable on its signal's topic and answered 202, and the stores are
-	// fed by Run. Nil is direct mode, the pre-M7 path. It must hold every
-	// topic in Topics.
+	// fed by Run. Nil is direct mode. It must hold every topic in Topics.
 	Queue map[string]Producer
 	// CommitSync lists, per topic, the stores a queue consumer syncs after it has applied a
 	// batch and before it commits the batch's offset (ADR-0063). A store is listed exactly when
@@ -234,18 +233,14 @@ func (in *Intake) admitSeries(ctx context.Context, valid []wire.Series, now time
 	kept := make([]wire.Series, 0, len(valid))
 	for _, s := range valid {
 		s.Tags = in.filterTags(s.Metric, s.Tags)
-		// The key's limit first, before the registry: a series refused here must not have
-		// registered its metric name, or a key at its limit could still mint metric names
-		// without bound, which is the bomb the limit is for. Before the queue, so the sender
-		// hears of it in both modes. A nil principal (auth off, or ozyd's own metrics)
-		// admits everything.
+		// Before the registry and the queue: a refused series must not register its metric name.
 		p := auth.FromContext(ctx)
 		if ok, why := p.AdmitSeries(s.Metric, s.Tags); !ok {
 			errs = append(errs, fmt.Sprintf("%q: %s", s.Metric, why))
 			continue
 		}
 		if err := in.opts.Registry.Observe(ctx, s.Metric, s.Type, s.Interval, now); err != nil {
-			p.ForgetSeries(s.Metric, s.Tags) // refused after all: it takes no slot
+			p.ForgetSeries(s.Metric, s.Tags)
 			if !errors.Is(err, meta.ErrTypeConflict) {
 				in.opts.Logger.Error("intake: metadata", "err", err)
 				return nil, nil, errors.New("metadata store unavailable")

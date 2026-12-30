@@ -82,7 +82,6 @@ func TestWAL_Golden(t *testing.T) {
 		}
 	}
 
-	// And the writer still produces those exact bytes.
 	tmp := t.TempDir()
 	w, err := Open(Options{Dir: tmp})
 	if err != nil {

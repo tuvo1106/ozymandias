@@ -99,8 +99,7 @@ func (g *railsGrouper) consume(line string, m Meta) (done []groupedEvent, handle
 		g.opened++
 		g.groups[id] = grp
 		g.order = append(g.order, grp)
-		// Finished groups linger in order until they reach the front; keep it
-		// within twice the live count so a long-open request cannot make it grow.
+		// Bounds the finished groups that a long-open request holds up.
 		if len(g.order) > 2*len(g.groups)+64 {
 			live := g.order[:0]
 			for _, o := range g.order {
@@ -116,7 +115,6 @@ func (g *railsGrouper) consume(line string, m Meta) (done []groupedEvent, handle
 		grp.fields["trace_id"] = id
 	}
 	grp.lines++
-	// Past the cap only the terminal line is read: a chatty request still ends.
 	if grp.lines <= maxRailsLines || railsCompleted.MatchString(rest) {
 		grp.absorb(rest)
 	}
@@ -178,7 +176,7 @@ func (g *railsGrouper) evictOldest() []groupedEvent {
 		g.order[0] = nil
 		g.order = g.order[1:]
 		if g.groups[oldest.id] != oldest {
-			continue // finished or flushed already
+			continue
 		}
 		delete(g.groups, oldest.id)
 		return []groupedEvent{oldest.event(true)}

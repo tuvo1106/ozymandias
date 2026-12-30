@@ -94,8 +94,7 @@ export function localCompletions(ctx: CompletionContext, variables: readonly str
             ? VOCABULARY.fill_modes
             : undefined;
       if (!list) {
-        // An unknown modifier, or one that takes no argument: the parse error
-        // will name it; an empty list here would read as "no methods exist".
+        // An empty list would read as "no methods exist".
         return { status: "none" };
       }
       return ready(
@@ -159,8 +158,7 @@ export function storeCompletions(ctx: CompletionContext, lookup: Lookup): Comple
     case "tagValue":
       return ready(
         names.map((n) => ({ label: n, insert: n, detail: `${ctx.key} value` })),
-        // The values endpoint returns a capped list, so "none match" is only
-        // true of the values it returned — said, rather than implied complete.
+        // The list is capped, so it cannot say that no value matches.
         `No value of ${ctx.key} on ${ctx.metric} starts with "${ctx.prefix}" among those the store returned.`,
       );
     default:

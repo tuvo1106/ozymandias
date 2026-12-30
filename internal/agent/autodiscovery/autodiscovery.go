@@ -160,16 +160,12 @@ func (d *Discovery) Sync(ctx context.Context) {
 		for check, raw := range groups(ct.Labels) {
 			it := item{ct: ct, check: check}
 			it.resolved, it.err = d.resolveAll(ct, raw)
-			// The name is part of what the instance was built from (its name,
-			// its container_name tag): docker rename keeps the id and the
-			// labels, and the check must follow the container's metrics to
-			// the new name.
+			// docker rename keeps the id and the labels.
 			it.fp = ct.Name() + "\x01" + fingerprint(it.resolved, it.err)
 			seen[key{ct.ID, check}] = it
 		}
 	}
-	// Gone first, so a replica number a departed container held is free
-	// for one that arrived in the same sync.
+	// Departed containers first, to free their replica numbers.
 	for k, m := range d.running {
 		if _, ok := seen[k]; !ok {
 			m.remove()
@@ -182,7 +178,6 @@ func (d *Discovery) Sync(ctx context.Context) {
 		}
 	}
 	images := d.images(ctx, seen)
-	// In a stable order, so replica numbers do not depend on map order.
 	for _, k := range slices.SortedFunc(maps.Keys(seen), func(a, b key) int {
 		return strings.Compare(a.id+"\x00"+a.check, b.id+"\x00"+b.check)
 	}) {
@@ -221,7 +216,7 @@ const inspectConcurrency = 8
 // whose inspect hangs holds one slot and not the answers of the rest, a slow
 // daemon has seconds to answer in, and a sync always ends.
 func (d *Discovery) images(ctx context.Context, seen map[key]item) map[string]imageAnswer {
-	need := map[string]string{} // container id → the list's image
+	need := map[string]string{}
 	for k, it := range seen {
 		m := d.running[k]
 		if it.err == nil && (m != nil && m.guessed || m == nil && d.failed[k] != it.fp) {
@@ -289,13 +284,12 @@ func (d *Discovery) sync(k key, it item, ans imageAnswer) {
 	switch {
 	case old == nil:
 	case !old.guessed:
-		image, ierr = old.image, nil // it cannot change while the container keeps its id
+		image, ierr = old.image, nil
 	case ierr != nil:
-		image = old.image // the list as it was then: a tag moved since is an id now
+		image = old.image
 	}
 	if unchanged {
-		// Only its image was in doubt. Still unknown, or as guessed: leave the
-		// check running, since rebuilding it would reset its rates.
+		// Rebuilding a running check would reset its rates.
 		if ierr != nil {
 			return
 		}

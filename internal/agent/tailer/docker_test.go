@@ -218,7 +218,6 @@ func TestDocker_FollowsMatchingContainersWithTheirServiceAndSource(t *testing.T)
 	if l.Service != "proj-api" || l.Source != "python" || l.Host != "box" || l.Status != wire.StatusInfo || l.Tags[0] != "env:dev" {
 		t.Fatalf("%+v", l)
 	}
-	// stderr only decides when nothing recognised the line.
 	if r.sink.logs[1].Status != wire.StatusInfo {
 		t.Fatalf("%+v", r.sink.logs[1])
 	}
@@ -257,7 +256,6 @@ func TestDocker_LabelsConfigureAContainerWithNoAgentConfig(t *testing.T) {
 	r.api.add("c2", "quiet", map[string]string{"x": "y"}) // no opt-in, not collect-all
 	r.api.logs["c1"].lines = []fakeLine{{at(1), `{"level":"warn","message":"hi"}`, false}}
 	r.api.logs["c2"].lines = []fakeLine{{at(1), "ignored", false}}
-	// First scan is the agent's start: history is skipped. Make the log post-date it.
 	r.api.logs["c1"].lines[0].ts = t0.Add(time.Hour)
 	r.scan()
 	r.wantMessages("hi")
@@ -432,7 +430,6 @@ func TestDocker_AStoppedContainerIsDrainedThenForgottenAndFollowedAgainWhenItRet
 	r.scan()
 	r.wantMessages("before stop")
 	waitFor(t, func() bool { r.d.mu.Lock(); defer r.d.mu.Unlock(); c := r.d.conts["c1"]; return c != nil && isDone(c) })
-	// Restarted: listed again, new line.
 	r.api.mu.Lock()
 	r.api.logs["c1"].lines = append(r.api.logs["c1"].lines, fakeLine{at(5), "after restart", false})
 	r.api.mu.Unlock()

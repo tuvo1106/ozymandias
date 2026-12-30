@@ -283,7 +283,7 @@ func (c *Check) family(f *om.Family, now time.Time, e *emitter) {
 	case om.TypeCounter:
 		for _, s := range f.Samples {
 			if strings.HasSuffix(s.Name, "_created") && s.Name != f.Name {
-				continue // a start time, not a count
+				continue
 			}
 			name, ok := c.name(s.Name)
 			if !ok {
@@ -303,7 +303,7 @@ func (c *Check) family(f *om.Family, now time.Time, e *emitter) {
 		c.summary(f, now, e)
 	case om.TypeGaugeHistogram:
 		c.gaugeHistogram(f, e)
-	default: // gauge, unknown, info, stateset
+	default:
 		for _, s := range f.Samples {
 			if name, ok := c.name(s.Name); ok {
 				e.add(collector.Metric{Name: name, Value: s.Value, Tags: c.tags(s.Labels, "")})
@@ -324,7 +324,7 @@ func (c *Check) histogram(f *om.Family, now time.Time, e *emitter) {
 	}
 	for _, h := range hs {
 		tags := c.tags(h.Labels, "")
-		key := f.Name + "\x00" + h.Key // seriesKey(f.Name, h.Labels), already computed
+		key := f.Name + "\x00" + h.Key
 		prev, seen := c.buckets[key]
 		if !c.admit(seen, e) {
 			continue
@@ -464,7 +464,7 @@ func (c *Check) sumCount(name, key string, hasSum bool, sum float64, hasCount bo
 				d = sum
 			}
 		} else if d, ok = c.counts.Change(sumKey, sum, now); ok && d < 0 {
-			d = sum // no count to ask: a fall is a restart, as for a counter
+			d = sum
 		}
 		if ok {
 			e.add(collector.Metric{Name: name + ".sum", Kind: collector.Count, Value: d, Tags: tags})

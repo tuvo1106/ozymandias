@@ -65,10 +65,8 @@ func TestEndToEnd_DistributionToPercentile(t *testing.T) {
 	}
 	defer conn.Close()
 
-	// Two routes with different shapes, over three orders of magnitude, so that a p95 that
-	// ignored the grouping or averaged the routes would be visibly wrong. Sent in two
-	// flushes and queried at an interval that spans both, so the query has to *merge* two
-	// agent buckets: in one bucket this would pass with merging disabled.
+	// Shapes three orders of magnitude apart, in two flushes: ignoring the grouping or the merge
+	// gives a visibly wrong p95.
 	sent := map[string][]float64{}
 	send := func(batch int) {
 		t.Helper()
@@ -122,17 +120,13 @@ func TestEndToEnd_DistributionToPercentile(t *testing.T) {
 		return out
 	}
 
-	// One output bucket spanning both agent buckets: the answer can only be
-	// right if the two sketches were merged.
 	const url = "/api/v1/query?metric=http.request.duration&agg=p95&by=route" +
 		"&filter=service:checkout&from=1790000000&to=1790000019&interval=20"
 	const countsURL = "/api/v1/query?metric=http.request.duration.count&agg=sum&by=route" +
 		"&from=1790000000&to=1790000019&interval=20"
 
-	// Wait on the sketches themselves. A non-null p95 may come from the first flush alone,
-	// and `.count` is visible *before* its sketch, because the intake writes the scalars
-	// first (ADR-0015). Two buckets, because 600 observations in one would answer the same
-	// p95 without any merge.
+	// Two buckets: a p95 may come from the first flush alone, and .count is visible before its
+	// sketch (ADR-0015).
 	sketchesFor := func(route string) sketchState {
 		ref := tsdb.NewSeriesRef("http.request.duration",
 			[]string{"host:box", "route:" + route, "service:checkout"})
@@ -146,11 +140,7 @@ func TestEndToEnd_DistributionToPercentile(t *testing.T) {
 		}
 		return st
 	}
-	// Eventually formats its message from arguments evaluated at the call
-	// site — before a single poll — so reading the store there would report
-	// the state before the first check and always say zero. A Stringer defers
-	// the read to the moment the failure is formatted, which is the only
-	// moment whose answer is worth printing.
+	// A Stringer: Eventually evaluates its arguments before the first poll.
 	testutil.Eventually(t, 5*time.Second, func() bool {
 		return sketchesFor("/items").complete() && sketchesFor("/checkout").complete()
 	}, "sketches never completed (want 300 observations in 2 buckets each): %v",
@@ -167,8 +157,6 @@ func TestEndToEnd_DistributionToPercentile(t *testing.T) {
 		}
 	}
 
-	// The exact aggregates took the ordinary path beside the sketches, so
-	// they are queryable as series — and they are exact, not estimates.
 	counts := query(countsURL)
 	for route := range sent {
 		if counts[route] != 300 {
@@ -184,7 +172,6 @@ func TestEndToEnd_DistributionToPercentile(t *testing.T) {
 		}
 	}
 
-	// A distribution does not answer avg, and says what to ask instead.
 	rec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(rec, httptest.NewRequest("GET",
 		"/api/v1/query?metric=http.request.duration&agg=avg&from=1790000000&to=1790000019", nil))

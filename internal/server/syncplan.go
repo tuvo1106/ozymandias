@@ -48,8 +48,6 @@ func (p syncPlan) syncers(metrics tsdb.MetricStore, sk *sketchstore.Store, ls *l
 	if p.tsdb {
 		m, ok := metrics.(intake.Syncer)
 		if !ok {
-			// A store opened to defer its fsync that cannot be synced would be a store that
-			// is never durable: refuse to start rather than discover it in a power cut.
 			return nil, errors.New("the metric store was opened to defer its fsync but cannot Sync")
 		}
 		metric = []intake.Syncer{m}

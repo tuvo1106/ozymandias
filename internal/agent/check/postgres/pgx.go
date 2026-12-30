@@ -29,9 +29,7 @@ const (
 func dialPgx(ctx context.Context, cfg Config) (conn, error) {
 	pc, err := pgx.ParseConfig(connString(cfg))
 	if err != nil {
-		// pgconn's parse errors redact the password; the URL itself is
-		// never put in an error here.
-		return nil, err
+		return nil, err // pgconn redacts the password: never add the URL to this error
 	}
 	c, err := pgx.ConnectConfig(ctx, pc)
 	if err != nil {
@@ -65,7 +63,7 @@ func (p pgxConn) Close(ctx context.Context) error { return p.c.Close(ctx) }
 func (p pgxConn) Connections(ctx context.Context) (n int64, err error) {
 	err = p.c.QueryRow(ctx, connectionsQuery).Scan(&n)
 	if pe := (*pgconn.PgError)(nil); errors.As(err, &pe) && pe.Code == undefinedColumn {
-		err = p.c.QueryRow(ctx, connectionsQueryOld).Scan(&n) // before PostgreSQL 10
+		err = p.c.QueryRow(ctx, connectionsQueryOld).Scan(&n)
 	}
 	return n, err
 }

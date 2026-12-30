@@ -64,8 +64,6 @@ func (k *keyAPI) create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	case err != nil:
-		// Ours, not the caller's: say so, and keep the database's wording out of
-		// the response.
 		writeError(w, http.StatusInternalServerError, "could not create the key")
 		return
 	}

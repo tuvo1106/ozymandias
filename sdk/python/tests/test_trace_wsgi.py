@@ -300,8 +300,6 @@ def test_one_middleware_emits_the_span_and_the_request_metrics(
     app.wsgi_app = MetricsMiddleware(app.wsgi_app, client=client)  # type: ignore[method-assign]
     app.test_client().post("/api/v1/boom")
     (tags,) = count_tags(agent, client)
-    # The hand-added metrics middleware is outermost and claims the request; the patched
-    # wsgi_app inside it passes through, so there is one count and no span.
     assert tags == {
         "route": "/api/v1/boom",
         "method": "POST",
@@ -446,8 +444,7 @@ def test_a_failure_while_finishing_the_span_never_reaches_the_request(
     def boom(*a: Any, **k: Any) -> Any:
         raise RuntimeError("tracer is broken")
 
-    # Broken after the span started (breaking ``Span.set_tag`` would break ``start_span``
-    # first, which hands back a no-op span and never reaches the finishing code).
+    # Breaking Span.set_tag would break start_span first, and never reach the finishing code.
     monkeypatch.setattr(TraceMiddleware, "_finish_span", staticmethod(boom))
     client = make_client()
     app = build()
@@ -498,7 +495,6 @@ def test_patch_is_idempotent_and_unpatch_restores(traced: FakeTraceAgent) -> Non
         Flask.full_dispatch_request, "__ozy_wrapped__", False
     )
     build().test_client().get("/api/v1/items/1")
-    # The handler's own span is still sent, as a root of its own: no request wraps it now.
     assert [s["name"] for s in spans_of(traced)] == ["handler.work"]
 
 

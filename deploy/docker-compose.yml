@@ -1,13 +1,13 @@
 # ozymandias — local stack.  `make up` / `make down` (see Makefile).
 #
-#   ozyd  UI + API + (from M1) intake, on :9400. State in the named
+#   ozyd       UI, API and intake, on :9400. State in the named
 #              volume `ozymandias-data` (`make down-v` wipes it).
 #   agent      per-host collector: trace/health HTTP on :8126, statsd on
-#              :8125/udp (listening from M1).
+#              :8125/udp, OpenTelemetry on :4318.
 #
 # Both join the external network `ozymandias` (created by `make up`), which is
 # how instrumented apps' containers reach the agent by name:
-# OZY_AGENT_HOST=agent (docs/plan/integrations.md §0).
+# OZY_AGENT_HOST=agent (docs/onboarding.md).
 #
 # Colima note: its default ssh port forwarder does NOT forward UDP from the
 # Mac into containers, so a host process (e.g. a dev server) can't reach

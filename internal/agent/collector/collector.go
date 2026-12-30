@@ -27,9 +27,8 @@ const (
 	// would change with the zoom. A per-second value is a level: averaged
 	// over a bucket it is the bucket's rate, at any width.
 	Rate
-	// Count is a number of events that happened during the interval, for
-	// things observed as events rather than read from a counter (a container
-	// exiting, in M3's docker collector).
+	// Count is a number of events that happened during the interval, for things
+	// observed as events rather than read from a counter (a container exiting).
 	Count
 	// Distribution is a set of observations over the interval, carried as a
 	// DDSketch in Metric.Sketch (Value is ignored), so percentiles come out

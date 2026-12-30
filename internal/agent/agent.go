@@ -145,8 +145,6 @@ func New(cfg config.Agent, opts Options) (*Agent, error) {
 
 	collectors := slices.Clone(opts.Collectors)
 	if h := cfg.Collectors.Host; h.Enabled {
-		// New does not require that Validate ran, so a bad pattern is an
-		// error here too, not a panic.
 		exclude, err := h.Excludes()
 		if err != nil {
 			return nil, err
@@ -192,8 +190,6 @@ func New(cfg config.Agent, opts Options) (*Agent, error) {
 		return nil, fmt.Errorf("collectors.checks: %w", err)
 	}
 	collectors = append(collectors, configured...)
-	// Straight to the forwarder: collector output is one value per series
-	// per run already, which is what the aggregator would have produced.
 	a.sched = collector.New(collector.Options{
 		Collectors: collectors,
 		Interval:   cfg.Collectors.Interval,
@@ -256,7 +252,7 @@ func New(cfg config.Agent, opts Options) (*Agent, error) {
 				env = v
 			}
 		}
-		// Statistics first, samplers second: see package concentrator.
+		// Statistics before sampling: see package concentrator.
 		receiver := tracerecv.New(tracerecv.Options{
 			Observer: concentrator.New(concentrator.Options{Sink: a.agg, Env: env, MaxResources: cfg.Traces.MaxResourcesPerService, Registry: a.reg, Clock: a.clock}),
 			Decider: sampler.New(sampler.Options{TargetTPS: cfg.Traces.MaxTracesPerSecond, ErrorTPS: cfg.Traces.ErrorTracesPerSecond,
@@ -420,14 +416,8 @@ func (a *Agent) Run(ctx context.Context, ln net.Listener) error {
 	if a.statsd != nil {
 		wg.Go(func() { statsdErr = a.statsd.Run(inputs) })
 	}
-	// Collectors stop at SIGTERM itself, in parallel with the HTTP drain,
-	// not after it: they are reads, nothing is waiting on them, and their
-	// bounded wait for a stuck one (collector.DefaultShutdownTimeout) then
-	// overlaps the drain instead of adding to the stop grace period. Their
-	// context is also cancelled when Serve returns for any other reason (the
-	// listener failed), or the agent would wait for them forever. The event
-	// watcher feeds the aggregator, so it runs until the inputs stop and a
-	// container that dies during the drain is still in the final flush.
+	// With the HTTP drain, not after it, so that a stuck collector does not extend the stop grace
+	// period.
 	collectors, stopCollectors := context.WithCancel(ctx)
 	defer stopCollectors()
 	wg.Go(func() { a.sched.Run(collectors) })
@@ -437,8 +427,6 @@ func (a *Agent) Run(ctx context.Context, ln net.Listener) error {
 	if a.watcher != nil {
 		wg.Go(func() { a.watcher.Run(inputs) })
 	}
-	// Log tailers stop with the collectors: they read, and on the way out deliver
-	// what is pending. They send to ozyd themselves, not through the forwarder.
 	a.logs.run(collectors, func(f func()) { wg.Go(f) })
 
 	if a.otlp != nil {
@@ -467,9 +455,6 @@ func (a *Agent) Run(ctx context.Context, ln net.Listener) error {
 	fctx, cancel := context.WithTimeout(context.Background(), a.cfg.Forwarder.ShutdownTimeout)
 	defer cancel()
 	if ferr := a.fwd.Shutdown(fctx); ferr != nil {
-		// Logged, not returned: data lost because ozyd is down at
-		// shutdown is worth a warning, but the agent itself did its job and
-		// should exit 0.
 		a.log.Warn("forwarder: undelivered data at shutdown", "err", ferr)
 	}
 	if statsdErr != nil && !errors.Is(statsdErr, net.ErrClosed) {

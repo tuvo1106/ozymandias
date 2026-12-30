@@ -244,8 +244,6 @@ function EditHandles({
     drag.current = null;
     if (d) edit.onLayout(widget.id, d.last, true);
   };
-  // A cancelled drag (the pointer left the window, a touch was taken over)
-  // puts the widget back where it started rather than where it happened to be.
   const cancel = () => {
     const d = drag.current;
     drag.current = null;
@@ -284,8 +282,6 @@ function EditHandles({
         className={`${handle} bottom-1 right-1 h-3 w-3 cursor-se-resize`}
       />
       {edit.stale.has(widget.id) ? (
-        // Bottom-left: the move bar is centred at the top, and on a narrow
-        // widget a badge up there covered it.
         <span role="status" className="absolute bottom-1 left-1 z-10 rounded bg-ink/80 px-1 text-[10px] text-page">
           Updating preview…
         </span>

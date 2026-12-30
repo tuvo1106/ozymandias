@@ -57,8 +57,6 @@ func TestParse_ThirdPartyClientCaptures(t *testing.T) {
 				metrics++
 				fmt.Fprintf(&out, "%-64s → %s\n", line, render(&m))
 
-				// Invariants worth stating outright, not just snapshotting:
-				// the extension fields must vanish, not leak into a tag.
 				m.EachTag(func(tag []byte) {
 					if k, _, ok := strings.Cut(string(tag), ":"); ok && (k == "c" || k == "card") {
 						t.Errorf("%s: extension field leaked in as tag %q", line, tag)

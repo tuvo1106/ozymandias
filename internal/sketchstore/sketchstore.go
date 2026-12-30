@@ -232,8 +232,6 @@ func loadIDs(db *pebble.DB) (ids map[uint64]string, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("sketchstore: reading the series index: %w", err)
 	}
-	// An iterator reports read errors from Close as well as from Error, so
-	// both are joined into the result rather than one being trusted.
 	defer func() { err = errors.Join(err, it.Close()) }()
 	for it.First(); it.Valid(); it.Next() {
 		k := it.Key()
@@ -303,10 +301,8 @@ func (s *Store) append(ctx context.Context, entries []Entry) (res AppendResult, 
 			res.Rejected = append(res.Rejected, tsdb.Rejected{Series: e.Series, Reason: err.Error()})
 			continue
 		}
-		// The index entry goes in before the points it indexes, so a batch
-		// that is only partly applied can leave an index entry with nothing
-		// under it — which retention sweeps — but never points with no index
-		// entry, which it cannot.
+		// The index first: retention sweeps an entry with no points, but never finds points with no
+		// entry.
 		if key := e.Series.Key(); s.known(id) != key && newIDs[id] != key {
 			if err := batch.Set(seriesKey(id), []byte(key), nil); err != nil {
 				return res, fmt.Errorf("sketchstore: recording series %s: %w", key, err)
@@ -429,7 +425,7 @@ func (s *Store) Read(ctx context.Context, ref tsdb.SeriesRef, fromMs, toMs int64
 // each one into its bucket as it arrives costs the buckets; collecting them
 // first costs the window.
 func (s *Store) ReadEach(ctx context.Context, ref tsdb.SeriesRef, fromMs, toMs int64, fn func(Point) error) error {
-	// If the database fails, the read is left behind (pebbledir.Do). It must not call fn after this has returned.
+	// An abandoned read (pebbledir.Do) must not call fn after this returns.
 	var mu sync.Mutex
 	left := false
 	defer func() { mu.Lock(); left = true; mu.Unlock() }()
@@ -452,12 +448,11 @@ func (s *Store) readEach(ctx context.Context, ref tsdb.SeriesRef, fromMs, toMs i
 	}
 	id := SeriesID(ref)
 	if held := s.known(id); held != "" && held != ref.Key() {
-		// Another series owns this id. Returning its sketches would be worse
-		// than returning none.
+		// Another series owns this id.
 		return nil
 	}
 	from := clampSeconds(fromMs)
-	// The bound is exclusive, so it is the second after the last one wanted.
+	// The bound is exclusive.
 	to := clampSeconds(toMs)
 	upper := seriesEnd(id)
 	if to < MaxTimestamp {
@@ -518,8 +513,7 @@ func (s *Store) Truncate(ctx context.Context, beforeMs int64) (droppedSeries int
 }
 
 func (s *Store) truncate(ctx context.Context, beforeMs int64) (droppedSeries int, err error) {
-	// Exclusive for the whole sweep: "this series is empty" is only a stable
-	// answer while nothing is appending to it.
+	// "This series is empty" is only stable while nothing appends to it.
 	s.sweepMu.Lock()
 	defer s.sweepMu.Unlock()
 	before := clampSeconds(beforeMs)
@@ -529,8 +523,6 @@ func (s *Store) truncate(ctx context.Context, beforeMs int64) (droppedSeries int
 		ids = append(ids, id)
 	}
 	s.mu.RUnlock()
-	// Sorted so the deletes go in key order, which is the order Pebble
-	// prefers and the order a test can predict.
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 
 	batch := s.db.NewBatch()
@@ -547,8 +539,7 @@ func (s *Store) truncate(ctx context.Context, beforeMs int64) (droppedSeries int
 	if err := s.db.Write(func() error { return batch.Commit(pebble.Sync) }); err != nil {
 		return 0, fmt.Errorf("sketchstore: committing the sweep: %w", err)
 	}
-	// Only now, with the deletes durable, is "has no points left" a question
-	// with a stable answer.
+	// Only now are the deletes durable.
 	for _, id := range ids {
 		empty, err := s.isEmpty(id)
 		if err != nil {
@@ -626,8 +617,7 @@ func (s *Store) Backup(dst string) error {
 	if s.closed.Load() {
 		return errors.New("sketchstore: backup of a closed store")
 	}
-	// Do and not Write, although the checkpoint commits a record to the log: a store that damage stopped can still be copied, and one
-	// that refused would fail the backup of every other store with it.
+	// Do, not Write: a store that damage stopped can still be copied.
 	_, err := pebbledir.Do(s.db, func() (struct{}, error) { return struct{}{}, backup.PebbleCheckpoint(s.db.DB, dst) })
 	if err != nil {
 		return fmt.Errorf("sketchstore: backup: %w", err)

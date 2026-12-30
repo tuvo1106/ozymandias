@@ -30,8 +30,8 @@ func ParseTag(s string) Tag {
 }
 
 // Sample is one value at one instant. T is unix milliseconds: seconds are
-// enough for 10s buckets, but traces (M5) and logs (M4) carry sub-second
-// times, and one unit across stores keeps the query layer simple.
+// enough for 10s buckets, but traces and logs carry sub-second times, and one
+// unit across stores keeps the query layer simple.
 type Sample struct {
 	T int64
 	V float64
@@ -147,8 +147,8 @@ type Matcher struct {
 }
 
 // Matches reports whether a series with tags satisfies m. Stores may use
-// indexes instead, but must agree with this — it is the reference semantics
-// the differential tests (M2) compare against.
+// indexes instead, but must agree with this — it is the reference semantics the
+// differential tests compare against.
 func (m Matcher) Matches(tags []Tag) bool {
 	has := false
 	for _, t := range tags {
@@ -171,8 +171,7 @@ func (m Matcher) Matches(tags []Tag) bool {
 // GlobMatch matches s against pattern, where '*' matches any run of
 // characters and everything else is literal.
 func GlobMatch(pattern, s string) bool {
-	// path.Match treats '?', '[' and '\' specially; escape them so only '*'
-	// is a wildcard, as in tag search generally.
+	// path.Match also treats '?', '[' and '\' specially.
 	esc := strings.NewReplacer(`\`, `\\`, `?`, `\?`, `[`, `\[`, `/`, "\x00").Replace(pattern)
 	ok, _ := path.Match(esc, strings.ReplaceAll(s, "/", "\x00"))
 	return ok
@@ -182,13 +181,12 @@ func GlobMatch(pattern, s string) bool {
 //
 // An empty Metric is deliberately unspecified, and the two stores read it
 // differently: [Selector.Matches] and the naive store take it literally, as a
-// metric whose name is "", so nothing matches; the TSDB's index reads it as
-// "no metric restriction", which is what a block cut needs in order to sweep
-// the whole head. Nothing can reach either behaviour from outside — the query
-// API rejects a request without a metric before a store sees it — so rather
-// than bend one of them to the other and lose the sweep, the case is named
-// here as the gap it is. The differential test excludes it for the same
-// reason, and the M2 notes record the decision.
+// metric whose name is "", so nothing matches; the TSDB's index reads it as "no
+// metric restriction", which is what a block cut needs in order to sweep the
+// whole head. Nothing can reach either behaviour from outside — the query API
+// rejects a request without a metric before a store sees it — so rather than
+// bend one of them to the other and lose the sweep, the case is named here as
+// the gap it is. The differential test excludes it for the same reason.
 type Selector struct {
 	Metric   string
 	Matchers []Matcher
@@ -255,12 +253,12 @@ type MetricTagCardinality struct {
 	Keys   []TagKeyCardinality
 }
 
-// MetricStore is the storage contract every metric store implements. The
-// naive SQLite store (M1) and the real TSDB (M2) sit behind it; everything
-// above — intake, query, monitors — only knows this interface.
+// MetricStore is the storage contract every metric store implements. The naive
+// SQLite store and the real TSDB sit behind it; everything above — intake,
+// query, monitors — only knows this interface.
 //
-// Semantics every implementation must share (M2's differential tests hold
-// the TSDB to the naive store on exactly these):
+// Semantics every implementation must share (the differential tests hold the
+// TSDB to the naive store on exactly these):
 //   - Samples are append-only (ADR-0011). A sample newer than the series'
 //     newest is stored; one with the same T and the same V is a no-op, so an
 //     at-least-once retry is safe; anything else at or before the newest T is

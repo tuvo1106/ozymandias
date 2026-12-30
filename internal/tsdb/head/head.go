@@ -51,8 +51,7 @@ type Sample struct {
 }
 
 // Logger is the write-ahead log the head records to. It is an interface so a
-// head can run without durability in tests, and so the same head works over
-// M7's queue-backed log.
+// head can run without durability in tests.
 //
 // Sync is called outside the head's commit lock (ADR-0065), so it runs
 // concurrently with other appenders' Log calls and with other Syncs, and must make
@@ -187,8 +186,7 @@ func (h *Head) Append(refs []tsdb.SeriesRef, samples []Sample) (stored []bool, r
 	if !logged || !h.opts.SyncOnAppend {
 		return stored, rejected
 	}
-	// Outside the commit lock, so the next appender can log and apply while this fsync runs, and the
-	// fsync that follows answers both.
+	// Outside the commit lock, so that appends share fsyncs (ADR-0065).
 	if err := h.opts.WAL.Sync(); err != nil {
 		return nil, append(rejected, Rejection{Index: -1, Err: fmt.Errorf("head: syncing: %w", err)})
 	}
@@ -202,38 +200,21 @@ func (h *Head) commit(refs []tsdb.SeriesRef, samples []Sample) (stored []bool, r
 		return nil, []Rejection{{Index: -1,
 			Err: fmt.Errorf("head: %d refs for %d samples", len(refs), len(samples))}}, false
 	}
-	// Resolving, logging and applying are one critical section. Logged and applied apart, two
-	// appends racing on one series could replay in another order than they were applied.
-	// Resolved outside, a series could be one that [Head.Truncate] has just removed from every
-	// index. So appends are serial, but not their fsync (ADR-0065).
+	// One critical section: appends racing on a series must replay in the order they applied, and
+	// Truncate must not remove it in between.
 	h.logMu.Lock()
 	defer h.logMu.Unlock()
 
-	// A series this call creates and then stores nothing in is forgotten
-	// before the commit ends. Resolving creates and indexes a series before
-	// its samples are applied; the path that reaches here is a refused log
-	// write (a full disk), and without this each such batch leaves series
-	// with nothing in them — listed by the metadata queries and counted
-	// against the per-metric series limit, so that real series are refused
-	// once the disk recovers. Deferred, not in that branch alone, so that any
-	// later error path between resolving and applying is covered too; it
-	// runs before logMu's unlock, still under the commit lock, which is what
-	// makes forgetting safe (see Truncate).
+	// A refused log write must not leave empty series counted against the metric's limit. Under
+	// logMu: see Truncate.
 	var created []*memSeries
 	defer func() { h.forgetEmpty(created) }()
 
-	// Out-of-bounds samples are refused before their series is resolved, so
-	// the common stale backfill never creates one to forget, and never reaches
-	// the log. minValid only moves under logMu (Freeze, Truncate), which is
-	// held here, so the value read once is the value for the whole commit.
+	// Before resolving, so that stale backfill creates no series. minValid only moves under logMu.
 	minValid := h.MinValidTime()
 	var dropped int64
 	defer func() {
-		// Rejections in index order, whichever loop found them, so a caller
-		// reporting the first rejection per series reports the same one it
-		// did before the bound was checked early — and a batch-wide failure
-		// (Index -1) last, where it always was. Each loop emits in order, so
-		// this only sorts when both found something.
+		// Callers report the first rejection of each series, and a batch-wide one (-1) last.
 		if !slices.IsSortedFunc(rejected, byRejectionIndex) {
 			slices.SortStableFunc(rejected, byRejectionIndex)
 		}
@@ -273,12 +254,8 @@ func (h *Head) commit(refs []tsdb.SeriesRef, samples []Sample) (stored []bool, r
 		return make([]bool, len(samples)), rejected, false
 	}
 	if h.opts.WAL != nil {
-		// Which series still need a definition record is decided here and not
-		// by whoever created them: a series can be created by one appender and
-		// first *logged* by another, and if the record were tied to creation,
-		// samples could reach the log ahead of the definition they point at.
-		// The flag is only set once the write lands, so a failed log leaves
-		// nothing half-declared.
+		// Decided here, not at creation: another appender may log the series first, and samples
+		// must never precede its definition.
 		var pending []*memSeries
 		for i, ms := range resolved {
 			if !ok[i] || ms.logged {
@@ -299,7 +276,7 @@ func (h *Head) commit(refs []tsdb.SeriesRef, samples []Sample) (stored []bool, r
 		}
 		logged = true
 	}
-	// Only now make them visible.
+	// Visible only once the log has them.
 	stored = make([]bool, len(samples))
 	for i, s := range samples {
 		if !ok[i] {
@@ -402,24 +379,15 @@ func (h *Head) appendTo(ms *memSeries, t int64, v float64, minValid int64) (stor
 		return false, ErrOutOfBounds
 	}
 	if len(ms.chunks) > 0 && t <= ms.lastT {
-		// A sample the series already holds, with the same value, is what a
-		// retried batch looks like: it carries no new information, so accept
-		// it as a no-op and keep at-least-once delivery idempotent. Anything
-		// else at or before the newest sample is a real ordering violation.
-		//
-		// The check decodes a chunk, which is why it is here and not before
-		// the comparison above: the accept path never reaches it, and a
-		// rejection is rare enough to afford it. Checking only the newest
-		// sample would be cheaper and wrong — an agent resends a whole batch,
-		// not its last point.
+		// A retried batch. An agent resends all of it, so checking only the newest sample is not
+		// enough.
 		if ms.holds(t, v) {
 			return false, nil
 		}
 		return false, ErrOutOfOrder
 	}
 	cur := ms.head()
-	// Cut at the sample cap, and at a block boundary so that cutting a block
-	// never has to split a chunk in half.
+	// Also at a block boundary, so that a cut never splits a chunk.
 	if cur == nil || cur.chunk.Full() ||
 		tsdb.BlockOf(t, blockRange) != tsdb.BlockOf(cur.minT, blockRange) {
 		c := chunkenc.NewChunk()
@@ -450,15 +418,13 @@ func (ms *memSeries) holds(t int64, v float64) bool {
 		for it.Next() {
 			ct, cv := it.At()
 			if ct > t {
-				break // samples ascend; t is not in this chunk after all
+				break
 			}
 			if ct == t {
 				return cv == v
 			}
 		}
-		// A corrupt chunk here would be a bug in this process's own memory.
-		// Reporting the sample as absent is the safe reading: it becomes a
-		// rejection, not a silent accept of data we did not verify.
+		// Never accept what could not be verified.
 		return false
 	}
 	return false
@@ -731,9 +697,7 @@ func (ms *memSeries) samplesIn(from, to int64) ([]tsdb.Sample, error) {
 			out = append(out, tsdb.Sample{T: t, V: v})
 		}
 		if err := it.Err(); err != nil {
-			// A corrupt in-memory chunk is a bug, not bad input. Refuse the read: the caller cannot
-			// tell a short read from a short series, and the block cut that reads this then truncates
-			// the head and the log to match, which would drop the rest from every copy.
+			// Refuse: after a short read, the block cut would truncate the rest from the log too.
 			return nil, fmt.Errorf("decoding chunk [%d, %d]: %w", c.minT, c.maxT, err)
 		}
 	}
@@ -804,8 +768,7 @@ func (h *Head) Truncate(mint int64) (droppedSeries, droppedChunks int) {
 			}
 			droppedChunks++
 		}
-		// The appender points into the newest chunk; if that chunk is gone the
-		// next append must start a fresh one.
+		// The appender points into a chunk that is gone.
 		if len(kept) != len(ms.chunks) && len(kept) == 0 {
 			ms.app = nil
 		}
@@ -828,7 +791,7 @@ func (h *Head) Truncate(mint int64) (droppedSeries, droppedChunks int) {
 // no-op: the second call finds it gone and must not decrement its metric's
 // count again, or the per-metric limit would under-count.
 func (h *Head) forget(id uint64, ref tsdb.SeriesRef) {
-	// Shard lock then head lock, the order getOrCreate takes them in.
+	// Shard lock, then head lock, as in getOrCreate.
 	sh := h.shardFor(ref.Key())
 	sh.mu.Lock()
 	defer sh.mu.Unlock()

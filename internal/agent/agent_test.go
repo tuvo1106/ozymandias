@@ -37,9 +37,7 @@ func testConfig() config.Agent {
 	cfg.Statsd.Addr = "127.0.0.1:0"
 	cfg.Intake.URL = "http://127.0.0.1:1"
 	cfg.Forwarder.ShutdownTimeout = time.Second
-	// Off: it reads the real machine, and its start-up timer would count
-	// among the fake clock's waiters that tests wait on. Collectors have
-	// their own test below.
+	// Its start-up timer would count among the fake clock's waiters.
 	cfg.Collectors.Host.Enabled = false
 	cfg.Collectors.Docker.Enabled = false
 	return cfg
@@ -302,7 +300,6 @@ func TestRun_CollectorsToIntake(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- a.Run(ctx, ln) }()
 
-	// The aggregator's ticker and the collector's start-up timer.
 	testutil.Eventually(t, 2*time.Second, func() bool { return clk.Waiters() >= 2 }, "not armed")
 	clk.Advance(time.Second)
 	find := func(metric string) *wire.Series {
@@ -320,7 +317,6 @@ func TestRun_CollectorsToIntake(t *testing.T) {
 	if s.Type != wire.KindGauge || s.Points[0].Value != 42 || strings.Join(s.Tags, ",") != "env:test,host:box,k:v" {
 		t.Fatalf("stub.level = %+v", s)
 	}
-	// The next aggregator flush carries the scheduler's metrics.
 	clk.Advance(10 * time.Second)
 	testutil.Eventually(t, 3*time.Second, func() bool {
 		r := find("ozy.agent.collector.runs")
@@ -520,11 +516,8 @@ func TestRun_DockerEventsToIntake(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("event stream never read")
 	}
-	// The aggregator's ticker and the docker collector's start-up timer.
 	testutil.Eventually(t, 2*time.Second, func() bool { return clk.Waiters() >= 2 }, "not armed")
-	// One Advance can fire the aggregator's flush before the forwarder has armed the
-	// timer it sends on, and on a loaded machine nothing then ticks again: advance
-	// each attempt (see exitIntake for what later flushes carry).
+	// One Advance can flush before the forwarder has armed its timer, so advance on each attempt.
 	testutil.Eventually(t, 5*time.Second, func() bool {
 		clk.Advance(10 * time.Second)
 		return len(intake.exits()) >= 1
@@ -583,11 +576,8 @@ func TestRun_DockerEventsFoldNamesOverTheCap(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("event stream never read")
 	}
-	// The aggregator's ticker and the docker collector's start-up timer.
 	testutil.Eventually(t, 2*time.Second, func() bool { return clk.Waiters() >= 2 }, "not armed")
-	// One Advance can fire the aggregator's flush before the forwarder has armed the
-	// timer it sends on, and on a loaded machine nothing then ticks again: advance
-	// each attempt (see exitIntake for what later flushes carry).
+	// One Advance can flush before the forwarder has armed its timer, so advance on each attempt.
 	testutil.Eventually(t, 5*time.Second, func() bool {
 		clk.Advance(10 * time.Second)
 		return len(intake.exits()) >= 2
@@ -707,8 +697,6 @@ func TestRun_AutodiscoveryToIntake(t *testing.T) {
 	if port != 6379 {
 		t.Errorf("port = %d, want %%%%port%%%% resolved to 6379", port)
 	}
-	// Every timer armed (aggregator, docker, the stub's jitter, discovery),
-	// then past the stub's 1s jitter.
 	testutil.Eventually(t, 2*time.Second, func() bool { return clk.Waiters() >= 4 }, "not armed")
 	clk.Advance(time.Second)
 	testutil.Eventually(t, 3*time.Second, func() bool {

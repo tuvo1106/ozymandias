@@ -74,7 +74,6 @@ func TestPowerCut_KeepsOnlyWhatWasSynced(t *testing.T) {
 	if st.Syncs() != 1 {
 		t.Errorf("Syncs = %d, want 1 file synced", st.Syncs())
 	}
-	// A later fsync moves the line.
 	if err := st.SyncFile(seg); err != nil {
 		t.Fatal(err)
 	}

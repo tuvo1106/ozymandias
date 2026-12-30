@@ -21,7 +21,6 @@ func TestDB_CardinalityCountsASeriesOnceWhereverItLives(t *testing.T) {
 	if len(db.Blocks()) != 1 {
 		t.Fatal("expected a block")
 	}
-	// After it: head only. Two values for one key, and a bare tag.
 	fill(t, db, ref("m", "env:a", "env:b", "canary"), 100_000, 1000, 3)
 	fill(t, db, ref("other"), 100_000, 1000, 3)
 
@@ -37,8 +36,6 @@ func TestDB_CardinalityCountsASeriesOnceWhereverItLives(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// env: carried by all three series, once each though one carries it
-	// twice; four values. canary: one series, no value.
 	if got, want := fmt.Sprintf("%+v", card), "{Series:3 Keys:[{Key:canary Series:1 Values:0} {Key:env Series:3 Values:4}]}"; got != want {
 		t.Errorf("TagCardinality = %s, want %s", got, want)
 	}

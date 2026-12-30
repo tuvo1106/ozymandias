@@ -53,7 +53,6 @@ export function TraceSearch() {
   const onNearEnd = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-  // The window the scatter's x axis spans: resolved once per data load, not per render.
   const win = useMemo(() => apmWindow(state.range, q.dataUpdatedAt), [state.range, q.dataUpdatedAt]);
   const examined = q.data?.pages.reduce((a, p) => a + p.examined, 0) ?? 0;
 

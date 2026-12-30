@@ -23,8 +23,6 @@ func TestNameCap_AdmitsUpToTheLimitThenFolds(t *testing.T) {
 	if folds != 1 {
 		t.Fatalf("folds = %d, want 1", folds)
 	}
-	// An admitted name stays admitted however many others were turned away,
-	// or a name's series would change identity mid-life.
 	if got := c.Admit("a"); got != "a" {
 		t.Fatalf("an admitted name came back as %q", got)
 	}
@@ -92,8 +90,6 @@ func TestTagger_CapFoldsOverflowNamesAndDropsTheirID(t *testing.T) {
 			t.Fatalf("a folded container kept its id: %v", got)
 		}
 	}
-	// A rewritten name neither takes a slot nor is folded, even when full.
-	// An empty name takes no slot either.
 	if got := tagsOf("", "dddddddddddddddd"); slices.ContainsFunc(got, func(s string) bool { return strings.HasPrefix(s, "container_name:") }) {
 		t.Fatalf("an empty name got a name tag: %v", got)
 	}

@@ -48,7 +48,7 @@ const selfReportInterval = 10 * time.Second
 // Files under data_dir.
 const (
 	metaFile = "meta.db"
-	// naiveFile is the M1 SQLite store, still selectable with
+	// naiveFile is the naive SQLite store, selectable with
 	// storage.metric_store: naive.
 	naiveFile = "metrics-naive.db"
 	// tsdbDir holds the real store's wal/ and blocks/.
@@ -133,13 +133,7 @@ func New(cfg config.Ozyd, opts Options) (*Server, error) {
 	if opts.Getenv == nil {
 		opts.Getenv = os.Getenv
 	}
-	// Before anything is opened, so a refusal has nothing to close.
-	//
-	// Unlike the agent, ozyd does not refuse to start when the OS has no
-	// usable name: only its own metrics carry the tag, and "ozyd" still says
-	// whose they are. A *configured* name is different: falling back would
-	// hide the operator's typo, so it is an error even for a caller that
-	// skipped config.Load's validation.
+	// A configured name that is unusable is a typo to report, not to fall back from.
 	_, hostTag, err := config.ResolveHostname(cfg.Hostname, opts.Hostname)
 	if err != nil {
 		if cfg.Hostname != "" {
@@ -148,7 +142,6 @@ func New(cfg config.Ozyd, opts Options) (*Server, error) {
 		opts.Logger.Warn("no usable OS hostname; tagging self-metrics host:"+Component, "error", err)
 		hostTag = "host:" + Component
 	}
-	// Fail at startup, not at the first write, if the data dir is unusable.
 	if err := os.MkdirAll(cfg.DataDir, 0o755); err != nil {
 		return nil, fmt.Errorf("data_dir: %w", err)
 	}
@@ -164,17 +157,11 @@ func New(cfg config.Ozyd, opts Options) (*Server, error) {
 		_ = md.Close()
 		return nil, fmt.Errorf("data_dir: %w", err)
 	}
-	// Sketches are stored whichever metric engine is configured: the naive
-	// store is a reference implementation for series, not a reason to lose
-	// percentiles.
 	sk, err := sketchstore.Open(sketchstore.Options{
 		Dir:       filepath.Join(cfg.DataDir, sketchDir),
 		Retention: cfg.Storage.Retention,
-		// The TSDB drops blocks, not samples, so a count can outlive the
-		// cutoff by a block range. Let the sketches lag by the same amount
-		// rather than expiring first — see sketchstore.Options.Grace.
-		Grace: cfg.Storage.BlockRange,
-		// Deferred when a queue consumer syncs it before committing (ADR-0063); see syncPlan.
+		// The TSDB drops blocks, so a count can outlive the cutoff by a block range.
+		Grace:     cfg.Storage.BlockRange,
 		DeferSync: plan.sketches,
 		Clock:     s.clock,
 		Logger:    s.log.With("component", "sketchstore"),
@@ -184,12 +171,11 @@ func New(cfg config.Ozyd, opts Options) (*Server, error) {
 		return nil, errors.Join(fmt.Errorf("data_dir: %w", err), md.Close(), store.Close())
 	}
 	ls, err := logstore.Open(logstore.Options{
-		Dir:       filepath.Join(cfg.DataDir, logDir),
-		Clock:     s.clock,
-		Retention: cfg.Logs.Retention,
-		NoSync:    cfg.Logs.NoSync,
-		DeferSync: plan.logs,
-		// Only a queue consumer redelivers; see logstore.Options.DedupeHead.
+		Dir:        filepath.Join(cfg.DataDir, logDir),
+		Clock:      s.clock,
+		Retention:  cfg.Logs.Retention,
+		NoSync:     cfg.Logs.NoSync,
+		DeferSync:  plan.logs,
 		DedupeHead: cfg.Pipeline.Mode == config.PipelineQueued,
 		MaxStreams: cfg.Logs.MaxStreams,
 		Logger:     s.log.With("component", "logstore"),
@@ -216,8 +202,7 @@ func New(cfg config.Ozyd, opts Options) (*Server, error) {
 	}
 	var producers map[string]intake.Producer
 	if cfg.Pipeline.Mode == config.PipelineQueued {
-		// After the stores, so a queue that cannot open does not leave them
-		// half-started; Close shuts it first for the opposite reason.
+		// Opened last, closed first.
 		if s.pipe, err = s.openPipeline(); err != nil {
 			return nil, errors.Join(fmt.Errorf("data_dir: %w", err), md.Close(), store.Close(), sk.Close(), ls.Close(), ts.Close())
 		}
@@ -251,9 +236,7 @@ func New(cfg config.Ozyd, opts Options) (*Server, error) {
 	s.reg.GaugeFunc("ozy.store.series", func() float64 { return float64(store.Stats().Series) }, "store:"+engine)
 	s.reg.GaugeFunc("ozy.store.samples", func() float64 { return float64(store.Stats().Samples) }, "store:"+engine)
 	s.registerStoreMetrics(engine)
-	// One walk of the log index serves all the gauges of a report: Usage visits
-	// every block under the search lock, so one call per gauge would be one walk
-	// per gauge (the same reason cachedHeadStats exists for the TSDB).
+	// One walk of the log index serves every gauge.
 	var umu sync.Mutex
 	var uAt time.Time
 	var uCur logstore.Usage
@@ -303,10 +286,7 @@ func New(cfg config.Ozyd, opts Options) (*Server, error) {
 		Store: md, Values: store, Types: md, Clock: s.clock,
 		Logger: s.log.With("component", "dashboards"),
 	}).Register(mux)
-	// Provisioned before serving, so the first request cannot arrive at a
-	// deployment whose dashboards-as-code have not loaded yet. It never fails
-	// startup: see the comment on dashboard.Provision — one app's typo in a
-	// mounted directory must not be an outage for everybody's monitoring.
+	// Before serving. A typo in a mounted file must not stop ozyd.
 	dashboard.Provision(context.Background(), api.ProvisionStore{DB: md},
 		cfg.Provisioning.Paths, s.clock.Now(), s.log.With("component", "dashboards"))
 	s.registerBackup(mux)
@@ -318,9 +298,7 @@ func New(cfg config.Ozyd, opts Options) (*Server, error) {
 	if cfg.Auth.Enabled {
 		a, err := s.newAuth(md, opts.Getenv)
 		if err != nil {
-			// Everything opened above is released: this is the path an unset
-			// password takes, and a caller that retries must not find the data
-			// directory still held.
+			// A retry must not find the data directory still held.
 			return nil, errors.Join(err, s.Close())
 		}
 		s.auth = a
@@ -366,9 +344,9 @@ func (s *Server) registerMonitors(mux *http.ServeMux, opts Options) {
 // openStore builds the metric store the config asks for.
 //
 // Both engines are kept because they check each other: the naive store is the
-// oracle M2's differential tests hold the TSDB to, and leaving it reachable
-// from config means an operator hitting a storage bug has somewhere to stand
-// while it is fixed.
+// oracle the differential tests hold the TSDB to, and leaving it reachable from
+// config means an operator hitting a storage bug has somewhere to stand while
+// it is fixed.
 func openStore(cfg config.Ozyd, opts Options, plan syncPlan) (tsdb.MetricStore, string, error) {
 	switch cfg.Storage.MetricStore {
 	case "naive":
@@ -382,8 +360,7 @@ func openStore(cfg config.Ozyd, opts Options, plan syncPlan) (tsdb.MetricStore, 
 			MaxBytes:           cfg.Storage.MaxBytes,
 			MaxBlockRange:      cfg.Storage.MaxBlockRange,
 			MaxSeriesPerMetric: cfg.Storage.MaxSeriesPerMetric,
-			// When a queue consumer syncs the WAL before it commits (syncPlan), Append does not:
-			// one fsync then covers a whole batch of records instead of one.
+			// The queue's consumer syncs before it commits.
 			SyncOnAppend: cfg.Storage.WALSyncOnAppend && !plan.tsdb,
 			SyncInterval: cfg.Storage.WALSyncInterval,
 			Clock:        opts.Clock,
@@ -402,11 +379,7 @@ func (s *Server) registerStoreMetrics(engine string) {
 		return
 	}
 	tag := "store:" + engine
-	// HeadStats walks every series and every chunk and allocates a slice the
-	// size of the id map, so one call per gauge is one walk per gauge: six per
-	// scrape once store.Stats() is counted, on a structure with a hundred
-	// thousand series in it. They are all read at the same instant anyway, so
-	// they share one.
+	// One walk of the head serves every gauge.
 	head := cachedHeadStats(real, s.clock)
 	s.reg.GaugeFunc("ozy.tsdb.head.series", func() float64 {
 		return float64(head().Series)
@@ -423,21 +396,12 @@ func (s *Server) registerStoreMetrics(engine string) {
 	s.reg.GaugeFunc("ozy.tsdb.blocks", func() float64 {
 		return float64(len(real.Blocks()))
 	}, tag)
-	// Monotonic, so what matters is its rate: it should climb at
-	// 1/wal_sync_interval whenever anything is being written. A flat stretch
-	// means acknowledged samples are sitting in the page cache for longer
-	// than the configured window.
 	s.reg.GaugeFunc("ozy.tsdb.wal_syncs", func() float64 {
 		return float64(real.Syncs())
 	}, tag)
-	// Not zero means the time a damaged block covered is missing from every answer and ozyd started
-	// without it anyway (see docs/operations.md). It counts the quarantined directories on disk, so it
-	// survives a restart and falls only when an operator restores or removes one.
 	s.reg.GaugeFunc("ozy.tsdb.blocks_quarantined", func() float64 {
 		return float64(real.QuarantinedBlocks())
 	}, tag)
-	// Reads that found damage the open cannot see (a chunk that fails its checksum): each failed a
-	// query. It climbs for as long as such a block is queried.
 	s.reg.GaugeFunc("ozy.tsdb.corrupt_reads", func() float64 {
 		return float64(real.CorruptReads())
 	}, tag)
@@ -455,15 +419,13 @@ func (s *Server) Handler() http.Handler { return s.handler }
 
 // Close releases the stores. Run calls it on the way out.
 func (s *Server) Close() error {
-	// A backup in progress is using every store; closing them under it would
-	// crash Pebble (a checkpoint of a closed database panics). Wait for it. A
-	// backup that starts after this is refused: closed is set before the wait ends.
+	// Closing a store during a backup panics in Pebble.
 	s.bk.mu.Lock()
 	defer s.bk.mu.Unlock()
 	s.bk.closed = true
 	var qerr error
 	if s.pipe != nil {
-		// Before the stores: a consumer mid-apply must not find its store closed.
+		// A consumer mid-apply must not find its store closed.
 		qerr = s.pipe.close()
 	}
 	if s.auth != nil {
@@ -490,9 +452,7 @@ func (s *Server) Run(ctx context.Context, ln net.Listener) error {
 	s.log.Info("listening", "component", Component, "addr", ln.Addr().String(),
 		"version", buildinfo.Version, "data_dir", s.cfg.DataDir)
 
-	// Both background loops take a context of their own rather than ctx:
-	// they must outlive the cancellation that begins the shutdown, so an
-	// in-flight request is not racing a store that is already closing.
+	// Not ctx: requests in flight still need the stores.
 	bgCtx, stopBG := context.WithCancel(context.Background())
 	bgDone := make(chan struct{}, 5+len(intake.Topics))
 	loops := 3
@@ -500,15 +460,9 @@ func (s *Server) Run(ctx context.Context, ln net.Listener) error {
 	go func() { s.sweepSketches(bgCtx); bgDone <- struct{}{} }()
 	go func() { s.traces.Run(bgCtx, traceSweepInterval); bgDone <- struct{}{} }()
 	if s.pipe != nil {
-		// Consumers outlive the HTTP server for the same reason the loops
-		// above do: a request answered 202 is in the queue, and the stores it
-		// feeds must still be open until the consumer has stopped.
 		loops += s.runConsumers(bgCtx, bgDone)
 	}
 	if s.monitors != nil {
-		// The dispatcher and the scheduler are two loops with one lifetime:
-		// both stop with the background context, after the HTTP server, so
-		// no API write races a scheduler that has gone.
 		loops += 2
 		go func() { s.dispatch.Run(bgCtx); bgDone <- struct{}{} }()
 		go func() {
@@ -519,16 +473,14 @@ func (s *Server) Run(ctx context.Context, ln net.Listener) error {
 		}()
 	}
 
-	// Shutdown begins with the readiness probe, not the listener: /readyz goes
-	// 503 at SIGTERM, the listener stays up for DrainDelay so a balancer that
-	// polls it can take this instance out, and only then does Serve shut down.
+	// /readyz goes 503 before the listener stops, so that a balancer can drain this instance.
 	serveCtx, stopServe := context.WithCancel(context.Background())
 	defer stopServe()
 	go func() {
 		select {
 		case <-ctx.Done():
 		case <-serveCtx.Done():
-			return // Serve ended on its own: there is nothing to drain
+			return
 		}
 		s.ready.draining.Store(true)
 		if d := s.cfg.HTTP.DrainDelay; d > 0 {

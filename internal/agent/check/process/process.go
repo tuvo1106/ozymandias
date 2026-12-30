@@ -185,14 +185,12 @@ func (c *Check) Collect(ctx context.Context, emit collector.Emit) error {
 	for _, pid := range pids {
 		u, err := c.src.Usage(ctx, pid)
 		if err != nil {
-			// A process the agent may not read (another user's, run
-			// natively without root) is running all the same: counting it
-			// as gone would chart an outage of a process that is up.
+			// A process the agent may not read is running all the same.
 			if isPermission(err) {
 				n++
 				denied++
 			}
-			continue // otherwise exited since the listing, or the run was cut off
+			continue
 		}
 		n++
 		rss += u.RSS
@@ -205,11 +203,7 @@ func (c *Check) Collect(ctx context.Context, emit collector.Emit) error {
 			cpuOK = true
 		}
 	}
-	// A Usage that failed because the run was cut off (its timeout, or
-	// shutdown) is not a process that exited: reading the process table
-	// is context-aware on some platforms, so every call fails at once and
-	// n would count none. Reporting that would read as "the process is
-	// down" with no error to explain it. Report nothing and say why.
+	// Cut off, not exited: a count of none would say the process is down.
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -218,8 +212,6 @@ func (c *Check) Collect(ctx context.Context, emit collector.Emit) error {
 	}
 	gauge("system.processes.number", float64(n))
 	if n == denied {
-		// Nothing was readable: a zero rss or thread count would be a
-		// reading of nothing, not of the processes.
 		return deniedErr(denied)
 	}
 	gauge("system.processes.mem.rss", float64(rss))
@@ -254,7 +246,7 @@ func (c *Check) match(ctx context.Context) ([]int32, error) {
 	if c.cfg.PIDFile != "" {
 		b, err := os.ReadFile(c.cfg.PIDFile)
 		if errors.Is(err, os.ErrNotExist) {
-			return nil, nil // not running: the daemon removes its pid file
+			return nil, nil
 		}
 		if err != nil {
 			return nil, err

@@ -51,8 +51,6 @@ func (m *Metrics) metricsCardinality(w http.ResponseWriter, r *http.Request) {
 		m.countsFailed(w, r, err)
 		return
 	}
-	// Stable over the store's name order, so ties stay alphabetical and the
-	// list does not reshuffle between loads.
 	sort.SliceStable(counts, func(i, j int) bool { return counts[i].Series > counts[j].Series })
 	total := len(counts)
 	if total > limit {
@@ -85,7 +83,6 @@ func (m *Metrics) tagsCardinality(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	keys := card.Keys
-	// Stable over the store's key order, as above.
 	sort.SliceStable(keys, func(i, j int) bool { return keys[i].Values > keys[j].Values })
 	rows := make([]tagCardinality, 0, len(keys))
 	for _, k := range keys {

@@ -126,7 +126,6 @@ describe("fetchLegacyQuery", () => {
 });
 
 describe("fetchQuery", () => {
-  // Free text the author typed, possibly over lines: not a URL's business.
   it("POSTs the query and returns a valid result", async () => {
     const inits: RequestInit[] = [];
     const f = (async (url: string, init: RequestInit) => {
@@ -154,8 +153,6 @@ describe("isQueryResult", () => {
   it.each([
     ["an error body", { status: "error", error: "x" }],
     ["no interval", { ...result, interval: undefined }],
-    // Both are always sent; a body without them is not the contract, and the
-    // page would otherwise render "no warnings" for "warnings not read".
     ["no warnings", { ...result, warnings: undefined }],
     ["no canonical query", { ...result, query: undefined }],
     ["series not an array", { ...result, series: {} }],

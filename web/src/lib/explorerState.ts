@@ -61,8 +61,7 @@ export function legacyParams(params: URLSearchParams): string {
 }
 
 function parseRange(params: URLSearchParams): TimeRange {
-  // Number("") is 0, not NaN, so a blank ?from= would otherwise parse as a
-  // valid absolute range starting at the epoch and query January 1970.
+  // Number("") is 0, so a blank ?from= would be 1970.
   const int = (name: string): number => {
     const raw = params.get(name);
     return raw === null || raw.trim() === "" ? NaN : Number(raw);
@@ -99,8 +98,7 @@ export function parseExplorerState(params: URLSearchParams): ExplorerState {
 export function serializeExplorerState(state: ExplorerState): URLSearchParams {
   const p = new URLSearchParams();
   if (state.q) p.set("q", state.q);
-  // Kept until the server has translated them, so a range change while it
-  // does — or after it refused them — still names the same question.
+  // Kept until the server has translated them.
   else for (const [k, v] of new URLSearchParams(state.legacy)) p.set(k, v);
   if (state.range.kind === "absolute") {
     p.set("from", String(state.range.from));

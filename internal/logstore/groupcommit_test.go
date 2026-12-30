@@ -92,7 +92,6 @@ func TestGroupCommit_AnAppendCanWriteWhileAnotherWaitsForItsFsync(t *testing.T) 
 
 	second := make(chan error, 1)
 	go func() { second <- s.Append(ctx, batchOf("two-", 0, 1, t0.UnixMilli())) }()
-	// The second has written and its log is readable, though neither Append has returned.
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		if got := everything(t, s); len(got) == 2 {
@@ -143,7 +142,6 @@ func TestGroupCommit_ARetryAfterAFailedFsyncIsNotAcknowledged(t *testing.T) {
 		t.Fatalf("Append over a failing fsync = %v, want wal.ErrSync", err)
 	}
 	failing.Store(false)
-	// The logs are in the head, unsynced: the retry sees nothing new.
 	if got := everything(t, s); len(got) != 3 {
 		t.Fatalf("expected the three logs to be readable after the failed Append (visible first), got %v", got)
 	}

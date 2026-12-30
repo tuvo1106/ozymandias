@@ -27,11 +27,9 @@ function onUnauthorized(error: unknown): void {
  */
 export function createQueryClient(): QueryClient {
   return new QueryClient({
-    // A 401 from any query means the session is gone: tell the login gate, which
-    // is the one place that knows how to ask for a password again.
+    // A 401 means the session is gone: the login gate asks again.
     queryCache: new QueryCache({ onError: onUnauthorized }),
-    // Saving a dashboard or a monitor is a mutation: without this a session that
-    // ended since the page loaded shows "save failed" and no way back in.
+    // Without this, a save after the session ended has no way back in.
     mutationCache: new MutationCache({ onError: onUnauthorized }),
     defaultOptions: {
       queries: { retry: shouldRetry, refetchOnWindowFocus: false, staleTime: 5_000 },

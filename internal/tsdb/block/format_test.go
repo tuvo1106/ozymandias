@@ -66,8 +66,6 @@ func TestBlock_WriteReadRoundTrip(t *testing.T) {
 			minT = min(minT, want[i].Samples[0].T)
 			maxT = max(maxT, want[i].Samples[len(want[i].Samples)-1].T)
 		}
-		// The meta must describe what is actually inside, because compaction
-		// and the querier prune on it without opening the block.
 		if m.MinTime != minT || m.MaxTime != maxT {
 			t.Fatalf("meta range [%d, %d], data range [%d, %d]",
 				m.MinTime, m.MaxTime, minT, maxT)
@@ -88,7 +86,6 @@ func genSeries() *rapid.Generator[tsdb.SeriesSamples] {
 		).Draw(t, "tags")
 		metric := rapid.SampledFrom([]string{"a.count", "b.gauge", "c.duration"}).Draw(t, "metric")
 
-		// Timestamps must ascend; deltas exercise the encoder's buckets.
 		n := rapid.IntRange(1, 300).Draw(t, "samples")
 		out := tsdb.SeriesSamples{Series: tsdb.NewSeriesRef(metric, tags)}
 		ts := rapid.Int64Range(-1<<40, 1<<40).Draw(t, "t0")
@@ -123,7 +120,6 @@ func TestBlock_TruncatedIndexNeverPanics(t *testing.T) {
 			t.Fatalf("a %d-byte prefix of the index opened successfully", n)
 		}
 	}
-	// And the complete file still works, so the loop above proves something.
 	if err := os.WriteFile(path, full, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -157,8 +153,6 @@ func TestBlock_CorruptIndexBodyIsRejected(t *testing.T) {
 }
 
 func TestChunkReader_RejectsBadReferences(t *testing.T) {
-	// The index could point anywhere if it were damaged in a way the checksum
-	// missed (it cannot, but the reader must not rely on that).
 	_, b, _ := writeFixture(t, 4)
 	r := b.chunks
 	good := b.ix.series[0].chunks[0]
@@ -221,7 +215,6 @@ func TestBlock_MissingFiles(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		// Right length, wrong magic.
 		if err := os.WriteFile(filepath.Join(dir, ChunksFilename),
 			[]byte("nope!"), 0o644); err != nil {
 			t.Fatal(err)
@@ -246,9 +239,6 @@ func TestBlock_MissingFiles(t *testing.T) {
 }
 
 func TestBlock_SelectWithoutAMetricUsesTheWholeBlock(t *testing.T) {
-	// A selector with no metric and only a negative matcher has no positive
-	// list to start from, so it subtracts from the universe — the one case
-	// that reads AllSeries.
 	_, b, want := writeFixture(t, 2)
 	got, err := b.Select(tsdb.Selector{
 		Matchers: []tsdb.Matcher{{Key: "env", Value: "staging", Type: tsdb.NotEqual}},
@@ -334,7 +324,6 @@ func TestCleanup_OnADirectoryThatIsNotThere(t *testing.T) {
 			t.Errorf("%s(%q) = %v, %v; want nothing and no error", name, missing, removed, err)
 		}
 	}
-	// A file where a block directory would be is left alone, not deleted.
 	parent := t.TempDir()
 	stray := filepath.Join(parent, "notes.txt")
 	if err := os.WriteFile(stray, []byte("hello"), 0o644); err != nil {
@@ -447,9 +436,6 @@ func patchChunk(t *testing.T, path string, off, recLen uint64, mutate func(body 
 }
 
 func TestBlock_AChecksumIsNotAGuaranteeOfMeaning(t *testing.T) {
-	// A crc proves the bytes are the ones that were written. It says nothing
-	// about whether they decode, so the layers above still have to check —
-	// and must report, not panic or return nonsense.
 	t.Run("an encoding this build does not know", func(t *testing.T) {
 		_, b, _ := writeFixture(t, 4)
 		dir, cr := b.Dir(), b.ix.series[0].chunks[0]
@@ -492,9 +478,6 @@ func TestBlock_AChecksumIsNotAGuaranteeOfMeaning(t *testing.T) {
 }
 
 func TestDelete_IsIdempotent(t *testing.T) {
-	// Retention and compaction both retry after a crash, and the block they
-	// meant to delete may already be gone. Failing there would turn a
-	// completed deletion into a permanent error.
 	parent, b, _ := writeFixture(t, 2)
 	dir := b.Dir()
 	_ = b.Close()
@@ -525,7 +508,6 @@ func TestBlock_DiskFailures(t *testing.T) {
 		if err := w.AddSeries(ref("m", "env:prod"), []tsdb.Sample{{T: 1, V: 1}}); err != nil {
 			t.Fatal(err)
 		}
-		// The disk fills between the chunks and the index.
 		if err := os.Chmod(w.tmpDir, 0o500); err != nil {
 			t.Fatal(err)
 		}
@@ -533,7 +515,6 @@ func TestBlock_DiskFailures(t *testing.T) {
 		if _, err := w.Close(); err == nil {
 			t.Error("Close succeeded although the index could not be written")
 		}
-		// Whatever happened, no half-block is visible.
 		blocks, _, err := OpenAll(parent, epoch)
 		if err != nil || len(blocks) != 0 {
 			t.Errorf("OpenAll gave %d blocks, err %v", len(blocks), err)
@@ -618,9 +599,6 @@ func FuzzIndexReader(f *testing.F) {
 		if err != nil {
 			return
 		}
-		// If it parsed, every lookup it offers must also be safe: the postings
-		// section is only decoded on demand, so a file can pass the header
-		// checks and still hold nonsense there.
 		for _, key := range r.TagKeys() {
 			for _, v := range r.TagValues(key) {
 				for _, id := range r.Postings(key, v) {
@@ -679,7 +657,6 @@ func TestIndexReader_RejectsAWellFormedLie(t *testing.T) {
 		mutate func(body []byte, offs []uint64)
 	}{
 		{"more symbols than bytes", func(body []byte, offs []uint64) {
-			// The count is a uvarint; 0xff 0xff 0x7f is a large one.
 			copy(body[offs[0]:], []byte{0xff, 0xff, 0x7f})
 		}},
 		{"a symbol longer than the section", func(body []byte, offs []uint64) {
@@ -712,10 +689,6 @@ func TestIndexReader_RejectsAWellFormedLie(t *testing.T) {
 }
 
 func TestWriter_RejectsSamplesOutOfOrder(t *testing.T) {
-	// A chunk is an append-only bitstream of deltas, so the writer cannot fix
-	// an unsorted input — it can only refuse it. Callers (the head cut and
-	// compaction's merge) both produce sorted samples; this is the check that
-	// says so out loud.
 	parent := t.TempDir()
 	_, err := Write(parent, []tsdb.SeriesSamples{{
 		Series:  ref("m", "env:prod"),

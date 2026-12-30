@@ -248,7 +248,6 @@ func (a *APM) serviceMap(w http.ResponseWriter, r *http.Request) {
 		node(p[1])
 	}
 	out := make([]edgeJSON, 0, len(edges))
-	// Summed across env when none was asked for, so an edge is one line.
 	type k struct{ p, c string }
 	sum := map[k]*edgeJSON{}
 	for _, e := range edges {
@@ -259,7 +258,7 @@ func (a *APM) serviceMap(w http.ResponseWriter, r *http.Request) {
 		}
 		x.Calls += e.Calls
 		x.Errors += e.Errors
-		x.AvgDurationUs += float64(e.DurationSumUs) // the sum, until divided below
+		x.AvgDurationUs += float64(e.DurationSumUs)
 		node(e.Parent)
 		n := node(e.Child)
 		n.Calls += e.Calls
@@ -325,12 +324,10 @@ func (a *APM) redTable(w http.ResponseWriter, r *http.Request, service string, b
 		return
 	}
 	writeJSON(w, http.StatusOK, struct {
-		Services []red `json:"services"`
-		From     int64 `json:"from"`
-		To       int64 `json:"to"`
-		// Truncated says more than maxEntryNames distinct entry-span names exist and the
-		// table holds only the first ones, in name order.
-		Truncated bool `json:"truncated"`
+		Services  []red `json:"services"`
+		From      int64 `json:"from"`
+		To        int64 `json:"to"`
+		Truncated bool  `json:"truncated"`
 	}{rows, fromMs, toMs, truncated})
 }
 
@@ -373,8 +370,6 @@ func (a *APM) red(ctx context.Context, env, service string, by []string, from, t
 	if len(entry) > maxEntryNames {
 		entry, truncated = entry[:maxEntryNames], true
 	}
-	// No matcher is every series, which metricql spells {*}: a query cannot
-	// leave the selector out before `by` (docs/query-language.md).
 	sel := "{*}"
 	if len(matchers) > 0 {
 		sel = "{" + strings.Join(matchers, ",") + "}"
@@ -395,16 +390,8 @@ func (a *APM) red(ctx context.Context, env, service string, by []string, from, t
 	existing := func(name string, s eval.Series) *red {
 		return rows[key{name, s.Tags["service"], s.Tags["env"], s.Tags["resource"]}]
 	}
-	// The numbers (requests, errors, percentiles) are read held to the window
-	// (ClampToWindow) in one window-wide bucket, so a row's counts and
-	// percentiles describe the same span. The sparkline is a chart and reads
-	// whole buckets like one: clamped, its first bucket would be cut short and
-	// every service would show a dip at the window's start. It only draws on
-	// rows the numbers made, so traffic before the window makes no row.
-	// One evaluator per request, over a snapshot of the sketch store: p50, p95 and
-	// p99 below are three queries, and a bucket landing between two of them
-	// would give a row a p95 with no p50 (or a p50 from fewer buckets than the
-	// p99). Replaying the first read to the other two makes them one read.
+	// One evaluator over one snapshot: a bucket landing between reads would give a row a p95 and no
+	// p50. The sparkline reads whole buckets, or every service would dip at the window's start.
 	ev := &eval.Evaluator{Store: a.Store, Types: a.Types}
 	if a.Sketches != nil {
 		ev.Sketches = &snapshotSketches{inner: a.Sketches}
@@ -455,15 +442,13 @@ func (a *APM) red(ctx context.Context, env, service string, by []string, from, t
 				}
 			}
 		}
-		// Percentiles over the whole window are one bucket wide, not an average of
-		// per-bucket percentiles, which would be wrong.
+		// Averaging per-bucket percentiles would be wrong.
 		if a.Sketches != nil {
 			for _, q := range []struct {
 				fn  string
 				dst func(*red) **float64
 			}{{"p50", func(r *red) **float64 { return &r.P50Ms }}, {"p95", func(r *red) **float64 { return &r.P95Ms }}, {"p99", func(r *red) **float64 { return &r.P99Ms }}} {
-				// Held to the window: one bucket this wide starts at the epoch,
-				// and would otherwise read every sketch ever stored.
+				// Unclamped, a bucket this wide would read every sketch ever stored.
 				res, err := run(q.fn+":"+base+".duration"+sel+group, wholeWindow, true)
 				if err != nil {
 					return nil, false, err
@@ -471,7 +456,7 @@ func (a *APM) red(ctx context.Context, env, service string, by []string, from, t
 				for _, s := range res.Series {
 					rw := existing(name, s)
 					if rw == nil {
-						continue // latency with no request counted: no row to put it on
+						continue
 					}
 					for i := len(s.Points) - 1; i >= 0; i-- {
 						if p := s.Points[i]; !math.IsNaN(p.V) {

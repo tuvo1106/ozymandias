@@ -75,9 +75,6 @@ func TestShippedDashboardsDrawLines(t *testing.T) {
 				t.Fatalf("%s has no widget queries, so this test would check nothing for it", filepath.Base(file))
 			}
 			h := shippedAPI(t, synthesize(t, queries, vars))
-			// A heatmap's `dist:` query is not a number, so it goes to
-			// /api/v1/query/sketch (ADR-0019), as the UI sends it; everything else
-			// is one batch, as the UI sends that.
 			var numeric, numericOwner []string
 			for i, q := range queries {
 				if strings.HasPrefix(strings.TrimSpace(q), "dist:") {
@@ -145,7 +142,6 @@ func TestShippedErrorRateWidgets(t *testing.T) {
 
 func pinErrorRate(t *testing.T, q string, vars map[string][]string) {
 	t.Helper()
-	// The widget's own variables, bound to the tags the data below carries.
 	vars["service"] = []string{"service:checkout"}
 	vars["env"] = []string{"env:dev"}
 
@@ -243,15 +239,12 @@ func synthesize(t *testing.T, queries []string, vars map[string][]string) datase
 			for _, m := range q.Filter {
 				switch {
 				case m.Neg:
-					// Absence satisfies a negated matcher, whether it is a tag, a set
-					// or a variable.
 				case m.Var != "":
 					for _, kv := range vars[m.Var] {
 						k, v, _ := strings.Cut(kv, ":")
 						tags[k] = v
 					}
 				case len(m.Values) > 0:
-					// For `key IN (a,b)` any one value satisfies it; the first will do.
 					tags[m.Key] = strings.ReplaceAll(m.Values[0], "*", "00")
 				default:
 					t.Fatalf("%s: a matcher shape synthesize does not understand: %+v", text, m)
@@ -275,7 +268,6 @@ func synthesize(t *testing.T, queries []string, vars map[string][]string) datase
 		} else if _, ok := ds.kinds[w.q.Metric]; !ok {
 			ds.kinds[w.q.Metric] = wire.KindGauge
 		}
-		// The cross product of the unpinned by-keys, two values each.
 		combos := []map[string]string{{}}
 		for _, k := range w.q.By {
 			if _, pinned := w.tags[k]; pinned {
@@ -413,8 +405,6 @@ func sketchLines(t *testing.T, h http.Handler, q string, vars map[string][]strin
 	url := fmt.Sprintf("/api/v1/query/sketch?q=%s&from=%d&to=%d", urlEncode(q), now.Unix()-7*86400, now.Unix())
 	for name, values := range vars {
 		if len(values) == 0 {
-			// "All": a variable bound to nothing, which a query string spells as an
-			// empty value (see queryRequest's var.* handling).
 			url += "&var." + name + "="
 		}
 		for _, v := range values {

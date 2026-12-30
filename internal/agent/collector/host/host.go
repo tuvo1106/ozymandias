@@ -97,9 +97,7 @@ func (c *Collector) Collect(ctx context.Context, emit collector.Emit) error {
 		name string
 		fn   func(context.Context, collector.Emit, time.Time) error
 	}{
-		// Counters first and disk space last: statfs can take seconds on a
-		// slow mount, and a rate's denominator must be the time between
-		// its own two readings, so each group is stamped when it runs.
+		// Disk space last: statfs can take seconds, and would skew the rates.
 		{"cpu", c.cpu}, {"io", c.io}, {"net", c.net}, {"load", c.load},
 		{"memory", c.memory}, {"swap", c.swap}, {"uptime", c.uptime}, {"disk", c.disk},
 	} {
@@ -146,10 +144,7 @@ func (c *Collector) cpu(ctx context.Context, emit collector.Emit, _ time.Time) e
 		return nil
 	}
 	d := total(cur) - total(*prev)
-	// Zero: no time passed as far as the kernel is concerned. Negative: the
-	// counters went back (a reboot under a long-lived agent is impossible,
-	// but a VM restore or a hot-unplugged core is not). Either way this
-	// interval has no answer.
+	// Counters can go back: a VM restore, an unplugged core.
 	if d <= 0 {
 		return nil
 	}
@@ -233,7 +228,7 @@ func (c *Collector) disk(ctx context.Context, emit collector.Emit, _ time.Time) 
 		return err
 	}
 	seen := map[string]bool{}
-	failed := map[string]error{} // by device; cleared if another mount of it reads
+	failed := map[string]error{}
 	var order []string
 	for _, p := range parts {
 		if !strings.HasPrefix(p.Device, "/dev/") || pseudoFS[p.Fstype] {
@@ -255,20 +250,15 @@ func (c *Collector) disk(ctx context.Context, emit collector.Emit, _ time.Time) 
 			continue
 		}
 		if u.Total == 0 {
-			// The device answered, with nothing to report (a size-less
-			// mount); an earlier mount's failure no longer stands.
 			delete(failed, dev)
 			continue
 		}
 		seen[dev] = true
 		delete(failed, dev)
-		// df's definitions everywhere: used is what is taken, free is what
-		// an ordinary user can still write, and in_use is used/(used+free),
-		// df's Use% — root-reserved space (5% on ext4) is in neither.
+		// df's definitions: root-reserved space is in neither.
 		used, inUse := float64(u.Used), u.UsedPercent/100
 		if apfs {
-			// Every volume reports the container's total and free, but only
-			// its own used; the container's used is what is not free.
+			// Every volume reports the container's total and free, but only its own used.
 			used = float64(u.Total - min(u.Free, u.Total))
 			inUse = used / (used + float64(u.Free))
 		}

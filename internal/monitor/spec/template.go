@@ -144,10 +144,7 @@ func (s *scanner) list(l *parse.ListNode, inCond bool) {
 	for i, n := range l.Nodes {
 		switch n := n.(type) {
 		case *parse.TextNode:
-			// Each text node stands alone. Two are adjacent only where a
-			// comment sat between them, and a trimmed comment
-			// (`ALERT {{- /* c */ -}} @pager`) joins them with no space,
-			// so a node is never merged with the one before it.
+			// Never merge nodes: a trimmed comment between two joins them with no space.
 			s.text(string(n.Text), inCond, i == 0)
 		case *parse.RangeNode:
 			s.fail("{{range}} is not supported in a message: nothing in it is a list")

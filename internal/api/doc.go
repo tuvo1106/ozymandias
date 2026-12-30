@@ -1,5 +1,4 @@
-// Package api serves ozyd's HTTP API (/api/v1/*, from M1) and the
-// embedded web UI.
+// Package api serves ozyd's HTTP API (/api/v1/*) and the embedded web UI.
 //
 // The UI is a single-page app: the browser loads index.html once and the
 // client-side router owns every path after that. So the server must answer an

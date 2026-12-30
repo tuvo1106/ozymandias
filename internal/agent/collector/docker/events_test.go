@@ -195,8 +195,6 @@ func TestWatcher_AnUnreachableDaemonIsLoggedOnce(t *testing.T) {
 	if n := strings.Count(buf.String(), "docker event stream failed"); n != 1 {
 		t.Fatalf("logged %d times:\n%s", n, buf.String())
 	}
-	// The daemon never answered, so there is no time of its to resume
-	// from: every attempt asks from now.
 	api.mu.Lock()
 	defer api.mu.Unlock()
 	for i, s := range api.sinces {
@@ -222,7 +220,6 @@ func TestWatcher_ResumesOnTheDaemonsClock(t *testing.T) {
 	}, "reconnect")
 	api.mu.Lock()
 	defer api.mu.Unlock()
-	// Rounded up a second: the daemon's Date header is truncated.
 	if !api.sinces[0].IsZero() || !api.sinces[1].Equal(daemon.Add(time.Second)) {
 		t.Fatalf("since = %v, want zero then the daemon's %v, rounded up", api.sinces, daemon)
 	}
@@ -272,7 +269,6 @@ func TestWatcher_BoundsWhatItTracks(t *testing.T) {
 	if len(w.started) > maxTracked {
 		t.Fatalf("tracking %d starts", len(w.started))
 	}
-	// The newest starts, the containers running now, are kept.
 	for i := maxTracked - 100; i < maxTracked+5; i++ {
 		id := strings.Repeat("0", 60) + string(rune('a'+i%26)) + time.Duration(i).String()
 		if _, ok := w.started[id]; !ok {

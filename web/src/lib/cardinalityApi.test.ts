@@ -10,7 +10,6 @@ describe("cardinality responses", () => {
     expect(isMetricTags(tags)).toBe(true);
   });
 
-  // A missing type is not a null type: null is ozyd saying it has no record.
   it.each([
     ["a missing type", { ...list, metrics: [{ name: "m", series: 3 }] }],
     ["a fractional count", { ...list, metrics: [{ name: "m", type: null, series: 1.5 }] }],

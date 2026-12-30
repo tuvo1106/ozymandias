@@ -60,7 +60,6 @@ func TestRates_Prune(t *testing.T) {
 	if r.Len() != 1 {
 		t.Fatalf("len = %d, want 1", r.Len())
 	}
-	// A pruned key starts over: no rate from a reading minutes old.
 	if _, ok := r.Observe("gone", 5, t0.Add(2*time.Minute)); ok {
 		t.Fatal("a pruned key produced a rate")
 	}

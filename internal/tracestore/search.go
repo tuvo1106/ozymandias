@@ -153,7 +153,7 @@ func (s *Store) search(ctx context.Context, f Filter, fromUs, toUs int64, limit 
 		src := &source{it: it, pair: p, prefixLen: len(prefix)}
 		src.valid = it.First()
 		if src.valid && after != nil && bytes.Equal(src.key()[src.prefixLen:], after) {
-			src.valid = it.Next() // the cursor entry itself was the last one returned
+			src.valid = it.Next()
 		}
 		if src.valid {
 			*h = append(*h, src)
@@ -169,9 +169,7 @@ func (s *Store) search(ctx context.Context, f Filter, fromUs, toUs int64, limit 
 			return nil, err
 		}
 		if len(res.Traces) == limit || res.Examined >= budget {
-			// The cursor is the last entry consumed, matched or not; resuming starts
-			// strictly after it. Reporting an unread entry instead would make a
-			// resumed page repeat or skip depending on which side of it a filter fell.
+			// The last entry consumed, matched or not, or a resumed page would repeat or skip.
 			res.Next = hex.EncodeToString(res.lastKey)
 			return res, nil
 		}

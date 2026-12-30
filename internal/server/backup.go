@@ -65,9 +65,6 @@ func (s *Server) Backup(ctx context.Context, dir string) (m backup.Manifest, err
 			s.bk.lastOK.Store(start.Unix())
 		}
 	}()
-	// Checked before anything is copied: finding out after the queue and the log
-	// store were copied (and their locks held) would make every call do that work and
-	// then throw it away.
 	mb, ok := s.store.(backuper)
 	if !ok {
 		return m, errors.New("the configured metric store (metric_store: naive) cannot be backed up online")
@@ -75,10 +72,7 @@ func (s *Server) Backup(ctx context.Context, dir string) (m backup.Manifest, err
 	if err = backup.PrepareDir(dir); err != nil {
 		return m, err
 	}
-	// PrepareDir made sure dir was empty or absent, so everything in it from here
-	// is this run's. A run that fails leaves no half-backup behind: a retry under
-	// the same name would otherwise be told the name is taken, and the partial copy
-	// (links and checkpoints included) would sit on the disk until someone found it.
+	// Or a retry would be told the name is taken.
 	defer func() {
 		if err != nil {
 			_ = os.RemoveAll(dir)
@@ -126,8 +120,7 @@ func (s *Server) Backup(ctx context.Context, dir string) (m backup.Manifest, err
 func (s *Server) registerBackup(mux *http.ServeMux) {
 	s.reg.Counter("ozy.backup.runs", "result:ok")
 	s.reg.Counter("ozy.backup.runs", "result:error")
-	// A timestamp, not an age: zero means "never", which an age of zero seconds
-	// would pass for "just now".
+	// Not an age: zero would pass for "just now".
 	s.reg.GaugeFunc("ozy.backup.last_success_timestamp", func() float64 { return float64(s.bk.lastOK.Load()) })
 	if s.cfg.Backup.Root != "" {
 		mux.HandleFunc("POST /api/v1/admin/backup", s.handleBackup)
@@ -140,10 +133,7 @@ type backupRequest struct {
 }
 
 func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request) {
-	// Without auth there is nobody to ask, and one request holds the log store's write
-	// lock and the queue's retention lock for the length of a copy of everything. So
-	// with auth off only this host may ask (which is what `ozyd backup` is); with auth
-	// on, the admin login is the gate.
+	// Without auth only this host may ask: a backup holds the stores' locks.
 	if !s.cfg.Auth.Enabled && !fromLoopback(r) {
 		writeAdminError(w, http.StatusForbidden, "backups are only accepted from this host unless auth.enabled is set")
 		return

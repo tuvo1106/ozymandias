@@ -108,8 +108,7 @@ func postJSON(ctx context.Context, client *http.Client, url string, headers map[
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		// The URL may carry a token (a Discord webhook's does); url.Error
-		// prints it. Report the failure without it.
+		// The URL may carry a token, and url.Error prints it.
 		return errors.New(redact(err.Error(), url))
 	}
 	defer resp.Body.Close()

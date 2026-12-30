@@ -95,7 +95,6 @@ describe("MetricSummary", () => {
     );
   });
 
-  // "No keys" is two answers; the series count says which.
   it("tells a metric with no tags from one the store does not have", async () => {
     mockApi();
     const router = renderAt("/metrics/summary?metric=bare.metric");
@@ -120,7 +119,6 @@ describe("MetricSummary", () => {
     expect(prefixes).toEqual(["", "queue"]);
   });
 
-  // The URL is trimmed; the box is the author's and keeps what they typed.
   it("does not strip a space from the box while the author types", async () => {
     mockApi();
     const user = userEvent.setup();
@@ -132,7 +130,6 @@ describe("MetricSummary", () => {
     expect(screen.getByRole("searchbox")).toHaveValue("queue ");
   });
 
-  // Back must not be undone by the box's debounced value writing itself back.
   it("follows the URL when it changes under the box", async () => {
     mockApi();
     const router = renderAt("/metrics/summary?prefix=queue");
@@ -160,7 +157,6 @@ describe("MetricSummary", () => {
     expect(screen.queryByText(/Counting for/)).not.toBeInTheDocument();
   });
 
-  // The previous prefix's list under a failed prefix would read as its answer.
   it("shows the failure, not the previous list, when a new prefix fails", async () => {
     mockApi((u) =>
       u.pathname === "/api/v1/metrics/cardinality" && u.searchParams.get("prefix") === "bad"

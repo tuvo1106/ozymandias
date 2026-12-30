@@ -497,8 +497,6 @@ type MonitorStatuses struct {
 // monitor's stored states describe when it last ran, not now. The row comes
 // along so the caller can tell whether its definition still compiles.
 func (d *DB) EnabledStatuses(ctx context.Context) ([]MonitorStatuses, error) {
-	// One row per monitor; statuses are fixed words, so a comma joins them
-	// safely.
 	rows, err := d.db.QueryContext(ctx, `SELECT m.id, COALESCE(m.uid, ''), m.name, m.type, m.query,
 		m.options_json, m.message, m.tags_json, m.enabled, m.muted_until, m.provisioned, m.created_at,
 		m.updated_at, GROUP_CONCAT(s.status)
@@ -572,9 +570,7 @@ func (d *DB) Commit(ctx context.Context, c Commit) ([]OutboxRow, error) {
 	out := make([]OutboxRow, len(c.Outbox))
 	copy(out, c.Outbox)
 	err := d.tx(ctx, func(tx *sql.Tx) error {
-		// Inside the transaction, so a delete or disable either happened
-		// before this check (nothing is written) or waits for this commit
-		// and then removes what it wrote.
+		// In the transaction, so that a delete or disable cannot land in between.
 		var enabled bool
 		var query string
 		switch err := tx.QueryRowContext(ctx, `SELECT enabled, query FROM monitors WHERE id = ?`, c.MonitorID).Scan(&enabled, &query); {

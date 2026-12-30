@@ -47,7 +47,7 @@ export function JsonPanel({ dashboard, onImport }: JsonPanelProps) {
     const a = document.createElement("a");
     a.href = url;
     a.download = `${dashboard.uid || dashboard.title.replace(/[^\w-]+/g, "-").toLowerCase() || "dashboard"}.json`;
-    // Attached, clicked, detached: Firefox ignores a click on a detached anchor.
+    // Firefox ignores a click on a detached anchor.
     document.body.appendChild(a);
     a.click();
     a.remove();

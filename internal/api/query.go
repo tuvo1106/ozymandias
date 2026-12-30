@@ -121,9 +121,6 @@ func (m *Metrics) readQueryRequest(w http.ResponseWriter, r *http.Request) (quer
 		By:     v.Get("by"),
 		Agg:    v.Get("agg"),
 	}}
-	// Parsed only when present, so that a nil pointer means "not sent" and
-	// [queryRequest.window] is the only thing that decides a default. The
-	// zero passed to intParam is unreachable for the same reason.
 	if raw := v.Get("to"); raw != "" {
 		q.To = ptr(intParam(raw, 0, "to (unix seconds)", &errs))
 	}
@@ -131,15 +128,7 @@ func (m *Metrics) readQueryRequest(w http.ResponseWriter, r *http.Request) (quer
 		q.From = ptr(intParam(raw, 0, "from (unix seconds)", &errs))
 	}
 	q.Interval = intParam(v.Get("interval"), 0, "interval", &errs)
-	// `var.env=env:prod&var.env=env:dev` binds $env to two values. Repeating
-	// the parameter is how a multi-select arrives, and it is the shape
-	// url.Values already has.
-	//
-	// An empty value is dropped rather than bound. `?var.env=` is how a
-	// cleared template variable arrives from a form, and a query string has no
-	// way to say "zero values" otherwise; binding "" instead would refuse the
-	// request as "$env is bound to \"\", which is not a key:value tag" — the
-	// one thing a cleared "all" selection must not do.
+	// A cleared template variable arrives as `?var.env=`: dropped, not bound to "".
 	for name, values := range v {
 		after, ok := strings.CutPrefix(name, "var.")
 		if !ok {
@@ -148,8 +137,7 @@ func (m *Metrics) readQueryRequest(w http.ResponseWriter, r *http.Request) (quer
 		if q.Vars == nil {
 			q.Vars = map[string][]string{}
 		}
-		// Lower-cased to match the lexer, which lower-cases a `$name` as it
-		// reads one. `var.Env=` has to bind the `$env` a query writes.
+		// The lexer lower-cases a `$name`.
 		q.Vars[strings.ToLower(after)] = slices.DeleteFunc(values, func(s string) bool {
 			return strings.TrimSpace(s) == ""
 		})
@@ -213,26 +201,17 @@ func (m *Metrics) query(w http.ResponseWriter, r *http.Request) {
 	})
 	switch {
 	case errors.Is(err, context.Canceled) && r.Context().Err() != nil:
-		// The caller hung up: a new keystroke in the query box, a range
-		// change, a navigated-away tab. Nothing failed, nobody is reading the
-		// response, and logging it at ERROR would bury the failures that
-		// matter under the ones that are just somebody typing.
 		m.Logger.Debug("query abandoned by the client", "query", text)
 		writeError(w, statusClientClosedRequest, errors.New("the client closed the request"))
 		return
 	case errors.Is(err, eval.ErrNoSketchStore), errors.Is(err, eval.ErrSketchesDisagree):
-		// Both are the server's state rather than the query's: no sketch store
-		// configured, or two writers disagreeing about relative accuracy. The
-		// message names a metric and nothing internal, so it is kept — it is
-		// the only thing that tells an operator where to look.
 		m.Logger.Error("query cannot be answered by this server", "query", text, "err", err)
 		writeError(w, http.StatusServiceUnavailable, err)
 		return
 	case err != nil:
 		status := statusFor(err)
 		if status == http.StatusInternalServerError {
-			// A store's error can name a file, a table or a query plan.
-			// None of that is the caller's business.
+			// A store's error can name a file or a table.
 			m.Logger.Error("query failed", "query", text, "err", err)
 			writeError(w, status, errors.New("the query could not be answered"))
 			return
@@ -240,18 +219,12 @@ func (m *Metrics) query(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, err)
 		return
 	}
-	// An absent list and an empty one mean different things to a caller
-	// reading JSON, and this endpoint always has an answer for "what should
-	// I know?" — even when it is "nothing".
 	if res.Warnings = append(warnings, res.Warnings...); res.Warnings == nil {
 		res.Warnings = []string{}
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Status string `json:"status"`
-		// Query is the canonical text of what was evaluated. For a structured
-		// request it is the query language equivalent, which is how a caller
-		// migrating from the M1 parameters finds out what to write.
-		Query string `json:"query"`
+		Query  string `json:"query"`
 		eval.Result
 	}{"ok", expr.String(), res})
 }
@@ -316,9 +289,7 @@ func (m *Metrics) validate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, struct {
-		OK bool `json:"ok"`
-		// Query is the canonical spelling, which is what the editor's
-		// "format" does and what a dashboard stores.
+		OK    bool   `json:"ok"`
 		Query string `json:"query"`
 	}{true, expr.String()})
 }
@@ -384,7 +355,7 @@ func structuredExpression(q *querySpec) (string, []string, error) {
 
 	var keys []string
 	for key := range strings.SplitSeq(q.By, ",") {
-		key = strings.ToLower(strings.TrimSpace(key)) // as the lexer does
+		key = strings.ToLower(strings.TrimSpace(key))
 		if key == "" {
 			continue
 		}
@@ -412,11 +383,7 @@ func filterTerms(filter string) ([]string, []string, error) {
 		neg := strings.HasPrefix(term, "!")
 		rest := strings.TrimPrefix(term, "!")
 		key, value := wire.SplitTag(rest)
-		// Lower-cased first, because the lexer lower-cases a key as it reads
-		// one: `q=…{Env:dev}` evaluates as `env:dev`, so `filter=Env:dev` must
-		// too. Validating the original would make this path stricter than the
-		// parser it claims to mirror, and reject a request the query language
-		// accepts.
+		// The lexer lower-cases a key.
 		key = strings.ToLower(key)
 		if key == "" {
 			return nil, nil, fmt.Errorf("filter term %q has no tag key", term)
@@ -425,17 +392,10 @@ func filterTerms(filter string) ([]string, []string, error) {
 			return nil, nil, fmt.Errorf("filter term %q: %q is not a tag key", term, key)
 		}
 		if strings.ContainsAny(value, "{}") {
-			// A brace would close the filter early and turn the rest of the
-			// value into more query. The parser refuses braces in a value, so
-			// refusing them here only says so sooner.
 			return nil, nil, fmt.Errorf("filter term %q: a tag value cannot contain '{' or '}'", term)
 		}
 		if value == "" {
-			// M1 read a bare `k` as "has the bare tag k". The query language
-			// has no spelling for that — `k:` is a parse error on purpose —
-			// so the nearest thing is "has the key at all", which is wider.
-			// Saying so is better than either failing or quietly changing the
-			// question.
+			// The query language has no spelling for a bare tag. "Has the key" is wider, so say so.
 			warnings = append(warnings, fmt.Sprintf(
 				"the filter term %q asked for the bare tag %q, which the query language cannot express; it was widened to %s:* — use q= to be exact",
 				term, key, key))

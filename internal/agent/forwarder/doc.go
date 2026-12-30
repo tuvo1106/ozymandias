@@ -1,5 +1,5 @@
-// Package forwarder ships the agent's series to ozyd: split into
-// payloads the intake accepts, gzip, POST, and retry what failed for a
+// Package forwarder ships the agent's series, sketches and spans to ozyd: split
+// into payloads the intake accepts, gzip, POST, and retry what failed for a
 // retryable reason with jittered exponential backoff, honoring Retry-After.
 //
 // Memory is bounded: payloads waiting for delivery are capped in bytes, and

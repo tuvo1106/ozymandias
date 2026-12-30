@@ -83,13 +83,11 @@ func (c *Consumer) Poll(ctx context.Context, max int) ([]Record, error) {
 			return nil, ErrClosed
 		}
 		if broken != nil && cursor >= durable {
-			// Nothing more will ever become durable; say so rather than
-			// wait like an idle consumer on a healthy topic.
 			return nil, broken
 		}
 		if cursor < durable {
 			c.mu.Lock()
-			if c.cursor < durable { // another Poll may have got there first
+			if c.cursor < durable {
 				cur, seg, off := c.cursor, c.seg, c.off
 				out, err := c.readLocked(max, durable)
 				if err != nil {
@@ -118,10 +116,8 @@ func (c *Consumer) readLocked(max int, durable uint64) ([]Record, error) {
 	for len(out) < max && c.cursor < durable {
 		got, err := c.readSegment(&out, max, durable)
 		if errors.Is(err, os.ErrNotExist) && c.t.retired(c.seg) {
-			// Another consumer's commit retired the segment this one was
-			// parked at the end of. Everything in it was below every
-			// committed offset, this consumer's included, so nothing is
-			// skipped by moving on.
+			// Retired by another consumer's commit: everything in it was below every committed
+			// offset.
 			c.seg, c.off = c.t.locate(c.cursor), 0
 			continue
 		}
@@ -129,8 +125,6 @@ func (c *Consumer) readLocked(max int, durable uint64) ([]Record, error) {
 			return out, err
 		}
 		if !got && len(out) < max && c.cursor < durable {
-			// This segment is exhausted but durable records remain, so
-			// they are in the next one.
 			next, ok := c.t.segmentAfter(c.seg)
 			if !ok {
 				return out, fmt.Errorf("%w: offset %d is durable but no segment after %d holds it",
@@ -195,9 +189,7 @@ func (c *Consumer) Commit(offset uint64) error {
 	if err != nil || !advanced {
 		return err
 	}
-	// Outside c.mu: a retention pass unlinks files and lists the
-	// directory, and this consumer's Poll should not wait on that.
-	// Failures surface in Stats.RetentionErr: the commit itself is durable.
+	// Outside c.mu: a retention pass is disk work.
 	c.t.retain()
 	return nil
 }

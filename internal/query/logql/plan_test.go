@@ -22,20 +22,14 @@ func TestSplit(t *testing.T) {
 		{"service:api status:error timeout", []Matcher{{Key: "service", Value: "api"}, {Key: "status", Value: "error"}}, "timeout", 1},
 		{"-status:debug service:a*", []Matcher{{Key: "status", Value: "debug", Negate: true}, {Key: "service", Value: "a*"}}, "", 1},
 		{"service:api @ms:>200", []Matcher{{Key: "service", Value: "api"}}, "@ms:>200", 1},
-		// trace_id is a field, not a stream label: a scan.
 		{"trace_id:abc service:api", []Matcher{{Key: "service", Value: "api"}}, "trace_id:abc", 1},
-		// Negating a field that is not a stream label is a scan, not an index lookup.
 		{"service:api -trace_id:abc", []Matcher{{Key: "service", Value: "api"}}, "-trace_id:abc", 1},
-		// A parenthesized AND flattens into the conjunction.
 		{"(service:api status:error) timeout", []Matcher{{Key: "service", Value: "api"}, {Key: "status", Value: "error"}}, "timeout", 1},
-		// Negating a non-label stays in the filter.
 		{"service:api -timeout", []Matcher{{Key: "service", Value: "api"}}, "-timeout", 1},
 		{"-(service:api)", []Matcher{{Key: "service", Value: "api", Negate: true}}, "", 1},
 		{"-(service:api OR service:web)", nil, "-(service:api OR service:web)", 1},
-		// A top-level OR is a union of branches.
 		{"service:api OR service:worker", []Matcher{{Key: "service", Value: "api"}}, "", 2},
 		{"service:api timeout OR service:worker status:error", []Matcher{{Key: "service", Value: "api"}}, "timeout", 2},
-		// A nested OR is not distributed: it is scanned.
 		{"service:api (status:error OR status:critical)", []Matcher{{Key: "service", Value: "api"}}, "status:error OR status:critical", 1},
 		{"(a OR b) OR c", nil, "a", 3},
 	} {

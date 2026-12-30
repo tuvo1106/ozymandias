@@ -68,8 +68,6 @@ func dodCostBits(t *testing.T, dod int64) int {
 // on its value and the timestamps are all that differ.
 func threeSamples(t *testing.T, dod int64) *Chunk {
 	t.Helper()
-	// Large enough that the third timestamp stays positive and increasing for
-	// every dod in the table, including the most negative.
 	const delta = 1 << 20
 	c := NewChunk()
 	a, err := c.Appender()

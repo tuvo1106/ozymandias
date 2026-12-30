@@ -155,15 +155,9 @@ func (s *Scheduler) Backtest(ctx context.Context, c *spec.Compiled, id int64, fr
 	if err != nil {
 		return Backtest{}, err
 	}
-	// Two passes. The first finds the events and every group; the second
-	// records lines for the MaxBacktestSeries groups shown, replaying only
-	// their data. One pass recording every group's line before choosing was
-	// groups x ticks of memory per request (a thousand groups over twenty
-	// thousand ticks is hundreds of megabytes).
+	// Two passes: one would hold every group's line in memory before choosing.
 	tags := map[string]spec.Group{}
-	// The order groups first had an event in, from every event, kept or past
-	// the cap: the lines must favour the groups that did something, and a
-	// group whose events all fell past the cap did something too.
+	// Includes groups whose events all fell past the cap.
 	var eventful []string
 	hadEvent := map[string]bool{}
 	states, ticks, err := replay(ctx, c, data, first, to, func(_ int, now time.Time, st groupStep) {
@@ -199,8 +193,6 @@ func (s *Scheduler) Backtest(ctx context.Context, c *spec.Compiled, id int64, fr
 	}
 	shown, omitted := pickSeries(slices.Collect(maps.Keys(tags)), eventful)
 	res.SeriesOmitted = omitted
-	// Every tick a group was not stepped (before its first value, or skipped
-	// by require_full_window) stays NaN: a null, one point per evaluation.
 	values := make(map[string][]float64, len(shown))
 	for _, k := range shown {
 		v := make([]float64, res.Evaluations)
@@ -210,8 +202,7 @@ func (s *Scheduler) Backtest(ctx context.Context, c *spec.Compiled, id int64, fr
 		values[k] = v
 	}
 	if len(shown) > 0 {
-		// Groups step independently (advance), so the second pass replays only
-		// the chosen groups' data: twenty groups' work, not a second full run.
+		// Groups step independently, so replay only the chosen ones.
 		chosen := data
 		chosen.Series = make(map[string]*eval.Series, len(shown))
 		for _, k := range shown {
@@ -308,8 +299,6 @@ func (s *Scheduler) TestNotification(ctx context.Context, row meta.MonitorRow) (
 		return nil, err
 	}
 	now := s.opt.Clock.Now()
-	// The same render and the same routing as a real alert, so the button
-	// tests what will actually happen.
 	n := s.render(c, row, spec.Group{}, "*", state.OK, state.Alert, c.Levels.Critical, now, now, now)
 	n.Reason = "test"
 	names := c.Template.Recipients()

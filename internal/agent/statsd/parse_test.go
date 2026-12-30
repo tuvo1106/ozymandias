@@ -47,7 +47,6 @@ func TestParse_SetKeepsTheRawMember(t *testing.T) {
 	if err != nil || m.Type != Set || string(m.SetMember) != "user_91" || m.Value != 0 {
 		t.Fatalf("got %+v, %v", m, err)
 	}
-	// A member that looks like garbage as a number is fine for a set.
 	if _, err := Parse([]byte("u:NaN|s")); err != nil {
 		t.Fatal(err)
 	}
@@ -92,8 +91,6 @@ func TestParse_MalformedLines(t *testing.T) {
 		{"a:1|c|@-1", "sample rate"},
 		{"a:1|c|@x", "sample rate"},
 		{"a:1|c|@NaN", "sample rate"},
-		// In (0,1] but not usable: 1/1e-320 is +Inf, so the scaled value is
-		// too, and an +Inf in a bucket never comes back out.
 		{"a:1|c|@1e-320", "too small to scale by"},
 		{"a:1|c|Tx", "timestamp"},
 		{"a:1|c|T-5", "timestamp"},
@@ -244,11 +241,6 @@ func TestParse_SDKGoldensRoundTripToTheirCalls(t *testing.T) {
 					t.Errorf("value %v, want %v", m.Value, want)
 				}
 			}
-			// The canonical number form is a three-way contract: both SDKs
-			// write these bytes and so must this package's own writer, or
-			// "the canonical client format of §A" names three formats.
-			// Parsing the golden back only compares floats, which is why
-			// AppendMessage could disagree with the SDKs unnoticed.
 			if c.Call != "set" {
 				line := *c.Expect
 				text := line[strings.IndexByte(line, ':')+1 : strings.IndexByte(line, '|')]
@@ -335,8 +327,6 @@ func FuzzParse(f *testing.F) {
 		if err != nil {
 			return
 		}
-		// Whatever parses must be internally consistent and survive a round
-		// trip through the canonical format.
 		if len(m.Name) == 0 || m.Type == 0 || !(m.SampleRate > 0 && m.SampleRate <= 1) ||
 			math.IsNaN(m.Value) || math.IsInf(m.Value, 0) || m.Timestamp < 0 {
 			t.Fatalf("Parse(%q) accepted an inconsistent message %+v", line, m)

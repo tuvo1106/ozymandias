@@ -32,7 +32,6 @@ func TestRead_EveryKind(t *testing.T) {
 		{":9223372036854775807\r\n", Value{Kind: Integer, Int: math.MaxInt64}},
 		{"$5\r\nhello\r\n", Value{Kind: BulkString, Str: "hello"}},
 		{"$0\r\n\r\n", Value{Kind: BulkString}},
-		// Binary safe: CRLF inside a bulk string is content, not framing.
 		{"$4\r\na\r\nb\r\n", Value{Kind: BulkString, Str: "a\r\nb"}},
 		{"$-1\r\n", Value{Kind: BulkString, Null: true}},
 		{"*0\r\n", Value{Kind: Array, Elems: []Value{}}},
@@ -63,7 +62,6 @@ func TestRead_EveryKind(t *testing.T) {
 			t.Errorf("%q:\n got %+v\nwant %+v", tc.in, got, tc.want)
 		}
 	}
-	// NaN is not equal to itself, so it cannot go through DeepEqual.
 	if v, err := read(t, ",nan\r\n", Limits{}); err != nil || !math.IsNaN(v.Float) {
 		t.Errorf(",nan: %+v, %v", v, err)
 	}
@@ -136,7 +134,6 @@ func TestRead_ErrorKinds(t *testing.T) {
 	if err == nil || err.Error() != "boom" {
 		t.Errorf("reader error: %v, want it passed through", err)
 	}
-	// One byte, then a timeout: the reply is cut off after "$".
 	_, err = NewReader(iotest.TimeoutReader(iotest.OneByteReader(strings.NewReader("$3\r\nabc\r\n"))), Limits{}).Read()
 	if err == nil {
 		t.Error("a timeout mid-reply must surface")
@@ -164,7 +161,6 @@ func TestRead_Bounds(t *testing.T) {
 			t.Errorf("%s: %v, want ErrTooLarge", tc.name, err)
 		}
 	}
-	// And exactly at each limit is fine.
 	for _, in := range []string{"$8\r\n12345678\r\n", "+12345678\r\n", "*3\r\n:1\r\n:1\r\n:1\r\n", "*1\r\n*1\r\n:1\r\n"} {
 		if _, err := read(t, in, small); err != nil {
 			t.Errorf("%q at the limit: %v", in, err)
@@ -190,14 +186,11 @@ func TestRead_BudgetRefusesBeforeAllocating(t *testing.T) {
 }
 
 func TestRead_LongLineAcrossBufferBoundary(t *testing.T) {
-	// bufio's default buffer is 4 KiB; a line longer than that is assembled
-	// from several ReadSlice chunks.
 	long := strings.Repeat("y", 10_000)
 	v, err := read(t, "+"+long+"\r\n:7\r\n", Limits{})
 	if err != nil || v.Str != long {
 		t.Fatalf("got %d bytes, %v", len(v.Str), err)
 	}
-	// One byte at a time exercises the same path under short reads.
 	r := NewReader(iotest.OneByteReader(strings.NewReader("*2\r\n+"+long+"\r\n$3\r\nabc\r\n")), Limits{})
 	v, err = r.Read()
 	if err != nil || len(v.Elems) != 2 || v.Elems[0].Str != long || v.Elems[1].Str != "abc" {
@@ -264,8 +257,6 @@ func TestAppendCommand(t *testing.T) {
 	if got != want {
 		t.Fatalf("got %q\nwant %q", got, want)
 	}
-	// What the command writer produces, the reader reads back as the same
-	// arguments — a password with CRLF in it is still one argument.
 	v, err := read(t, got, Limits{})
 	if err != nil || len(v.Elems) != 4 || v.Elems[2].Str != "pa ss\r\nword" {
 		t.Fatalf("read back: %+v, %v", v, err)
@@ -354,7 +345,6 @@ func TestProperty_WriteThenReadIsIdentity(t *testing.T) {
 		if err != nil {
 			t.Fatalf("encode %+v: %v", v, err)
 		}
-		// Two in a row, so the reader must stop exactly at the end of each.
 		r := NewReader(bytes.NewReader(append(enc, enc...)), Limits{})
 		for i := range 2 {
 			got, err := r.Read()
@@ -383,7 +373,6 @@ func FuzzRead(f *testing.F) {
 		if err != nil {
 			return
 		}
-		// Whatever was accepted re-encodes, and reads back as itself.
 		enc, err := AppendValue(nil, v)
 		if err != nil {
 			t.Fatalf("accepted %q but cannot encode %+v: %v", in, v, err)

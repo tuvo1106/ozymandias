@@ -25,13 +25,7 @@ func Replay(h *Head, dir string) (Stats, error) {
 	}
 	defer func() { _ = r.Close() }()
 
-	// The log's ids, not the head's. A series key can be named by more than one
-	// id over the life of a log: a block cut makes the head forget a series,
-	// and when it reports again it is given a fresh id, while the old series
-	// record lives on in the checkpoint. Both ids mean the same series, so
-	// replay keeps its own mapping and lets the head hold one identity per
-	// key. Resolving through the head's own id map instead dropped every
-	// sample logged under the second id.
+	// The log's ids, not the head's: a series that was forgotten and came back has two.
 	byLogID := map[uint64]*memSeries{}
 	var samples []Sample
 	var applied, skipped int64
@@ -55,8 +49,6 @@ func Replay(h *Head, dir string) (Stats, error) {
 			for _, s := range samples {
 				ms := byLogID[s.ID]
 				if ms == nil {
-					// A sample whose series record is missing: the log lost
-					// the definition, so the id means nothing.
 					skipped++
 					continue
 				}
@@ -70,9 +62,7 @@ func Replay(h *Head, dir string) (Stats, error) {
 				}
 			}
 		default:
-			// An unknown record type is from a newer version of this code.
-			// Skipping is the forward-compatible choice, and the type byte is
-			// exactly why the format has one.
+			// From a newer version.
 			continue
 		}
 	}
@@ -105,19 +95,14 @@ func (h *Head) restoreSeries(id uint64, ref tsdb.SeriesRef) *memSeries {
 	defer h.mu.Unlock()
 
 	if id > h.nextID {
-		// Keep handing out ids above anything the log used, or a new series
-		// would collide with a restored one.
+		// Or a new series would collide with a restored one.
 		h.nextID = id
 	}
 	if existing, ok := sh.series[key]; ok {
 		return existing // a repeated record, or the same key under a new id
 	}
 	if _, taken := h.byID[id]; taken {
-		// Two keys under one id is a log this code could not have written.
-		// Give the series an id of its own rather than overwrite the other:
-		// the caller resolves by log id, so nothing depends on keeping this
-		// one, and a corrupt log should cost its own records, not someone
-		// else's.
+		// Two keys under one id: corrupt, and neither may overwrite the other.
 		h.nextID++
 		id = h.nextID
 	}

@@ -10,12 +10,9 @@ func TestNormalizeStatus(t *testing.T) {
 		"INFO": "info", "info": "info", "Info": "info", " warn ": "warn", "WARNING": "warn", "Warning": "warn",
 		"error": "error", "ERR": "error", "fatal": "critical", "CRITICAL": "critical", "panic": "critical",
 		"trace": "debug", "DEBUG": "debug", "verbose": "debug", "notice": "info", "silly": "debug",
-		// syslog numbers, as numbers and as numeric strings
 		0: "critical", 1: "critical", 2: "critical", 3: "error", 4: "warn", 5: "info", 6: "info", 7: "debug",
 		"3": "error", json.Number("4"): "warn", float64(6): "info",
-		// pino / bunyan
 		10: "debug", 20: "debug", 30: "info", 40: "warn", 50: "error", 60: "critical",
-		// the ends of each range, so the boundaries are pinned from both sides
 		11: "debug", 21: "info", 31: "warn", 41: "error", 51: "critical", 59: "critical",
 		json.Number("30"): "info", json.Number("50"): "error",
 	} {
@@ -56,7 +53,6 @@ func TestParseTimestamp(t *testing.T) {
 	if got, ok := parseTimestamp("2026-09-21T14:13:20Z"); !ok || got != 1_790_000_000_000 {
 		t.Errorf("whole seconds = %d, %v", got, ok)
 	}
-	// Each unit's edges: just below is the unit before, the edge itself is the unit.
 	for in, want := range map[string]int64{
 		"1000000000":         1_000_000_000_000, // 1e9: the smallest plausible seconds value
 		"99999999999":        99_999_999_999_000,

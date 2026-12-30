@@ -73,10 +73,7 @@ type indexWriter struct {
 func (w *indexWriter) add(s blockSeries) { w.series = append(w.series, s) }
 
 func (w *indexWriter) writeTo(dir string) error {
-	// Series are stored in key order so that a block's ids (their ordinals)
-	// are a deterministic function of its contents: two compactions of the
-	// same input produce byte-identical blocks, which is what makes golden
-	// tests and `diff` on two blocks meaningful.
+	// Key order makes two compactions of the same input byte-identical.
 	sort.Slice(w.series, func(i, j int) bool {
 		return w.series[i].ref.Key() < w.series[j].ref.Key()
 	})
@@ -111,8 +108,7 @@ func (w *indexWriter) writeTo(dir string) error {
 		}
 	}
 
-	// Postings, in (key,value) order so the table below is sorted by
-	// construction and a lookup is a binary search.
+	// In (key, value) order, for binary search.
 	postingsOff := uint64(len(buf))
 	lists := invert(w.series)
 	type entry struct{ keySym, valSym, off uint64 }
@@ -125,10 +121,7 @@ func (w *indexWriter) writeTo(dir string) error {
 			if i == 0 {
 				buf = binary.AppendUvarint(buf, id)
 			} else {
-				// Deltas: ids are sorted and usually dense, so almost every
-				// delta is a single byte where the id itself would be two or
-				// three. On a block with many series the postings are the
-				// largest part of the index, and this roughly halves them.
+				// Sorted ids, so almost every delta is one byte.
 				buf = binary.AppendUvarint(buf, id-prev)
 			}
 			prev = id

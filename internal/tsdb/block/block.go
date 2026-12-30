@@ -166,13 +166,11 @@ type Quarantined struct {
 // cannot be moved, that is an error, and the caller must not carry on as if it had been.
 func Quarantine(dir string, cause error, now time.Time) (Quarantined, error) {
 	q := Quarantined{Name: filepath.Base(dir), Cause: cause}
-	// The range is read without judging the meta: a meta whose own numbers are the damage should still
-	// say what it claimed to cover, so an operator can see what time is missing.
+	// Not judged: even a damaged meta says what time is missing.
 	if m, err := peekMeta(dir); err == nil {
 		q.MinTime, q.MaxTime, q.HasRange = m.MinTime, m.MaxTime, true
 	}
-	// A name that is free: restoring a block and having it damaged again within the same second would
-	// otherwise be a rename onto a directory that exists, which would stop the start.
+	// A block can be restored and damaged again within the same second.
 	to := fmt.Sprintf("%s%s%d", dir, QuarantineMark, now.Unix())
 	for n := 2; ; n++ {
 		if _, err := os.Lstat(to); os.IsNotExist(err) {
@@ -186,8 +184,7 @@ func Quarantine(dir string, cause error, now time.Time) (Quarantined, error) {
 		return q, fmt.Errorf("block: quarantining %s: %w", dir, err)
 	}
 	q.MovedTo = to
-	// Not fatal: the block is already out of the way. A failed sync only means the move might not survive a
-	// power cut, and then the next start finds the same damage and does it again.
+	// The next start would find the same damage and move it again.
 	q.SyncErr = syncDir(filepath.Dir(dir))
 	return q, nil
 }
@@ -230,9 +227,7 @@ func OpenAll(parent string, now time.Time) (blocks []*Block, quarantined []Quara
 		}
 		return nil, nil, err
 	}
-	// Close what is already open when giving up. Returning them alongside the error reads as
-	// helpful and is not: every caller checks err first and drops the slice, and each of those blocks
-	// is holding a chunks.dat descriptor.
+	// Every open block holds a descriptor.
 	fail := func(err error) ([]*Block, []Quarantined, error) {
 		for _, opened := range blocks {
 			_ = opened.Close()
@@ -251,7 +246,7 @@ func OpenAll(parent string, now time.Time) (blocks []*Block, quarantined []Quara
 		}
 		switch state {
 		case dirEmpty:
-			continue // nothing in it to lose
+			continue
 		case dirLostMeta:
 			cause = fmt.Errorf("%w: %s has files and no %s", ErrCorrupt, e.Name(), MetaFilename)
 		default:
@@ -299,7 +294,7 @@ func (b *Block) Close() error {
 	b.mu.Lock()
 	if b.closing {
 		b.mu.Unlock()
-		return nil // idempotent: retention and shutdown can both reach a block
+		return nil
 	}
 	b.closing = true
 	idle := b.readers == 0
@@ -307,9 +302,7 @@ func (b *Block) Close() error {
 	if idle {
 		return b.chunks.close()
 	}
-	// A reader has it. The last one out closes the file; the error from that
-	// close is lost, which is the right trade for a file being discarded
-	// anyway — the alternative is blocking compaction on a query.
+	// A reader has it, and the last one out closes the file.
 	return nil
 }
 
@@ -402,7 +395,7 @@ func (b *Block) samples(s blockSeries, from, to int64) ([]tsdb.Sample, error) {
 				continue
 			}
 			if t > to {
-				break // samples ascend, so the rest of this chunk is out too
+				break
 			}
 			out = append(out, tsdb.Sample{T: t, V: v})
 		}
@@ -444,15 +437,8 @@ func Delete(dir string) error {
 	if err := writeFileSync(tomb, []byte("deleted\n")); err != nil && !os.IsNotExist(err) {
 		return err
 	}
-	// The tombstone's *directory entry* has to be durable too, not just its
-	// contents. writeFileSync fsyncs the file; without this the entry is still
-	// only in the page cache when the unlinking below starts, so a crash can
-	// persist a removed chunks.dat and lose the tombstone that was supposed to
-	// explain it. Startup then finds a block with missing files and no mark:
-	// CleanCondemned skips it, CleanTmp keeps it because meta.json is there,
-	// and Open fails — ozyd will not start, which is the exact outcome the
-	// tombstone exists to prevent. Writer.Close already syncs its directory
-	// for the same reason; this was the asymmetry.
+	// Without this a crash can keep the unlinks and lose the tombstone, and then ozyd does not
+	// start.
 	if err := syncDir(dir); err != nil && !os.IsNotExist(err) {
 		return err
 	}
@@ -506,7 +492,7 @@ func removeCondemned(dir string, remove, sync func(string) error) error {
 	var errs []error
 	for _, e := range entries {
 		if e.Name() == tombstoneFilename {
-			continue // last, below
+			continue
 		}
 		if err := remove(filepath.Join(dir, e.Name())); err != nil {
 			errs = append(errs, err)

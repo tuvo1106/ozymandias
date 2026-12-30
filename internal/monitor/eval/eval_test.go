@@ -63,7 +63,6 @@ func evaluator(s tsdb.MetricStore) *Evaluator {
 func TestWindowIsDelayedAndAligned(t *testing.T) {
 	c := compile(t, spec.TypeMetric, "avg(last_5m):avg:x{*} > 1")
 	from, to := Window(c, t0.Add(37*time.Second))
-	// now 12:00:37, delay 30s → 12:00:07, aligned down to 12:00:00.
 	if !to.Equal(t0) || !from.Equal(t0.Add(-5*time.Minute)) {
 		t.Fatalf("window %v..%v", from, to)
 	}
@@ -83,10 +82,8 @@ func TestStep(t *testing.T) {
 
 func TestReducers(t *testing.T) {
 	s := store(t)
-	// Window is t0-1m..t0 (delay 0): six buckets, two empty.
 	put(t, s, "x", nil, map[time.Duration]float64{
 		-60 * time.Second: 4, -50 * time.Second: 2, -30 * time.Second: 9, -10 * time.Second: 5,
-		// Outside the window on both sides: must not count.
 		-70 * time.Second: 1000, 0: 1000,
 	})
 	e := evaluator(s)
@@ -110,7 +107,6 @@ func TestReducers(t *testing.T) {
 			t.Errorf("%s: data ts %v", c.agg, vals[0].DataTs)
 		}
 	}
-	// require_full_window skips a window with a gap.
 	m := compile(t, spec.TypeMetric, "avg(last_1m):avg:x{*} > 1", func(m *spec.Monitor) {
 		m.Options.EvaluationDelayS, m.Options.RequireFullWindow = new(int), true
 	})
@@ -127,7 +123,6 @@ func TestGroupsAndAbsence(t *testing.T) {
 	s := store(t)
 	put(t, s, "q", []string{"queue:a"}, map[time.Duration]float64{-40 * time.Second: 30, -50 * time.Second: 10})
 	put(t, s, "q", []string{"queue:b"}, map[time.Duration]float64{-40 * time.Second: 1})
-	// queue:c only has data long before the window: absent this evaluation.
 	put(t, s, "q", []string{"queue:c"}, map[time.Duration]float64{-2 * time.Hour: 7})
 	c := compile(t, spec.TypeMetric, "max(last_5m):avg:q{*} by {queue} > 20")
 	vals, _, err := evaluator(s).Evaluate(context.Background(), c, t0)
@@ -251,7 +246,6 @@ func TestLogMonitor(t *testing.T) {
 	if !d.AbsentIsZero || len(vals) != 1 || !vals[0].Present || vals[0].Value != 3 || vals[0].Key != "*" {
 		t.Fatalf("ungrouped: %+v", vals)
 	}
-	// Nothing matching is a count of zero, present.
 	c = compile(t, spec.TypeLog, `logs("status:critical").rollup("count").last("5m") > 2`, delay0)
 	if vals, _, err = e.Evaluate(context.Background(), c, t0); err != nil || len(vals) != 1 || !vals[0].Present || vals[0].Value != 0 {
 		t.Fatalf("zero: %+v %v", vals, err)
@@ -263,7 +257,6 @@ func TestLogMonitor(t *testing.T) {
 	if len(vals) != 2 || vals[0].Key != "service:api" || vals[0].Value != 1 || vals[1].Key != "service:worker" || vals[1].Value != 2 {
 		t.Fatalf("grouped: %+v", vals)
 	}
-	// A grouped log with no value for the field is "(none)", not an empty tag.
 	c = compile(t, spec.TypeLog, `logs("status:error").rollup("count").by("@user").last("5m") > 1`, delay0)
 	if vals, _, err = e.Evaluate(context.Background(), c, t0); err != nil || len(vals) != 1 || vals[0].Group["@user"] != NoneGroup {
 		t.Fatalf("none group: %+v %v", vals, err)

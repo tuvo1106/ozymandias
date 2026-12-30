@@ -111,10 +111,6 @@ describe("seriesColor", () => {
 });
 
 describe("the first bucket is inside the chart's x range", () => {
-  // The server floors the range start to the interval, so with from=1005 and
-  // a 10s interval the first bucket is stamped 1000 — before result.from.
-  // Using [result.from, result.to] as the uPlot scale clipped it, and at a
-  // live "1h" range that is nearly every refresh.
   it("alignSeries reports a first timestamp at or before the requested from", () => {
     const data = alignSeries([
       { metric: "m", tags: {}, points: [[1000_000, 1], [1010_000, 2]] },
@@ -142,7 +138,6 @@ describe("hasIsolatedValues", () => {
     expect(hasIsolatedValues([null, null])).toBe(false);
   });
 
-  // The case that prompted it: two samples an hour apart, 181 buckets wide.
   it("finds the two-samples-in-a-window case, which drew as an empty chart", () => {
     const ys = new Array<number | null>(181).fill(null);
     ys[5] = 100;
@@ -150,7 +145,6 @@ describe("hasIsolatedValues", () => {
     expect(hasIsolatedValues(ys)).toBe(true);
   });
 
-  // A single value is one value with no neighbours, not a special case.
   it("treats a one-point series as isolated", () => {
     expect(hasIsolatedValues([7])).toBe(true);
   });

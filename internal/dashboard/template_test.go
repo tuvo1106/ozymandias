@@ -44,13 +44,9 @@ func TestInstantiate_BindsTheServiceVariable(t *testing.T) {
 	if got.Default != "checkout" {
 		t.Errorf("service default is %q, want %q", got.Default, "checkout")
 	}
-	// Bound, not rewritten: the query text is the template's, and the evaluator
-	// is what resolves it. A rewrite here would mean the definition a reader
-	// sees and the query the server runs are two different strings.
 	if q := inst.Widgets[0].Queries[0].Q; !strings.Contains(q, "$service") {
 		t.Errorf("query %q no longer mentions $service, so something rewrote it", q)
 	}
-	// The other variable is left alone — an instance still has an env selector.
 	for _, v := range inst.TemplateVars {
 		if v.Name == "env" && v.Default != "*" {
 			t.Errorf("env default is %q; instantiating a service should not touch it", v.Default)
@@ -114,9 +110,6 @@ func TestInstantiate_ClearsWhatAnInstanceIsNot(t *testing.T) {
 	if inst.Template {
 		t.Error("the instance is still marked as a template, so a client listing templates would find it")
 	}
-	// A uid is the identity provisioning upserts by, and nothing stores an
-	// instance: carrying one would promise that GET /api/v1/dashboards can find
-	// it.
 	if inst.UID != "" {
 		t.Errorf("the instance carries uid %q", inst.UID)
 	}
@@ -164,7 +157,6 @@ func TestInstantiate_ALongTitleKeepsTheServiceName(t *testing.T) {
 // and JSON encoding turns half a character into U+FFFD, silently.
 func TestInstantiate_ALongTitleIsCutBetweenRunes(t *testing.T) {
 	d := template()
-	// 'é' is two bytes, so a byte-exact cut lands inside one for one of these.
 	for _, n := range []int{MaxTitle, MaxTitle - 1, MaxTitle + 1} {
 		d.Title = strings.Repeat("é", n)
 		inst, err := d.Instantiate("svc")
@@ -199,9 +191,6 @@ func TestInstantiate_RefusesWhatItCannotInstantiate(t *testing.T) {
 		t.Error("an empty service name was accepted, so the instance is titled \": \"")
 	}
 
-	// Marked as a template with no service variable. Validate refuses this, so
-	// it only reaches Instantiate from a hand-edited row — which is exactly the
-	// case the HTTP layer reports rather than crashing on.
 	handEdited := good()
 	handEdited.Template = true
 	if _, err := handEdited.Instantiate("checkout"); err == nil {
@@ -213,8 +202,6 @@ func TestInstantiate_RefusesWhatItCannotInstantiate(t *testing.T) {
 
 func TestServiceTag_IsTheTagNotTheName(t *testing.T) {
 	d := template()
-	// The whole reason Tag is separate from Name: a dashboard calls it
-	// `service` while the store spells the label something else.
 	d.TemplateVars[1].Tag = "Service.Name"
 	if got := d.ServiceTag(); got != "service.name" {
 		t.Errorf("ServiceTag() = %q, want the lower-cased tag key", got)
@@ -235,8 +222,6 @@ func TestMetrics_AreTheMetricsTheQueriesRead(t *testing.T) {
 		Widget{
 			ID: "ratio", Type: TypeQueryValue, Layout: Layout{X: 0, Y: 4, W: 6, H: 2},
 			Queries: []Query{{
-				// An expression, and one of its two leaves repeats a metric the
-				// first widget already asked for.
 				Q:       "sum:http.request.count{$service,status:5*} / sum:http.request.count{$service} * 100",
 				Reducer: ReducerLast,
 			}},
@@ -245,8 +230,7 @@ func TestMetrics_AreTheMetricsTheQueriesRead(t *testing.T) {
 			ID: "latency", Type: TypeTimeseries, Layout: Layout{X: 0, Y: 6, W: 6, H: 2},
 			Queries: []Query{{Q: "p95:http.request.duration{$service}"}},
 		},
-		// Last in the definition and first in the answer, so that a missing
-		// sort is a failure rather than a fixture that happened to be in order.
+		// Last in the definition and first in the answer, so that a missing sort fails.
 		Widget{
 			ID: "connections", Type: TypeTimeseries, Layout: Layout{X: 0, Y: 8, W: 6, H: 2},
 			Queries: []Query{{Q: "avg:db.connections.active{$service}"}},
@@ -268,8 +252,6 @@ func TestMetrics_AreTheMetricsTheQueriesRead(t *testing.T) {
 			t.Fatalf("Metrics() = %v, want %v (sorted and deduplicated)", got, want)
 		}
 	}
-	// The metric as written: a percentile selects on <metric>.count, and which
-	// metrics are distributions is something this package does not know.
 	for _, m := range got {
 		if strings.HasSuffix(m, ".count") && m != "http.request.count" {
 			t.Errorf("Metrics() returned %q, a derived series rather than the metric", m)
@@ -279,15 +261,10 @@ func TestMetrics_AreTheMetricsTheQueriesRead(t *testing.T) {
 
 func TestMetrics_AnUnparseableQueryIsAnError(t *testing.T) {
 	d := template()
-	// Not reachable through Validate, which parses every query — so this is a
-	// hand-edited row. Reported rather than skipped: a dropped metric quietly
-	// shortens the list of services the template covers.
 	d.Widgets[0].Queries[0].Q = "sum:{"
 	if _, err := d.Metrics(); err == nil {
 		t.Error("an unparseable query was skipped rather than reported")
 	}
-	// An empty query is not a parse error, because Validate already has a
-	// better message for it.
 	d.Widgets[0].Queries[0].Q = "  "
 	got, err := d.Metrics()
 	if err != nil {
@@ -324,9 +301,6 @@ func TestInstanceTitle_StaysWithinTheLimitAndKeepsTheName(t *testing.T) {
 				if !utf8.ValidString(got) {
 					t.Fatalf("%s: not valid UTF-8: %q", where, got)
 				}
-				// The service is what tells two instances apart, so it survives
-				// whole whenever it fits, and the title is what gets cut when it
-				// does not.
 				if len(service)+2 > MaxTitle {
 					continue
 				}

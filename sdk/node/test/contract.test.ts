@@ -75,8 +75,7 @@ describe("hop A contract (sdk-cases.json)", () => {
     });
     call(c);
     statsd.flush();
-    // A sentinel in its own datagram marks "everything from the call has
-    // arrived", which is what makes the `expect: null` cases checkable.
+    // The sentinel marks "everything from the call has arrived".
     statsd.increment("sentinel.end");
     statsd.flush();
     const got = await agent.waitFor((d) => d.some((x) => x.startsWith("sentinel.end:")));

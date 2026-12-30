@@ -8,8 +8,6 @@ const opts = (yInclude?: number[]) =>
   buildOptions(["a"], { colors: [] }, 600, 300, { current: undefined }, undefined, { current: { yInclude } }, (yInclude?.length ?? 0) > 0);
 
 describe("buildOptions", () => {
-  // Every other chart keeps uPlot's own y range; only one that asks to
-  // include a value gets the widened one.
   it("overrides the y range only for a chart that includes values", () => {
     expect(opts().scales?.y).toBeUndefined();
     const range = opts([20]).scales?.y?.range as (u: unknown, min: number, max: number) => [number, number];

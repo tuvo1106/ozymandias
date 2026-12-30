@@ -223,7 +223,6 @@ WARNING app.auth reset requested password=%s from %s
 	s.waitFor("reset requested", 1)
 	s.waitFor("service:orders-api", 1)
 
-	// Read everything back: every stored log, whole.
 	all := s.search("")
 	if len(all) < 6 {
 		t.Fatalf("only %d logs came back to scan", len(all))
@@ -236,7 +235,6 @@ WARNING app.auth reset requested password=%s from %s
 		if strings.Contains(string(dump), secret) {
 			t.Errorf("%s is in the store: %s", name, secret)
 		}
-		// And by search, which is what a person would do: free text over message and attributes.
 		if got := s.search(`"` + secret + `"`); len(got) != 0 {
 			t.Errorf("%s is findable by search (%d logs): %s", name, len(got), secret)
 		}
@@ -244,7 +242,6 @@ WARNING app.auth reset requested password=%s from %s
 	if !strings.Contains(string(dump), "[REDACTED]") {
 		t.Error("nothing was redacted: the scan above proves nothing")
 	}
-	// What was not secret is still there.
 	if got := s.search("lang=en"); len(got) != 1 {
 		t.Errorf("the non-secret part of the reset link was lost: %d", len(got))
 	}
@@ -265,7 +262,6 @@ func (d fakeDaemon) Inspect(context.Context, string) (dockerapi.ContainerJSON, e
 }
 
 func (d fakeDaemon) Logs(_ context.Context, _ string, since time.Time, _ bool) (io.ReadCloser, error) {
-	// One second after the test clock, so it is newer than any "start at the end" position.
 	line := "2026-09-21T14:13:21.000000000Z {\"level\":\"warn\",\"message\":\"container slow\",\"ms\":412}\n"
 	if t, err := time.Parse(time.RFC3339Nano, line[:30]); err == nil && !since.IsZero() && !t.After(since) {
 		line = ""
@@ -280,8 +276,7 @@ func TestAcceptance_ALabelledContainerIsFollowedWithNoDockerSource(t *testing.T)
 	s := startLogStack(t, func(string) []agentconfig.LogSource { return nil }, func(o *agent.Options) {
 		o.LogDockerAPI = fakeDaemon{labels: map[string]string{"ozy.logs.enabled": "true", "ozy.logs.service": "labelled"}}
 	})
-	// The follower registers on the fake clock a moment after the scan that finds the
-	// container; give it that moment before racing the clock past its timers.
+	// The follower registers on the clock a moment after the scan.
 	time.Sleep(time.Second)
 	got := s.waitFor("service:labelled status:warn @ms:>400", 1)
 	if got[0].Message != "container slow" {

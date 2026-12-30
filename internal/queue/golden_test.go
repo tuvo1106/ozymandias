@@ -34,9 +34,6 @@ var goldenStart = time.Unix(1_700_000_000, 123_456_789)
 // with -update-golden, and treat needing to as that news.
 func TestTopic_Golden(t *testing.T) {
 	dir := filepath.Join("testdata", "golden")
-	// The writer must still produce the committed bytes exactly (the fake
-	// clock makes the times deterministic), and the committed bytes must
-	// still read back: both halves of a format change are caught.
 	out := dir
 	if !*updateGolden {
 		out = t.TempDir()
@@ -95,7 +92,6 @@ func writeGolden(t *testing.T, dir string) {
 
 func readGolden(t *testing.T, dir string) {
 	t.Helper()
-	// Work on a copy: opening a topic may write (Repair, a new segment).
 	work := t.TempDir()
 	for _, rel := range []string{wal.SegmentName(0), filepath.Join(consumersDir, "tsdb"+offsetExt)} {
 		b, err := os.ReadFile(filepath.Join(dir, rel))

@@ -127,7 +127,7 @@ func classify(r *http.Request) route {
 	case strings.HasPrefix(p, "/api/") || strings.HasPrefix(p, "/debug/"):
 		return admin
 	}
-	return public // the UI's static files: the page that shows the login form
+	return public
 }
 
 // Wrap puts the gate in front of next.
@@ -190,9 +190,7 @@ func (a *Auth) serveIngest(w http.ResponseWriter, r *http.Request, next http.Han
 		}
 		p.use.add(sw.status, c, size)
 	}
-	// The mux names the route on the copy it was given; the request counter
-	// reads the original, and would file every authenticated request as
-	// "unmatched".
+	// The request counter reads the pattern from the original.
 	r.Pattern = r2.Pattern
 }
 
@@ -344,8 +342,7 @@ func (a *Auth) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/auth/login", a.login)
 	mux.HandleFunc("POST /api/v1/auth/logout", a.logout)
 	mux.HandleFunc("GET /api/v1/auth/session", func(w http.ResponseWriter, r *http.Request) {
-		// Cookie only: answering for a bearer password would make this public
-		// endpoint a free oracle for guesses.
+		// Cookie only: answering for a bearer password would make this a free oracle for guesses.
 		writeJSON(w, http.StatusOK, map[string]any{"enabled": true, "authenticated": a.hasSession(r)})
 	})
 	(&keyAPI{keys: a.opts.Keys}).register(mux)

@@ -73,7 +73,6 @@ func TestListContainers(t *testing.T) {
 		api.Labels["com.docker.compose.service"] != "api" || api.Labels["ozy.service"] != "shop-api" {
 		t.Errorf("first container decoded as %+v", api)
 	}
-	// No names at all: the short id stands in, never "".
 	if n := got[2].Name(); n != "f0e1d2c3b4a5" {
 		t.Errorf("nameless container: Name() = %q", n)
 	}
@@ -103,8 +102,6 @@ func TestStats_RequestsOneSnapshot(t *testing.T) {
 }
 
 func TestStatsAndInspect_ContainerGone(t *testing.T) {
-	// The normal race: a container exits between the list and the stats
-	// call. The collector must be able to tell that from a real failure.
 	mux := http.NewServeMux()
 	gone := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -256,7 +253,6 @@ func TestEvents_StreamThenDaemonCloses(t *testing.T) {
 	c := fakeDaemon(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		filters = r.URL.Query().Get("filters")
 		w.WriteHeader(http.StatusOK)
-		// A blank line between events, as some proxies add: skipped.
 		_, _ = fmt.Fprintf(w, "%s\n\n%s\n%s\n", lines[0], lines[1], lines[2])
 	}), Options{})
 	var got []Event
@@ -279,7 +275,6 @@ func TestEvents_StreamThenDaemonCloses(t *testing.T) {
 	if !got[1].At().Equal(time.Unix(0, 1790701802750000000)) {
 		t.Errorf("At = %v, want nanosecond precision", got[1].At())
 	}
-	// The legacy-only event still comes out complete.
 	legacy := got[2]
 	if legacy.Action != "die" || legacy.Actor.ID != "0f9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a3928170f6e5d4c3b2a1" ||
 		!legacy.At().Equal(time.Unix(1790701803, 0)) {
@@ -291,9 +286,6 @@ func TestEvents_StreamThenDaemonCloses(t *testing.T) {
 }
 
 func TestEvents_ResumeAfterDisconnect(t *testing.T) {
-	// The first connection delivers two events and drops; the caller
-	// reconnects with since = the last event's time and gets the rest,
-	// starting again from that event (since is inclusive).
 	lines := eventLines(t)
 	var mu sync.Mutex
 	var sinces []string
@@ -331,7 +323,6 @@ func TestEvents_ResumeAfterDisconnect(t *testing.T) {
 
 func TestEvents_Stops(t *testing.T) {
 	lines := eventLines(t)
-	// A stream that stays open after one event, like a quiet daemon.
 	open := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprintln(w, lines[0])
 		w.(http.Flusher).Flush()
@@ -352,9 +343,6 @@ func TestEvents_Stops(t *testing.T) {
 			t.Fatalf("err = %v, want the callback's error", err)
 		}
 	})
-	// A bad line is skipped and reported, and the events after it still
-	// arrive: ending the stream would reconnect, and the daemon would
-	// replay the same line forever.
 	good := `{"Type":"container","Action":"die","Actor":{"ID":"` + apiID + `"},"time":1790000000,"timeNano":1790000000000000000}`
 	for name, bad := range map[string]func(w *bufio.Writer){
 		"malformed event": func(w *bufio.Writer) { _, _ = w.WriteString(`{"Type":"container","Action":` + "\n") },

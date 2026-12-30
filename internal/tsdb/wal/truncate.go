@@ -14,24 +14,20 @@ import (
 // a partial record, so replay would stop before ever reaching it.
 func TruncateTail(dir string, pos Position) error {
 	if pos.File == "" {
-		return nil // nothing was read; nothing to cut
+		return nil
 	}
 	path := filepath.Join(dir, pos.File)
 	info, err := os.Stat(path)
 	if err != nil {
 		return fmt.Errorf("wal: stat %s: %w", pos.File, err)
 	}
-	// Truncate only if there is something to cut, but run the sweep below
-	// either way: whether this one file happens to end where the last good
-	// record did says nothing about the segments after it, and returning early
-	// on it would leave them in place.
+	// The sweep below runs either way: later segments may exist even if this file ends cleanly.
 	if info.Size() != pos.Offset {
 		if err := os.Truncate(path, pos.Offset); err != nil {
 			return fmt.Errorf("wal: truncating %s to %d: %w", pos.File, pos.Offset, err)
 		}
 	}
-	// Any segment *after* the damaged one holds records that replay can never
-	// reach, so leaving them would strand data and confuse the next replay.
+	// Replay can never reach what is behind the damage.
 	segs, err := listNumbered(dir, "", segmentExt)
 	if err != nil {
 		return err
@@ -67,8 +63,6 @@ func Repair(dir string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	// Drain: the position of the last intact record is what this is after,
-	// not the records themselves.
 	for r.Next() {
 	}
 	readErr, pos := r.Err(), r.End()
@@ -79,16 +73,12 @@ func Repair(dir string) (bool, error) {
 		return false, readErr
 	}
 	if pos.File == "" {
-		return false, nil // an empty or absent log has no tail to cut
+		return false, nil
 	}
 	info, err := os.Stat(filepath.Join(dir, pos.File))
 	if err != nil {
 		return false, fmt.Errorf("wal: stat %s: %w", pos.File, err)
 	}
-	// A segment that is unreadable from its very first byte counts too: the
-	// reader opens it, reads nothing, and leaves the position at its offset 0,
-	// so the size check sees the difference. Segments beyond that one are
-	// [TruncateTail]'s business.
 	if info.Size() == pos.Offset {
 		return false, nil
 	}
@@ -131,7 +121,6 @@ func Truncate(dir string, before int, keep func(Record) bool) error {
 			return fmt.Errorf("wal: removing segment %d: %w", n, err)
 		}
 	}
-	// Old checkpoints are superseded by the one just written.
 	cps, err := listNumbered(dir, checkpointPre, "")
 	if err != nil {
 		return err
@@ -159,23 +148,15 @@ func writeCheckpoint(dir string, doomed []int, before int, keep func(Record) boo
 	}()
 
 	w := &WAL{dir: dir, segmentSize: 1 << 62, f: f} // one file, never rolls
-	// Existing checkpoints come first: a series record copied forward once may
-	// need copying forward again.
+	// First: a series record may need copying forward again.
 	cps, err := listNumbered(dir, checkpointPre, "")
 	if err != nil {
 		return err
 	}
 	var sources []string
 	for _, n := range cps {
-		// n <= before, not n < before. A checkpoint at exactly `before`
-		// exists when an earlier Truncate(before) published one and then died
-		// partway through deleting its segments — the caller only logs that
-		// failure, so the next maintenance pass recomputes the same `before`
-		// and runs again. That second run sees only the segments that
-		// survived, and the rename at the end lands on checkpoint.before. If
-		// it is not read as a source first, every record that lived only in
-		// the already-deleted segments goes with it: acknowledged samples in
-		// no block and no log.
+		// Including one at exactly before: an earlier Truncate may have published it and died, and
+		// its records are nowhere else.
 		if n <= before {
 			sources = append(sources, fmt.Sprintf("%s%08d", checkpointPre, n))
 		}
@@ -209,7 +190,7 @@ func copyKept(dir, name string, w *WAL, keep func(Record) bool) error {
 		if !keep(rec) {
 			continue
 		}
-		// Copy: Record.Data aliases the reader's buffer, which is reused.
+		// rec.Data aliases the reader's buffer.
 		data := make([]byte, len(rec.Data))
 		copy(data, rec.Data)
 		if err := w.Log(Record{Type: rec.Type, Data: data}); err != nil {
