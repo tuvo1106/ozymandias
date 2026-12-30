@@ -349,9 +349,21 @@ func TestStore_ExpiresWholeDaysPastRetention(t *testing.T) {
 	if got := len(findFiles(t, dir, ".chunk")); got != 2 {
 		t.Fatalf("%d chunks before expiry, want 2 (one per day)", got)
 	}
+	dayDirs := func() (n int) {
+		days, _ := os.ReadDir(dir)
+		for _, d := range days {
+			if d.IsDir() && dayDir.MatchString(d.Name()) {
+				n++
+			}
+		}
+		return n
+	}
 	waitTicker(t, clk)
 	clk.Advance(2 * time.Second)
-	waitFor(t, func() bool { return len(findFiles(t, dir, ".chunk")) == 1 }, "the old day was not deleted")
+	waitFor(t, func() bool { return dayDirs() == 1 }, "the old day was not deleted")
+	if n := len(findFiles(t, dir, ".chunk")); n != 1 {
+		t.Fatalf("%d chunks remain, want 1", n)
+	}
 	got := everything(t, s)
 	for _, m := range got {
 		if strings.HasPrefix(m, "old") {
@@ -360,16 +372,6 @@ func TestStore_ExpiresWholeDaysPastRetention(t *testing.T) {
 	}
 	if len(got) != 5 {
 		t.Fatalf("%d logs left, want the 5 from today", len(got))
-	}
-	days, _ := os.ReadDir(dir)
-	n := 0
-	for _, d := range days {
-		if d.IsDir() && dayDir.MatchString(d.Name()) {
-			n++
-		}
-	}
-	if n != 1 {
-		t.Fatalf("%d day directories remain, want 1", n)
 	}
 }
 
