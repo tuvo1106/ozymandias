@@ -9,6 +9,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Python SDK:** a request's time no longer includes its background tasks (Starlette, FastAPI), and a redirect to a host that is not allowed does not carry the trace headers.
 - **SDKs:** a span with a `resource` that is not text no longer loses its trace, and a cancelled `httpx` or arq call has its span. The rest is in `sdk/python/CHANGELOG.md` and `sdk/node/CHANGELOG.md`.
 - The flame graph repaints when the system theme changes. It kept the old colours until something else redrew it.
 - An agent that fails to start, or is closed without running, closes its disk buffer.

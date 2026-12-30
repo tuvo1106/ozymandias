@@ -9,6 +9,7 @@ package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- An `httpx` redirect to a host that is not in `inject_hosts` does not carry the trace headers.
 - A span whose `resource`, `service` or `name` is a number is sent as text, and any other object as its type's name. On the first span of a trace it used to lose the whole trace.
 - An `httpx` request or an arq enqueue that is cancelled, by a timeout for example, has its span.
 - A bad `inject_hosts` no longer fails the request. A bare string there is one host.
@@ -17,6 +18,8 @@ package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **The ASGI middlewares time a request until the last of its response is sent.** It used to run until the background tasks were done.
+  Their spans stay in the trace. A latency chart drops for the routes that have such tasks.
 - A finished trace is encoded at once and queued as bytes. Queued span dicts were tracked by the garbage collector and made the host app
   run full collections more often, which showed in its p99 latency. A chunk that cannot be encoded is now counted in `chunks_dropped`
   when it finishes, not at the next flush.

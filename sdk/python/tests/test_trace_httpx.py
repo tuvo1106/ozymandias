@@ -9,6 +9,7 @@ import httpx
 import pytest
 
 import ozy
+from ozy._tracing import PROPAGATION_HEADERS
 from ozy.integrations.httpx import INTEGRATION
 
 from .conftest import FakeTraceAgent
@@ -228,3 +229,47 @@ def test_a_bare_string_in_inject_hosts_is_one_host(traced: FakeTraceAgent) -> No
             client.get("http://payments.internal/")
             client.get("http://internal/")
     assert ["x-ozy-trace-id" in r.headers for r in seen] == [True, False]
+
+
+@pytest.mark.parametrize("target", ["evil.example", "other.internal"])
+def test_a_redirect_carries_the_headers_only_to_an_allowed_host(
+    traced: FakeTraceAgent, target: str
+) -> None:
+    INTEGRATION.patch()
+    INTEGRATION.inject_hosts = {"payments.internal", "other.internal"}
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url.host == target:
+            return httpx.Response(200)
+        return httpx.Response(302, headers={"location": f"http://{target}/"})
+
+    async def run() -> None:
+        async with httpx.AsyncClient(transport=transport, follow_redirects=True) as client:
+            await client.get("http://payments.internal/", headers={"x-app": "1"})
+
+    transport = httpx.MockTransport(handler)
+    with ozy.tracer.trace("request"):
+        with httpx.Client(transport=transport, follow_redirects=True) as client:
+            client.get("http://payments.internal/", headers={"x-app": "1"})
+        asyncio.run(run())
+    for first, second in (seen[:2], seen[2:]):
+        assert all(h in first.headers for h in PROPAGATION_HEADERS)
+        kept = [h for h in PROPAGATION_HEADERS if h in second.headers]
+        assert kept == (list(PROPAGATION_HEADERS) if target == "other.internal" else [])
+        assert second.headers["x-app"] == "1"
+
+
+def test_a_redirect_leaves_a_traceparent_the_app_set_itself(traced: FakeTraceAgent) -> None:
+    INTEGRATION.patch()
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(302 if len(seen) == 1 else 200, headers={"location": "http://b/"})
+
+    with httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=True) as client:
+        with ozy.tracer.trace("request"):
+            client.get("http://a/", headers={"traceparent": "mine"})
+    assert seen[1].headers["traceparent"] == "mine"
