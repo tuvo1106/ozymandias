@@ -22,16 +22,8 @@ func benchRefs(n int) []tsdb.SeriesRef {
 	return refs
 }
 
-// BenchmarkDB_Append is the number the acceptance criterion is about: samples
-// per second through the whole store.
-//
-// With sync-on-append the answer is almost entirely "how many samples share
-// one fsync", which is why batch size is a dimension and goroutine count
-// barely is. An fsync costs milliseconds whatever it flushes, and it happens
-// inside the commit lock, so a second appender does not overlap with the
-// first — it queues behind it. Batching is the only lever, and it is a big
-// one. Without sync-on-append the log write is a buffered copy and the
-// store's own cost is what is left.
+// BenchmarkDB_Append is the number the acceptance criterion is about: samples per second
+// through the whole store.
 func BenchmarkDB_Append(b *testing.B) {
 	type shape struct {
 		sync       bool
@@ -81,9 +73,8 @@ func BenchmarkDB_Append(b *testing.B) {
 	}
 }
 
-// BenchmarkDB_Replay measures startup: how long a restart takes per byte of
-// write-ahead log, which is what decides how long an ozyd is down after a
-// crash. The log is built once and replayed b.N times.
+// BenchmarkDB_Replay measures startup: how long a restart takes per byte of write-ahead log,
+// which is what decides how long an ozyd is down after a crash.
 func BenchmarkDB_Replay(b *testing.B) {
 	dir := b.TempDir()
 	db, err := Open(Options{Dir: dir, BlockRange: 1 << 40, Retention: -1})

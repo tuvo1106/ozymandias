@@ -43,10 +43,8 @@ func bloomOfLogs(t tb, logs ...wire.Log) bloomView {
 	return b
 }
 
-// The one property that makes a bloom filter safe to skip blocks with: a log
-// that matches a query is never in a block the filter rules out. Checked
-// against the real matcher (logql.Compile), over text with case, wildcards,
-// non-ASCII, numbers, booleans, arrays and nesting.
+// The one property that makes a bloom filter safe to skip blocks with: a log that matches a
+// query is never in a block the filter rules out.
 func TestBloom_NeverRulesOutABlockHoldingAMatch(t *testing.T) {
 	words := []string{"timeout", "Refused", "épée", "ÉPÉE", "alpha-beta", "x", "ab", "gamma_delta", "Zoë", "12345", "1e3", "true", "/api/v1/items", "a.b.c"}
 	queries := []string{

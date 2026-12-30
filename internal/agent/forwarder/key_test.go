@@ -16,10 +16,8 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// A refused key keeps the data: a 401 is retried, not dropped as a malformed
-// request would be, and the payload arrives once the key is right. The key is
-// not part of the stored payload, so what was spooled while it was wrong goes
-// out under the current one.
+// A refused key keeps the data: a 401 is retried, not dropped as a malformed request would be,
+// and the payload arrives once the key is right.
 func TestForwarder_AnUnauthorizedPayloadIsKeptAndSentUnderTheRightKey(t *testing.T) {
 	var mu sync.Mutex
 	var keys []string

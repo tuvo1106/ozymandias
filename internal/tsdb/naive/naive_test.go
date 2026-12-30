@@ -274,10 +274,8 @@ func TestStore_MetadataLookups(t *testing.T) {
 	}
 }
 
-// Distinct series per metric, and per key the series that carry it and its
-// values: one key twice on a series counts the series once, and a bare tag
-// adds a series and no value. The TSDB is held to these same answers by the
-// differential test; this is the statement of what they are.
+// Distinct series per metric, and per key the series that carry it and its values: one key
+// twice on a series counts the series once, and a bare tag adds a series and no value.
 func TestStore_Cardinality(t *testing.T) {
 	s, _ := open(t)
 	mustAppend(t, s,
@@ -456,10 +454,8 @@ func TestQuery_ScanErrorStopsAndReports(t *testing.T) {
 
 // --- benchmarks (L12) ------------------------------------------------------
 
-// BenchmarkStore_Append measures the intake's write path: one flush from one
-// agent, which is a batch of many series with one sample each. The cost that
-// matters is per series, not per sample, because every series in the batch
-// costs a lookup and an insert inside a single transaction.
+// BenchmarkStore_Append measures the intake's write path: one flush from one agent, which is a
+// batch of many series with one sample each.
 func BenchmarkStore_Append(b *testing.B) {
 	for _, n := range []int{1, 100, 1000} {
 		b.Run(fmt.Sprintf("series=%d", n), func(b *testing.B) {

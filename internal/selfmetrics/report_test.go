@@ -55,9 +55,7 @@ func TestNewReporter_DefaultsTheInterval(t *testing.T) {
 	}
 }
 
-// A shutdown flush calls Collect a second time inside the same interval. The
-// store is last-write-wins, so emitting the delta-since-the-first-call would
-// replace a full interval's counts with whatever happened in the last instant.
+// A shutdown flush calls Collect a second time inside the same interval.
 func TestReporter_DoesNotReemitABucketItAlreadyReported(t *testing.T) {
 	reg := NewRegistry()
 	c := reg.Counter("ozy.test.events")

@@ -13,9 +13,7 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/sketch"
 )
 
-// write renders families in Prometheus text (om=false) or OpenMetrics
-// (om=true). Test-only: the agent never writes this format, and a printer in
-// the package would be API with one caller.
+// write renders families in Prometheus text (om=false) or OpenMetrics (om=true).
 func write(fams []Family, om bool) string {
 	var b strings.Builder
 	for _, f := range fams {

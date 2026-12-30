@@ -206,8 +206,7 @@ func TestScheduler_ARunJustInsideTheLimitIsNotATimeout(t *testing.T) {
 	}
 }
 
-// A check pointed at something that is down fails every run. It is counted
-// every run but logged once, and once more when it recovers.
+// A check pointed at something that is down fails every run.
 func TestScheduler_LogsAFailureOnceAndTheRecovery(t *testing.T) {
 	var fail atomic.Bool
 	fail.Store(true)
@@ -329,8 +328,7 @@ func (s *syncBuffer) String() string {
 	return s.b.String()
 }
 
-// A collector measuring another machine names its host; the agent's is not
-// added alongside it.
+// A collector measuring another machine names its host; the agent's is not added alongside it.
 func TestScheduler_ACollectorsOwnHostWins(t *testing.T) {
 	c := &fake{name: "remote", iv: time.Second, collect: func(_ context.Context, emit Emit) error {
 		emit(Metric{Name: "db.up", Value: 1, Tags: []string{"host:db1"}})
@@ -395,11 +393,9 @@ func TestScheduler_AbandonsACollectorThatIgnoresCancellation(t *testing.T) {
 	}
 }
 
-// Autodiscovery's path: a collector added while Run runs is started, one
-// removed stops, and a second of the same name runs beside it, sharing its
-// self-metrics — a recreated container's check starts at once, and folded
-// replicas are all checked. Once none of that name runs, its self-metrics
-// are reported a last time and then forgotten.
+// Autodiscovery's path: a collector added while Run runs is started, one removed stops, and a
+// second of the same name runs beside it, sharing its self-metrics — a recreated container's
+// check starts at once, and folded replicas are all checked.
 func TestScheduler_AddAndRemoveWhileRunning(t *testing.T) {
 	testutil.CheckGoroutines(t)
 	emitting := func(name string) *fake {
@@ -576,8 +572,7 @@ func TestScheduler_KeepTagsSurviveTheCap(t *testing.T) {
 	}
 }
 
-// A check that panics fails its run; the scheduler, and every other
-// collector, carry on. Before, a panic in any parser ended the agent.
+// A check that panics fails its run; the scheduler, and every other collector, carry on.
 func TestScheduler_APanicFailsTheRunNotTheAgent(t *testing.T) {
 	var logs syncBuffer
 	bad := &fake{name: "bad", iv: time.Second, collect: func(context.Context, Emit) error { panic("index out of range") }}
@@ -597,9 +592,8 @@ func TestScheduler_APanicFailsTheRunNotTheAgent(t *testing.T) {
 	}
 }
 
-// Review finding: a second Run returned at its guard but still ran the
-// deferred stop, so the first, live Run's sink was switched off and every
-// batch after counted as dropped. A second call is a no-op.
+// Review finding: a second Run returned at its guard but still ran the deferred stop, so the
+// first, live Run's sink was switched off and every batch after counted as dropped.
 func TestScheduler_ASecondRunDoesNotStopTheFirst(t *testing.T) {
 	c := &fake{name: "c", iv: time.Second, collect: func(_ context.Context, emit Emit) error {
 		emit(Metric{Name: "c.up", Value: 1})

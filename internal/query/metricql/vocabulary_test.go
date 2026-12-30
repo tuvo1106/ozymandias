@@ -14,9 +14,7 @@ import (
 var updateVocabulary = flag.Bool("update-vocabulary", false,
 	"rewrite web/src/lib/metricqlVocabulary.json from Words()")
 
-// webVocabulary is the UI's copy. The test reaches across the tree on
-// purpose: the point is that the two cannot disagree, and the only place
-// that can see both is a test that reads one and computes the other.
+// webVocabulary is the UI's copy.
 var webVocabulary = filepath.Join("..", "..", "..", "web", "src", "lib", "metricqlVocabulary.json")
 
 func TestVocabulary_WebCopyIsCurrent(t *testing.T) {
@@ -84,12 +82,8 @@ func TestVocabulary_EveryWordParses(t *testing.T) {
 	}
 }
 
-// The modifier table is the one list not read straight off a parser table,
-// so it is the one that could fall behind the switch in [parser.modifier].
-// The switch's refusal names every modifier it accepts, so the two sets are
-// compared in both directions: a name in the table the parser refuses is
-// caught above, and a name the parser accepts that the table lacks — which
-// the editor would then never offer — is caught here.
+// The modifier table is the one list not read straight off a parser table, so it is the one
+// that could fall behind the switch in [parser.modifier].
 func TestVocabulary_ModifiersMatchTheParser(t *testing.T) {
 	_, err := Parse("sum:m{*}.nosuch()")
 	if err == nil {

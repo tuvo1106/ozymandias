@@ -196,8 +196,7 @@ func TestOpen_AFlippedBitInATableFailsOnlyTheReadsThatMeetIt(t *testing.T) {
 	}
 }
 
-// A compaction that meets damage would be retried for ever, and writes would block. The store stops itself instead, and
-// the next start sets the database aside.
+// A compaction that meets damage would be retried for ever, and writes would block.
 func TestCompactionDamage_StopsTheStoreAndTheNextStartHeals(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "db")
 	fill(t, dir)
@@ -550,8 +549,7 @@ func TestOpen_TheNewDatabaseDoesNotInheritTheOldOnesDamage(t *testing.T) {
 	}
 }
 
-// Several logs are live when a kill lands during a flush. Pebble reads all but the last strictly, so damage inside an older one
-// is damage to the database.
+// Several logs are live when a kill lands during a flush.
 func TestOpen_DamageInAnOlderLiveLogSetsTheDatabaseAside(t *testing.T) {
 	src, dir := filepath.Join(t.TempDir(), "src"), filepath.Join(t.TempDir(), "db")
 	o := options(src, io.Discard)
@@ -628,8 +626,7 @@ func (f fullFile) Sync() error {
 func (f fullFile) SyncData() error            { return f.Sync() }
 func (f fullFile) SyncTo(int64) (bool, error) { return true, f.Sync() }
 
-// A disk that refuses Pebble's log or manifest stops the store. It must not end the process, report success, or leave
-// anyone hanging, and a restart has everything that was acknowledged.
+// A disk that refuses Pebble's log or manifest stops the store.
 func TestWrite_AFullDiskStopsTheStoreAndLosesNothingAcknowledged(t *testing.T) {
 	for _, c := range []struct {
 		name, suffix string

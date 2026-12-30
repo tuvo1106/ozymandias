@@ -49,10 +49,8 @@ func TestNormalize(t *testing.T) {
 	}
 }
 
-// Review finding: the cap cut the sorted set, so a replica tag behind fifty
-// scraped labels was dropped and two replicas wrote one series. Keep tags,
-// the agent's tags, the host tag and an own host tag survive; own tags
-// give way, the same ones whatever their order.
+// Review finding: the cap cut the sorted set, so a replica tag behind fifty scraped labels was
+// dropped and two replicas wrote one series.
 func TestDecorateKeeping_TheCapTrimsOwnTagsFirst(t *testing.T) {
 	var own []string
 	for i := range wire.MaxTagsPerPoint + 5 {
@@ -100,10 +98,8 @@ func TestDecorateKeeping_UnderTheCap(t *testing.T) {
 	}
 }
 
-// Review finding: a scraped service="checkout" beside the container's
-// service:shop-api gave one series two service values, counted in both
-// groups of a group-by. The scraped one is renamed exported_service, as
-// Prometheus does; host is left alone (a check may report another machine).
+// Review finding: a scraped service="checkout" beside the container's service:shop-api gave
+// one series two service values, counted in both groups of a group-by.
 func TestExportClashes_RenamesClashingOwnTags(t *testing.T) {
 	got, _ := decorateCheck([]string{"service:checkout", "route:/x", "host:db1"}, []string{"service:shop-api", "host:other"}, nil, "host:mac")
 	for _, want := range []string{"exported_service:checkout", "service:shop-api", "route:/x", "host:db1"} {
@@ -124,8 +120,7 @@ func TestExportClashes_RenamesClashingOwnTags(t *testing.T) {
 	}
 }
 
-// Review finding: a scraped env="staging" beside the agent's own env:prod
-// kept both. Agent tags clash like keep tags.
+// Review finding: a scraped env="staging" beside the agent's own env:prod kept both.
 func TestExportClashes_AgentTagsClashToo(t *testing.T) {
 	got, _ := decorateCheck([]string{"env:staging", "route:/x"}, []string{"replica:0"}, []string{"env:prod"}, "host:mac")
 	if !slices.Contains(got, "exported_env:staging") || !slices.Contains(got, "env:prod") || slices.Contains(got, "env:staging") {

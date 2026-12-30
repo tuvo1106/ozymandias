@@ -21,13 +21,6 @@ import (
 )
 
 // L8: M2's last acceptance criterion, end to end in one process.
-//
-// statsd `d` datagrams go into a real agent over UDP; a fake-clock advance
-// makes it flush; the forwarder POSTs to /v1/sketches on a real ozyd, which
-// writes the sketches to Pebble and their four exact aggregates to the TSDB;
-// the query API answers `p95:… by {route}` from them. The answer has to be
-// within 1% of the p95 computed from the raw values the test sent — which it
-// still has, and the rest of the pipeline never did.
 func TestEndToEnd_DistributionToPercentile(t *testing.T) {
 	clk := testutil.NewFakeClock(time.Unix(1789999999, 0))
 
@@ -217,8 +210,7 @@ func (s sketchState) String() string {
 	return fmt.Sprintf("%v observations in %d buckets", s.observations, s.buckets)
 }
 
-// lazy defers a failure message until something formats it. Without it,
-// testutil.Eventually's arguments describe the moment before its first poll.
+// lazy defers a failure message until something formats it.
 type lazy func() string
 
 func (f lazy) String() string { return f() }

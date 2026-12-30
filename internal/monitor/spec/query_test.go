@@ -131,7 +131,7 @@ func TestOpCompare(t *testing.T) {
 	}
 }
 
-// TestRollupMustTileTheGrid: an explicit rollup step is one the window and
+// An explicit rollup step is one the window and
 // the store's epoch-aligned buckets can share.
 func TestRollupMustTileTheGrid(t *testing.T) {
 	for q, ok := range map[string]bool{

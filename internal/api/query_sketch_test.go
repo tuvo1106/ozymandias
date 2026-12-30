@@ -18,13 +18,8 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// sketchAPI is the fixture the heatmap endpoint needs: a distribution metric
-// with real sketches behind it.
-//
-// The real sketch store rather than a fake, because the identity rule it
-// enforces — a sketch is filed under the bare metric while selection runs
-// against `<metric>.count` (ADR-0015) — is precisely what this endpoint depends
-// on, and a fake would agree with whatever the handler did.
+// sketchAPI is the fixture the heatmap endpoint needs: a distribution metric with real
+// sketches behind it.
 func sketchAPI(t *testing.T) http.Handler {
 	t.Helper()
 	dir := t.TempDir()
@@ -205,8 +200,7 @@ func TestQuerySketch_TheGridIsTheHeatmapsTimeAxis(t *testing.T) {
 	}
 }
 
-// Grouping splits the distribution, exactly as it splits a line chart — one
-// heatmap per host.
+// Grouping splits the distribution, exactly as it splits a line chart — one heatmap per host.
 func TestQuerySketch_GroupsLikeEveryOtherQuery(t *testing.T) {
 	h := sketchAPI(t)
 	code, out := getSketch(t, h, "/api/v1/query/sketch?q="+urlEncode("dist:lat{*} by {host}")+window)
@@ -299,10 +293,7 @@ func TestQuerySketch_ANonDistributionIs400(t *testing.T) {
 	}
 }
 
-// The M1 structured parameters reach this endpoint too. They did not: `dist` was
-// missing from the `agg=` allowlist, so `?metric=lat&agg=dist` was refused with
-// "want one of avg, sum, …" while the handler's own doc comment and docs/api.md
-// both promised the same spelling as every other query endpoint.
+// The M1 structured parameters reach this endpoint too.
 func TestQuerySketch_TheStructuredSpellingWorksHereToo(t *testing.T) {
 	h := sketchAPI(t)
 	code, out := getSketch(t, h, "/api/v1/query/sketch?metric=lat&agg=dist"+window)
@@ -321,16 +312,6 @@ func TestQuerySketch_TheStructuredSpellingWorksHereToo(t *testing.T) {
 }
 
 // An empty window is an empty list, not a missing field.
-//
-// This replaced a test called "an unencodable answer is logged" that asserted
-// nothing of the kind — it had a dead sink and a type check that could not fail.
-// The marshal failure it was aiming at is now unreachable through this handler
-// by construction (count-0 buckets are skipped and every aggregate leaves as
-// null if it is not finite), and it is asserted where it can be: at the
-// evaluator, in TestDistribution_ACountZeroBucketIsNotAnUnservableResponse. The
-// handler marshals through writeJSONErr so that if one ever does get through, an
-// operator hears about it — which is a property of the code, not something a test
-// can reach.
 func TestQuerySketch_AnEmptyWindowIsAnEmptyList(t *testing.T) {
 	h := sketchAPI(t)
 	code, out := getSketch(t, h, "/api/v1/query/sketch?q="+urlEncode("dist:lat{*}")+"&from=1&to=2")

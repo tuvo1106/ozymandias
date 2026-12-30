@@ -2,20 +2,8 @@ package chunkenc
 
 import "testing"
 
-// TestChunk_DeltaOfDeltaBucketBoundaries pins which bucket every boundary
-// value lands in, by cost in bits.
-//
-// Round-trip tests cannot see this. A delta-of-delta encoded one bucket too
-// wide decodes back to exactly the right number — it just spends more bits
-// doing it — so every correctness test in this package stays green while the
-// format quietly changes and compression gets worse. Mutation testing found
-// five surviving mutants on the bucket comparison in writeDOD for that reason:
-// turning `dod < -(1<<(b.bits-1))` into `<=` misfiles precisely the value at
-// the low edge of each bucket, and nothing noticed.
-//
-// So the assertion is the cost, which is what the bucket *is*. The numbers
-// come from dodBuckets and match docs/formats: one bit for "no change", then
-// prefix plus payload for the rest.
+// TestChunk_DeltaOfDeltaBucketBoundaries pins which bucket every boundary value lands in, by
+// cost in bits.
 func TestChunk_DeltaOfDeltaBucketBoundaries(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -51,21 +39,16 @@ func TestChunk_DeltaOfDeltaBucketBoundaries(t *testing.T) {
 	}
 }
 
-// dodCostBits reports how many bits the third sample's delta-of-delta costs,
-// by differencing against a chunk whose third sample has a delta-of-delta of
-// zero. Everything else about the two chunks — header, first timestamp, the
-// varint delta, all three values — is identical, so the difference is the
-// delta-of-delta encoding and nothing else.
+// dodCostBits reports how many bits the third sample's delta-of-delta costs, by differencing
+// against a chunk whose third sample has a delta-of-delta of zero.
 func dodCostBits(t *testing.T, dod int64) int {
 	t.Helper()
 	const zeroCost = 1 // the "no change" bucket, one bit
 	return bitLen(t, threeSamples(t, dod)) - bitLen(t, threeSamples(t, 0)) + zeroCost
 }
 
-// threeSamples builds the smallest chunk that reaches the delta-of-delta path:
-// two samples to establish a delta, and a third offset from it by dod. The
-// value never changes, so each sample after the first spends exactly one bit
-// on its value and the timestamps are all that differ.
+// threeSamples builds the smallest chunk that reaches the delta-of-delta path: two samples to
+// establish a delta, and a third offset from it by dod.
 func threeSamples(t *testing.T, dod int64) *Chunk {
 	t.Helper()
 	const delta = 1 << 20
@@ -89,10 +72,7 @@ func bitLen(t *testing.T, c *Chunk) int {
 	return len(c.b.stream)*8 - int(c.b.count)
 }
 
-// TestChunk_BucketBoundariesStillRoundTrip is the other half. The cost
-// assertions above would be satisfied by an encoder that spent the right
-// number of bits on the wrong value, so every boundary also has to decode
-// back to what went in.
+// TestChunk_BucketBoundariesStillRoundTrip is the other half.
 func TestChunk_BucketBoundariesStillRoundTrip(t *testing.T) {
 	const delta = 1 << 20
 	for _, dod := range []int64{

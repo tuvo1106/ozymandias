@@ -45,9 +45,8 @@ var binaries = map[string]runner{
 	"agent": Agent,
 }
 
-// envFor gives each binary a config that listens on ephemeral loopback
-// ports, logs JSON (so the test can find the "listening" line) and keeps state
-// in a temp dir.
+// envFor gives each binary a config that listens on ephemeral loopback ports, logs JSON (so
+// the test can find the "listening" line) and keeps state in a temp dir.
 func envFor(t *testing.T, name string) []string {
 	if name == "ozyd" {
 		return []string{

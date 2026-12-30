@@ -12,8 +12,7 @@ import (
 
 var updateGolden = flag.Bool("update-golden", false, "rewrite the committed golden files")
 
-// goldenPayloads cover an ordinary body, an empty one, and every byte value. The spool does not look
-// inside a body, so these are not gzip.
+// goldenPayloads cover an ordinary body, an empty one, and every byte value.
 func goldenPayloads() []Item {
 	all := make([]byte, 256)
 	for i := range all {

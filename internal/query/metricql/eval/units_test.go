@@ -189,10 +189,8 @@ func TestFloorTo(t *testing.T) {
 	}
 }
 
-// A metric with no recorded type reads as a gauge for time aggregation and is
-// not a distribution, so it has no percentiles. Both matter: the first lets a
-// query for an unwritten metric return nothing instead of failing, the second
-// stops a percentile being answered from a store that holds no sketch for it.
+// A metric with no recorded type reads as a gauge for time aggregation and is not a
+// distribution, so it has no percentiles.
 func TestEval_UnknownMetricKind(t *testing.T) {
 	e := &Evaluator{Store: &memStore{}, Timeout: -1}
 	if k := e.metricKind("anything"); k != "" {
@@ -235,11 +233,7 @@ func TestEval_AScalarIsALine(t *testing.T) {
 	}
 }
 
-// The numbers in docs/query-language.md's worked table, asserted. The doc is
-// normative and its `.rollup(max)` row was wrong — it gave the maximum across
-// *series* where the implementation takes the maximum sample per series and
-// then averages. A worked example nobody checks is a worked example that
-// teaches the wrong thing.
+// The numbers in docs/query-language.md's worked table, asserted.
 func TestEval_TheWorkedExampleInTheDocs(t *testing.T) {
 	e := fixture()
 	for _, tc := range []struct{ query, want string }{
@@ -257,9 +251,7 @@ func TestEval_TheWorkedExampleInTheDocs(t *testing.T) {
 	}
 }
 
-// A bucket boundary must be the whole tag and nothing else. A scan stops at the
-// first byte it cannot use and reports success, so "10abc" would become 10 and
-// a mis-scraped boundary would quietly skew every quantile computed from it.
+// A bucket boundary must be the whole tag and nothing else.
 func TestParseBound_RejectsTrailingGarbage(t *testing.T) {
 	for _, bad := range []string{"10abc", "0.5x", "1 2", "", "abc", "NaN", "+", "0x10"} {
 		if v, err := parseBound(bad); err == nil {
@@ -281,10 +273,8 @@ func TestParseBound_RejectsTrailingGarbage(t *testing.T) {
 	}
 }
 
-// timeshift's offset is an unbounded number the caller chose, and the grid
-// multiplies back out to milliseconds. Without the same bound plan applies to
-// the window, a large enough shift overflows and hands the store a range that
-// may be inverted.
+// timeshift's offset is an unbounded number the caller chose, and the grid multiplies back out
+// to milliseconds.
 func TestEval_TimeshiftCannotMoveTheWindowOutOfRange(t *testing.T) {
 	for _, offset := range []string{"6e17", "-6e17", "9e18", "253402300860"} {
 		q := "timeshift(sum:req.count{*}, " + offset + ")"

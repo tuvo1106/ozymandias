@@ -32,12 +32,7 @@ func batch(t *testing.T, e *Evaluator, from, to, interval int64, queries ...stri
 	return out
 }
 
-// The point of the endpoint: two questions about one selection ask the store
-// once.
-//
-// Asserted on the store's own record rather than on the cache counters, because
-// a cache that reports a hit while the store is asked anyway is the failure this
-// is guarding against, and only one of those two can see it.
+// The point of the endpoint: two questions about one selection ask the store once.
 func TestBatch_TwoQueriesOverOneSelectionSelectOnce(t *testing.T) {
 	e := fixture()
 	store := e.Store.(*memStore)
@@ -68,9 +63,7 @@ func TestBatch_TwoQueriesOverOneSelectionSelectOnce(t *testing.T) {
 	}
 }
 
-// Sharing must not reach across anything the selection depends on. Each of
-// these differs from the first in one of the four parts of the key, so each
-// costs its own trip to the store.
+// Sharing must not reach across anything the selection depends on.
 func TestBatch_DifferentSelectionsAreNotShared(t *testing.T) {
 	for _, tc := range []struct{ name, first, second string }{
 		{"a different metric", "sum:req.count{host:a}", "sum:temp{host:a}"},
@@ -95,9 +88,7 @@ func TestBatch_DifferentSelectionsAreNotShared(t *testing.T) {
 	}
 }
 
-// Every query in a batch answers exactly as it would alone. The sharing is an
-// optimisation, and an optimisation that changes an answer is a bug, so this
-// compares the two paths over the whole fixture rather than trusting one case.
+// Every query in a batch answers exactly as it would alone.
 func TestBatch_AgreesWithEvaluatingEachAlone(t *testing.T) {
 	queries := []string{
 		"sum:req.count{host:a} by {route}",
@@ -230,8 +221,7 @@ func TestBatch_ARefusedSelectionIsNotCached(t *testing.T) {
 	}
 }
 
-// The batch shares one deadline. Fifty queries of thirty seconds each is not a
-// timeout; and a batch that runs out reports what it managed.
+// The batch shares one deadline.
 func TestBatch_OneDeadlineForTheWholeBatch(t *testing.T) {
 	e := fixture()
 	e.Timeout = 50 * time.Millisecond
@@ -275,14 +265,9 @@ func (s *slowStore) Select(ctx context.Context, sel tsdb.Selector, from, to int6
 	return s.MetricStore.Select(ctx, sel, from, to)
 }
 
-// A cache key is built from strings a user chose, so two different selections
-// must not be able to spell one key: a collision serves one query's numbers to
-// another, which looks like corrupted data rather than like a cache.
-//
-// %q escaping is what makes it impossible, so the cases below are the pairs that
-// *would* collide without it — a metric name containing the separator the key
-// uses between fields, and one tag value containing the comma the key uses
-// between values.
+// A cache key is built from strings a user chose, so two different selections must not be able
+// to spell one key: a collision serves one query's numbers to another, which looks like
+// corrupted data rather than like a cache.
 func TestSelectionKey_CannotCollide(t *testing.T) {
 	g := grid{first: 0, interval: 10, n: 6}
 	seen := map[string]string{}
@@ -310,9 +295,8 @@ func TestSelectionKey_CannotCollide(t *testing.T) {
 	}
 }
 
-// TestSelectionKey_ClampIsPartOfTheKey: a selection read clamped to its window
-// holds different samples from one over the whole grid, so the two must not
-// share a cache entry.
+// A selection read clamped to its window holds different
+// samples from one over the whole grid, so the two must not share a cache entry.
 func TestSelectionKey_ClampIsPartOfTheKey(t *testing.T) {
 	g := grid{first: 0, interval: 1 << 31, n: 1}
 	sel := tsdb.Selector{Metric: "m"}
@@ -371,10 +355,8 @@ func dashboard(nSeries int) (*Evaluator, []Request) {
 	return e, reqs
 }
 
-// BenchmarkBatch_Shared is the endpoint; BenchmarkBatch_Separate is the same six
-// queries as six requests. The difference is what the sharing is worth: the
-// numbers are recorded in ADR-0018, and again in docs/notes/M3.md when the
-// milestone ends.
+// BenchmarkBatch_Shared is the endpoint; BenchmarkBatch_Separate is the same six queries as
+// six requests.
 func BenchmarkBatch_Shared(b *testing.B) {
 	e, reqs := dashboard(1000)
 	ctx := context.Background()
@@ -404,8 +386,6 @@ func BenchmarkBatch_Separate(b *testing.B) {
 }
 
 // The "share of total" pattern: one selector, two groupings, in one expression.
-// It is why [Evaluator.Eval] passes a cache too, and the pair of benchmarks is
-// the evidence that the cache earns its retention on the single-query path.
 func ratioQuery(b *testing.B) (*Evaluator, Request) {
 	b.Helper()
 	e, _ := dashboard(1000)

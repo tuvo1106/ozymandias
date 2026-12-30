@@ -11,7 +11,7 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/meta"
 )
 
-// TestMonitors_DisabledHasNoStatus: a disabled monitor's stored ALERT is the
+// A disabled monitor's stored ALERT is the
 // last time it ran, not now — the list and the nav badge leave it out.
 func TestMonitors_DisabledHasNoStatus(t *testing.T) {
 	h, db, _, _ := monitorsAPI(t)
@@ -36,10 +36,9 @@ func TestMonitors_DisabledHasNoStatus(t *testing.T) {
 	}
 }
 
-// TestMonitors_SkippedMonitorSaysSo: a stored definition that no longer
-// compiles shows the reason and no status, and is left out of the badge;
-// the answer is current right after a fix, holds for a disabled monitor, and
-// holds on a server that is not running monitors.
+// A stored definition that no longer compiles shows the
+// reason and no status, and is left out of the badge; the answer is current right after a fix,
+// holds for a disabled monitor, and holds on a server that is not running monitors.
 func TestMonitors_SkippedMonitorSaysSo(t *testing.T) {
 	h, db, _, _ := monitorsAPI(t)
 	broken := meta.MonitorRow{Name: "old", Type: "metric", Query: "avg(last_5m):avg:x{*} > 1",
@@ -83,7 +82,7 @@ func TestMonitors_SkippedMonitorSaysSo(t *testing.T) {
 	}
 }
 
-// TestMonitors_ProblemCacheCoversEveryCompiledField: a problem caused by the
+// A problem caused by the
 // name (not the query or message) clears when only the name is fixed, and a
 // deleted monitor's entry is dropped.
 func TestMonitors_ProblemCacheCoversEveryCompiledField(t *testing.T) {
@@ -126,9 +125,8 @@ func TestMonitors_ProblemCacheCoversEveryCompiledField(t *testing.T) {
 	}
 }
 
-// TestMonitors_ListWithStates: ?states=1 gives each running monitor's groups,
-// worst first with their tags and values, and none for a disabled one, whose
-// stored states are stale. Without it the list stays as it was.
+// ?states=1 gives each running monitor's groups, worst first with
+// their tags and values, and none for a disabled one, whose stored states are stale.
 func TestMonitors_ListWithStates(t *testing.T) {
 	h, db, _, _ := monitorsAPI(t)
 	send(t, h, "POST", "/api/v1/monitors", monitorBody)

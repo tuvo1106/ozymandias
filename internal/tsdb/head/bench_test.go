@@ -7,9 +7,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb"
 )
 
-// BenchmarkHead_Append is the intake hot path with the log out of the way, so
-// what it measures is the head's own cost: resolving a series through the
-// stripes, and encoding a sample.
+// BenchmarkHead_Append is the intake hot path with the log out of the way, so what it measures
+// is the head's own cost: resolving a series through the stripes, and encoding a sample.
 func BenchmarkHead_Append(b *testing.B) {
 	for _, series := range []int{1, 100, 10_000} {
 		b.Run(fmt.Sprintf("series=%d", series), func(b *testing.B) {

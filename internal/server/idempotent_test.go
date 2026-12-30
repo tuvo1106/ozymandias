@@ -13,15 +13,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/testutil"
 )
 
-// The key property of M7 (spec L2): applying any record sequence with
-// arbitrary redelivery leaves each store exactly as applying it once.
-//
-// Redelivery is modelled as the queue does it. A consumer that crashes before
-// committing resumes at its committed offset, so it replays a *suffix of what
-// it had applied, in order* — never a record out of the blue and never a
-// record before the committed one. After a replay it carries on from where it
-// was; so the model applies records in order and, at random points, re-applies
-// the last k.
+// The key property of M7 (spec L2): applying any record sequence with arbitrary redelivery
+// leaves each store exactly as applying it once.
 func TestIdempotent_RedeliveryLeavesStoresAsApplyingOnce(t *testing.T) {
 	// Each iteration opens two whole servers. An explicit -rapid.checks still wins.
 	if f := flag.Lookup("rapid.checks"); f != nil && f.Value.String() == f.DefValue {

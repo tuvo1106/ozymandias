@@ -105,8 +105,7 @@ func (l *lister) ListContainers(context.Context) ([]dockerapi.Container, error) 
 	return slices.Clone(l.list), l.err
 }
 
-// sched records what is running. Like the real scheduler, it runs
-// collectors that share a name side by side.
+// sched records what is running.
 type sched struct {
 	mu      sync.Mutex
 	running []*collector.Collector
@@ -260,10 +259,7 @@ func TestInstance_ResolvesAndTypes(t *testing.T) {
 	}
 }
 
-// A label value reaches a string setting exactly as written. Read as YAML
-// first, 0123 was octal 83, 1e3 was 1000 and a date a timestamp; parsed as
-// a YAML node, "pa ss #1" lost its "comment", "!secret" was a tag and
-// quotes and spaces went: a password or a database name changed on the way.
+// A label value reaches a string setting exactly as written.
 func TestInstance_StringSettingsKeepTheirText(t *testing.T) {
 	d, _, _, _, _ := setup(t, Options{})
 	var seen probeConfig
@@ -297,10 +293,8 @@ func TestInstance_StringSettingsKeepTheirText(t *testing.T) {
 	}
 }
 
-// %%host%% is the address on the network the agent shares: the configured
-// one, or the container's only one. On several with none configured, any
-// pick might be unreachable, so the labels are refused and the log says
-// what to set.
+// %%host%% is the address on the network the agent shares: the configured one, or the
+// container's only one.
 func TestInstance_HostIsOnTheSharedNetwork(t *testing.T) {
 	var seen probeConfig
 	checks := collector.Registry{"probe": func(inst collector.Instance) (collector.Collector, error) {
@@ -377,13 +371,9 @@ func TestSync_AFailedListChangesNothing(t *testing.T) {
 	}
 }
 
-// A name rewrite applies to the instance name as to the tags: containers
-// with a name each would otherwise mint self-metric series (tagged with the
-// instance name) per container, however the rewrite folds their metrics.
-// Folded, each container is still checked, and a replica tag keeps their
-// metrics apart — the same tags would overwrite each other in the store.
-// A replica that leaves frees its number for the next, so the series are
-// as many as the replicas running at once.
+// A name rewrite applies to the instance name as to the tags: containers with a name each
+// would otherwise mint self-metric series (tagged with the instance name) per container,
+// however the rewrite folds their metrics.
 func TestSync_FoldedContainersGetReplicaTags(t *testing.T) {
 	d, l, s, _, _ := setup(t, Options{Rewrites: []docker.Rewrite{{Match: regexp.MustCompile(`^job-.*`), Replace: "job"}}})
 	job := func(id, name string) dockerapi.Container {
@@ -430,10 +420,8 @@ func TestSync_FoldedContainersGetReplicaTags(t *testing.T) {
 	}
 }
 
-// A container restarted in place keeps its id but may get a new address:
-// the instance is rebuilt with it. One listed before it had an address
-// fails, and is tried again once it has one — and only then, not every
-// sync, and it logs once per distinct failure.
+// A container restarted in place keeps its id but may get a new address: the instance is
+// rebuilt with it.
 func TestSync_SettingsThatChangeRebuildTheInstance(t *testing.T) {
 	d, l, s, logs, reg := setup(t, Options{})
 	var hosts []string
@@ -495,9 +483,8 @@ func TestRun_SyncsOnItsInterval(t *testing.T) {
 	<-done
 }
 
-// Review finding: a container named like a configured instance (redis:cache
-// configured, a container cache with redis labels) shared its self-metrics
-// silently. The discovered one is refused, once, and told what to set.
+// Review finding: a container named like a configured instance (redis:cache configured, a
+// container cache with redis labels) shared its self-metrics silently.
 func TestSync_AConfiguredNameIsNotTaken(t *testing.T) {
 	d, l, s, logs, _ := setup(t, Options{Reserved: []string{"probe:cache", "host"}})
 	l.set([]dockerapi.Container{
@@ -542,9 +529,7 @@ func TestInstance_TheDocumentedOpenMetricsLabelWorks(t *testing.T) {
 	}
 }
 
-// Review finding: a map setting (http_check's headers) could not be set
-// from a label at all. Brace text decodes as a mapping where the field is
-// a map, and stays text where it is a string.
+// Review finding: a map setting (http_check's headers) could not be set from a label at all.
 func TestInstance_BracesAreAMappingOnlyForAMapSetting(t *testing.T) {
 	d, _, _, _, _ := setup(t, Options{})
 	var seen probeConfig
@@ -560,9 +545,8 @@ func TestInstance_BracesAreAMappingOnlyForAMapSetting(t *testing.T) {
 	}
 }
 
-// Review finding: docker rename keeps the id and labels, so the instance
-// kept the old name and container_name while the container's own metrics
-// moved to the new one. A rename rebuilds it.
+// Review finding: docker rename keeps the id and labels, so the instance kept the old name and
+// container_name while the container's own metrics moved to the new one.
 func TestSync_ARenamedContainerRenamesItsCheck(t *testing.T) {
 	d, l, s, _, _ := setup(t, Options{})
 	labels := map[string]string{"ozy.check.probe.port": "1"}

@@ -30,18 +30,6 @@ func writeChunksFile(t *testing.T, body []byte) *chunkReader {
 	return r
 }
 
-// TestChunkReader_ALengthPrefixCannotWrapPastTheRecord.
-//
-// The record's length prefix was validated as used+length+4 == recLen. That
-// sum is uint64 arithmetic on a number the file supplies: a ten-byte uvarint
-// can claim a length so large that the sum wraps all the way round onto
-// exactly recLen, so the guard agreed. The slice taken on the next line wraps
-// the same way, giving a lower bound above its upper bound — rec[10:6] — and
-// the read panicked instead of reporting a corrupt block.
-//
-// recLen comes from index.dat, so this is reachable from any corrupt or
-// crafted block on disk, and AGENTS.md §4 puts panics outside main and tests
-// out of bounds.
 func TestChunkReader_ALengthPrefixCannotWrapPastTheRecord(t *testing.T) {
 	for recLen := uint64(10); recLen <= 13; recLen++ {
 		// The length that makes used+length+4 wrap back onto recLen.
@@ -62,11 +50,9 @@ func TestChunkReader_ALengthPrefixCannotWrapPastTheRecord(t *testing.T) {
 	}
 }
 
-// TestChunkReader_AnOffsetCannotWrapIntoTheFile is the same arithmetic one
-// line up: off+recLen was compared against the file size, and an offset near
-// the top of the uint64 range wraps back inside it. The check passed, and
-// int64(off) then went negative for ReadAt, which reported a confusing error
-// about a negative offset rather than a corrupt block.
+// TestChunkReader_AnOffsetCannotWrapIntoTheFile is the same arithmetic one line up: off+recLen
+// was compared against the file size, and an offset near the top of the uint64 range wraps
+// back inside it.
 func TestChunkReader_AnOffsetCannotWrapIntoTheFile(t *testing.T) {
 	r := writeChunksFile(t, make([]byte, 64))
 	for _, off := range []uint64{math.MaxUint64 - 10, math.MaxUint64, 1 << 63} {
@@ -80,12 +66,6 @@ func TestChunkReader_AnOffsetCannotWrapIntoTheFile(t *testing.T) {
 
 // FuzzChunkReader feeds the chunks.dat decoder damaged records, as the fuzz targets of
 // chunkenc, wal and index.dat do for theirs.
-//
-// The record is fed as an arbitrary body and read with the length the index
-// would have recorded for it, plus a few lengths that disagree with it: the
-// index and the file are written separately, so a bug in the writer, or a
-// block from a future version, is exactly the case where they do not match.
-// Any outcome is fine except a panic.
 func FuzzChunkReader(f *testing.F) {
 	f.Add([]byte{}, uint64(0))
 	f.Add([]byte{0x01, 0x07, 0x00, 0x00, 0x00, 0x00}, uint64(6))

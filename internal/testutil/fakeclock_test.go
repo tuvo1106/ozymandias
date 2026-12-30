@@ -7,9 +7,7 @@ import (
 
 var t0 = time.Date(2026, 9, 19, 12, 0, 0, 0, time.UTC)
 
-// recv returns the value waiting on ch, or fails if there is none. FakeClock
-// delivers synchronously inside Advance, so a value is either there already
-// or never coming — no waiting needed.
+// recv returns the value waiting on ch, or fails if there is none.
 func recv(t *testing.T, ch <-chan time.Time) time.Time {
 	t.Helper()
 	select {
@@ -67,9 +65,7 @@ func TestFakeClock_TickerDropsTicksWhenReceiverIsBehind(t *testing.T) {
 	assertEmpty(t, tk.C())
 }
 
-// A big Advance must cost the same as a small one. The catch-up loop used to
-// run once per period, so simulating a long retention window against a short
-// maintenance ticker took minutes of CPU to deliver a single tick.
+// A big Advance must cost the same as a small one.
 func TestFakeClock_AdvancingFarIsNotProportionalToTheSpan(t *testing.T) {
 	c := NewFakeClock(t0)
 	tk := c.NewTicker(time.Second)
@@ -196,9 +192,8 @@ func TestFakeClock_SetBackwardsOnlyMovesNow(t *testing.T) {
 	}
 }
 
-// Review finding: since Go 1.23, Stop and Reset guarantee no stale value is
-// received afterwards. The fake must match, or components that Reset a
-// fired-but-unread timer see a spurious fire only in tests.
+// Review finding: since Go 1.23, Stop and Reset guarantee no stale value is received
+// afterwards.
 func TestFakeClock_StopAndResetDiscardUnreadFires(t *testing.T) {
 	c := NewFakeClock(t0)
 
@@ -221,11 +216,8 @@ func TestFakeClock_StopAndResetDiscardUnreadFires(t *testing.T) {
 	assertEmpty(t, tk.C())
 }
 
-// Review finding: a timer that fired but was never read still counts as
-// armed in Go 1.23+ (checked against package time: Stop and Reset both
-// return true). If the fake returned false after draining, the classic
-// `if !t.Stop() { <-t.C }` would block forever, only in tests. A timer
-// whose fire was already received returns false, as before.
+// Review finding: a timer that fired but was never read still counts as armed in Go 1.23+
+// (checked against package time: Stop and Reset both return true).
 func TestFakeClock_FiredUnreadTimerCountsAsArmed(t *testing.T) {
 	c := NewFakeClock(t0)
 

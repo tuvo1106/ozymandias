@@ -290,9 +290,8 @@ type oracleLog struct {
 	idx int
 }
 
-// expected is the brute-force answer: every log ever appended that satisfies
-// the whole query, in the store's order. It uses logql.Compile on the whole
-// query and nothing of the index, the planner or the blocks.
+// expected is the brute-force answer: every log ever appended that satisfies the whole query,
+// in the store's order.
 func expected(t tb, logs []oracleLog, q string, from, to int64, order Order) []string {
 	t.Helper()
 	f := logql.Compile(mustParse(t, q))
@@ -420,8 +419,7 @@ func TestStore_UsageCountsWhatIsHeldAndWhatIsSealed(t *testing.T) {
 	}
 }
 
-// The first bug class in AGENTS.md: a value from outside becomes a label. A
-// service name per log must not become a stream per log.
+// The first bug class in AGENTS.md: a value from outside becomes a label.
 func TestStore_StreamsAreBoundedWhateverServicesArrive(t *testing.T) {
 	s, _ := openStore(t, t.TempDir(), func(o *Options) { o.MaxStreams = 20 })
 	defer func() { _ = s.Close() }()

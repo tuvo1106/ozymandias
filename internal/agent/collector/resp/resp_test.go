@@ -384,9 +384,8 @@ func FuzzRead(f *testing.F) {
 	})
 }
 
-// Review finding: a 19-digit length overflowed int64, wrapped negative,
-// passed the limit check and panicked in make — one reply from whatever
-// answers a check took the agent down. Every kind refuses it as too large.
+// Review finding: a 19-digit length overflowed int64, wrapped negative, passed the limit check
+// and panicked in make — one reply from whatever answers a check took the agent down.
 func TestRead_AnOverflowingLengthIsRefused(t *testing.T) {
 	lim := Limits{MaxBulk: 1 << 20, MaxElems: 1 << 10, MaxDepth: 4, MaxTotal: 1 << 24}
 	for _, in := range []string{

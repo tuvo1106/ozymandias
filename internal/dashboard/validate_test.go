@@ -10,9 +10,7 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/query/metricql"
 )
 
-// good is the smallest dashboard that is worth storing. Every test below
-// changes exactly one thing about it, so a failure names the rule that broke
-// rather than "the fixture".
+// good is the smallest dashboard that is worth storing.
 func good() Dashboard {
 	return Dashboard{
 		Title: "checkout",
@@ -39,9 +37,8 @@ func TestValidate_TheSmallestUsefulDashboardIsValid(t *testing.T) {
 	}
 }
 
-// The rule that cannot be checked one widget at a time, and the reason this
-// validator exists at all: a `$var` is only meaningful against the
-// declarations around it.
+// The rule that cannot be checked one widget at a time, and the reason this validator exists
+// at all: a `$var` is only meaningful against the declarations around it.
 func TestValidate_AnUndeclaredVariableIsRefused(t *testing.T) {
 	d := good()
 	d.Widgets[0].Queries[0].Q = "sum:http.request.count{$env,$region} by {route}"
@@ -93,9 +90,8 @@ func TestValidate_ReportsEveryProblemAtOnce(t *testing.T) {
 	}
 }
 
-// A field that belongs to another type is a sign the author expects something
-// this widget will not do. Ignoring it silently is how a dashboard ends up
-// with a "precision" nobody can find the effect of.
+// A field that belongs to another type is a sign the author expects something this widget will
+// not do.
 func TestValidate_FieldsBelongToTheirType(t *testing.T) {
 	three := 3
 	for _, tc := range []struct {
@@ -551,12 +547,6 @@ func TestValidVarName_MatchesTheLexersIdent(t *testing.T) {
 }
 
 // docExample is the worked example in docs/dashboards.md, which is normative.
-//
-// A document that says "this is a valid definition" next to a validator that
-// refuses it is worse than no document, and hand-written JSON in prose is
-// exactly the kind of thing that rots quietly: nobody runs it. This test runs
-// it. If it fails, either the doc or the rules changed and the other has to
-// follow — in the same commit, per AGENTS.md §2.4.
 func TestDocsExampleIsValid(t *testing.T) {
 	const doc = "../../docs/dashboards.md"
 	md, err := os.ReadFile(doc)
@@ -646,8 +636,7 @@ func TestValidate_ANoteCannotCarryAnotherTypesFields(t *testing.T) {
 	}
 }
 
-// docs/dashboards.md says display is optional and defaults to a line. It is
-// normative, so the validator has to agree with it.
+// docs/dashboards.md says display is optional and defaults to a line.
 func TestValidate_DisplayIsOptionalOnATimeseries(t *testing.T) {
 	d := good()
 	d.Widgets[0].Queries[0].Display = ""
@@ -656,12 +645,7 @@ func TestValidate_DisplayIsOptionalOnATimeseries(t *testing.T) {
 	}
 }
 
-// A widget's aggregator has to match the endpoint that draws it. A heatmap comes
-// from /api/v1/query/sketch, which answers `dist:` and nothing else; every other
-// widget comes from /api/v1/query, which has no value for `dist:`. Before the
-// aggregator existed neither mistake could be written down; now both can, and a
-// definition that stores happily and then 400s on every draw gets blamed on the
-// browser.
+// A widget's aggregator has to match the endpoint that draws it.
 func TestValidate_TheAggregatorHasToMatchTheWidget(t *testing.T) {
 	for _, tc := range []struct {
 		name, query string

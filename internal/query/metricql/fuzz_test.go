@@ -7,17 +7,8 @@ import (
 	"testing"
 )
 
-// FuzzParse holds the parser to three rules on arbitrary bytes:
-//
-//   - it never panics. The parser runs on whatever arrives at the query API,
-//     before anything has decided the request is reasonable.
-//   - it never returns an error without a usable column. A parse error is a
-//     thing the editor draws, so "col 0" or a column past the end of the text
-//     would be a UI bug reported as a parser bug.
-//   - whatever it accepts, it accepts again after printing, as the same tree.
-//     This is the round-trip property from property_test.go checked against
-//     inputs nobody designed — the generator there can only produce trees the
-//     author thought of, and the corpus here is shaped by coverage instead.
+// FuzzParse holds the parser to three rules: it never panics, an error always has a usable
+// column, and whatever it accepts it accepts again after printing, as the same tree.
 func FuzzParse(f *testing.F) {
 	for _, s := range []string{
 		"",

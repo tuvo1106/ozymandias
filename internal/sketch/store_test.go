@@ -36,9 +36,8 @@ func TestStore_CollapsesTheLowestBucketsNotTheHighest(t *testing.T) {
 	}
 }
 
-// TestStore_CollapsesWhenGrowingDownwards is the mirror case: a value arriving
-// far below everything already stored. It cannot extend the store past the
-// cap, so it folds into the floor — and is still counted.
+// TestStore_CollapsesWhenGrowingDownwards is the mirror case: a value arriving far below
+// everything already stored.
 func TestStore_CollapsesWhenGrowingDownwards(t *testing.T) {
 	var s store
 	for k := 0; k < MaxBins; k++ {
@@ -58,8 +57,6 @@ func TestStore_CollapsesWhenGrowingDownwards(t *testing.T) {
 	}
 }
 
-// TestStore_GrowsWithoutCollapsingInsideTheCap. The common case: everything
-// fits, nothing is folded, and no count moves bucket.
 func TestStore_GrowsWithoutCollapsingInsideTheCap(t *testing.T) {
 	var s store
 	s.add(100, 1)
@@ -108,11 +105,6 @@ func TestStore_CloneDoesNotShareBacking(t *testing.T) {
 	}
 }
 
-// TestSketch_CollapseKeepsTheAggregatesExact. Collapsing loses the ability to
-// separate low values from each other; it must not lose the values. Count,
-// sum, min and max live outside the buckets precisely so that a collapsed
-// sketch still answers those exactly, and so Quantile(0) is still the real
-// minimum however far below the floor it fell.
 func TestSketch_CollapseKeepsTheAggregatesExact(t *testing.T) {
 	s := NewDefault()
 	values := []float64{1e-12, 1e-6, 1, 1e6, 1e12}
@@ -149,10 +141,6 @@ func TestSketch_CollapseKeepsTheAggregatesExact(t *testing.T) {
 	}
 }
 
-// TestSketch_IndexIsClampedForUnrepresentableValues. A subnormal has a log so
-// negative that the bucket index would not fit in an int on a 32-bit build,
-// and the conversion would be undefined. Clamping keeps it defined; the value
-// is still counted and still sets the minimum.
 func TestSketch_IndexIsClampedForUnrepresentableValues(t *testing.T) {
 	s := NewDefault()
 	for _, v := range []float64{math.SmallestNonzeroFloat64, math.MaxFloat64} {
@@ -171,10 +159,7 @@ func TestSketch_IndexIsClampedForUnrepresentableValues(t *testing.T) {
 	}
 }
 
-// growHigh reuses spare capacity instead of reallocating. The hazard in that is
-// stale data: reslicing exposes elements the store has not written this time
-// round. They can only be zero (length never shrinks, and every reallocation
-// starts from a fresh make), and this pins that.
+// growHigh reuses spare capacity instead of reallocating.
 func TestStore_ReusedCapacityExposesOnlyZeroes(t *testing.T) {
 	var s store
 	s.add(100, 1)
@@ -199,9 +184,7 @@ func TestStore_ReusedCapacityExposesOnlyZeroes(t *testing.T) {
 	}
 }
 
-// merge sizes the destination once up front. That pre-sizing has to agree with
-// what the per-bucket adds then do, including when the union of the two stores
-// is wider than MaxBins and the low end has to collapse.
+// merge sizes the destination once up front.
 func TestStore_MergeWiderThanMaxBinsCollapsesLikeAdds(t *testing.T) {
 	var merged, oneByOne store
 	var src store
@@ -234,10 +217,8 @@ func TestStore_MergingAnEmptySourceIsANoOp(t *testing.T) {
 	}
 }
 
-// A narrow store asked to cover a bucket far below it is the case where the
-// number of buckets falling off the bottom is zero but the span still exceeds
-// MaxBins. Everything already held survives; only the new value folds into the
-// floor.
+// A narrow store asked to cover a bucket far below it is the case where the number of buckets
+// falling off the bottom is zero but the span still exceeds MaxBins.
 func TestStore_GrowingFarBelowANarrowStore(t *testing.T) {
 	var s store
 	s.add(10_000, 5)
@@ -265,10 +246,8 @@ func TestStore_GrowingFarBelowANarrowStore(t *testing.T) {
 	}
 }
 
-// merge pre-sizes the destination from the source's first and last non-empty
-// buckets, not from its offset. Those differ when the source carries leading
-// empty buckets — which a store built only by add never does, so the case
-// needs constructing rather than growing.
+// merge pre-sizes the destination from the source's first and last non-empty buckets, not from
+// its offset.
 func TestStore_MergeFromASourceWithLeadingEmptyBuckets(t *testing.T) {
 	src := store{counts: []float64{0, 0, 0, 5, 0, 2}, offset: 1_000, total: 7}
 
@@ -285,15 +264,7 @@ func TestStore_MergeFromASourceWithLeadingEmptyBuckets(t *testing.T) {
 	}
 }
 
-// sameContents fails unless two stores hold the same non-empty buckets and the
-// same total.
-//
-// Shape — the offset, and the empty buckets a particular growth path happens to
-// leave at either end — is representation, not content. growLow pads
-// geometrically, so a store grown in one step and the same store grown one add
-// at a time hold identical data in different widths. Every walk skips the empty
-// buckets and every encoding omits them, so nothing above this file can tell
-// the two apart.
+// sameContents fails unless two stores hold the same non-empty buckets and the same total.
 func sameContents(t *testing.T, got, want *store) {
 	t.Helper()
 	gotBins, wantBins := got.bins(), want.bins()
@@ -310,10 +281,7 @@ func sameContents(t *testing.T, got, want *store) {
 	}
 }
 
-// Below the cap, growLow extends the store geometrically. Without that a
-// falling stream reallocates and copies on every observation, which is
-// quadratic; the cost is visible only as an allocation count, so that is what
-// this asserts.
+// Below the cap, growLow extends the store geometrically.
 func TestStore_AFallingStreamBelowTheCapAmortisesItsGrowth(t *testing.T) {
 	var s store
 	s.add(0, 1)
@@ -332,9 +300,7 @@ func TestStore_AFallingStreamBelowTheCapAmortisesItsGrowth(t *testing.T) {
 	}
 }
 
-// merge sizes the destination to the source, once. A destination that ends up
-// wider than the data it was given is the signature of the pre-size having
-// gone to the wrong place and the adds having cleaned up after it.
+// merge sizes the destination to the source, once.
 func TestStore_MergeSizesTheDestinationToTheSource(t *testing.T) {
 	var src store
 	for k := 0; k < 500; k++ {

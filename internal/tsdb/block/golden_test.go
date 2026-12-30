@@ -13,10 +13,9 @@ import (
 
 var updateGolden = flag.Bool("update-golden", false, "rewrite the committed golden files")
 
-// goldenBlock is the fixture behind testdata/golden/block/: three series
-// sharing a metric name and an environment tag, so the symbol table has
-// something to do, and one of them carrying a tag the others do not, so the
-// postings lists are not all identical.
+// goldenBlock is the fixture behind testdata/golden/block/: three series sharing a metric name
+// and an environment tag, so the symbol table has something to do, and one of them carrying a
+// tag the others do not, so the postings lists are not all identical.
 func goldenBlock() []tsdb.SeriesSamples {
 	var out []tsdb.SeriesSamples
 	for i := 0; i < 3; i++ {
@@ -39,18 +38,9 @@ func goldenBlock() []tsdb.SeriesSamples {
 	return out
 }
 
-// TestBlock_Golden is the promise that a block written months ago still opens.
-//
-// Unlike the chunk and the log, this one does not compare bytes: a block
-// carries a ULID and a creation time, so two runs never produce identical
-// files. What has to hold is that the committed directory — its symbol table,
-// its sorted offset table, its delta-varint postings, its TOC and its
-// checksums — is still readable, and answers the same queries with the same
-// data. That is the guarantee an operator cares about after an upgrade.
-//
-// Regenerate with -update-golden. Note that the directory is named `block`
-// rather than by its ULID: [Open] reads a path, and a fixed name keeps the
-// diff legible.
+// TestBlock_Golden is the promise that a block written months ago still opens and answers
+// alike. It compares answers, not bytes: a block carries a ULID and a creation time.
+// Regenerate with -update-golden.
 func TestBlock_Golden(t *testing.T) {
 	dir := filepath.Join("testdata", "golden", "block")
 	want := goldenBlock()

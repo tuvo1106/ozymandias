@@ -50,9 +50,8 @@ func TestFaultDelay_RulesByPath(t *testing.T) {
 	}
 }
 
-// What a log's fsync is asked to sleep, seen through a real log: the sleeps are recorded, not waited
-// for, so nothing here depends on how fast the disk is. The rules are read on every fsync, not once
-// (a drill turns slowness on and off in a running ozyd).
+// What a log's fsync is asked to sleep, seen through a real log: the sleeps are recorded, not
+// waited for, so nothing here depends on how fast the disk is.
 func TestFaultSyncFile_SleepsByTheRulesAtTheTimeOfTheFsync(t *testing.T) {
 	faults := filepath.Join(t.TempDir(), "faults")
 	var slept []time.Duration

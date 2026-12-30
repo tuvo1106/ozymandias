@@ -13,8 +13,7 @@ import (
 const syncTestMs = 1_700_000_000_000
 
 // openOnStrictFS opens a store on a filesystem that forgets whatever was not fsynced when the
-// power is cut. The directory is made durable first: a cut would otherwise take the store with
-// it and every case would read "lost", which is the fixture's doing, not the store's.
+// power is cut.
 func openOnStrictFS(t *testing.T, deferSync bool) (*Store, *vfs.MemFS, Options) {
 	t.Helper()
 	fs := vfs.NewStrictMem()

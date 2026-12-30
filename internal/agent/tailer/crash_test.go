@@ -15,11 +15,9 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// crashSink accepts logs and, at its crashAt-th Send, freezes what a SIGKILL at
-// that instant would leave: the registry file as it is on disk (a kill lands
-// after the send returned and before the offset is committed) and how many
-// logs the downstream had by then. Everything after that instant never
-// happened, so the test discards it.
+// crashSink accepts logs and, at its crashAt-th Send, freezes what a SIGKILL at that instant
+// would leave: the registry file as it is on disk (a kill lands after the send returned and
+// before the offset is committed) and how many logs the downstream had by then.
 type crashSink struct {
 	mu        sync.Mutex
 	got       []string

@@ -16,7 +16,6 @@ import (
 )
 
 // used reads the per-key counters of one key, by their name after the prefix.
-// Zeros are left out.
 func (e *env) used(id int64) map[string]float64 {
 	out := map[string]float64{}
 	for _, p := range e.reg.Snapshot() {

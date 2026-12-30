@@ -25,9 +25,8 @@ func listen(t *testing.T) net.Listener {
 	return ln
 }
 
-// The contract that matters for an ingest pipeline: a request already in
-// flight when shutdown starts still completes, while new connections are
-// refused immediately.
+// The contract that matters for an ingest pipeline: a request already in flight when shutdown
+// starts still completes, while new connections are refused immediately.
 func TestServe_GracefulShutdownFinishesInFlightAndRefusesNew(t *testing.T) {
 	testutil.CheckGoroutines(t)
 	ln := listen(t)

@@ -26,8 +26,7 @@ func benchSeries(n, samples int) []tsdb.SeriesSamples {
 	return out
 }
 
-// Writing a block is what a head cut costs. It happens once per block range,
-// so the number that matters is bytes per sample as much as time.
+// Writing a block is what a head cut costs.
 func BenchmarkWrite(b *testing.B) {
 	for _, n := range []int{100, 1000} {
 		b.Run(fmt.Sprintf("series=%d", n), func(b *testing.B) {

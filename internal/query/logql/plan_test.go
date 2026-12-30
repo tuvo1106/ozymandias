@@ -56,10 +56,8 @@ func TestSplit(t *testing.T) {
 	}
 }
 
-// The property the split exists to keep: running the plan (streams that pass
-// the matchers, then the filter on their logs) finds exactly the logs the
-// whole query finds. If lifting a conjunct into the index ever changed an
-// answer, a search would silently miss or invent logs.
+// The property the split exists to keep: running the plan (streams that pass the matchers,
+// then the filter on their logs) finds exactly the logs the whole query finds.
 func TestProperty_PlanAgreesWithTheWholeQuery(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		q := vocabQuery(0).Draw(t, "query")

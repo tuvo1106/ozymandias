@@ -94,10 +94,8 @@ func TestEval_Functions(t *testing.T) {
 	}
 }
 
-// histogram_quantile is the path for a metric scraped from an exporter, where
-// cumulative buckets are all there is. The numbers here are hand-checked
-// against the linear interpolation Prometheus does, because "it matches the
-// code" would be no test at all.
+// histogram_quantile is the path for a metric scraped from an exporter, where cumulative
+// buckets are all there is.
 func TestEval_HistogramQuantile(t *testing.T) {
 	e := &Evaluator{
 		Store: &memStore{series: []tsdb.SeriesSamples{
@@ -157,8 +155,7 @@ func TestEval_HistogramQuantileErrors(t *testing.T) {
 	}
 }
 
-// A boundary that is not a number is corruption from a scrape, not a reason to
-// answer anyway.
+// A boundary that is not a number is corruption from a scrape, not a reason to answer anyway.
 func TestEval_HistogramQuantileRejectsABadBoundary(t *testing.T) {
 	e := &Evaluator{
 		Store: &memStore{series: []tsdb.SeriesSamples{
@@ -191,10 +188,8 @@ func TestEval_HistogramQuantileNegativeBounds(t *testing.T) {
 	}
 }
 
-// timeshift moves the window it reads and keeps the timestamps it reports, so
-// that a chart can draw an earlier period under the current one. The window
-// here is the 60 seconds *after* the fixture's data, so a shift of -60 lands
-// on it.
+// timeshift moves the window it reads and keeps the timestamps it reports, so that a chart can
+// draw an earlier period under the current one.
 func TestEval_Timeshift(t *testing.T) {
 	for _, tc := range []struct {
 		name, query string
@@ -225,10 +220,9 @@ func TestEval_Timeshift(t *testing.T) {
 	}
 }
 
-// TestEval_TimeshiftUnderClampToWindow: a clamped read is held to the window
-// of the grid being read, so timeshift reads the request's window moved by
-// the shift, the same answer as unclamped on an aligned window. Clamped to the
-// request's absolute window, the shifted read was empty (or inverted).
+// A clamped read is held to the window of the grid being
+// read, so timeshift reads the request's window moved by the shift, the same answer as
+// unclamped on an aligned window.
 func TestEval_TimeshiftUnderClampToWindow(t *testing.T) {
 	n, err := metricql.Parse("timeshift(sum:req.count{route:/x} by {route}, -60)")
 	if err != nil {
@@ -243,7 +237,7 @@ func TestEval_TimeshiftUnderClampToWindow(t *testing.T) {
 	}
 }
 
-// TestEval_ClampedTimeshiftForwardReadsItsWholeShiftedWindow: forwards, the
+// Forwards, the
 // clamp's upper bound is the one that binds, so it too must move with the
 // grid; held to the request's own end, the shifted read is cut to nothing.
 func TestEval_ClampedTimeshiftForwardReadsItsWholeShiftedWindow(t *testing.T) {
@@ -277,9 +271,8 @@ func TestEval_ThisPeriodOverLast(t *testing.T) {
 	}
 }
 
-// A line with no partner on the other side of an operator is dropped, and the
-// drop is reported: silence about it is how a dashboard loses a service
-// quietly. Here the current window has no data at all.
+// A line with no partner on the other side of an operator is dropped, and the drop is
+// reported: silence about it is how a dashboard loses a service quietly.
 func TestEval_JoinAgainstNothingWarns(t *testing.T) {
 	res := run(t, fixture(),
 		"sum:req.count{route:/x} by {route} / timeshift(sum:req.count{route:/x} by {route}, -60)", 60, 119, 30)

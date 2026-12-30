@@ -172,10 +172,7 @@ func TestQuery_StructuredParametersStillWork(t *testing.T) {
 	}
 }
 
-// The adapter builds a program out of strings the caller sent. A value that
-// closed the filter early would let a caller write a query of their own
-// choosing — a different metric, a different aggregation — under parameters
-// that say otherwise.
+// The adapter builds a program out of strings the caller sent.
 func TestQuery_StructuredParametersCannotInjectAQuery(t *testing.T) {
 	h, _ := metricsAPI(t)
 	for _, tc := range []struct{ name, url, want string }{
@@ -227,8 +224,7 @@ func TestQuery_BothSpellingsIsAnError(t *testing.T) {
 	}
 }
 
-// M1 read a bare `k` as "has the bare tag k", which the query language cannot
-// spell. Widening it is better than failing, but only if it is said out loud.
+// M1 read a bare `k` as "has the bare tag k", which the query language cannot spell.
 func TestQuery_ABareTagTermIsWidenedWithAWarning(t *testing.T) {
 	h, _ := metricsAPI(t)
 	code, out := get(t, h, "/api/v1/query?metric=http.request.count&filter=env&agg=sum"+window)
@@ -244,8 +240,7 @@ func TestQuery_ABareTagTermIsWidenedWithAWarning(t *testing.T) {
 	}
 }
 
-// A parse error is the caller's, and carries the column. A store failure is
-// ours, and the body says nothing about our tables.
+// A parse error is the caller's, and carries the column.
 func TestQuery_ErrorsAreClassified(t *testing.T) {
 	h, store := metricsAPI(t)
 	code, out := get(t, h, "/api/v1/query?q="+urlEncode("sum:x{a:b")+window)
@@ -365,9 +360,7 @@ func TestStatusFor(t *testing.T) {
 	}
 }
 
-// A dashboard whose template variable is cleared sends the parameter with no
-// value. Binding "" would refuse the request as "not a key:value tag" — the
-// one thing an "all" selection must not do.
+// A dashboard whose template variable is cleared sends the parameter with no value.
 func TestQuery_AClearedVariableMeansAll(t *testing.T) {
 	h, _ := metricsAPI(t)
 	for _, spelling := range []string{"&var.env=", "&var.env", "&var.env=&var.env="} {
@@ -388,9 +381,8 @@ func TestQuery_AClearedVariableMeansAll(t *testing.T) {
 	}
 }
 
-// The explorer re-queries every ten seconds and passes an AbortSignal, so an
-// abandoned request is ordinary traffic, not a failure. A 500 and an ERROR line
-// per keystroke would bury the failures that matter.
+// The explorer re-queries every ten seconds and passes an AbortSignal, so an abandoned request
+// is ordinary traffic, not a failure.
 func TestQuery_AnAbandonedRequestIsNotAServerError(t *testing.T) {
 	h, _ := metricsAPI(t)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -503,9 +495,8 @@ func sketchlessAPI(t *testing.T) http.Handler {
 	return mux
 }
 
-// A server with no sketch store cannot answer a percentile, and that is its
-// own shortcoming rather than a bad request: the same query on a server that
-// has one is correct. 503 says "not here, not now"; 400 would say "never".
+// A server with no sketch store cannot answer a percentile, and that is its own shortcoming
+// rather than a bad request: the same query on a server that has one is correct.
 func TestQuery_APercentileWithNoSketchStoreIs503(t *testing.T) {
 	h := sketchlessAPI(t)
 	code, out := get(t, h, "/api/v1/query?q="+urlEncode("p95:lat{*}")+window)
@@ -517,9 +508,7 @@ func TestQuery_APercentileWithNoSketchStoreIs503(t *testing.T) {
 	}
 }
 
-// The lexer folds a `$Name`, so the request's binding has to fold too or the
-// two never meet. Both verbs, because they read the variables from different
-// places.
+// The lexer folds a `$Name`, so the request's binding has to fold too or the two never meet.
 func TestQuery_VariableNamesAreCaseInsensitive(t *testing.T) {
 	h, _ := metricsAPI(t)
 	q := urlEncode("sum:http.request.count{$Env} by {route}")

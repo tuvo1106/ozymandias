@@ -188,9 +188,7 @@ func TestOpenAll_QuarantinesEachKindOfDamage(t *testing.T) {
 	}
 }
 
-// What is not damage must not be quarantined. A block written by another version of this software
-// is whole, and a build that cannot read it would hide good data by moving it aside; an I/O error says
-// nothing about the block. Both stop the start, as before, and leave the block where it is.
+// What is not damage must not be quarantined.
 func TestOpenAll_DoesNotQuarantineWhatIsNotDamage(t *testing.T) {
 	t.Run("a meta.json of another version", func(t *testing.T) {
 		parent, victim, _, _ := twoBlocks(t)
@@ -298,8 +296,7 @@ func TestQuarantinedDirectoriesAreLeftAlone(t *testing.T) {
 	}
 }
 
-// What opening does not read: a flipped bit inside a chunk. The block opens, and the damage is found
-// by the query that reads that chunk, which gets an error wrapping ErrCorrupt and never a wrong sample.
+// What opening does not read: a flipped bit inside a chunk.
 func TestBlock_ABitFlippedInAChunkIsFoundByTheReadNotTheOpen(t *testing.T) {
 	parent := t.TempDir()
 	if _, err := Write(parent, fixture(4), WriterOptions{Now: epoch}); err != nil {
@@ -342,9 +339,7 @@ func TestChunksEnd(t *testing.T) {
 	}
 }
 
-// The index is checksummed over the whole file, so most damage is a failed checksum. Damage that the
-// checksum does not see (a file written wrong and then summed, or tampered with and re-summed) is
-// caught by the structure that opening decodes. Both are damage, not an I/O error and not a version.
+// The index is checksummed over the whole file, so most damage is a failed checksum.
 func TestOpenAll_QuarantinesAnIndexThatIsWrongInsideAValidChecksum(t *testing.T) {
 	for _, tc := range []struct {
 		name   string

@@ -11,11 +11,6 @@ import (
 )
 
 // The dashboards ozymandias ships in deploy/dashboards/.
-//
-// These need a test more than a hand-written one does, because provisioning is
-// deliberately forgiving: a definition that does not validate is logged and
-// *skipped*, so a broken shipped dashboard does not fail startup, does not fail
-// smoke, and simply is not there. Nothing else would catch it.
 func TestShippedDashboards(t *testing.T) {
 	dir := filepath.Join("..", "..", "deploy", "dashboards")
 	entries, err := os.ReadDir(dir)
@@ -71,23 +66,13 @@ func TestShippedDashboards(t *testing.T) {
 	}
 }
 
-// selfMetric matches the ozy.* names in the emitting code: a registration call
-// (Counter, CounterFunc, Gauge, GaugeFunc), or a name that is a key of a table of
-// gauge functions, which is how the log store's gauges are registered. Both
-// forms must be here, or a dashboard of ozyd's own metrics is "checked" against
-// a list that is missing the ones registered the other way.
+// selfMetric matches the ozy.* names in the emitting code: a registration call (Counter,
+// CounterFunc, Gauge, GaugeFunc), or a name that is a key of a table of gauge functions, which
+// is how the log store's gauges are registered.
 var selfMetric = regexp.MustCompile(`(?:Counter|CounterFunc|Gauge|GaugeFunc)\("(ozy\.[a-z0-9_.]+)"|"(ozy\.[a-z0-9_.]+)":\s+func\(`)
 
-// assertMetricsExist checks that a shipped dashboard asks for metrics this
-// build actually emits.
-//
-// A dashboard naming a metric nobody writes is *valid* — that is on purpose,
-// since a dashboard is often written before the service ships (see the package
-// comment). But one that ozymandias ships to describe itself has no such
-// excuse: every metric in it is one of ozyd's or the agent's own, so a name
-// that has drifted is a widget that is permanently blank. The self-metrics were
-// renamed once already (ozymandias.* -> ozy.*), which is exactly when this
-// breaks.
+// assertMetricsExist checks that a shipped dashboard asks for metrics this build actually
+// emits.
 func assertMetricsExist(t *testing.T, widget, query string) {
 	t.Helper()
 	emitted := emittedSelfMetrics(t)

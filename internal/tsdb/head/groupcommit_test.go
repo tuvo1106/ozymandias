@@ -48,9 +48,8 @@ func (l *gatedLog) Sync() error {
 	return nil
 }
 
-// The fsync is not inside the commit lock: while one Append waits for it, another logs and applies, and
-// its samples can be read. With the fsync inside the lock the second Append would wait for the first
-// (the serialization group commit removes, ADR-0065).
+// The fsync is not inside the commit lock: while one Append waits for it, another logs and
+// applies, and its samples can be read.
 func TestHead_AnAppendCanCommitWhileAnotherWaitsForItsFsync(t *testing.T) {
 	l := newGatedLog()
 	l.hold = true
@@ -88,9 +87,8 @@ func TestHead_AnAppendCanCommitWhileAnotherWaitsForItsFsync(t *testing.T) {
 	}
 }
 
-// An fsync that fails fails the batch (Index -1), though its samples were applied: the caller is told
-// to retry, never that the batch is stored. A batch that was refused before the log, or that logged
-// nothing, owes no fsync.
+// An fsync that fails fails the batch (Index -1), though its samples were applied: the caller
+// is told to retry, never that the batch is stored.
 func TestHead_AFailedFsyncFailsTheBatchAndAnUnloggedOneOwesNone(t *testing.T) {
 	l := newGatedLog()
 	h := New(Options{WAL: l, BlockRange: 1000, SyncOnAppend: true})

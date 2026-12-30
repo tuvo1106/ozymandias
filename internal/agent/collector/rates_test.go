@@ -65,10 +65,7 @@ func TestRates_Prune(t *testing.T) {
 	}
 }
 
-// Whatever the readings, a rate is never negative and never comes from a
-// single reading. For a counter that only goes up, rate × elapsed summed over
-// the intervals adds back up to the counter's increase since the first
-// reading: nothing is lost or invented between readings.
+// Whatever the readings, a rate is never negative and never comes from a single reading.
 func TestRates_Properties(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		r := NewRates()

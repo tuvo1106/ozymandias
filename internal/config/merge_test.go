@@ -125,9 +125,8 @@ func TestFragments_UnreadableDirectoryIsAnError(t *testing.T) {
 	}
 }
 
-// Review finding: a file holding only comments (a placeholder fragment, or a
-// main file with everything commented out) must load as empty, not fail
-// with a bare "EOF".
+// Review finding: a file holding only comments (a placeholder fragment, or a main file with
+// everything commented out) must load as empty, not fail with a bare "EOF".
 func TestLoad_CommentOnlyFilesAreEmpty(t *testing.T) {
 	f, err := loadFrag(t, map[string]string{
 		"main.yaml":               "# nothing set yet\n",
@@ -142,9 +141,8 @@ func TestLoad_CommentOnlyFilesAreEmpty(t *testing.T) {
 	}
 }
 
-// Review finding: `tags:` with no items (e.g. all commented out) is null in
-// YAML; a later fragment's list must still append, and a null in a later
-// file must not clobber or conflict.
+// Review finding: `tags:` with no items (e.g. all commented out) is null in YAML; a later
+// fragment's list must still append, and a null in a later file must not clobber or conflict.
 func TestFragments_NullValuesMergeAsAbsent(t *testing.T) {
 	f, err := loadFrag(t, map[string]string{
 		"main.yaml":     "tags:\n#  - env:dev\nname:\n",
@@ -159,10 +157,8 @@ func TestFragments_NullValuesMergeAsAbsent(t *testing.T) {
 	}
 }
 
-// Review finding: merged files went through map[string]any, where YAML
-// types a plain scalar by its look, so a string setting written 0123 came
-// out "83" and 2024-01-02 a timestamp. A string field gets the text as
-// written, whichever file set it, and an alias still works.
+// Review finding: merged files went through map[string]any, where YAML types a plain scalar by
+// its look, so a string setting written 0123 came out "83" and 2024-01-02 a timestamp.
 func TestLoad_StringsKeepTheirTextThroughTheMerge(t *testing.T) {
 	for _, v := range []string{"0123", "1e3", "0x1F", "1_000", "2024-01-02", "yes", "007", "3.10"} {
 		f, err := loadFrag(t, map[string]string{
@@ -182,8 +178,7 @@ func TestLoad_StringsKeepTheirTextThroughTheMerge(t *testing.T) {
 	}
 }
 
-// Review finding: toTree handled <<: *a but dropped <<: [*a, *b] without
-// a word. Both merge; the mapping's own keys win, then earlier anchors.
+// Review finding: toTree handled <<: *a but dropped <<: [*a, *b] without a word.
 func TestLoad_MergeKeys(t *testing.T) {
 	type mk struct {
 		A map[string]string `yaml:"a"`

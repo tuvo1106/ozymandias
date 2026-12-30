@@ -117,8 +117,7 @@ rpc_seconds_count 100
 untyped_thing 3
 `
 
-// 15s later: GET +30 (2/s), POST unchanged; 4 more fast and 1 more slow
-// request; 10 more rpcs.
+// 15s later: GET +30 (2/s), POST unchanged; 4 more fast and 1 more slow request; 10 more rpcs.
 const page2 = `# TYPE http_requests_total counter
 http_requests_total{method="GET",code="200"} 130
 http_requests_total{method="POST",code="500"} 4
@@ -192,9 +191,7 @@ func TestCheck_TwoScrapes(t *testing.T) {
 	}
 }
 
-// A target that restarts: its counters go back to near zero. The rate skips
-// one scrape rather than going hugely negative; the histogram's delta is
-// what it counted since the restart.
+// A target that restarts: its counters go back to near zero.
 func TestCheck_TargetRestart(t *testing.T) {
 	restarted := strings.NewReplacer(
 		`code="200"} 130`, `code="200"} 5`,
@@ -349,10 +346,9 @@ func TestCheck_MaxSeries(t *testing.T) {
 	g.one(t, "openmetrics.up") // the health metrics are outside the cap
 }
 
-// max_series bounds what the check remembers, not only what it sends: a
-// target serving far more counter and histogram series than the cap leaves
-// no more than the cap in the check's state, scrape after scrape. The
-// series first admitted keep working.
+// max_series bounds what the check remembers, not only what it sends: a target serving far
+// more counter and histogram series than the cap leaves no more than the cap in the check's
+// state, scrape after scrape.
 func TestCheck_MaxSeriesBoundsState(t *testing.T) {
 	page := func(v int) string {
 		var b strings.Builder
@@ -415,8 +411,7 @@ func TestCheck_Defaults(t *testing.T) {
 	}
 }
 
-// A series that disappears is forgotten, so state is bounded by what the
-// target exposes now.
+// A series that disappears is forgotten, so state is bounded by what the target exposes now.
 func TestCheck_ForgetsWhatDisappears(t *testing.T) {
 	_, url := serve(t, page1, "# TYPE other gauge\nother 1\n")
 	c, fc := check(t, map[string]any{"url": url})
@@ -497,10 +492,8 @@ func TestCheck_ErrorsHideSecrets(t *testing.T) {
 	}
 }
 
-// Review finding: a histogram's _sum may fall (negative observations), and
-// reading every fall as a restart sent the whole lifetime sum as one
-// interval's change. The count, which only grows, says whether the target
-// restarted.
+// Review finding: a histogram's _sum may fall (negative observations), and reading every fall
+// as a restart sent the whole lifetime sum as one interval's change.
 func TestCheck_ASumThatFallsIsNotARestart(t *testing.T) {
 	page := func(sum, count string) string {
 		return "# TYPE skew histogram\n" +
@@ -553,11 +546,8 @@ func TestCheck_GaugeHistogramBoundsAndChecks(t *testing.T) {
 	}
 }
 
-// The OpenMetrics spec's own GaugeHistogram example, verbatim (section
-// "GaugeHistogram": bucket samples MUST have the suffix _bucket, the sum
-// _gsum, the count _gcount). Review finding: the parser expected _gbucket,
-// which nothing writes, so a real exporter's buckets became an untyped
-// family named foo_bucket and foo.bucket was never sent.
+// The OpenMetrics spec's own GaugeHistogram example, verbatim (section "GaugeHistogram":
+// bucket samples MUST have the suffix _bucket, the sum _gsum, the count _gcount).
 func TestCheck_GaugeHistogramAsTheSpecWritesIt(t *testing.T) {
 	page := `# TYPE foo gaugehistogram
 foo_bucket{le="0.01"} 20.0
@@ -610,10 +600,9 @@ func TestCheck_ASumWithoutACountFallsAsARestart(t *testing.T) {
 	}
 }
 
-// Review finding: an empty label value is no label (the exposition
-// formats say so), but it was a "path:" tag and its own series key, so a
-// page writing {path=""} one scrape and nothing the next split one series
-// in two and never formed a rate.
+// Review finding: an empty label value is no label (the exposition formats say so), but it was
+// a "path:" tag and its own series key, so a page writing {path=""} one scrape and nothing the
+// next split one series in two and never formed a rate.
 func TestCheck_AnEmptyLabelIsNoLabel(t *testing.T) {
 	_, url := serve(t,
 		"# TYPE reqs counter\nreqs_total{path=\"\"} 10\n",

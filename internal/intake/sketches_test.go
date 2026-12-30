@@ -19,9 +19,7 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// newSketchEnv is newEnv with a real sketch store behind it. Real rather than
-// a fake, because the thing worth testing here is that two stores agree about
-// what was accepted, and a fake would agree by construction.
+// newSketchEnv is newEnv with a real sketch store behind it.
 func newSketchEnv(t *testing.T, opts Options) (*env, *sketchstore.Store) {
 	t.Helper()
 	sk, err := sketchstore.Open(sketchstore.Options{Dir: filepath.Join(t.TempDir(), "sketches")})
@@ -126,9 +124,8 @@ func firstSample(t *testing.T, e *env, metric string) float64 {
 	return it.At().V
 }
 
-// A metric that arrived as a series cannot become a distribution, for exactly
-// the reason a count cannot become a gauge: every past query would be
-// ambiguous.
+// A metric that arrived as a series cannot become a distribution, for exactly the reason a
+// count cannot become a gauge: every past query would be ambiguous.
 func TestSketches_TypeConflict(t *testing.T) {
 	e, _ := newSketchEnv(t, Options{})
 	if rec, _ := e.post(gz(t, payload(good)), true); rec.Code != http.StatusAccepted {
@@ -167,11 +164,7 @@ func TestSketches_RejectsANameTooLongForItsSuffixes(t *testing.T) {
 	}
 }
 
-// The two stores must hold the same set of buckets. The TSDB is append-only
-// and the sketch store is last-write-wins, so the TSDB rules: a bucket it
-// refuses as out of order gets no sketch either, because `.count` is what a
-// percentile query selects on and a sketch it cannot find is not data, it is
-// disk.
+// The two stores must hold the same set of buckets.
 func TestSketches_ABucketTheTSDBRefusesGetsNoSketch(t *testing.T) {
 	e, sk := newSketchEnv(t, Options{})
 	tags := []string{"route:/a"}
@@ -253,11 +246,8 @@ func TestSketches_AnEmptyBucketWritesNoMinOrMax(t *testing.T) {
 	}
 }
 
-// The TSDB reports rejection per series, once, however many of that series'
-// samples it refused — and it stores the rest. So a series named in Rejected
-// means "some of these buckets did not land", and treating it as "none of
-// them did" drops sketches for buckets whose counts are sitting in the store:
-// the count chart has data and the percentile is null for the same minute.
+// The TSDB reports rejection per series, once, however many of that series' samples it refused
+// — and it stores the rest.
 func TestSketches_APartiallyRefusedSeriesKeepsTheBucketsThatLanded(t *testing.T) {
 	e, sk := newSketchEnv(t, Options{})
 	tags := []string{"route:/a"}

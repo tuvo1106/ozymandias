@@ -29,11 +29,8 @@ func (o oneSketch) ReadEach(_ context.Context, _ tsdb.SeriesRef, fromMs, toMs in
 	return fn(sketchstore.Point{TimeMs: o.at, Sketch: o.s})
 }
 
-// TestServices_NumbersAreTheWindowAndTheSparklineIsWhole: a row's requests
-// count only the window, while its sparkline draws whole buckets like any
-// chart. Traffic just before the window, in the sparkline's first bucket, is
-// in the sparkline and not in the count; clamping the sparkline instead would
-// cut its first bucket short, a dip that is not there.
+// A row's requests count only the
+// window, while its sparkline draws whole buckets like any chart.
 func TestServices_NumbersAreTheWindowAndTheSparklineIsWhole(t *testing.T) {
 	dir := t.TempDir()
 	store, err := naive.Open(filepath.Join(dir, "m.db"))
@@ -77,10 +74,8 @@ func TestServices_NumbersAreTheWindowAndTheSparklineIsWhole(t *testing.T) {
 	}
 }
 
-// TestServices_LatencyWithoutRequestsMakesNoRow: the latency sketches travel on
-// their own hop and can arrive before the counts. A window with sketches but
-// no counted request has no row, rather than one with 0 requests and a p95:
-// the symptom the window clamp was found by.
+// The latency sketches travel on their own hop
+// and can arrive before the counts.
 func TestServices_LatencyWithoutRequestsMakesNoRow(t *testing.T) {
 	dir := t.TempDir()
 	store, err := naive.Open(filepath.Join(dir, "m.db"))
@@ -138,11 +133,8 @@ func (g *growingSketches) ReadEach(_ context.Context, _ tsdb.SeriesRef, _, _ int
 	return nil
 }
 
-// TestServices_PercentilesAreOneReadOfTheSketches: a service row's p50, p95 and
-// p99 are three queries. If a bucket lands between them they describe different
-// data: p50 of the early sketches beside a p99 of the later ones. The three
-// must be answered from one read. (Found as a flake in the APM e2e: "p95 with
-// no p50"; this is the same race with the timing removed.)
+// A service row's p50, p95 and p99 are three
+// queries.
 func TestServices_PercentilesAreOneReadOfTheSketches(t *testing.T) {
 	dir := t.TempDir()
 	store, err := naive.Open(filepath.Join(dir, "m.db"))

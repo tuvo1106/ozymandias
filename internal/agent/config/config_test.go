@@ -230,10 +230,8 @@ func TestRewrites_AcceptsGoodTemplates(t *testing.T) {
 	}
 }
 
-// Review finding: a configured check's settings went through YAML's typing
-// of plain scalars, so a password 0123 reached the check as "83" and a
-// database name 1e3 as "1000". The check gets the text as written, and the
-// common settings still read as text (a name 007 is not 7).
+// Review finding: a configured check's settings went through YAML's typing of plain scalars,
+// so a password 0123 reached the check as "83" and a database name 1e3 as "1000".
 func TestCheckSettings_KeepTheirText(t *testing.T) {
 	dir := testutil.TempDirWith(t, map[string]string{"agent.yaml": `
 collectors:

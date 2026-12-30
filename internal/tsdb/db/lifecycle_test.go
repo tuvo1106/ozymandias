@@ -10,21 +10,10 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb"
 )
 
-// TestDB_ThreeSimulatedDays runs the whole storage lifecycle against a fake
-// clock: samples arrive, ranges fill, blocks are cut, adjacent blocks are
-// compacted into wider ones, and blocks older than the retention window are
-// deleted — for 72 hours of simulated time in a couple of seconds.
-//
-// The scheduling is real: every timestamp, every retention decision and every
-// range boundary comes from the fake clock, three days of them. What the test
-// drives by hand is only the maintenance goroutine's *wakeups*, calling the
-// same three methods in the same order it does, because a background loop
-// racing 432 assertions would test the scheduler rather than the lifecycle.
-// TestDB_MaintenanceRunsOnTheClock covers the wiring to the ticker.
-//
-// The invariant that matters is at the bottom: after three days of cutting,
-// merging and deleting, everything inside the retention window is still
-// there, exactly once, and nothing the store returns was ever invented.
+// TestDB_ThreeSimulatedDays runs the whole storage lifecycle against a fake clock: samples
+// arrive, ranges fill, blocks are cut, adjacent blocks are compacted into wider ones, and
+// blocks older than the retention window are deleted — for 72 hours of simulated time in a
+// couple of seconds.
 func TestDB_ThreeSimulatedDays(t *testing.T) {
 	const (
 		blockRange = 2 * time.Hour

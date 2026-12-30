@@ -62,9 +62,8 @@ func openProbed(t *testing.T, p *syncProbe, mod func(*Options)) (*WAL, string) {
 	return w, dir
 }
 
-// Concurrent callers of Sync share fsyncs, and none returns before an fsync that began after its own
-// record was written has finished. The second half is the property: a Sync that returned early, or one
-// answered by an fsync that started before the record was written, would pass the first half and fail this.
+// Concurrent callers of Sync share fsyncs, and none returns before an fsync that began after
+// its own record was written has finished.
 func TestSync_CallersShareFsyncsAndEachIsDurableOnReturn(t *testing.T) {
 	p := &syncProbe{delay: 3 * time.Millisecond}
 	w, _ := openProbed(t, p, nil)
@@ -352,9 +351,8 @@ func TestSync_CloseWaitsForAnFsyncInFlight(t *testing.T) {
 	}
 }
 
-// After a group fsync has failed on a log that stops on failure, Cut and Close do not fsync the file
-// again: it could succeed over pages the failed one lost. (Between the failed fsync and the log being
-// marked broken there is a window; failedSync is what closes it, so it is set directly here.)
+// After a group fsync has failed on a log that stops on failure, Cut and Close do not fsync
+// the file again: it could succeed over pages the failed one lost.
 func TestSync_CutAndCloseDoNotFsyncAfterAFailedGroupFsync(t *testing.T) {
 	for _, tc := range []struct {
 		name string

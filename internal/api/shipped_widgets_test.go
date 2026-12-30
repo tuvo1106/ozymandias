@@ -24,29 +24,6 @@ import (
 )
 
 // L8: every shipped dashboard, answered the way the UI answers it.
-//
-// shipped_test.go in internal/dashboard only parses these files, and a widget
-// can parse and still be blank, or an error, forever: a query the planner
-// refuses (the bucket limit over a long range), a filter nothing can satisfy, a
-// ratio whose halves never join. None of that fails startup, smoke or a parse,
-// so each of those was found by looking at a chart. This posts each dashboard's
-// queries to /api/v1/query/batch, as one request like the UI does, over a window
-// of a week (the picker's widest preset is a day), with data that matches what
-// the queries ask for, and requires at least one line with a value for every
-// widget.
-//
-// What it cannot find, and so what a person still has to check:
-//
-//   - A widget that asks for a tag the real emitter does not set. The data is
-//     derived from the queries, so it always has the tag. (The sandbox-exits
-//     widget filtered on `compose_project`, which sandboxes do not have; this
-//     test would have passed.) That check needs the emitted tags, which
-//     docs/metrics-catalog.md holds in prose and nothing holds in code.
-//   - A type mismatch against the real metric. A metric's type is inferred from
-//     how the dashboard uses it (a percentile means a distribution, a rate
-//     modifier a count), so `p95:` of a metric that is really a gauge is
-//     answered, not refused. A refusal shows up here only when two widgets use
-//     one metric incompatibly.
 func TestShippedDashboardsDrawLines(t *testing.T) {
 	dir := filepath.Join("..", "..", "deploy", "dashboards")
 	files, err := filepath.Glob(filepath.Join(dir, "*.json"))
@@ -102,11 +79,8 @@ func TestShippedDashboardsDrawLines(t *testing.T) {
 	}
 }
 
-// The case that bit us: an error-rate chart must show a line when every request
-// is an error, and, by documented design, none when there are no errors
-// (docs/dashboards.md). A "fix" that drew 0% for a healthy service blanked it
-// during a total outage; that is why this is pinned on the widgets that ship,
-// every one of them, rather than on the evaluator alone.
+// The case that bit us: an error-rate chart must show a line when every request is an error,
+// and, by documented design, none when there are no errors (docs/dashboards.md).
 func TestShippedErrorRateWidgets(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join("..", "..", "deploy", "dashboards", "*.json"))
 	if err != nil {
@@ -213,12 +187,10 @@ type wantedQuery struct {
 	tags map[string]string
 }
 
-// synthesize builds the series each query selects: its positive matchers set
-// tags (a trailing `*` becomes `00`, so `status:5*` is `status:500`), a negated
-// matcher sets none (absence satisfies it), and each `by` key the filter does
-// not pin gets two values so grouping has something to group. A metric's type is
-// what its uses imply: a percentile means a distribution, a rate or count
-// modifier a count, anything else a gauge.
+// synthesize builds the series each query selects: its positive matchers set tags (a trailing
+// `*` becomes `00`, so `status:5*` is `status:500`), a negated matcher sets none (absence
+// satisfies it), and each `by` key the filter does not pin gets two values so grouping has
+// something to group.
 func synthesize(t *testing.T, queries []string, vars map[string][]string) dataset {
 	t.Helper()
 	ds := dataset{kinds: map[string]wire.Kind{}}
@@ -433,10 +405,8 @@ func sketchLines(t *testing.T, h http.Handler, q string, vars map[string][]strin
 	return n
 }
 
-// linesWithValues counts the lines of a batch result that have at least one
-// real point in them, and the largest value among them. A series of nothing but
-// nulls is a blank chart that still counts as a line, so `len(series)` is the
-// wrong thing to ask.
+// linesWithValues counts the lines of a batch result that have at least one real point in
+// them, and the largest value among them.
 func linesWithValues(result map[string]any) (lines int, peak float64) {
 	list, _ := result["series"].([]any)
 	for _, l := range list {

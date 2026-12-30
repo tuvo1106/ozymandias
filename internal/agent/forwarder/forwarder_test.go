@@ -120,11 +120,10 @@ func TestForwarder_SendsGzipWithIdentityHeaders(t *testing.T) {
 	}
 }
 
-// TestForwarder_SkipsUnencodableSeries pins the blast radius of one bad
-// value: a non-finite point makes wire.Point refuse to marshal, and failing
-// the whole batch on it would discard every healthy series in the flush —
-// including the agent's own self-metrics — on every interval for as long as
-// whatever produced it keeps producing it.
+// TestForwarder_SkipsUnencodableSeries pins the blast radius of one bad value: a non-finite
+// point makes wire.Point refuse to marshal, and failing the whole batch on it would discard
+// every healthy series in the flush — including the agent's own self-metrics — on every
+// interval for as long as whatever produced it keeps producing it.
 func TestForwarder_SkipsUnencodableSeries(t *testing.T) {
 	h := start(t, Options{}, ok)
 	batch := series(3)

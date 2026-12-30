@@ -23,8 +23,6 @@ func collect(msg []byte) ([]Field, error) {
 }
 
 // oracleFields is Fields written with the official library's low-level package.
-// That package lets field numbers above the limit through and leaves refusing
-// them to proto.Unmarshal, so the check is repeated here.
 func oracleFields(msg []byte) ([]Field, bool) {
 	var out []Field
 	for len(msg) > 0 {

@@ -175,9 +175,7 @@ func runTestChunk_WriteThenReadWithAndWithoutFooter(t *testing.T) {
 	}
 }
 
-// A crash can cut the file anywhere. Cut it at every byte: the reader must
-// never panic, must serve exactly the blocks that are whole, and a writer
-// reopening it must be able to carry on.
+// A crash can cut the file anywhere.
 func TestChunk_TornAtEveryOffsetServesTheValidPrefix(t *testing.T) {
 	forEachVersion(t, runTestChunk_TornAtEveryOffsetServesTheValidPrefix)
 }
@@ -331,9 +329,8 @@ func runTestChunk_RejectsAFileThatIsNotOne(t *testing.T) {
 	}
 }
 
-// L4: whatever bytes arrive, reading a chunk neither panics nor trusts a
-// length that does not fit, and every block the index offers either decodes
-// or fails cleanly.
+// L4: whatever bytes arrive, reading a chunk neither panics nor trusts a length that does not
+// fit, and every block the index offers either decodes or fails cleanly.
 func FuzzReadChunk(f *testing.F) {
 	dir := f.TempDir()
 	sealed, _ := os.ReadFile(writeChunk(f, dir, [][]rawEntry{entries(6, 1000), entries(3, 9000)}, true))
@@ -523,9 +520,8 @@ func forEachVersion(t *testing.T, fn func(*testing.T)) {
 	}
 }
 
-// A chunk whose header a crash tore must not wedge its stream-day: opening it
-// to append sets it aside and starts a fresh file, instead of failing on every
-// seal for ever.
+// A chunk whose header a crash tore must not wedge its stream-day: opening it to append sets
+// it aside and starts a fresh file, instead of failing on every seal for ever.
 func TestOpenChunk_AUnreadableFileIsSetAsideNotRetriedForEver(t *testing.T) {
 	for name, content := range map[string][]byte{
 		"three bytes":    []byte("OZY"),

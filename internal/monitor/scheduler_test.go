@@ -107,8 +107,7 @@ func newHarness(t *testing.T) *harness {
 	return h
 }
 
-// scheduler builds a scheduler over the harness's database — a second call is
-// a restart.
+// scheduler builds a scheduler over the harness's database — a second call is a restart.
 func (h *harness) scheduler() *Scheduler {
 	return New(Options{Store: h.store, Evaluator: h.ev, Outbox: h.out, Clock: h.clk, BaseURL: "http://ozy"})
 }
@@ -266,11 +265,9 @@ func TestScenario(t *testing.T) {
 	}
 }
 
-// TestNoDataWaitsForTheWindowToEmpty pins what docs/operations.md says about
-// no-data timing: a group is absent only once its window holds no points, so a
-// series that stops goes NO_DATA after the longer of the window and
-// no_data_timeframe_m. Found live: a heartbeat monitor on a five-minute window
-// with a three-minute timeframe went NO_DATA after five.
+// TestNoDataWaitsForTheWindowToEmpty pins what docs/operations.md says about no-data timing: a
+// group is absent only once its window holds no points, so a series that stops goes NO_DATA
+// after the longer of the window and no_data_timeframe_m.
 func TestNoDataWaitsForTheWindowToEmpty(t *testing.T) {
 	h := newHarness(t)
 	silent := func(window string, delay int) spec.Monitor {
@@ -383,9 +380,8 @@ func TestRestartMidAlertSendsNoDuplicate(t *testing.T) {
 	}
 }
 
-// TestCommitFailureSendsNothingAndConverges is L5: a failed write during a
-// transition sends no notification, and the next evaluation makes and
-// announces the transition once.
+// TestCommitFailureSendsNothingAndConverges is L5: a failed write during a transition sends no
+// notification, and the next evaluation makes and announces the transition once.
 func TestCommitFailureSendsNothingAndConverges(t *testing.T) {
 	h := newHarness(t)
 	m := backlog()
@@ -650,7 +646,7 @@ func (f *fixedLogs) Aggregate(_ context.Context, _ logql.Node, from, _ int64, _ 
 	return &logstore.AggResult{Buckets: []logstore.Bucket{{Ts: from, Counts: f.counts}}}, nil
 }
 
-// TestRequireFullWindowSkipLeavesStateAlone: a window with a gap says nothing
+// A window with a gap says nothing
 // about the value, so the group is not stepped — it neither recovers nor ages.
 func TestRequireFullWindowSkipLeavesStateAlone(t *testing.T) {
 	h := newHarness(t)

@@ -34,16 +34,8 @@ func ss(metric string, tags []string, samples ...tsdb.Sample) tsdb.SeriesSamples
 
 func sm(t int64, v float64) tsdb.Sample { return tsdb.Sample{T: t, V: v} }
 
-// open returns a DB with a fake clock and a short block range, plus the
-// directory so a test can reopen it.
-//
-// The clock's tickers never fire, so the maintenance and sync goroutines
-// sleep and a test's own CutBlock, Compact and ApplyRetention calls are the
-// only maintenance there is. With one clock for both, every Advance also
-// woke maintain(), which then cut and expired blocks concurrently with the
-// test: TestDB_ThreeSimulatedDays counted 32 cuts instead of 35 under load,
-// and the retention tests can see a block appear or vanish between their
-// own calls. Tests of the background wiring itself use [openTicking].
+// open returns a DB with a fake clock and a short block range, plus the directory so a test
+// can reopen it.
 func open(t *testing.T, opts Options) (*DB, *testutil.FakeClock, string) {
 	t.Helper()
 	fake := testutil.NewFakeClock(epoch)
@@ -211,11 +203,8 @@ func fill(t *testing.T, db *DB, r tsdb.SeriesRef, t0, step int64, n int) {
 	}
 }
 
-// fillPast writes n samples of the given spacing that *end* just before t0,
-// rather than starting there. Data a store holds has already happened; a fill
-// that starts at the clock's now is entirely in the future, and CutBlock
-// refuses to freeze the head above wall-clock time, so there is nothing for it
-// to cut. See TestDB_CutBlockWillNotFreezeTheHeadAboveNow.
+// fillPast writes n samples of the given spacing that *end* just before t0, rather than
+// starting there.
 func fillPast(t *testing.T, db *DB, r tsdb.SeriesRef, t0, step int64, n int) {
 	t.Helper()
 	fill(t, db, r, t0-int64(n)*step, step, n)
@@ -742,14 +731,8 @@ func TestDB_CompactionIsInvisibleThroughTheStore(t *testing.T) {
 	}
 }
 
-// TestDB_OverlappingBlocksMergeInsteadOfHidingEachOther covers the merge in
-// Select for sources that are not prefix-ordered in time. Concatenating in
-// source order and skipping anything at or before the running tail is right
-// only while the sources are disjoint; two blocks over the same range are not,
-// and every sample the second one holds for an instant the first has nothing
-// for would be dropped. A crash between writing a merged block and deleting
-// its sources leaves exactly this until the next startup, and rollup blocks
-// will have it by design.
+// TestDB_OverlappingBlocksMergeInsteadOfHidingEachOther covers the merge in Select for sources
+// that are not prefix-ordered in time.
 func TestDB_OverlappingBlocksMergeInsteadOfHidingEachOther(t *testing.T) {
 	dir := t.TempDir()
 	blocksDir := filepath.Join(dir, blocksDirName)
@@ -781,13 +764,8 @@ func dumpOf(t *testing.T, db *DB, sel tsdb.Selector) string {
 	return dump(t, set)
 }
 
-// TestDB_CompactionSurvivesASourceThatWillNotDelete pins the order the swap
-// and the unlink happen in. The sources are removed only after the merged
-// block is open and in db.blocks, so no failure can leave a block that is
-// gone from disk and still being served — and a source that refuses to be
-// deleted is disk to reclaim at the next startup (dropSuperseded finds it by
-// the merged block's provenance), not a reason to fail a compaction that has
-// already happened and re-plan the identical run every tick.
+// TestDB_CompactionSurvivesASourceThatWillNotDelete pins the order the swap and the unlink
+// happen in.
 func TestDB_CompactionSurvivesASourceThatWillNotDelete(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root ignores directory permissions")
@@ -840,15 +818,7 @@ func TestDB_CompactionSurvivesASourceThatWillNotDelete(t *testing.T) {
 	}
 }
 
-// TestDB_SyncsContinueWhileMaintenanceIsBusy pins why group-commit has a
-// goroutine of its own. Sharing one select with maintenance would mean no fsync
-// for the whole of a cut, a compaction that rewrites three blocks and a
-// retention sweep — and with SyncOnAppend off, the window an acknowledged
-// sample spends in the page cache is documented as wal_sync_interval, not
-// "however long the longest maintenance pass took".
-//
-// Holding cutMu is what a long pass looks like from outside: the maintenance
-// goroutine wakes on its own ticker, reaches CutBlock and stops there.
+// TestDB_SyncsContinueWhileMaintenanceIsBusy pins why group-commit has a goroutine of its own.
 func TestDB_SyncsContinueWhileMaintenanceIsBusy(t *testing.T) {
 	db, fake, _ := openTicking(t, Options{BlockRange: time.Minute, Retention: -1, SyncInterval: 10 * time.Millisecond})
 	fill(t, db, ref("m", "env:prod"), 0, 1000, 91) // enough that a cut is due
@@ -944,10 +914,8 @@ func TestDB_OpenReleasesTheBlocksItOpenedBeforeFailing(t *testing.T) {
 	}
 }
 
-// handDriven is a fake clock whose tickers never fire: Now and timers come
-// from FakeClock, tickers from idle, which nothing advances. The DB's
-// background goroutines still start, and Close still stops them, but they
-// never wake.
+// handDriven is a fake clock whose tickers never fire: Now and timers come from FakeClock,
+// tickers from idle, which nothing advances.
 type handDriven struct {
 	*testutil.FakeClock
 	idle *testutil.FakeClock
@@ -955,10 +923,8 @@ type handDriven struct {
 
 func (c handDriven) NewTicker(d time.Duration) clock.Ticker { return c.idle.NewTicker(d) }
 
-// A failed fsync of the write-ahead log is final (fsyncgate: the kernel may have
-// dropped the pages, and a later fsync can say yes over nothing). The store must
-// stop, say so, and keep refusing, rather than retry on its next tick and
-// acknowledge samples it never wrote.
+// A failed fsync of the write-ahead log is final (fsyncgate: the kernel may have dropped the
+// pages, and a later fsync can say yes over nothing).
 func TestDB_AFailedFsyncStopsTheStoreAndSaysSo(t *testing.T) {
 	var failing atomic.Bool
 	db, _, _ := open(t, Options{SyncOnAppend: true, walSyncFile: func(f *os.File) error {
@@ -1054,9 +1020,8 @@ func TestDB_ABackupRefusesANonEmptyDestination(t *testing.T) {
 	}
 }
 
-// A backup waits for a block cut, compaction or retention pass that is running:
-// those delete and rewrite the blocks it is about to link, and truncate the log
-// it is about to copy.
+// A backup waits for a block cut, compaction or retention pass that is running: those delete
+// and rewrite the blocks it is about to link, and truncate the log it is about to copy.
 func TestDB_ABackupWaitsForMaintenance(t *testing.T) {
 	db, _, _ := open(t, Options{})
 	mustAppend(t, db, ss("m", nil, sm(1, 1)))

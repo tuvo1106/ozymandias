@@ -121,11 +121,9 @@ func writeChunkWithBlooms(t testing.TB, dir string, blocks [][]rawEntry) string 
 	return path
 }
 
-// The v2 golden pins what v2 adds: the 44-byte block header, the 48-byte index
-// entry, and the filter bytes themselves, which depend on no compression
-// library, only on this repo's tokenizer and hash. If the filter's contents
-// change, every existing v2 chunk would answer differently, so that is a format
-// change with a version bump, and this test is what says so.
+// The v2 golden pins what v2 adds: the 44-byte block header, the 48-byte index entry, and the
+// filter bytes themselves, which depend on no compression library, only on this repo's
+// tokenizer and hash.
 func TestGolden_V2ChunkStillReadsAndItsFiltersAreByteStable(t *testing.T) {
 	path := filepath.Join("testdata", "golden", "v2.chunk")
 	if *updateGolden {

@@ -11,8 +11,6 @@ import (
 )
 
 // The store from the outside: open a directory, append a batch, read it back.
-// This is the whole of [tsdb.MetricStore] as ozyd uses it — the log, the
-// head, the blocks and the index are all behind these three calls.
 func Example() {
 	dir, err := os.MkdirTemp("", "tsdb-example")
 	if err != nil {

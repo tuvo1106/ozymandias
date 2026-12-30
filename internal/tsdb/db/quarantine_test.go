@@ -16,9 +16,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb/block"
 )
 
-// threeBlocks writes 0..300 s of one series at one-second spacing, cuts three one-minute blocks
-// ([0,60), [60,120), [120,180)), leaves 180..300 s in the log, and closes the database. It returns the
-// directory and the three blocks' directories in time order.
+// threeBlocks writes 0..300 s of one series at one-second spacing, cuts three one-minute
+// blocks ([0,60), [60,120), [120,180)), leaves 180..300 s in the log, and closes the database.
 func threeBlocks(t *testing.T) (dir string, blocks []string) {
 	t.Helper()
 	dir = t.TempDir()
@@ -84,9 +83,7 @@ func openLogged(t *testing.T, dir string) (*DB, *lockedBuffer) {
 	return db, journal
 }
 
-// The reason for all of it: one damaged block must not take the database down. The rest is served, the
-// time the block covered is simply missing (and said to be, in the log and the count), the block is
-// not deleted, and a restart does not lose track of it.
+// The reason for all of it: one damaged block must not take the database down.
 func TestDB_StartsWithoutADamagedBlockAndServesTheRest(t *testing.T) {
 	dir, blocks := threeBlocks(t)
 	victim := blocks[1] // [60, 120)
@@ -162,10 +159,7 @@ func TestDB_StartsWithoutADamagedBlockAndServesTheRest(t *testing.T) {
 	}
 }
 
-// What the open cannot see: a flipped bit inside a chunk. The block is not quarantined (the open did not
-// read the chunk), the query that does read it fails with an error and no samples (never a wrong value),
-// every such failure is counted, and the log says so once per block, not once per request. Queries that do
-// not reach the block go on working.
+// What the open cannot see: a flipped bit inside a chunk.
 func TestDB_ADamagedChunkFailsTheQueryLoudlyNotWithAWrongAnswer(t *testing.T) {
 	dir, blocks := threeBlocks(t)
 	victim := filepath.Join(blocks[1], block.ChunksFilename)
@@ -208,9 +202,8 @@ func TestDB_ADamagedChunkFailsTheQueryLoudlyNotWithAWrongAnswer(t *testing.T) {
 	}
 }
 
-// Only damage is counted as damage: a read that fails for any other reason (a cancelled query, an
-// I/O error) must not move a gauge that an operator alerts on. Damage is counted wherever it comes
-// from, and the block it names is logged once.
+// Only damage is counted as damage: a read that fails for any other reason (a cancelled query,
+// an I/O error) must not move a gauge that an operator alerts on.
 func TestDB_OnlyDamageIsCountedAsCorruptRead(t *testing.T) {
 	dir, _ := threeBlocks(t)
 	db, journal := openLogged(t, dir)
@@ -239,9 +232,7 @@ func TestDB_OnlyDamageIsCountedAsCorruptRead(t *testing.T) {
 	}
 }
 
-// A compaction that reads a block with a damaged chunk fails every time it plans that run. It must show
-// up where the runbook tells an operator to look (the counter and the log line), not only as a failed
-// compaction nobody watches.
+// A compaction that reads a block with a damaged chunk fails every time it plans that run.
 func TestDB_ACompactionThatReadsADamagedChunkIsCountedAndLogged(t *testing.T) {
 	dir, blocks := threeBlocks(t)
 	chunks := filepath.Join(blocks[1], block.ChunksFilename)
@@ -303,8 +294,7 @@ func TestDB_TheQuarantineCountFollowsTheDirectoryWhileRunning(t *testing.T) {
 	}
 }
 
-// The size cap can only free live blocks. Bytes in a quarantined block are the operator's, not the
-// cap's: counting them made the cap delete healthy blocks chasing a target it could never reach.
+// The size cap can only free live blocks.
 func TestDB_QuarantinedBytesDoNotCountAgainstTheSizeCap(t *testing.T) {
 	dir, blocks := threeBlocks(t)
 	flip := filepath.Join(blocks[1], block.IndexFilename)

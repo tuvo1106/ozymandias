@@ -293,9 +293,8 @@ func TestHost_ForgetsWhatDisappears(t *testing.T) {
 	}
 }
 
-// With runs 10 minutes apart, one failed read of the network must not
-// cost the next run its rates: what it needs is 10 minutes old, older than
-// collector.ForgetAfter.
+// With runs 10 minutes apart, one failed read of the network must not cost the next run its
+// rates: what it needs is 10 minutes old, older than collector.ForgetAfter.
 func TestHost_ALongIntervalKeepsReadingsAcrossAFailedRun(t *testing.T) {
 	src := machine()
 	fc := testutil.NewFakeClock(t0)
@@ -418,8 +417,7 @@ func TestHost_AnUnreadableMountBesideASizelessOneIsNotAnError(t *testing.T) {
 	}
 }
 
-// gopsutil's "not implemented yet", wrapped or not, is unsupported rather
-// than a failure.
+// gopsutil's "not implemented yet", wrapped or not, is unsupported rather than a failure.
 func TestSupported(t *testing.T) {
 	for _, err := range []error{errors.New(notImplemented), fmt.Errorf("iocounters: %w", errors.New(notImplemented))} {
 		if _, got := supported(0, err); !errors.Is(got, errors.ErrUnsupported) {
@@ -457,10 +455,7 @@ func TestHost_IOIsPerWholePhysicalDisk(t *testing.T) {
 	}
 }
 
-// A rate's denominator is the time between its own two readings. Traffic
-// here is exactly 100 B/s of (fake) clock time; the first run's disk reads
-// take 8s. Stamping every group with the run's start, with the network read
-// after the disks, reported 46.7.
+// A rate's denominator is the time between its own two readings.
 func TestHost_RatesAreStampedWhenRead(t *testing.T) {
 	fc := testutil.NewFakeClock(t0)
 	src := machine()

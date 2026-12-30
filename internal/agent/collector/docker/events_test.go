@@ -288,9 +288,8 @@ func TestWatcher_EvictsEvenWhenStartsShareATime(t *testing.T) {
 	}
 }
 
-// Events arriving out of time order (the daemon stamps before it
-// publishes): the resume point is the newest, and the older one, which a
-// resume from there cannot deliver, is counted once.
+// Events arriving out of time order (the daemon stamps before it publishes): the resume point
+// is the newest, and the older one, which a resume from there cannot deliver, is counted once.
 func TestWatcher_OutOfOrderEventsResumeFromTheNewest(t *testing.T) {
 	a, b := "a"+idAPI[1:], "b"+idAPI[1:]
 	dieA := event("die", a, t0.Add(6*time.Second), map[string]string{"exitCode": "0"})
@@ -366,9 +365,8 @@ func TestWatcher_TheSameErrorAfterAHealthyStreamIsLoggedAgain(t *testing.T) {
 	}, "logged %d times, want 2:\n%s", strings.Count(buf.String(), "docker event stream failed"), buf.String())
 }
 
-// Several events can share the resume time (a daemon that sends whole
-// seconds, or a burst): the resume delivers them all again, and none is
-// counted twice.
+// Several events can share the resume time (a daemon that sends whole seconds, or a burst):
+// the resume delivers them all again, and none is counted twice.
 func TestWatcher_ResumeSkipsEveryEventAtTheLastTime(t *testing.T) {
 	a, b, c := "a"+idAPI[1:], "b"+idAPI[1:], "c"+idAPI[1:]
 	at := t0.Add(time.Second)

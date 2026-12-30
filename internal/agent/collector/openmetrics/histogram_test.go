@@ -100,8 +100,7 @@ func TestFamily_Histograms_Errors(t *testing.T) {
 	}
 }
 
-// manyBuckets is one histogram series with n buckets, le 0..n-1, in the
-// order given by at.
+// manyBuckets is one histogram series with n buckets, le 0..n-1, in the order given by at.
 func manyBuckets(n int, at func(i int) int) Family {
 	f := Family{Name: "h", Type: TypeHistogram, Samples: make([]Sample, n)}
 	for i := range n {
@@ -110,10 +109,9 @@ func manyBuckets(n int, at func(i int) int) Family {
 	return f
 }
 
-// A target may serve as many buckets as the sample limit allows (200,000),
-// and parsing cannot be cancelled once the scrape's timeout has passed, so
-// finding duplicate buckets must not be quadratic: 200,000 took about 5s
-// that way, and takes about 0.1s sorted, under -race.
+// A target may serve as many buckets as the sample limit allows (200,000), and parsing cannot
+// be cancelled once the scrape's timeout has passed, so finding duplicate buckets must not be
+// quadratic: 200,000 took about 5s that way, and takes about 0.1s sorted, under -race.
 func TestFamily_Histograms_ManyBuckets(t *testing.T) {
 	const n = 200_000
 	f := manyBuckets(n, func(i int) int { return n - 1 - i })
@@ -275,10 +273,9 @@ func TestToSketch_Errors(t *testing.T) {
 	}
 }
 
-// LabelKey is order-blind, leaves out the label it is told to, and cannot
-// be forged: a value carrying separator bytes or a length-looking prefix
-// still differs from the label set it imitates. The parser does not
-// require valid UTF-8, so a page can carry any byte in a value.
+// LabelKey is order-blind, leaves out the label it is told to, and cannot be forged: a value
+// carrying separator bytes or a length-looking prefix still differs from the label set it
+// imitates.
 func TestLabelKey(t *testing.T) {
 	ab := []Label{{"a", "1"}, {"b", "2"}}
 	if LabelKey(ab, "") != LabelKey([]Label{{"b", "2"}, {"a", "1"}}, "") {

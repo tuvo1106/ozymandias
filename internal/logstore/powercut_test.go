@@ -81,10 +81,7 @@ func pcPrefixOf(t *testing.T, got []string, all []string, synced int) {
 	pcWant(t, got, all[:k])
 }
 
-// What a power cut leaves of the log store's WAL. The queued consumer relies on the third row
-// (ADR-0063): DeferSync writes without an fsync, Sync makes everything appended so far durable,
-// and only then is the queue offset committed. The second row is the control: without Sync the
-// same appends are gone, which shows the harness really discards what was never fsynced.
+// What a power cut leaves of the log store's WAL.
 func TestPowerCut_WhatSurvivesInTheLogWAL(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
@@ -115,8 +112,7 @@ func TestPowerCut_WhatSurvivesInTheLogWAL(t *testing.T) {
 	}
 }
 
-// A disk may keep part of what was never synced, ending mid-record. What was synced is all there,
-// what comes back is a prefix of what was appended, and the store opens.
+// A disk may keep part of what was never synced, ending mid-record.
 func TestPowerCut_APartlyKeptTailNeverCostsWhatWasSynced(t *testing.T) {
 	for _, extra := range []int64{1, 2, 7, 19, 40, 64, 150, 1 << 20} {
 		t.Run(fmt.Sprint("keeps ", extra, " more bytes"), func(t *testing.T) {
@@ -131,8 +127,7 @@ func TestPowerCut_APartlyKeptTailNeverCostsWhatWasSynced(t *testing.T) {
 	}
 }
 
-// Sync flushes the segment being written; the log fsyncs a segment it rolls past. This crosses
-// several boundaries, which an fsync of only the last segment would not survive.
+// Sync flushes the segment being written; the log fsyncs a segment it rolls past.
 func TestPowerCut_SyncCoversSegmentsTheLogRolledPast(t *testing.T) {
 	s, st, dir := pcStore(t, func(o *Options) { o.DeferSync = true; o.WALSegmentSize = 300 })
 	pcAppend(t, s, 0, 12)

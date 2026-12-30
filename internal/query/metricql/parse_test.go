@@ -331,10 +331,8 @@ func TestFunctionNames_AreSortedAndComplete(t *testing.T) {
 	}
 }
 
-// A lexical error can happen anywhere the parser asks for a token, and each
-// of those places has to pass it up rather than swallow it or report it at
-// the wrong place. This walks every one of them: the column in each row is
-// the ';', which is not a character the language has anywhere.
+// A lexical error can happen anywhere the parser asks for a token, and each of those places
+// has to pass it up rather than swallow it or report it at the wrong place.
 func TestParse_LexicalErrorsEverywhere(t *testing.T) {
 	for _, src := range []string{
 		";",
@@ -381,10 +379,8 @@ func TestParse_LexicalErrorsEverywhere(t *testing.T) {
 	}
 }
 
-// Forgetting the closing brace is the commonest way to mistype a query, and
-// a tag value that ran to the end of the line would swallow the rest of it
-// and parse — wrong, and silent. The value stops at a brace so that it does
-// not.
+// Forgetting the closing brace is the commonest way to mistype a query, and a tag value that
+// ran to the end of the line would swallow the rest of it and parse — wrong, and silent.
 func TestParse_AnUnclosedFilterIsAnError(t *testing.T) {
 	for _, src := range []string{
 		"avg:x{service:api by {route}",
@@ -397,11 +393,7 @@ func TestParse_AnUnclosedFilterIsAnError(t *testing.T) {
 	}
 }
 
-// A value is trimmed of the same whitespace that separates tokens, newlines
-// included. Two symptoms if it is not: a filter written across lines ends its
-// value with a newline and is rejected for containing one, and a stray '\r'
-// — which no rule forbids inside a tag — makes a matcher that is accepted,
-// printed back faithfully, and can never match anything.
+// A value is trimmed of the same whitespace that separates tokens, newlines included.
 func TestParse_ValuesAreTrimmedOfEveryWhitespace(t *testing.T) {
 	for _, src := range []string{
 		"sum:x{a:b}",

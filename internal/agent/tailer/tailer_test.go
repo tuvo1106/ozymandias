@@ -497,10 +497,8 @@ func TestMultiline_AnEventIsStderrIfItsFirstLineWas(t *testing.T) {
 	}
 }
 
-// A daily-rotating logger (winston-daily-rotate-file) writes app-2026-10-04.log
-// until midnight, then creates app-2026-10-05.log. Lines written around the
-// switch, to either file, must all arrive, in order within each file, however
-// the scan and the poll fall relative to midnight.
+// A daily-rotating logger (winston-daily-rotate-file) writes app-2026-10-04.log until
+// midnight, then creates app-2026-10-05.log.
 func TestFiles_MidnightRotationOfADailyFileLosesNothing(t *testing.T) {
 	r := newRig(t, FileSource{})
 	day1, day2 := "app-2026-10-04.log", "app-2026-10-05.log"
@@ -543,11 +541,9 @@ func TestFiles_MidnightRotationOfADailyFileLosesNothing(t *testing.T) {
 	eq(t, d2, "00:00:00 first line of the new day", "00:00:01 second line of the new day")
 }
 
-// A batch is bounded by bytes as well as count: ozyd refuses an oversized body
-// with a 413 and the sink drops it as poison, so 1000 lines of 20 KiB sent as
-// one batch would be lost for good with their offsets committed. (A file poll
-// reads about 1 MiB, so only a larger source of events, a container's stream,
-// can reach the cap; deliver is where it is enforced.)
+// A batch is bounded by bytes as well as count: ozyd refuses an oversized body with a 413 and
+// the sink drops it as poison, so 1000 lines of 20 KiB sent as one batch would be lost for
+// good with their offsets committed.
 func TestDeliver_BatchesAreBoundedByBytesNotOnlyCount(t *testing.T) {
 	pl, err := logpipeline.New(logpipeline.Spec{Source: "plain"}, logpipeline.Options{Clock: testutil.NewFakeClock(t0)})
 	if err != nil {
@@ -574,10 +570,9 @@ func TestDeliver_BatchesAreBoundedByBytesNotOnlyCount(t *testing.T) {
 	}
 }
 
-// TestReadOrderIsAgeNotInode: a rotated file's last lines go out before the
-// replacement's even when the filesystem gave the replacement the lower
-// inode, which is what made TestFiles_RotationByRename... flake on CI.
-// Equal ages fall back to open order.
+// A rotated file's last lines go out before the replacement's even
+// when the filesystem gave the replacement the lower inode, which is what made
+// TestFiles_RotationByRename... flake on CI.
 func TestReadOrderIsAgeNotInode(t *testing.T) {
 	old := &tracked{id: fileID{dev: 1, ino: 900}, age: t0, seq: 1, path: "app.log.1"}
 	repl := &tracked{id: fileID{dev: 1, ino: 12}, age: t0.Add(time.Minute), seq: 2, path: "app.log"}
@@ -588,7 +583,7 @@ func TestReadOrderIsAgeNotInode(t *testing.T) {
 	}
 }
 
-// TestFiles_FilesFoundInOneScanAreReadOldestFirst: two files appearing in the
+// Two files appearing in the
 // same scan (a restart mid-rotation, two rotations between scans) are read by
 // age, not by path: a.log sorts first but is the newer.
 func TestFiles_FilesFoundInOneScanAreReadOldestFirst(t *testing.T) {

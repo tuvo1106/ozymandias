@@ -182,10 +182,7 @@ func TestQueued_WalSyncOnAppendFalseStillMeansABoundedWindow(t *testing.T) {
 	}
 }
 
-// Each store is opened as the plan says, for every shape of config. A store opened deferred that the
-// consumers do not sync is never durable; a store the consumers sync that was opened synchronous
-// still works but pays one fsync per record, which is the cost this removes. Neither shows up in the
-// stored data, so the test asks the stores how they were opened.
+// Each store is opened as the plan says, for every shape of config.
 func TestNew_OpensEachStoreAsThePlanSays(t *testing.T) {
 	for name, mod := range map[string]func(*config.Ozyd){
 		"direct":                 func(c *config.Ozyd) { c.Pipeline.Mode = config.PipelineDirect },

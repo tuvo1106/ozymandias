@@ -244,8 +244,7 @@ func TestDocker_RatesOnTheSecondRun(t *testing.T) {
 	}
 }
 
-// Judge sandboxes: many, short-lived, one name after the rewrite. They are
-// one series, with amounts summed, and no container_id to split them again.
+// Judge sandboxes: many, short-lived, one name after the rewrite.
 func TestDocker_RewrittenContainersAreOneSeries(t *testing.T) {
 	var list []dockerapi.Container
 	st := map[string]dockerapi.Stats{}
@@ -372,9 +371,8 @@ func TestTags(t *testing.T) {
 	}
 }
 
-// A rule replaces the whole name, not only the part it matched: a prefix
-// rule folds every sandbox into one name rather than leaving each unique
-// (and, without its id, unidentifiable).
+// A rule replaces the whole name, not only the part it matched: a prefix rule folds every
+// sandbox into one name rather than leaving each unique (and, without its id, unidentifiable).
 func TestTags_ARewriteReplacesTheWholeName(t *testing.T) {
 	tg := tagger{rewrites: []Rewrite{{Match: regexp.MustCompile(`^judge-`), Replace: "judge"}}}
 	for _, name := range []string{"judge-8f3a", "judge-py-1"} {
@@ -469,9 +467,8 @@ func TestDocker_MissingCountersAreNotZero(t *testing.T) {
 	g.one(t, "container.cpu.throttled")
 }
 
-// Two containers whose tags differ only in case are one series after
-// normalization, so they are combined, not sent as two points for one
-// series (the last would win).
+// Two containers whose tags differ only in case are one series after normalization, so they
+// are combined, not sent as two points for one series (the last would win).
 func TestDocker_TagsThatNormalizeAlikeAreCombined(t *testing.T) {
 	other := "b" + idAPI[1:]
 	api := &fakeAPI{
@@ -540,9 +537,8 @@ func TestDocker_NoPidsStatsIsNotZeroPids(t *testing.T) {
 	}
 }
 
-// A rate is timed by the daemon's sample, not the run: a container queued
-// behind others is sampled later than the run began, by a different amount
-// each run.
+// A rate is timed by the daemon's sample, not the run: a container queued behind others is
+// sampled later than the run began, by a different amount each run.
 func TestDocker_RatesAreTimedByTheSample(t *testing.T) {
 	first, second := stats(1), stats(11)
 	first.Read, second.Read = t0, t0.Add(20*time.Second) // not the 15s the fixture would say
@@ -558,10 +554,7 @@ func TestDocker_RatesAreTimedByTheSample(t *testing.T) {
 	}
 }
 
-// The daemon's clock need not agree with the agent's (a VM's clock after
-// the host sleeps). Rates are timed on the daemon's, so their readings must
-// not be pruned by the agent's: an hour of skew still gives rates, and
-// uptime is measured on the daemon's clock too.
+// The daemon's clock need not agree with the agent's (a VM's clock after the host sleeps).
 func TestDocker_AnHourOfClockSkew(t *testing.T) {
 	skew := -time.Hour
 	st := func(n uint64) dockerapi.Stats {
@@ -588,9 +581,8 @@ func TestDocker_AnHourOfClockSkew(t *testing.T) {
 	}
 }
 
-// A container restarted in place keeps its id, but its counters begin
-// again: the run after the restart differences nothing, rather than the new
-// life's counters against the old life's.
+// A container restarted in place keeps its id, but its counters begin again: the run after the
+// restart differences nothing, rather than the new life's counters against the old life's.
 func TestDocker_ARestartDropsTheBaselines(t *testing.T) {
 	api := &fakeAPI{list: []dockerapi.Container{ctr(idAPI, "api", "x", nil)}, stats: map[string]dockerapi.Stats{idAPI: stats(1)}}
 	c := New(Options{API: api})
@@ -657,10 +649,9 @@ func TestSummarize_IsStable(t *testing.T) {
 	}
 }
 
-// A restart the watcher never saw (the daemon restarted; its empty event
-// buffer replays nothing): the CPU counter going backwards gives it away,
-// and the container is treated as started — no sample across it, and the
-// start time is read again.
+// A restart the watcher never saw (the daemon restarted; its empty event buffer replays
+// nothing): the CPU counter going backwards gives it away, and the container is treated as
+// started — no sample across it, and the start time is read again.
 func TestDocker_AnUnseenRestartIsCaughtByTheCounter(t *testing.T) {
 	api := &fakeAPI{
 		list:    []dockerapi.Container{ctr(idAPI, "api", "x", nil)},
@@ -726,9 +717,8 @@ func TestDocker_AStartOfAnUnknownContainerAddsNothing(t *testing.T) {
 	}
 }
 
-// Three unnamed containers under a cap of one name: the collector reports the
-// first by name and sums the other two into "other", the same fold the
-// watcher applies to container.exits.
+// Three unnamed containers under a cap of one name: the collector reports the first by name
+// and sums the other two into "other", the same fold the watcher applies to container.exits.
 func TestDocker_CapFoldsOverflowNamesIntoOne(t *testing.T) {
 	list := []dockerapi.Container{}
 	st := map[string]dockerapi.Stats{}

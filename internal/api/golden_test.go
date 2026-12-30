@@ -15,14 +15,6 @@ import (
 var updateGolden = flag.Bool("update-golden", false, "rewrite the committed golden files")
 
 // goldenCases are requests whose exact JSON is committed under testdata/golden.
-//
-// The unit tests above each assert one thing about a response, which is what
-// makes them readable and what makes them miss the rest: a field that quietly
-// stops being emitted, a number that changes shape, a null that becomes a
-// zero. The whole body is the contract the UI and every SDK read, so the whole
-// body is what is pinned. A diff here is not automatically a failure — it is
-// the question "did you mean to change the API?", asked at the only moment
-// somebody can still answer it.
 var goldenCases = []struct{ name, method, path, body string }{
 	{"expression", "GET", "/api/v1/query?q=sum%3Ahttp.request.count%7B*%7D+by+%7Broute%7D" + window, ""},
 	{"ungrouped", "GET", "/api/v1/query?q=sum%3Ahttp.request.count%7B*%7D" + window, ""},

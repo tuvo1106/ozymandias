@@ -340,8 +340,7 @@ func TestEval_Errors(t *testing.T) {
 	}
 }
 
-// A join drops what it cannot match, and says so. Silence about a dropped line
-// is how a dashboard comes to show four of its six services.
+// A join drops what it cannot match, and says so.
 func TestEval_JoinDropsAndWarns(t *testing.T) {
 	res, err := runErr(fixture(), "sum:req.count{*} by {route} - sum:req.count{route:/x} by {route}", 0, 59, 60, nil)
 	if err != nil {
@@ -355,9 +354,7 @@ func TestEval_JoinDropsAndWarns(t *testing.T) {
 	}
 }
 
-// Template variables are how a dashboard parameterises a query. An unbound one
-// is an error (above); one bound to nothing is the "all" selection, which
-// widens the query on purpose and says so.
+// Template variables are how a dashboard parameterises a query.
 func TestEval_TemplateVariables(t *testing.T) {
 	res, err := runErr(fixture(), "sum:req.count{$scope} by {route}", 0, 59, 60,
 		map[string][]string{"scope": {"route:/x"}})
@@ -402,9 +399,8 @@ func TestEval_FiltersArePushedDown(t *testing.T) {
 	}
 }
 
-// An IN list cannot be pushed down as a disjunction, so it narrows to "has the
-// key" and the membership test runs in the evaluator. The store must still see
-// the narrowing, or the fallback costs a full scan.
+// An IN list cannot be pushed down as a disjunction, so it narrows to "has the key" and the
+// membership test runs in the evaluator.
 func TestEval_InNarrowsToKeyPresence(t *testing.T) {
 	e := fixture()
 	store := e.Store.(*memStore)
@@ -446,11 +442,8 @@ func TestEval_TimeoutApplies(t *testing.T) {
 	}
 }
 
-// A dashboard's multi-select binds one variable to several values of one key
-// and means *either* of them. Emitting two equality matchers would ask for a
-// series tagged both, which no series is, and the chart would come back empty
-// with nothing to explain why — the silent wrong answer, in the most ordinary
-// case there is.
+// A dashboard's multi-select binds one variable to several values of one key and means
+// *either* of them.
 func TestEval_AMultiValuedVariableIsAChoice(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -503,9 +496,7 @@ func TestEval_AVariableAndAnInListAgree(t *testing.T) {
 	}
 }
 
-// fill's limit applies to every mode. Drawing a flat zero line forever after a
-// series stopped reporting is the most misleading of the four: it looks like a
-// measurement of nothing happening rather than an absence of measurement.
+// fill's limit applies to every mode.
 func TestEval_FillLimitAppliesToZeroToo(t *testing.T) {
 	for _, tc := range []struct {
 		query string
@@ -538,9 +529,7 @@ func TestEval_FillLimitAppliesToZeroToo(t *testing.T) {
 	}
 }
 
-// Modifiers run on the combined line, and fill is the reason. Filling per
-// series would invent a reporting host: one that sent nothing would count as a
-// zero in an avg: and drag it down by exactly as many hosts as were down.
+// Modifiers run on the combined line, and fill is the reason.
 func TestEval_FillRunsAfterTheSeriesAreCombined(t *testing.T) {
 	e := fixture()
 	e.Store.(*memStore).series = []tsdb.SeriesSamples{
@@ -553,9 +542,7 @@ func TestEval_FillRunsAfterTheSeriesAreCombined(t *testing.T) {
 	}
 }
 
-// The sentinel is for the API's status code, not for the reader. A message
-// that begins "bad query: " tells whoever typed the query something they
-// already know, and pushes the part they need past the fold.
+// The sentinel is for the API's status code, not for the reader.
 func TestErrBadQuery_ClassifiesWithoutPrefixingTheMessage(t *testing.T) {
 	err := badf("%s is a count, not a distribution", "x.count")
 	if !errors.Is(err, ErrBadQuery) {
@@ -576,11 +563,7 @@ func TestErrBadQuery_ClassifiesWithoutPrefixingTheMessage(t *testing.T) {
 	}
 }
 
-// fill(null) is the default written out: the gaps stay gaps. There is no
-// fill applied by default (a "dashboard-level default" is mentioned in the
-// grammar's comment but not implemented), so this pins only that the modifier is
-// accepted and changes nothing; it cannot test an override, because nothing
-// exists to override.
+// fill(null) is the default written out: the gaps stay gaps.
 func TestEval_FillNullKeepsTheGaps(t *testing.T) {
 	plain := lines(run(t, fixture(), "sum:req.count{route:/y} by {route}", 0, 59, 10))
 	explicit := lines(run(t, fixture(), "sum:req.count{route:/y} by {route}.fill(null)", 0, 59, 10))
@@ -592,18 +575,8 @@ func TestEval_FillNullKeepsTheGaps(t *testing.T) {
 	}
 }
 
-// A selection that matches nothing is *no series*, not a series of zeros — and
-// no modifier changes that, because fill works inside a series that exists.
-//
-// This is here because a dashboard depends on it. The obvious "5xx rate" widget
-// is `narrow / wide * 100`, and for the healthy service the numerator matches
-// nothing: the group is dropped, the widget draws an empty square, and an empty
-// square reads as "broken" rather than as "zero". docs/dashboards.md tells
-// template authors so, and the shipped service template draws its 5xx rate as a
-// chart for this reason — so the claim needs to be a test rather than a
-// sentence. If a modifier ever turns an empty selection into zero, this fails and
-// both of those want rewriting. (The complement idiom below is not that: it
-// moves the empty selection to the other side, and has its own limit.)
+// A selection that matches nothing is *no series*, not a series of zeros — and no modifier
+// changes that, because fill works inside a series that exists.
 func TestEval_AnEmptySelectionIsNoSeriesRatherThanZero(t *testing.T) {
 	for _, q := range []string{
 		"sum:req.count{route:/nope}",
@@ -627,13 +600,9 @@ func TestEval_AnEmptySelectionIsNoSeriesRatherThanZero(t *testing.T) {
 	}
 }
 
-// "100 minus the share of everything that is NOT the thing" draws 0 for a
-// healthy service without a new modifier, because the complement's selection
-// exists whenever the thing is absent. It is NOT a general fix: when everything
-// *is* the thing (every request a 5xx) the complement's selection is empty and
-// the line vanishes, which is the one moment an error-rate chart must not go
-// blank. That is why the shipped templates keep the direct ratio. Both halves
-// are pinned here so that nobody takes the idiom for safe.
+// "100 minus the share of everything that is NOT the thing" draws 0 for a healthy service
+// without a new modifier, because the complement's selection exists whenever the thing is
+// absent.
 func TestEval_ComplementOfARatioIsZeroWhenNothingMatchesAndBlankWhenEverythingDoes(t *testing.T) {
 	const total = "sum:req.count{*}"
 	direct := run(t, fixture(), "sum:req.count{route:/y} / "+total+" * 100", 0, 59, 10)

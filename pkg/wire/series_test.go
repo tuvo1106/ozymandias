@@ -176,8 +176,7 @@ func TestRejection_String(t *testing.T) {
 	}
 }
 
-// L4: DecodeSeries never panics, and whatever it accepts passes validation
-// and re-encodes.
+// L4: DecodeSeries never panics, and whatever it accepts passes validation and re-encodes.
 func FuzzDecodeSeries(f *testing.F) {
 	f.Add([]byte(`{"series":[{"metric":"a","type":"gauge","interval":0,"tags":["k:v"],"points":[[100,1]]}]}`))
 	f.Add([]byte(`{"series":[{"metric":"a","type":"count","interval":10,"tags":[],"points":[[100,1e400]]}]}`))

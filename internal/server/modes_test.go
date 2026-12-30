@@ -32,10 +32,7 @@ type record struct {
 	payload []byte
 }
 
-// drawRecords draws a workload over all four signals. Within a series time moves forward, as an agent's
-// does, with an occasional late point that the store refuses. Log lines are distinct, because dropping an
-// identical (time, line) is what queued mode's redelivery dedupe does by design. A span may be sent
-// again with another duration, which overwrites it.
+// drawRecords draws a workload over all four signals.
 func drawRecords(rt *rapid.T) []record {
 	mk := func(topic string, body, payload any) record {
 		b, err := json.Marshal(body)

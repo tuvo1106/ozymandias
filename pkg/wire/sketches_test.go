@@ -30,8 +30,7 @@ func goodSeries() SketchSeries {
 
 func decodeOpts() DecodeOptions { return DecodeOptions{Now: time.Unix(1790000005, 0)} }
 
-// The documented example in wire-protocol.md §D must decode. A normative doc
-// whose own example is rejected is worse than no doc.
+// The documented example in wire-protocol.md §D must decode.
 func TestDecodeSketches_TheDocumentedExample(t *testing.T) {
 	body := []byte(`{
 	  "sketches": [
@@ -73,8 +72,7 @@ func TestDecodeSketches_TheDocumentedExample(t *testing.T) {
 	}
 }
 
-// A sketch round-trips through JSON unchanged. This is the property the
-// golden file pins for the *bytes*; this pins the values.
+// A sketch round-trips through JSON unchanged.
 func TestSketch_JSONRoundTrip(t *testing.T) {
 	in := goodSeries()
 	in.Tags = CanonicalTags(in.Tags)
@@ -171,9 +169,8 @@ func TestDecodeSketches_BodyLevelErrors(t *testing.T) {
 	}
 }
 
-// The per-request and per-series caps exist so a decoder cannot be made to
-// allocate without bound, which is only true if they are enforced before the
-// allocation rather than after.
+// The per-request and per-series caps exist so a decoder cannot be made to allocate without
+// bound, which is only true if they are enforced before the allocation rather than after.
 func TestDecodeSketches_Limits(t *testing.T) {
 	t.Run("too many series is a body error", func(t *testing.T) {
 		var b strings.Builder

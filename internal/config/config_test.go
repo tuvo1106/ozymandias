@@ -19,8 +19,7 @@ func TestLoadOzyd_DefaultsOnlyAreValid(t *testing.T) {
 	}
 }
 
-// The reference file is documentation *and* the config compose runs with; it
-// must always load.
+// The reference file is documentation *and* the config compose runs with; it must always load.
 func TestLoadOzyd_ReferenceFileLoads(t *testing.T) {
 	if _, _, err := LoadOzyd("../../deploy/ozyd.yaml", nil); err != nil {
 		t.Fatal(err)
@@ -104,8 +103,7 @@ func TestLoad_EnvironmentOverridesFile(t *testing.T) {
 	}
 }
 
-// The environment is shared with other software, so unknown names warn
-// rather than fail.
+// The environment is shared with other software, so unknown names warn rather than fail.
 func TestLoad_UnknownPrefixedEnvIsAWarning(t *testing.T) {
 	_, warnings, err := LoadOzyd("", []string{"OZY_HTTP_ADR=:1", "OZY_NOPE=x"})
 	if err != nil {

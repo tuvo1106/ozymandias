@@ -77,8 +77,7 @@ func TestGaugeFunc_ReRegisteringReplacesFunction(t *testing.T) {
 	}
 }
 
-// fn runs without the registry lock, so it may use the registry itself
-// without deadlocking.
+// fn runs without the registry lock, so it may use the registry itself without deadlocking.
 func TestGaugeFunc_MayUseRegistryWithoutDeadlock(t *testing.T) {
 	r := NewRegistry()
 	r.GaugeFunc("ozy.meta.instruments", func() float64 {

@@ -10,9 +10,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/testutil"
 )
 
-// One open live tail must not use up the query slots: a tail holds its
-// connection for as long as the page is open, so counting it would let a few
-// tabs lock every other query out.
+// One open live tail must not use up the query slots: a tail holds its connection for as long
+// as the page is open, so counting it would let a few tabs lock every other query out.
 func TestQueryLimit_ALiveTailDoesNotTakeASlot(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.Query.MaxConcurrent = 1

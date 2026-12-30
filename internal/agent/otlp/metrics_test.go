@@ -92,9 +92,8 @@ func cumulativeOf(k pointKind) point {
 	return point{metric: "m", kind: k, temporality: cumulativeTemporality}
 }
 
-// Whatever a process does, the counts it is given equal what it counted: across
-// restarts, resent and reordered reports, idle hours and forgotten streams. An agent
-// that starts in the middle misses what came before it and nothing else.
+// Whatever a process does, the counts it is given equal what it counted: across restarts,
+// resent and reordered reports, idle hours and forgotten streams.
 func TestStreams_AddUpToWhatHappened(t *testing.T) {
 	bounds := []float64{1, 2}
 	rapid.Check(t, func(t *rapid.T) {

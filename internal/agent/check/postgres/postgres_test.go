@@ -255,10 +255,8 @@ func TestDialPgx_Unreachable(t *testing.T) {
 	}
 }
 
-// Against a real server, when OZY_TEST_POSTGRES_HOST names one
-// (OZY_TEST_POSTGRES_PORT, default 5432; OZY_TEST_POSTGRES_USER and
-// OZY_TEST_POSTGRES_PASSWORD for the login). CI has no server, so this runs
-// by hand; docs/operations.md has the command.
+// Against a real server, when OZY_TEST_POSTGRES_HOST names one (OZY_TEST_POSTGRES_PORT,
+// default 5432; OZY_TEST_POSTGRES_USER and OZY_TEST_POSTGRES_PASSWORD for the login).
 func TestIntegration_RealServer(t *testing.T) {
 	host := os.Getenv("OZY_TEST_POSTGRES_HOST")
 	if host == "" {
@@ -287,10 +285,9 @@ func TestIntegration_RealServer(t *testing.T) {
 	}
 }
 
-// The connection count is client sessions only: counting the background
-// processes pg_stat_activity also lists (PostgreSQL 10+) inflates
-// percent_usage_connections against a max_connections they do not use.
-// The query runs only against a server, so its text is what can be pinned.
+// The connection count is client sessions only: counting the background processes
+// pg_stat_activity also lists (PostgreSQL 10+) inflates percent_usage_connections against a
+// max_connections they do not use.
 func TestConnectionsQuery_CountsClientsOnly(t *testing.T) {
 	if !strings.Contains(connectionsQuery, "backend_type = 'client backend'") {
 		t.Fatalf("connections query counts more than clients: %s", connectionsQuery)
@@ -301,8 +298,6 @@ func TestConnectionsQuery_CountsClientsOnly(t *testing.T) {
 }
 
 // Closing a connection to a stalled server blocks until its context ends.
-// That context is the run's without its cancellation, so it needs a bound
-// of its own, or Collect never returns and the instance never runs again.
 func TestCollect_CloseIsBounded(t *testing.T) {
 	cn := &fakeConn{conns: 1, maxConns: 10, closeBlocks: true}
 	c := newFake(t, map[string]any{"host": "db"}, testutil.NewFakeClock(t0), cn, nil)

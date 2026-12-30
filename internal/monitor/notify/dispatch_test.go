@@ -169,7 +169,7 @@ func TestDispatcherDeliversLeftoversAndRetries(t *testing.T) {
 	}
 }
 
-// TestSlowNotifierDoesNotBlockOthers: each notifier has its own worker.
+// Each notifier has its own worker.
 func TestSlowNotifierDoesNotBlockOthers(t *testing.T) {
 	testutil.CheckGoroutines(t)
 	ob := &memOutbox{}
@@ -206,7 +206,7 @@ func TestAttemptTimeout(t *testing.T) {
 	}
 }
 
-// TestFailedCompletionRedelivers: if recording the outcome fails, the row is
+// If recording the outcome fails, the row is
 // still in the outbox, and the next rescan delivers it again — at least once.
 func TestFailedCompletionRedelivers(t *testing.T) {
 	testutil.CheckGoroutines(t)
@@ -436,7 +436,7 @@ func TestRescanErrorIsSurvivable(t *testing.T) {
 	stop()
 }
 
-// TestShutdownDuringBackoff: a cancelled dispatcher stops waiting between
+// A cancelled dispatcher stops waiting between
 // attempts instead of sleeping out the backoff.
 func TestShutdownDuringBackoff(t *testing.T) {
 	testutil.CheckGoroutines(t)

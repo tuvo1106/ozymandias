@@ -128,8 +128,7 @@ func TestQueryBatch_OneBadQueryDoesNotSinkTheBatch(t *testing.T) {
 	}
 }
 
-// Every query failing is still a well-formed batch: twelve messages are more
-// use than one.
+// Every query failing is still a well-formed batch: twelve messages are more use than one.
 func TestQueryBatch_AllQueriesBadIsStill200(t *testing.T) {
 	h, _ := metricsAPI(t)
 	code, out := post(t, h, "/api/v1/query/batch",
@@ -149,8 +148,7 @@ func TestQueryBatch_AllQueriesBadIsStill200(t *testing.T) {
 	}
 }
 
-// The batch itself can be malformed, and then there is no per-query answer to
-// put an error in.
+// The batch itself can be malformed, and then there is no per-query answer to put an error in.
 func TestQueryBatch_RequestLevelFailuresAre400(t *testing.T) {
 	h, _ := metricsAPI(t)
 	for _, tc := range []struct{ name, body, want string }{
@@ -325,15 +323,8 @@ func TestQueryBatch_ResponseShape(t *testing.T) {
 	}
 }
 
-// How a failure is described is the part of this endpoint a client cannot
-// recover from being wrong about: the whole response is a 200, so the code and
-// the message are the only things that say what went wrong, and a store's
-// error must not travel in one.
-//
-// Tested on batchOutcome directly because two of the four cases — the shared
-// deadline, and a store failing mid-batch — cannot be provoked through HTTP
-// without a store that fails on command, and a fixture built to make an
-// assertion pass is weaker evidence than the classification itself.
+// The answer is a 200, so the code and message are all that say what went wrong. On
+// batchOutcome directly: two of the cases cannot be provoked through HTTP.
 func TestBatchOutcome_ClassifiesFailures(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -414,9 +405,8 @@ func TestBatchOutcome_ClassifiesFailures(t *testing.T) {
 	}
 }
 
-// End to end, on the one server-side failure a fixture can actually produce: a
-// percentile with no sketch store. The batch keeps going and the widget that
-// asked gets the reason.
+// End to end, on the one server-side failure a fixture can actually produce: a percentile with
+// no sketch store.
 func TestQueryBatch_AQueryThisServerCannotAnswerIs503InItsOwnResult(t *testing.T) {
 	h := sketchlessAPI(t)
 	code, out := post(t, h, "/api/v1/query/batch", `{"queries":[
@@ -439,13 +429,8 @@ func TestQueryBatch_AQueryThisServerCannotAnswerIs503InItsOwnResult(t *testing.T
 	}
 }
 
-// A `.rollup(method, seconds)` sets the grid of the query it is written on
-// (ADR-0016), so two queries in one batch can be evaluated on different bucket
-// widths. One interval for the whole batch would state a width some of its own
-// results do not have, and give no way to find the real one.
-//
-// Such a query shares no work with its neighbours, which is a reason not to
-// write one, not a reason for the answer to be wrong.
+// A `.rollup(method, seconds)` sets the grid of the query it is written on (ADR-0016), so two
+// queries in one batch can be evaluated on different bucket widths.
 func TestQueryBatch_AQueryWithItsOwnRollupReportsItsOwnInterval(t *testing.T) {
 	h, _ := metricsAPI(t)
 	code, out := post(t, h, "/api/v1/query/batch", `{"queries":[
@@ -485,9 +470,7 @@ func TestQueryBatch_AQueryWithItsOwnRollupReportsItsOwnInterval(t *testing.T) {
 	}
 }
 
-// A window belongs to the request, so a bad one is answered once. Before, every
-// query failed with the same sentence inside a 200 — fifty copies of it for a
-// dashboard, which is how a client learns to stop reading them.
+// A window belongs to the request, so a bad one is answered once.
 func TestQueryBatch_ABadWindowIsOneRequestLevelError(t *testing.T) {
 	h, _ := metricsAPI(t)
 	for _, tc := range []struct{ name, window, want string }{
@@ -511,11 +494,6 @@ func TestQueryBatch_ABadWindowIsOneRequestLevelError(t *testing.T) {
 }
 
 // A client that hangs up gets 499 — but only when a query actually died of it.
-//
-// The two halves are tested apart from HTTP because the case that distinguishes
-// them — the client disconnecting after the last query answered — is a race that
-// cannot be provoked through the handler. Testing the request context alone would
-// throw away a complete batch, so the case where the two disagree must be exact.
 func TestAbandoned(t *testing.T) {
 	ok := eval.Outcome{}
 	cancelled := eval.Outcome{Err: fmt.Errorf("selecting: %w", context.Canceled)}

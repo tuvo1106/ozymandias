@@ -20,9 +20,8 @@ func loadStats(t *testing.T, name string) Stats {
 	return s
 }
 
-// loadPre is a canned payload's precpu_stats as a previous sample: the
-// daemon's own pair of samples makes a real prev/cur for CPUPercentBetween.
-// The package does not decode precpu_stats; one-shot stats leave it empty.
+// loadPre is a canned payload's precpu_stats as a previous sample: the daemon's own pair of
+// samples makes a real prev/cur for CPUPercentBetween.
 func loadPre(t *testing.T, name string) Stats {
 	t.Helper()
 	b, err := os.ReadFile("testdata/" + name)

@@ -14,7 +14,7 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb/wal"
 )
 
-// TestHead_WhatWentInComesOut: for any batch the head accepts, a query over
+// For any batch the head accepts, a query over
 // the full time range returns exactly the accepted samples, in order, once
 // each — across chunk boundaries, block boundaries and the stripe hash.
 func TestHead_WhatWentInComesOut(t *testing.T) {
@@ -59,13 +59,8 @@ func TestHead_WhatWentInComesOut(t *testing.T) {
 	})
 }
 
-// TestHead_ReplayReproducesTheHead: for any sequence of batches, a head
-// rebuilt from the log alone is indistinguishable from the one that wrote it.
-//
-// This is the durability claim in its general form. The unit tests check it on
-// a handful of shapes; this checks it on batches full of the awkward cases —
-// duplicates, out-of-order samples, series that appear and disappear between
-// batches — which is where an accounting mistake in replay would hide.
+// For any sequence of batches, a head rebuilt from the log
+// alone is indistinguishable from the one that wrote it.
 func TestHead_ReplayReproducesTheHead(t *testing.T) {
 	root := t.TempDir()
 	var run int

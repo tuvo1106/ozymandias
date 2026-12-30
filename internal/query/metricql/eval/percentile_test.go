@@ -83,9 +83,8 @@ func slicesSortSamples(s []tsdb.Sample) {
 	}
 }
 
-// The property that makes sketches worth storing: a percentile across hosts is
-// the quantile of the merge, not the mean of the quantiles. Host a is fast and
-// host b is slow; a p50 of the pair has to describe the pair.
+// The property that makes sketches worth storing: a percentile across hosts is the quantile of
+// the merge, not the mean of the quantiles.
 func TestEval_PercentileMergesRatherThanAverages(t *testing.T) {
 	fast := make([]float64, 100)
 	for i := range fast {
@@ -193,8 +192,6 @@ func TestEval_PercentileGapsAndEmptySeries(t *testing.T) {
 }
 
 // Sketches of one metric built at different accuracies cannot be merged.
-// Answering from whichever subset agreed would be the confident wrong answer
-// the whole design exists to avoid.
 func TestEval_PercentileRefusesIncompatibleSketches(t *testing.T) {
 	coarse := sketch.New(0.05)
 	if err := coarse.Add(1); err != nil {
@@ -248,11 +245,8 @@ func TestEval_PercentileSelectsOnTheCountSeries(t *testing.T) {
 	}
 }
 
-// A percentile's buckets are merged sketches; there is no choice of method,
-// because a merge is the only reduction that keeps the error bound. The
-// milestone's own example writes `.rollup(max, 60)` on a p95, so the width is
-// honoured and the discarded method is reported rather than dropped in
-// silence.
+// A percentile's buckets are merged sketches; there is no choice of method, because a merge is
+// the only reduction that keeps the error bound.
 func TestEval_RollupMethodOnAPercentileWarns(t *testing.T) {
 	e := sketchEnv(t, map[string]map[int64]*sketch.Sketch{
 		"host:a": {0: sketchOf(t, 1, 2, 3)},
@@ -308,10 +302,9 @@ func TestEval_SketchesOffTheGridDrawNothing(t *testing.T) {
 	}
 }
 
-// TestEval_ClampToWindowReadsOnlyTheWindow: one bucket wide enough to start at
-// the epoch (the APM table's percentiles) reads every sketch ever stored
-// unless the request is held to its window. Slow requests long ago must not
-// be today's p95, and a window with none has no p95 at all.
+// One bucket wide enough to start at the epoch (the
+// APM table's percentiles) reads every sketch ever stored unless the request is held to its
+// window.
 func TestEval_ClampToWindowReadsOnlyTheWindow(t *testing.T) {
 	const day = 86400
 	now := int64(1_800_000_000)

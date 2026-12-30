@@ -9,17 +9,7 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb/wal"
 )
 
-// FuzzScan runs Open's recovery read over a segment of arbitrary bytes. This
-// is the startup path after a crash: the segment is whatever the disk holds,
-// and the scan decides how many records the topic has and where each segment
-// starts. It is fuzzed directly rather than through Open because Open
-// fsyncs (Repair, the directory, the new segment), which on macOS is
-// F_FULLFSYNC and held the fuzzer to about fifteen inputs a second.
-//
-// The properties: no panic and no hang; and anything the scan accepts must be
-// a topic a consumer can read end to end, in offset order, without error —
-// the scan is the only check Open makes, so whatever it lets through is
-// served.
+// FuzzScan runs Open's recovery read over a segment of arbitrary bytes.
 func FuzzScan(f *testing.F) {
 	good := func(recs ...wal.Record) []byte {
 		dir := f.TempDir()
@@ -73,9 +63,7 @@ func FuzzScan(f *testing.F) {
 	})
 }
 
-// FuzzDecodeOffset: an offset file is 12 bytes read at startup to decide
-// where to resume. Anything it accepts must re-encode to the same bytes, so a
-// damaged file can never be read as a different offset.
+// An offset file is 12 bytes read at startup to decide where to resume.
 func FuzzDecodeOffset(f *testing.F) {
 	f.Add(encodeOffset(0))
 	f.Add(encodeOffset(1 << 40))

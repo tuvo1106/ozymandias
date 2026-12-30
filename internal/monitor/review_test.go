@@ -19,7 +19,7 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/testutil"
 )
 
-// TestQueryChangeAcrossRestartResets: a query edited before a restart (or
+// A query edited before a restart (or
 // while disabled) leaves no old groups behind to go NO_DATA, because the
 // scheduler that loads afterwards never saw the old query.
 func TestQueryChangeAcrossRestartResets(t *testing.T) {
@@ -45,7 +45,7 @@ func TestQueryChangeAcrossRestartResets(t *testing.T) {
 	}
 }
 
-// TestDeletedDuringEvaluationWritesNothing: an evaluation holding a stale
+// An evaluation holding a stale
 // entry for a monitor deleted under it commits nothing and notifies no one.
 func TestDeletedDuringEvaluationWritesNothing(t *testing.T) {
 	h := newHarness(t)
@@ -73,7 +73,7 @@ func TestDeletedDuringEvaluationWritesNothing(t *testing.T) {
 	}
 }
 
-// TestQueryChangedDuringEvaluationWritesNothing: an evaluation of the old
+// An evaluation of the old
 // query that finishes after the edit does not bring the old groups back.
 func TestQueryChangedDuringEvaluationWritesNothing(t *testing.T) {
 	h := newHarness(t)
@@ -96,7 +96,7 @@ func TestQueryChangedDuringEvaluationWritesNothing(t *testing.T) {
 	}
 }
 
-// TestEvalErrorForDeletedMonitorIsNotRecorded: a failing evaluation whose
+// A failing evaluation whose
 // monitor was deleted under it leaves no orphan event.
 func TestEvalErrorForDeletedMonitorIsNotRecorded(t *testing.T) {
 	h := newHarness(t)
@@ -126,8 +126,7 @@ func (hostile) Fetch(context.Context, *spec.Compiled, time.Time, time.Time) (eva
 	return eval.Data{}, nil
 }
 
-// TestDataCannotAddNotifiers: a tag value is data, and data does not choose
-// who gets paged.
+// A tag value is data, and data does not choose who gets paged.
 func TestDataCannotAddNotifiers(t *testing.T) {
 	h := newHarness(t)
 	h.ev = hostile{}
@@ -153,7 +152,7 @@ func (failingMonitors) Monitors(context.Context) ([]meta.MonitorRow, error) {
 	return nil, errors.New("database is locked")
 }
 
-// TestHealthWhileLoadingFails: a scheduler that cannot load its monitors is
+// A scheduler that cannot load its monitors is
 // not "idle with nothing to do"; past the stall threshold it says stalled.
 func TestHealthWhileLoadingFails(t *testing.T) {
 	testutil.CheckGoroutines(t)
@@ -174,7 +173,7 @@ func TestHealthWhileLoadingFails(t *testing.T) {
 	testutil.Eventually(t, 5*time.Second, func() bool { return s.Health().Stalled }, "stalled while loading fails")
 }
 
-// TestUncompilableMonitorIsNotAStall: a stored definition that no longer
+// A stored definition that no longer
 // compiles is never evaluated, so it cannot make the scheduler look stalled.
 func TestUncompilableMonitorIsNotAStall(t *testing.T) {
 	h := newHarness(t)
@@ -197,7 +196,7 @@ func TestUncompilableMonitorIsNotAStall(t *testing.T) {
 	}
 }
 
-// TestProvisionReleasesRemovedFiles: deleting a provisioned file hands the
+// Deleting a provisioned file hands the
 // monitor to the API — unless some file's uid could not be read this pass, in
 // which case nothing is released and the log says why.
 func TestProvisionReleasesRemovedFiles(t *testing.T) {
@@ -301,9 +300,8 @@ func mustUID(t *testing.T, db *meta.DB, uid string) int64 {
 	return m.ID
 }
 
-// TestFileVanishingMidPassHoldsBackReleases: a file listed and then gone at
-// read (a checkout replacing it) is an unknown uid: not a failure, and no
-// release that pass.
+// A file listed and then gone at read (a checkout
+// replacing it) is an unknown uid: not a failure, and no release that pass.
 func TestFileVanishingMidPassHoldsBackReleases(t *testing.T) {
 	db, err := meta.Open(filepath.Join(t.TempDir(), "meta.db"))
 	if err != nil {
@@ -333,7 +331,7 @@ func TestFileVanishingMidPassHoldsBackReleases(t *testing.T) {
 	}
 }
 
-// TestFailedRenderKeepsMentions: a message that cannot render says so and
+// A message that cannot render says so and
 // still names everyone it was for, so the failure is seen.
 func TestFailedRenderKeepsMentions(t *testing.T) {
 	h := newHarness(t)

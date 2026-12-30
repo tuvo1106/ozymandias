@@ -16,35 +16,12 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb"
 )
 
-// TestDB_LogTruncationKeepsWhatIsStillOnlyInTheHead is the one that hurts.
+// Truncating the log after a cut must keep the segments whose samples are still only in the
+// head, which can be several back. A small WALSegmentSize reaches that in a fixed number of
+// appends.
 //
-// Cutting a block truncates the log, on the reasoning that everything older
-// than the cut is now in a block. That reasoning has a hidden premise: that
-// the samples still in the head were written to the *current* segment. A
-// segment rolls at WALSegmentSize, and the head holds hours of data, so on any
-// real traffic the head's oldest samples are several segments back — and
-// dropping those segments drops the only copy of them, because the head is
-// memory.
-//
-// Nothing else catches this. Every other restart test writes a few kilobytes,
-// so the log never rolls and the premise is accidentally true.
-//
-// # Why this does a fixed amount of work
-//
-// Lowering WALSegmentSize reaches the premise — several rolled segments behind a
-// head that still holds their samples — in a bounded, known number of appends.
-// Filling until the log reaches some size would not be bounded: maintenance
-// truncates it meanwhile, and on a slow machine can keep up indefinitely. The
-// assertions below check the premise was actually reached.
-//
-// # Why it counts before the close as well as after
-//
-// That splits "lost while running" from "lost across the restart", which have no
-// causes in common: reading the blocks before the head would lose samples to a
-// block cut with no restart involved (issue #3, docs/notes/M2.md).
-// TestDB_AQueryNeverFallsIntoTheGapBetweenTheHeadAndANewBlock covers that
-// directly. `make soak` runs this one with the race detector, because the overlap
-// needs a slow machine.
+// It counts before the close as well as after, to tell a loss while running from one across
+// the restart. `make soak` runs it with the race detector.
 func TestDB_LogTruncationKeepsWhatIsStillOnlyInTheHead(t *testing.T) {
 	nSeries, segmentSize, totalTs := 10, int64(256<<10), int64(90_000)
 	const blockRange = 30 * time.Second
@@ -179,14 +156,9 @@ func describe(t *testing.T, db *DB, dir string) string {
 	return b.String()
 }
 
-// missingRanges reports which timestamps are not present exactly once per
-// series, collapsed into runs, so a failure says *where* the hole is rather
-// than only how big it was — and, per run, how many copies of each timestamp
-// were actually found. The count matters: a run of `seen=0` is data that was
-// lost, a run of `seen=1..9` against ten series is a partial loss inside the
-// window, and a run above nSeries is duplication that a dedup should have
-// removed. They are different bugs and the sample shortfall alone cannot tell
-// them apart.
+// missingRanges reports which timestamps are not present exactly once per series, collapsed
+// into runs, so a failure says *where* the hole is rather than only how big it was — and, per
+// run, how many copies of each timestamp were actually found.
 func missingRanges(t *testing.T, db *DB, totalTs int64, nSeries int) string {
 	t.Helper()
 	set, err := db.Select(ctx, tsdb.Selector{Metric: "m"}, math.MinInt64, math.MaxInt64)
@@ -234,11 +206,7 @@ func missingRanges(t *testing.T, db *DB, totalTs int64, nSeries int) string {
 	return strings.TrimSpace(b.String())
 }
 
-// TestDB_ATornTailIsRepairedOnOpen: a crash can leave a partial record at the
-// end of the log. Replay correctly stops there. What must not happen is for
-// the next process to append *behind* it — everything after an unreadable
-// record is unreachable forever, so the store would acknowledge writes it
-// silently loses at every subsequent restart.
+// A crash can leave a partial record at the end of the log.
 func TestDB_ATornTailIsRepairedOnOpen(t *testing.T) {
 	dir := t.TempDir()
 	db, _, _ := open(t, Options{Dir: dir, BlockRange: time.Hour, Retention: -1, SyncOnAppend: true})
@@ -289,18 +257,6 @@ func TestDB_ATornTailIsRepairedOnOpen(t *testing.T) {
 	}
 }
 
-// TestDB_MetadataQueriesAreSafeDuringIntake. The head's index is documented as
-// "not safe for concurrent use; the head serializes access", and the metadata
-// path handed the live pointer out and called it with no lock held. Under
-// -race this reports a data race; without it, it is a map read racing a map
-// write, which Go turns into a fatal error that takes the process down rather
-// than into a wrong answer.
-//
-// Creating a series is the write, so the appender makes a new one every
-// iteration — but a bounded number of them. An unbounded appender would grow
-// the index without limit while every metadata query scans and copies the
-// whole thing, which is quadratic and pegs every core without testing
-// anything the first few iterations did not.
 func TestDB_MetadataQueriesAreSafeDuringIntake(t *testing.T) {
 	const (
 		newSeries    = 2000
@@ -357,11 +313,10 @@ func countSamples(t *testing.T, db *DB) int64 {
 	return n
 }
 
-// countSamplesErr is countSamples for a caller that is not the test goroutine.
-// t.Fatal is only valid from the goroutine running the test — anywhere else it
-// is a bare runtime.Goexit, which kills that goroutine and lets the test carry
-// on to its final assertion as though nothing had gone wrong. Concurrency
-// tests read this in a fan-out, so they need the error back instead.
+// countSamplesErr is countSamples for a caller that is not the test goroutine. t.Fatal is only
+// valid from the goroutine running the test — anywhere else it is a bare runtime.Goexit, which
+// kills that goroutine and lets the test carry on to its final assertion as though nothing had
+// gone wrong.
 func countSamplesErr(db *DB) (int64, error) {
 	set, err := db.Select(ctx, tsdb.Selector{Metric: "m"}, math.MinInt64, math.MaxInt64)
 	if err != nil {
@@ -415,13 +370,6 @@ func TestDB_RetentionIsMutuallyExclusiveWithCompaction(t *testing.T) {
 	}
 }
 
-// TestDB_ASeriesThatComesBackAfterABlockCutSurvivesARestart.
-//
-// The ordinary lifecycle of a series that reports in bursts: it is written to
-// a block, the head forgets it (that is what a block cut is for), and then it
-// reports again and gets a *new* id, because the old one went with it. Both
-// series records are in the log, and replay has to end up with both ids
-// resolvable — the samples after the gap point at the second one.
 func TestDB_ASeriesThatComesBackAfterABlockCutSurvivesARestart(t *testing.T) {
 	dir := t.TempDir()
 	db, err := Open(Options{Dir: dir, BlockRange: 30 * time.Second, Retention: -1})
@@ -549,16 +497,6 @@ func TestDB_CloseIsSafeFromSeveralGoroutinesAtOnce(t *testing.T) {
 	}
 }
 
-// TestDB_ACrashBetweenAMergeAndItsCleanupIsResolvedAtStartup.
-//
-// Compaction writes the merged block, renames it into place, and only then
-// deletes its sources — the safe direction to fail, because a crash in between
-// leaves the data twice rather than not at all. But nothing was finishing the
-// job. The sources carry no tombstone (a tombstone is written inside the
-// delete that never ran), so they sat on disk forever: invisible to queries,
-// because Select dedups the overlap, and fully charged against MaxBytes. The
-// next compaction would then merge the same run again into a second identical
-// block that no later pass can reduce.
 func TestDB_ACrashBetweenAMergeAndItsCleanupIsResolvedAtStartup(t *testing.T) {
 	dir := t.TempDir()
 	db, fake, _ := open(t, Options{

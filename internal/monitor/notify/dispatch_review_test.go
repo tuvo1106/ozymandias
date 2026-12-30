@@ -26,7 +26,7 @@ func (g *gatedOutbox) Outbox(ctx context.Context) ([]meta.OutboxRow, error) {
 	return rows, err
 }
 
-// TestStaleCopiesAreNotRedelivered: a row completed after a rescan read it,
+// A row completed after a rescan read it,
 // or before the committer's own Enqueue got to it, is delivered once.
 func TestStaleCopiesAreNotRedelivered(t *testing.T) {
 	testutil.CheckGoroutines(t)

@@ -17,8 +17,6 @@ import (
 var updateGolden = flag.Bool("update-golden", false, "rewrite the committed golden files")
 
 // A stored sketch must come back answering every question identically.
-// Anything less and a percentile depends on whether the answer came from the
-// head of the intake path or from disk.
 func TestProperty_ValueRoundTrip(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		n := rapid.IntRange(1, 200).Draw(t, "n")
@@ -61,9 +59,7 @@ func TestProperty_ValueRoundTrip(t *testing.T) {
 	})
 }
 
-// Whole counts travel as varints and fractional ones as float64s. The flag is
-// per store rather than per bucket, so this is what says the common case
-// actually takes the cheap path.
+// Whole counts travel as varints and fractional ones as float64s.
 func TestEncode_WholeCountsAreCheaperThanFractionalOnes(t *testing.T) {
 	whole, fractional := sketch.NewDefault(), sketch.NewDefault()
 	for i := 1; i <= 300; i++ {
@@ -89,8 +85,7 @@ func TestEncode_WholeCountsAreCheaperThanFractionalOnes(t *testing.T) {
 	}
 }
 
-// A payload too small for zstd to pay for itself is stored raw. The codec
-// byte says which, so a reader never has to guess.
+// A payload too small for zstd to pay for itself is stored raw.
 func TestEncode_SmallPayloadsAreStoredRaw(t *testing.T) {
 	small := sketch.NewDefault()
 	if err := small.Add(1); err != nil {
@@ -127,7 +122,6 @@ func TestEncode_SmallPayloadsAreStoredRaw(t *testing.T) {
 }
 
 // Every length decodeValue reads comes off a disk this process does not own.
-// A corrupt one must be an error, never an allocation and never a panic.
 func TestDecode_RejectsCorruptValues(t *testing.T) {
 	good := sketch.NewDefault()
 	for i := range 10 {
@@ -168,9 +162,7 @@ func TestDecode_RejectsCorruptValues(t *testing.T) {
 	}
 }
 
-// A bucket count read off disk is a number this process was told, not one it
-// computed. Claiming more buckets than the store can hold must be refused
-// before anything is allocated for them.
+// A bucket count read off disk is a number this process was told, not one it computed.
 func TestDecode_RefusesAnImpossibleBucketCount(t *testing.T) {
 	p := make([]byte, 0, 64)
 	p = append(p, formatVersion)

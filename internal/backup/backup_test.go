@@ -166,9 +166,8 @@ func TestSummary_SaysWhatIsInTheBackup(t *testing.T) {
 	}
 }
 
-// The fallbacks: a link that cannot be made falls back to a copy, and when the
-// copy cannot be made either (the destination exists) that is an error, not a
-// silent skip.
+// The fallbacks: a link that cannot be made falls back to a copy, and when the copy cannot be
+// made either (the destination exists) that is an error, not a silent skip.
 func TestLinkOrCopy_FallsBackToACopyAndReportsAFailure(t *testing.T) {
 	d := t.TempDir()
 	write(t, d, "src", "bytes")

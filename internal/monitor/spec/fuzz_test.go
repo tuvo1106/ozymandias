@@ -39,7 +39,7 @@ func FuzzParseQuery(f *testing.F) {
 	})
 }
 
-// FuzzCompileTemplate: an arbitrary message never panics at compile, and one
+// An arbitrary message never panics at compile, and one
 // that compiles renders for every status without error and within the bound
 // — compile is the promise that a saved monitor's message can be sent.
 func FuzzCompileTemplate(f *testing.F) {

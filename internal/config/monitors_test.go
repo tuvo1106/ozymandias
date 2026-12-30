@@ -65,7 +65,7 @@ func TestMonitorsValidation(t *testing.T) {
 	}
 }
 
-// TestNotifiersFromYAML: the map decodes strictly, so a misspelt key in one
+// The map decodes strictly, so a misspelt key in one
 // notifier is a startup error, not a notifier that silently lacks a field.
 func TestNotifiersFromYAML(t *testing.T) {
 	dir := t.TempDir()

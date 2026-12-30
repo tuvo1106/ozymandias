@@ -16,9 +16,8 @@ func golden(t *testing.T, name string) Info {
 	return ParseInfo(string(b))
 }
 
-// The goldens are synthetic INFO outputs shaped like Redis 6.2 and 7.2's,
-// with CRLF line endings as a server sends them. Every field the check reads
-// must come out of both.
+// The goldens are synthetic INFO outputs shaped like Redis 6.2 and 7.2's, with CRLF line
+// endings as a server sends them.
 func TestParseInfo_Goldens(t *testing.T) {
 	for _, tc := range []struct {
 		file   string

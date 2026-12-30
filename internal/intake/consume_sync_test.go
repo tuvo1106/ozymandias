@@ -8,9 +8,7 @@ import (
 	"time"
 )
 
-// probeSyncer stands in for a store that left its fsync out of Append. It reports what the
-// world looked like at the moment it was asked to sync, which is what the commit protocol is
-// about: by then the whole batch must be applied, and none of it committed.
+// probeSyncer stands in for a store that left its fsync out of Append.
 type probeSyncer struct {
 	mu     sync.Mutex
 	calls  int
@@ -56,8 +54,6 @@ func withSync(topic string, s ...Syncer) func(*Options) {
 }
 
 // One fsync covers the batch: not one per record, and not before the last record is applied.
-// It happens while nothing is committed, so a power cut at that moment redelivers the batch
-// rather than losing it.
 func TestConsumerSync_OnceForTheWholeBatchAfterItIsAppliedAndBeforeItIsCommitted(t *testing.T) {
 	probe := &probeSyncer{}
 	q := newQueuedEnv(t, withSync(TopicLogs, probe))
@@ -86,8 +82,7 @@ func TestConsumerSync_OnceForTheWholeBatchAfterItIsAppliedAndBeforeItIsCommitted
 }
 
 // A failed fsync can leave the kernel having dropped the pages it could not write, so a second
-// fsync may report success for data that is gone. The batch is written again before it is synced
-// again, and nothing is committed in between.
+// fsync may report success for data that is gone.
 func TestConsumerSync_AFailedSyncCommitsNothingAndAppliesTheBatchAgain(t *testing.T) {
 	probe := &probeSyncer{err: errors.New("EIO")}
 	q := newQueuedEnv(t, withSync(TopicLogs, probe))

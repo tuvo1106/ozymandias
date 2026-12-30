@@ -307,11 +307,8 @@ func TestNew_ThroughTheRegistry(t *testing.T) {
 	}
 }
 
-// Review finding: INFO lists only databases with keys, so one emptied by
-// FLUSHDB vanished from the output and its series simply ended — an alert
-// on redis.keys < N saw no data, not zero. A database seen while connected
-// reports 0 once emptied; a failed connection forgets them, since whatever
-// answers next may be another server.
+// Review finding: INFO lists only databases with keys, so one emptied by FLUSHDB vanished from
+// the output and its series simply ended — an alert on redis.keys < N saw no data, not zero.
 func TestRedis_AnEmptiedDatabaseReportsZero(t *testing.T) {
 	s := newServer(t, "")
 	fc := testutil.NewFakeClock(t0)
@@ -358,10 +355,8 @@ func must(t *testing.T, c *Check) got {
 	return g
 }
 
-// Review finding: a different server on the same address (a container
-// recreated in place, a failover) had its counters differenced against the
-// old one's, a bogus rate for one interval. A new run_id starts over; the
-// same one keeps its history through a failed run.
+// Review finding: a different server on the same address (a container recreated in place, a
+// failover) had its counters differenced against the old one's, a bogus rate for one interval.
 func TestRedis_ANewServerStartsItsRatesOver(t *testing.T) {
 	s := newServer(t, "")
 	s.runID = "aaaa"

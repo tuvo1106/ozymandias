@@ -20,27 +20,6 @@ func bigBatch(n int) ([]tsdb.SeriesRef, []Sample) {
 	return refs, samples
 }
 
-// TestHead_ALargeBatchIsSplitAcrossWALRecords.
-//
-// logLocked encoded a whole Append batch into a single WAL record. Past a
-// point that record exceeds wal.MaxRecordSize, and wal.Log rejects an
-// oversized record before writing any of it — so Append failed the *entire*
-// batch with the Index -1 error, and every retry of the same body failed
-// identically. Nothing was corrupted and nothing was lost; the client simply
-// had a request it could never get past, which is its own kind of outage.
-//
-// It is reachable from intake: the decompressed body limit is 16 MiB and there
-// is a cap on series per request but none on points per request, so one dense
-// request lands above the line.
-//
-// The assertion is that the batch was *split*, not that a 16 MiB record was
-// avoided. maxSamplesPerRecord is derived from the worst case a sample can
-// encode to — ten-byte varints for both the id and the timestamp — while an
-// ordinary sample takes about twelve bytes, so a batch that reaches the split
-// point is nowhere near the byte limit. Building one that genuinely overflows
-// means ~1.4 million samples and a few hundred megabytes under -race, to
-// re-derive a bound the constant already states. Splitting at the boundary is
-// the property; the constant is the argument that the boundary is safe.
 func TestHead_ALargeBatchIsSplitAcrossWALRecords(t *testing.T) {
 	dir := t.TempDir()
 	w, err := wal.Open(wal.Options{Dir: dir})
@@ -91,10 +70,6 @@ func TestHead_ALargeBatchIsSplitAcrossWALRecords(t *testing.T) {
 	}
 }
 
-// TestHead_ASplitBatchReplaysAsOneBatch. Splitting is only safe if the log
-// reads back as the same samples in the same order. The records go to wal.Log
-// in a single call for exactly that reason: it writes them consecutively under
-// its own lock, so no other appender's records can land between the halves.
 func TestHead_ASplitBatchReplaysAsOneBatch(t *testing.T) {
 	dir := t.TempDir()
 	w, err := wal.Open(wal.Options{Dir: dir})

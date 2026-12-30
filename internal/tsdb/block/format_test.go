@@ -17,10 +17,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb"
 )
 
-// TestBlock_WriteReadRoundTrip is the block's central property: reading a
-// block returns exactly the series and samples that were written to it, for
-// any input the writer accepts. Everything else in the format — symbols,
-// postings, chunk references — is an optimization that must not change it.
+// TestBlock_WriteReadRoundTrip is the block's central property: reading a block returns
+// exactly the series and samples that were written to it, for any input the writer accepts.
 func TestBlock_WriteReadRoundTrip(t *testing.T) {
 	root := t.TempDir()
 	var n int
@@ -101,9 +99,6 @@ func genSeries() *rapid.Generator[tsdb.SeriesSamples] {
 }
 
 // TestBlock_TruncatedIndexNeverPanics walks every prefix of a real index file.
-// Corruption arrives as arbitrary bytes, so every length check in the parser
-// has to hold on input it was not designed for; the requirement is an error,
-// never a panic and never a silently wrong block.
 func TestBlock_TruncatedIndexNeverPanics(t *testing.T) {
 	_, b, _ := writeFixture(t, 4)
 	full, err := os.ReadFile(filepath.Join(b.Dir(), IndexFilename))
@@ -128,10 +123,7 @@ func TestBlock_TruncatedIndexNeverPanics(t *testing.T) {
 	}
 }
 
-// TestBlock_CorruptIndexBodyIsRejected flips bytes throughout the file. The
-// whole-file checksum is what makes this cheap to get right: a reader does not
-// have to be robust against every possible bad value, only against reading a
-// file whose checksum it has not verified.
+// TestBlock_CorruptIndexBodyIsRejected flips bytes throughout the file.
 func TestBlock_CorruptIndexBodyIsRejected(t *testing.T) {
 	_, b, _ := writeFixture(t, 4)
 	full, err := os.ReadFile(filepath.Join(b.Dir(), IndexFilename))
@@ -491,9 +483,7 @@ func TestDelete_IsIdempotent(t *testing.T) {
 	}
 }
 
-// The error paths that only a failing disk reaches. A read-only directory is
-// the cheapest honest way to produce one: ENOSPC and EIO arrive at the same
-// places in the code.
+// The error paths that only a failing disk reaches.
 func TestBlock_DiskFailures(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("running as root; permissions do not apply")
@@ -566,14 +556,6 @@ func TestBlock_DiskFailures(t *testing.T) {
 }
 
 // FuzzIndexReader feeds the parser arbitrary bodies under a *valid* checksum.
-//
-// Corrupted files are the easy case: the whole-file crc catches them before a
-// single length prefix is read, which is why the reader's own bounds checks
-// are nearly unreachable from a bit flip. This target reaches them anyway, by
-// constructing files that are internally inconsistent but checksum correctly —
-// the shape a bug in the *writer*, or a file from a future version, would
-// have. The requirement is the same either way: an error, never a panic,
-// never a silently wrong block.
 func FuzzIndexReader(f *testing.F) {
 	full, err := os.ReadFile(filepath.Join(seedBlock(f), IndexFilename))
 	if err != nil {
@@ -647,10 +629,8 @@ func patchIndex(t *testing.T, dir string, mutate func(body []byte, offs []uint64
 	}
 }
 
-// TestIndexReader_RejectsAWellFormedLie covers what the checksum cannot: a
-// file whose bytes are exactly what was written, but whose contents point at
-// things that are not there. Only the parser's own bounds checks stand between
-// this and a panic, so each one gets a case.
+// TestIndexReader_RejectsAWellFormedLie covers what the checksum cannot: a file whose bytes
+// are exactly what was written, but whose contents point at things that are not there.
 func TestIndexReader_RejectsAWellFormedLie(t *testing.T) {
 	cases := []struct {
 		name   string

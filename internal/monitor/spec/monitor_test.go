@@ -224,7 +224,7 @@ func ExampleParseQuery() {
 	// Output: avg 5m0s > 20 true
 }
 
-// TestRecipients: a message goes to every handle in its literal text, and
+// A message goes to every handle in its literal text, and
 // to nothing a comment, a string literal or data mentions.
 func TestRecipients(t *testing.T) {
 	tm, err := CompileTemplate(`@ops {{.Group.user}}{{/* @pager is off */}}{{if eq .Group.user " @x"}}admin{{end}} oncall@example.com @log {{.Value}} @cap`)
@@ -240,7 +240,7 @@ func TestRecipients(t *testing.T) {
 	}
 }
 
-// TestConditionalMentionsAreRefused: a mention inside a condition would be
+// A mention inside a condition would be
 // sent for every status while reading as if it were not.
 func TestConditionalMentionsAreRefused(t *testing.T) {
 	for _, tmpl := range []string{
@@ -258,7 +258,7 @@ func TestConditionalMentionsAreRefused(t *testing.T) {
 	}
 }
 
-// TestMentionAfterAnAction: `@handle` straight after an action is ambiguous
+// `@handle` straight after an action is ambiguous
 // (the action may print anything, or nothing, and a comment may be trimmed),
 // so it is refused with both ways out.
 func TestMentionAfterAnAction(t *testing.T) {

@@ -29,7 +29,7 @@ func (c countsLogs) Aggregate(_ context.Context, _ logql.Node, from, _ int64, _ 
 // overflowMark in a countsLogs makes its answer report an overflow.
 const overflowMark = "\x00overflow"
 
-// TestLogGroupCapIsAnError: past the store's group cap, which values get a
+// Past the store's group cap, which values get a
 // group depends on scan order, so the evaluation refuses to answer.
 func TestLogGroupCapIsAnError(t *testing.T) {
 	c := compile(t, spec.TypeLog, `logs("x").rollup("count").by("@user").last("5m") > 1`)
@@ -43,7 +43,7 @@ func TestLogGroupCapIsAnError(t *testing.T) {
 	}
 }
 
-// TestFetchBoundsCells: a week at ten seconds is 60,480 buckets a group, so
+// A week at ten seconds is 60,480 buckets a group, so
 // a few dozen groups reach MaxCells; the fetch stops before allocating more.
 func TestFetchBoundsCells(t *testing.T) {
 	c := compile(t, spec.TypeLog, `logs("x").rollup("count").by("service").last("1m") > 1`)
@@ -60,7 +60,7 @@ func TestFetchBoundsCells(t *testing.T) {
 	}
 }
 
-// TestFetchRefusesAStepThatDoesNotTile: past spec's validation (a hand-built
+// Past spec's validation (a hand-built
 // window over 24h), Fetch errors rather than reading a misaligned grid.
 func TestFetchRefusesAStepThatDoesNotTile(t *testing.T) {
 	c := compile(t, spec.TypeLog, `logs("x").rollup("count").last("5m") > 1`)
@@ -71,7 +71,7 @@ func TestFetchRefusesAStepThatDoesNotTile(t *testing.T) {
 	}
 }
 
-// TestAutoStepDividesWindowAndDay: for every window the grammar allows, the
+// For every window the grammar allows, the
 // chosen step tiles both the window and a day, within the bucket limit.
 func TestAutoStepDividesWindowAndDay(t *testing.T) {
 	for w := time.Minute; w <= spec.MaxWindow; w += time.Minute {
