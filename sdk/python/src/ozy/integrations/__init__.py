@@ -62,7 +62,6 @@ _registry: dict[str, Integration] = {}
 def register_integration(integration: Integration) -> None:
     """Make an integration known to :func:`patch_all` and ``init(integrations=[...])``.
 
-    The built-ins are registered lazily by name; this is the same door for your own.
     Registering a name twice replaces the earlier one.
     """
     _registry[integration.name] = integration
@@ -88,8 +87,7 @@ def get_integration(name: str) -> Integration | None:
 def patch(integrations: Iterable[str | Integration]) -> list[str]:
     """Patch the given integrations (names or objects); returns the names that were patched.
 
-    One that is unavailable (library not installed) is skipped silently; one that
-    raises is logged and skipped. Never raises.
+    One whose library is not installed is skipped. Never raises.
     """
     patched: list[str] = []
     for item in integrations:

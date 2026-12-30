@@ -1,36 +1,12 @@
 """SQLAlchemy: one ``postgres.query`` span per statement, from the engine's own events.
 
-Mental model
-------------
-SQLAlchemy already announces every statement: ``before_cursor_execute`` fires just
-before the DBAPI cursor runs it, ``after_cursor_execute`` just after, and
-``handle_error`` when it raised. Listening there instead of wrapping a driver means the
-integration works for every dialect and for async engines (an ``AsyncEngine`` runs its
-statements on ``engine.sync_engine``), and a statement the ORM generates and one
-you wrote by hand look the same.
+Any dialect works (``sqlite.query``, ...), and so do async engines. The resource is the statement's
+text, cut to 2000 characters.
 
-The span is ``<dialect>.query`` (``postgres.query`` for PostgreSQL, ``sqlite.query``, ...),
-type ``db``; the resource is the **statement text**, cut to 2000 characters.
-
-What is never recorded
-----------------------
-**Parameters.** ``before_cursor_execute`` receives them and this module does not even
-read them: a bound value is user data (emails, tokens), and the statement text with
-``%s``/``?`` placeholders is what identifies the query anyway. The same care goes for
-errors: a driver's message can quote the offending value (PostgreSQL's ``DETAIL: Key
-(email)=(a@b.c) already exists``), so only the exception's *first line* is kept, and no
-stack. The one thing it cannot protect is a statement an application built by pasting
-values into the SQL string itself; that is in the text it was handed.
-
-Only inside a trace
--------------------
-A query with no active span (a migration, a startup probe, a background thread) is not
-traced. A root ``postgres.query`` span would count as a service *entry* span in the
-agent's request statistics, which is wrong.
-
-Rejected alternative: patching ``Engine.__init__`` so every engine is instrumented
-individually; listening on the ``Engine`` class gets the same effect with nothing to
-keep in sync, and ``instrument(engine)`` covers the one-engine case.
+* **Parameters are never read**: a bound value is user data. A driver's message can quote one too
+  (``Key (email)=(a@b.c) already exists``), so only an error's *first line* is kept, and no stack.
+  Values an application pastes into the SQL itself cannot be protected.
+* **Only inside a trace**: a root span would count as a request in the agent's statistics.
 """
 
 from __future__ import annotations
@@ -53,7 +29,6 @@ _LISTENERS = ("before_cursor_execute", "after_cursor_execute", "handle_error")
 
 
 def _target(engine: Any) -> Any:
-    """The sync engine behind an ``AsyncEngine``, or the engine itself."""
     return getattr(engine, "sync_engine", engine)
 
 

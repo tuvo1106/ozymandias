@@ -87,8 +87,6 @@ class TraceWriter:
         self._stop = threading.Event()
         self._wake = threading.Event()
 
-    # -- producer side (any thread) ------------------------------------------------
-
     def submit(self, chunk: Chunk) -> None:
         """Queue one chunk; never blocks on the network and never raises."""
         try:
@@ -127,8 +125,6 @@ class TraceWriter:
     def queued(self) -> int:
         """Chunks waiting to be sent."""
         return len(self._queue)
-
-    # -- flusher side --------------------------------------------------------------
 
     def _run(self, stop: threading.Event, wake: threading.Event) -> None:
         # Arguments, not attributes: a thread from before a fork or a close() must not act on new
@@ -221,14 +217,8 @@ class TraceWriter:
         except (ValueError, AttributeError):
             pass  # a body we cannot read costs us the new rates, not the trace
 
-    # -- lifecycle -----------------------------------------------------------------
-
     def after_fork_in_child(self) -> None:
-        """Give a forked child its own locks, an empty queue and no thread.
-
-        The parent's queued chunks are the parent's to send; the child would only
-        duplicate them.
-        """
+        """Give a forked child its own locks, an empty queue and no thread."""
         self._reset_runtime_state()
 
     def close(self, budget: float = EXIT_BUDGET) -> None:

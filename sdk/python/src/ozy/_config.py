@@ -22,11 +22,7 @@ DEFAULT_TRACE_SAMPLE_RATE = 1.0
 """Keep every trace until the agent says otherwise (``rate_by_service``)."""
 
 DEFAULT_MAX_PAYLOAD = 1432
-"""Bytes per datagram: one Ethernet MTU (1500) minus IPv4/UDP headers and slack.
-
-Staying under the MTU avoids IP fragmentation, where losing any one fragment
-loses the whole datagram.
-"""
+"""Bytes per datagram, under one Ethernet MTU: losing one fragment would lose it all."""
 
 DEFAULT_FLUSH_INTERVAL = 0.1
 """Seconds a partially filled buffer may wait before it is sent anyway."""
@@ -80,9 +76,7 @@ class Config:
     def global_tags(self) -> tuple[str, ...]:
         """Tags appended to every message, in wire order, already sanitized.
 
-        Order is fixed by the wire protocol: the ``init``/``OZY_TAGS``
-        tags, then ``service:``, ``env:`` and ``version:`` for whichever are
-        set. Computing this once per ``init()`` keeps it off the hot path.
+        The wire protocol fixes the order: ``tags``, then ``service:``, ``env:`` and ``version:``.
         """
         out = [sanitize_tag(t) for t in self.tags if t]
         for key, value in (("service", self.service), ("env", self.env), ("version", self.version)):

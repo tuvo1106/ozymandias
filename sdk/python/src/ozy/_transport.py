@@ -28,8 +28,7 @@ SocketFactory = Callable[[int, int], socket.socket]
 class UdpTransport:
     """Sends whole datagrams to ``host:port``; raises ``OSError`` on any failure.
 
-    Raising (rather than swallowing) keeps this class honest and small: the
-    client decides what a failure means (count it, drop the payload).
+    The client decides what a failure means.
     """
 
     def __init__(
@@ -41,16 +40,7 @@ class UdpTransport:
         resolver: Resolver | None = None,
         socket_factory: SocketFactory | None = None,
     ) -> None:
-        """Create an idle transport. No socket or DNS lookup happens here.
-
-        Args:
-            host: Agent hostname or IP address.
-            port: Agent UDP port.
-            clock: Monotonic seconds, used for the DNS cache TTL.
-            resolver: ``getaddrinfo`` replacement; ``None`` uses the real one,
-                looked up at call time so a monkeypatch is honoured.
-            socket_factory: ``socket.socket`` replacement; ``None`` likewise.
-        """
+        """Create an idle transport. No socket is made and no name looked up here."""
         self._host = host
         self._port = port
         self._clock = clock
@@ -102,9 +92,8 @@ class UdpTransport:
         """Send one datagram.
 
         Raises:
-            OSError: DNS failed (cached for 60 s), the socket could not be
-                created, the kernel buffer is full, or an earlier datagram
-                bounced (``ConnectionRefusedError``).
+            OSError: DNS failed, the kernel buffer is full, or an *earlier* datagram bounced
+                (``ConnectionRefusedError``).
         """
         sock = self._socket(self._resolve())
         try:

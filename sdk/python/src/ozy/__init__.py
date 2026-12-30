@@ -1,42 +1,21 @@
-"""ozy: send metrics from any Python app to an ozymandias agent.
-
-Mental model
-------------
-The SDK is a thin, fire-and-forget producer of **extended StatsD datagrams**
-(``docs/wire-protocol.md`` §A). All aggregation — summing counters, computing
-percentiles, attaching the host tag — happens in the agent, so a call like
-``statsd.increment("page.views")`` only formats one short line and appends it
-to an in-memory buffer. A background thread ships the buffer over UDP every
-100 ms. The app never waits on the network and never sees an exception from
-this package.
+"""ozy: send metrics and traces from any Python app to an ozymandias agent.
 
 Usage::
 
     import ozy
-    from ozy import statsd
+    from ozy import statsd, tracer
 
-    ozy.init(service="shop", env="dev", version="1.2.0")
+    ozy.init(service="shop", env="dev", version="1.2.0", integrations=["sqlalchemy", "httpx"])
     statsd.increment("checkout.completed", tags=["payment:card"])
-
-    with statsd.timed("checkout.duration"):
-        ...
-
-Traces use the same ``init()`` and the same disabled-means-inert rule::
-
-    from ozy import tracer
 
     with tracer.trace("judge.run", resource="python", type="worker") as span:
         span.set_tag("problem.id", pid)
 
-    ozy.init(service="shop", integrations=["sqlalchemy", "redis", "httpx"])
+A background thread sends metrics over UDP and another sends traces over HTTP: the app never waits
+on the network, and never sees an exception from this package.
 
-Without ``OZY_AGENT_HOST`` (or ``init(agent_host=...)``) the SDK is
-disabled and every call is a no-op, so instrumentation can stay in code that
-runs in tests or on machines with no agent.
-
-The wire protocol, not this package, is ozymandias's public interface: any
-extended StatsD client can talk to the agent. This SDK exists to get the details
-(formatting, buffering, sampling, fork safety) right once.
+Without ``OZY_AGENT_HOST`` (or ``init(agent_host=...)``) every call is a no-op, so instrumentation
+can stay in code that runs where there is no agent.
 """
 
 from __future__ import annotations
@@ -75,16 +54,13 @@ __all__ = [
 statsd: StatsdClient = StatsdClient()
 """The process-wide statsd client, disabled until :func:`init` enables it.
 
-It exists from import time so ``from ozy import statsd`` works anywhere,
-in any import order; ``init()`` reconfigures this same object rather than
-replacing it, so references taken before ``init()`` stay valid.
+``init()`` reconfigures this same object, so references taken before it stay valid.
 """
 
 tracer: Tracer = Tracer()
 """The process-wide tracer, disabled until :func:`init` enables it.
 
-Like :data:`statsd` it exists from import time and ``init()`` reconfigures this same
-object. Disabled, ``tracer.trace(...)`` returns a no-op span and your code still runs.
+``init()`` reconfigures this same object, so references taken before it stay valid.
 """
 
 
@@ -106,18 +82,11 @@ def init(
 ) -> None:
     """Configure the SDK from arguments layered over ``OZY_*`` environment variables.
 
-    Call once at startup. Arguments override the environment; an argument
-    left as ``None`` falls back to its variable, then to the default. Calling
-    ``init()`` again flushes and closes the previous configuration first.
+    An argument left as ``None`` falls back to its variable, then to the default. Calling ``init()``
+    again flushes and closes the previous configuration first. No socket or thread is made before
+    the first metric or span, and buffered data is sent at interpreter exit.
 
-    Nothing is created here: the socket opens on the first send and the
-    flusher thread starts on the first metric. When enabled, ``init()``
-    registers ``statsd.close`` with ``atexit`` (so buffered metrics are sent
-    on exit) and a fork hook (so child processes get their own flusher).
-    When disabled it registers nothing.
-
-    Never raises: a failure is logged to the ``ozy`` logger and leaves
-    the SDK disabled, because instrumentation must not stop an app booting.
+    Never raises: a failure is logged to the ``ozy`` logger and leaves the SDK disabled.
 
     Args:
         service: Global ``service:`` tag. Env: ``OZY_SERVICE``.
