@@ -17,11 +17,13 @@ from typing import Any
 
 from .. import tracer as _tracer
 from .._tracer import NOOP_SPAN
-from .._tracing import HEADER_TRACE_ID, PROPAGATION_HEADERS
+from .._tracing import PROPAGATION_HEADERS
 from . import register_integration
 from ._patching import PatchSet, active_span
 
 _log = logging.getLogger("ozy")
+
+_INJECTED = "ozy.injected"  # the trace headers are ours, not the app's
 
 
 def _safe_url(request: Any) -> str:
@@ -77,6 +79,8 @@ class HttpxIntegration:
         try:
             if self._allows(request.url.host):
                 _tracer.inject(request.headers, span.context)
+                # httpx hands the extensions on to a redirect.
+                request.extensions = {**request.extensions, _INJECTED: True}
         except Exception:
             _log.debug("ozy: injecting the trace headers failed", exc_info=True)
         return span
@@ -121,8 +125,7 @@ class HttpxIntegration:
             # httpx copies a request's headers to wherever it is redirected.
             headers = original(client, request, url, method)
             try:
-                # Without our own header, a `traceparent` is the app's.
-                if HEADER_TRACE_ID in headers and not self._allows(url.host):
+                if request.extensions.get(_INJECTED) and not self._allows(url.host):
                     for name in PROPAGATION_HEADERS:
                         headers.pop(name, None)
             except Exception:

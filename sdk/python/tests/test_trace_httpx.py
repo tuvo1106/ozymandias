@@ -261,6 +261,22 @@ def test_a_redirect_carries_the_headers_only_to_an_allowed_host(
         assert second.headers["x-app"] == "1"
 
 
+def test_a_redirect_leaves_headers_the_app_injected_itself(traced: FakeTraceAgent) -> None:
+    INTEGRATION.patch()
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(307 if len(seen) == 1 else 200, headers={"location": "/items/"})
+
+    with httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=True) as client:
+        with ozy.tracer.trace("request"):
+            carrier: dict[str, str] = {}
+            ozy.tracer.inject(carrier)
+            client.get("http://svc/items", headers=carrier)
+    assert {h: seen[1].headers.get(h) for h in carrier} == carrier
+
+
 def test_a_redirect_leaves_a_traceparent_the_app_set_itself(traced: FakeTraceAgent) -> None:
     INTEGRATION.patch()
     seen: list[httpx.Request] = []

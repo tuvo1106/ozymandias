@@ -3,8 +3,9 @@
  *
  * It must never throw on, or lose, a span:
  * - one whose parent is absent, or in a cycle, hangs under a "missing parent" node;
- * - one outside its parent (clock skew) is clamped inside it and marked `clamped`. A consumer span
- *   under a producer is the exception: it starts later by design, and the wait is its `gap`.
+ * - one outside its parent (clock skew) is clamped inside it and marked `clamped`. Two exceptions: a
+ *   consumer span under a producer starts later by design, and the wait is its `gap`; and work may
+ *   outlast the web request it belongs to, as a background task does.
  *
  * Siblings that overlap are packed into lanes, each below the previous one's whole subtree. x and
  * width are fractions of the trace. Everything is iterative: a trace 5000 deep must not overflow
@@ -110,6 +111,8 @@ interface Node<S extends FlameSpan> {
   clamped: boolean;
   lane: number;
   height: number;
+  /** The latest end in the visible subtree: past `end` for a queue job or a background task. */
+  reach: number;
   laneOffsets: number[];
   row: number;
   level: number;
@@ -120,7 +123,7 @@ interface Node<S extends FlameSpan> {
 export const missingId = (parentId: string): string => `missing:${parentId}`;
 
 function newNode<S extends FlameSpan>(id: string, span: S | undefined, start: number, end: number): Node<S> {
-  return { id, span, children: [], start, end, clamped: false, lane: 0, height: 1, laneOffsets: [], row: 0, level: 0, descendants: 0 };
+  return { id, span, children: [], start, end, clamped: false, lane: 0, height: 1, reach: end, laneOffsets: [], row: 0, level: 0, descendants: 0 };
 }
 
 /**
@@ -207,8 +210,9 @@ export function layoutTrace<S extends FlameSpan>(spans: readonly S[], opts: Layo
     const p = n.parent;
     if (!p || p.span === undefined) continue; // roots, and orphans (their parent has no time of its own)
     if (n.span?.name === CONSUMER && p.span.name === PRODUCER) continue; // queue wait is by design
-    const s = Math.min(Math.max(n.start, p.start), p.end);
-    const e = Math.min(Math.max(n.end, s), p.end);
+    const outlasts = p.span.type === "web" && n.span?.type !== "web" && n.end >= p.start;
+    const s = outlasts ? Math.max(n.start, p.start) : Math.min(Math.max(n.start, p.start), p.end);
+    const e = outlasts ? n.end : Math.min(Math.max(n.end, s), p.end);
     if (s !== n.start || e !== n.end) {
       n.clamped = true;
       clampedCount++;
@@ -224,7 +228,7 @@ export function layoutTrace<S extends FlameSpan>(spans: readonly S[], opts: Layo
     for (const c of items) {
       let l = laneEnd.findIndex((e) => e <= c.start);
       if (l < 0) l = laneEnd.length;
-      laneEnd[l] = c.end;
+      laneEnd[l] = c.reach;
       laneHeight[l] = Math.max(laneHeight[l] ?? 0, c.height);
       c.lane = l;
     }
@@ -240,7 +244,9 @@ export function layoutTrace<S extends FlameSpan>(spans: readonly S[], opts: Layo
   for (let i = pre.length - 1; i >= 0; i--) {
     const n = pre[i]!;
     n.descendants = n.children.reduce((a, c) => a + 1 + c.descendants, 0);
+    n.reach = n.end;
     if (folded(n) || n.children.length === 0) continue;
+    n.reach = n.children.reduce((a, c) => Math.max(a, c.reach), n.end);
     const offsets = packLanes(n.children);
     n.height = 1 + offsets.pop()!;
     n.laneOffsets = offsets;
