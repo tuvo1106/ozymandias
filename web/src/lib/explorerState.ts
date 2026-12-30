@@ -1,18 +1,8 @@
 /**
- * The Metrics Explorer's query state and its URL encoding.
- *
- * The URL is the single source of truth for what the explorer *charts* (docs/plan/ui.md §1: "all
- * view state is URL-encoded so any view is shareable"): the query that was last run, the time
- * range, and whether it refreshes. The query box holds a draft beside it, and running the draft is
- * what writes it here — so a link is always the question its chart answers, never half of one that
- * was being typed (ADR-0022).
- *
- * `q` is the query language as `/api/v1/query` takes it. M1's explorer wrote the structured
- * parameters instead (`metric`, `filter=k:v,!k2:v2`, `by`, `agg`). Those are carried as they are,
- * in `legacy`, for the server to translate — it is the one translator, and a second one here would
- * be a second place to get "which of these does ozyd refuse?" wrong (ADR-0022). The range and
- * `live` are forgiving — a hand-edited or stale value degrades to its default rather than failing —
- * and serializing omits defaults so ordinary links stay short.
+ * The Metrics Explorer's state and its URL encoding. The URL holds the query that was last run,
+ * never the draft, so a link is always the question its chart answers (ADR-0022). Parameters of the
+ * older structured form are carried in `legacy` for the server to translate. Bad values degrade to
+ * defaults, which are omitted.
  */
 import { isRangePreset, type RangePreset, type TimeRange } from "./timeRange";
 
@@ -86,9 +76,7 @@ export function parseExplorerState(params: URLSearchParams): ExplorerState {
 }
 
 /**
- * Writes explorer state as URL search params, omitting fields at their
- * default. `parseExplorerState(serializeExplorerState(s))` equals `s` for any
- * state parseExplorerState can produce.
+ * Writes explorer state as search params, without the defaults. Parsing them gives the same state.
  */
 export function serializeExplorerState(state: ExplorerState): URLSearchParams {
   const p = new URLSearchParams();

@@ -9,10 +9,8 @@ export interface HistogramProps {
 }
 
 /**
- * Bars of matching logs over time, each stacked by status and coloured by
- * severity so a spike of errors is visible before a single row is read. The
- * server's buckets are sparse (only bars that hold a log), so the bars are
- * placed by timestamp, not by index. Clicking a bar narrows the range to it.
+ * Bars of matching logs over time, stacked by status. The server sends only the buckets that hold a
+ * log, so bars are placed by timestamp. A click narrows the range to one.
  */
 export function Histogram({ data, onSelect }: HistogramProps) {
   if (!data || data.buckets.length === 0) {

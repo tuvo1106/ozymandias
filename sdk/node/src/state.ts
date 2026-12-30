@@ -1,17 +1,9 @@
 /**
- * Process-wide state, kept on `globalThis[Symbol.for("ozy")]`.
+ * Process-wide state, on `globalThis[Symbol.for("ozy")]`. A module is not a singleton: Next.js can
+ * evaluate a package twice, and ESM and CJS builds load side by side. Every copy must share one
+ * client, or `init()` in one leaves the other silently disabled.
  *
- * Why not module-level variables: a module is not guaranteed to be a singleton. Next.js (dev
- * server, and separate server/edge/instrumentation bundles) can evaluate the same package twice,
- * and a package that ships both ESM and CJS builds can be loaded once through `import` and once
- * through `require` (the "dual package hazard"). Each copy would get its own client, its own socket
- * and its own `init()` — and `init()` called in one copy would leave the other silently disabled.
- * `Symbol.for` returns the same symbol from every copy (it is a process-global registry), so every
- * copy reads and writes one shared state object.
- *
- * The state holds *instances*, and a copy of the module calls methods on an instance another copy
- * created. That is fine while all copies are the same version; `version` records the state layout
- * so a future incompatible layout can detect an older one instead of misreading it.
+ * `version` records the layout, so that a later one can detect an older.
  *
  * @module
  */
@@ -34,9 +26,8 @@ export interface GlobalState {
   /** The tracer runtime (config, writer, agent-provided rates), or null when tracing is off. */
   trace: TraceRuntime | null;
   /**
-   * The async context holding the active span. It lives here, not in the
-   * tracer module, so two copies of the package share one context: a span
-   * started through one copy is the parent of a span started through the other.
+   * The active span's async context. Here, so that a span started through one copy of the package
+   * is the parent of one started through another.
    */
   als: AsyncLocalStorage<Span> | null;
   /** Integrations registered by third parties through `registerIntegration()`. */
@@ -44,21 +35,15 @@ export interface GlobalState {
   /** Hosts the fetch integration injects propagation headers for (default none). */
   fetchAllow: string[];
   /**
-   * Names of explicit-wrapping integrations (`next`, `http`) switched off with `unpatch()`. Here, not in
-   * the integration's module, so an `unpatch()` through one copy of the package reaches the middleware a
-   * second copy created. May be missing on a state made by an older copy: read it through
-   * {@link integrationOff}.
+   * Explicit-wrapping integrations switched off with `unpatch()`. May be missing on a state made by
+   * an older copy: read it through {@link integrationOff}.
    */
   off?: Set<string>;
 }
 
 const KEY = Symbol.for("ozy");
 
-/**
- * Returns the shared state, creating it on first use.
- *
- * @returns the one {@link GlobalState} for this process.
- */
+/** The shared state, created on first use. */
 export function globalState(): GlobalState {
   const holder = globalThis as unknown as Record<symbol, GlobalState | undefined>;
   let state = holder[KEY];
@@ -85,24 +70,13 @@ export function globalState(): GlobalState {
 }
 
 /**
- * Installs the exit hooks once per process, and only when some client is
- * enabled — a disabled SDK must leave `process` untouched.
+ * Installs the exit hooks once, and only when a client is enabled.
  *
- * - `beforeExit` fires when the event loop drains naturally. A flush there
- *   schedules sends, which keep the loop alive until they complete; the
- *   event then fires again with an empty buffer and the process exits.
- * - `exit` fires on `process.exit()` too, but no further I/O callbacks run
- *   after it. The flush there is best effort: on an already connected socket
- *   the send reaches the kernel synchronously, otherwise the data is lost.
+ * A flush on `beforeExit` keeps the loop alive until it is sent. On `exit` no callback runs any
+ * more, so only a send on a connected socket gets out. Signals fire neither: an app that handles
+ * them should call `statsd.close()`.
  *
- * Signals (SIGTERM, SIGINT) trigger neither by default. Installing signal
- * handlers would change the host app's shutdown behaviour, so the SDK does
- * not; apps that handle signals should call `statsd.close()` themselves.
- *
- * The hooks read the client from the shared state at exit time, so re-`init()`
- * never adds listeners.
- *
- * @param state - the shared state.
+ * The hooks read the client at exit time, so another `init()` adds no listeners.
  */
 export function installExitHooks(state: GlobalState): void {
   if (state.exitHooksInstalled) return;
@@ -129,22 +103,12 @@ export function installExitHooks(state: GlobalState): void {
   process.on("exit", flush);
 }
 
-/**
- * Whether an explicit-wrapping integration was switched off (`unpatch()`), process-wide.
- *
- * @param name - the integration name, e.g. `"http"`.
- * @returns true when off.
- */
+/** Whether an integration was switched off by `unpatch()`, in any copy of the package. */
 export function integrationOff(name: string): boolean {
   return globalState().off?.has(name) ?? false;
 }
 
-/**
- * Switches an explicit-wrapping integration on or off for every copy of the package.
- *
- * @param name - the integration name.
- * @param on - true to patch, false to unpatch.
- */
+/** Switches an integration on or off for every copy of the package. */
 export function setIntegrationOn(name: string, on: boolean): void {
   const state = globalState();
   const off = (state.off ??= new Set<string>());

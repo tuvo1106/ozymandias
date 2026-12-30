@@ -1,15 +1,11 @@
 #!/usr/bin/env bash
-# L12 follow-up (docs/benchmarks.md): what the stores' sustained ingest is bound by. Runs the
-# series throughput of intake.sh with `storage.wal_sync_on_append` on (the default) and off, in
-# both pipeline modes. Run `make build` first.
+# L12 follow-up (docs/benchmarks.md): intake.sh's series throughput with
+# `storage.wal_sync_on_append` on and off, in both modes, to show how much of the ceiling is the
+# fsync. Off is not a recommendation: a power cut then loses acknowledged points. Run `make build`
+# first.
 #
-#   scripts/bench/wal-sync.sh
 #   BENCH_DURATION=30s scripts/bench/wal-sync.sh
-#   BENCH_SYNC=true BENCH_BATCH=500 scripts/bench/wal-sync.sh   # only the default setting, 500 per request
-#
-# Off is not a recommendation: after a crash of the OS or the power, the points the WAL had not yet
-# synced are gone, and in queued mode the consumer has by then committed them off the queue (see
-# docs/benchmarks.md). It is here to show how much of the ceiling is the fsync.
+#   BENCH_SYNC=true BENCH_BATCH=500 scripts/bench/wal-sync.sh   # default setting, 500 per request
 source "$(dirname "${BASH_SOURCE[0]}")/../chaos/lib.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 

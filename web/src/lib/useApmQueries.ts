@@ -1,7 +1,6 @@
 /**
- * The APM service table as a query, shared by the APM pages and the
- * service_summary widget. One definition, so the cache key and the window
- * resolution cannot drift apart between copies: they share a cache entry.
+ * The APM service table as a query. One definition, so that the APM pages and the service_summary
+ * widget share a cache entry.
  */
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { fetchServices, type RedTable } from "./apmApi";

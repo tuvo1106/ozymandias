@@ -1,20 +1,7 @@
-"""extended StatsD line formatting: the one place that decides which bytes go on the wire.
+"""extended StatsD line formatting (``docs/wire-protocol.md`` §A): decides every byte on the wire.
 
-The format is specified in ``docs/wire-protocol.md`` §A ("What a client
-sends") and pinned byte-for-byte by ``pkg/wire/testdata/statsd/sdk-cases.json``,
-which the Go parser and both SDK test suites load. Everything here is a pure
-function so the contract tests can exercise it without sockets or threads.
-
-Two rules shape this module:
-
-* **The client sanitizes as little as possible.** Only the characters that
-  would corrupt the *framing* of a datagram are replaced: ``|`` (section
-  separator), ``,`` (tag separator) and newline (message separator), plus
-  ``:`` in names because it ends the name. Lowercasing, length limits and
-  character sets are the agent's job, so there is exactly one normalizer of
-  record instead of one per SDK that could drift apart.
-* **Output is deterministic.** Section order is fixed (rate before tags) and
-  numbers print the same way in every SDK, so goldens can compare bytes.
+Pure functions, pinned by goldens that the Go parser and both SDKs load. Only the characters that
+would corrupt a datagram's framing are replaced; the agent normalizes everything else.
 """
 
 from __future__ import annotations
@@ -43,26 +30,12 @@ def sanitize_tag(tag: str) -> str:
 
 
 def format_number(value: object) -> str | None:
-    """Render a number the way every ozymandias SDK does, or ``None`` if unsendable.
+    """Render a number as every ozymandias SDK does, or ``None`` for NaN and ±Inf.
 
-    Integral values print without a decimal point (``1``, not ``1.0``) and
-    everything else as the shortest string that round-trips a float64 —
-    which is exactly what ``repr(float)`` produces, so the rule reduces to
-    "``repr``, minus a trailing ``.0``". NaN and ±Inf return ``None``: the
-    agent would reject the line anyway, and dropping it here means one bad
-    value never costs the other messages in its datagram.
-
-    Args:
-        value: Anything ``float()`` accepts (int, float, Decimal, Fraction…).
-            ``bool`` is accepted as 0/1 because it is an ``int`` subclass.
-
-    Returns:
-        The decimal string, or ``None`` for non-finite values.
+    The shortest string that round-trips a float64, without a trailing ``.0``.
 
     Raises:
-        TypeError: ``value`` is not a number (e.g. a string).
-        ValueError: ``value`` cannot be converted to a float.
-        OverflowError: ``value`` is an int too large for a float64.
+        TypeError, ValueError, OverflowError: ``value`` does not convert to a float64.
     """
     if isinstance(value, str):
         # float("3") would accept a mistake that the other SDK rejects.

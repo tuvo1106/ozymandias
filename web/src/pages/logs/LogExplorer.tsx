@@ -23,13 +23,11 @@ function windowOf(state: LogsState, nowMs: number): LogsQuery {
 }
 
 /**
- * The Log Explorer: a query bar over a histogram, with facets on the left, a
- * virtual list in the middle and a detail panel on the right. The URL holds
- * the question (query, range, tail, columns), so any view is a link.
+ * The Log Explorer: a query bar and histogram, facets, a virtual list and a detail panel. The URL
+ * holds the question.
  *
- * Tailing reads the recent past from the search API first and then streams:
- * the stream carries only what arrives afterwards, so the two are stitched
- * (and de-duplicated, since a log can be in both) in the list.
+ * Tailing reads the recent past from the search API and then streams. A log can be in both, so the
+ * list removes duplicates.
  */
 export function LogExplorer() {
   const [params, setParams] = useSearchParams();

@@ -1,12 +1,6 @@
 /**
- * Shaping query results for the timeseries chart.
- *
- * uPlot wants *columnar, aligned* data: one shared x array, and for each series a y array of the
- * same length (`[xs, ys1, ys2, …]`). The query API returns *row* data per series, and series need
- * not share timestamps (a series that started mid-window, or a server that omits trailing buckets).
- * alignSeries bridges the two by taking the union of all timestamps and filling holes with null —
- * which uPlot draws as a gap, the same thing an empty bucket from the server means. Interpolating
- * across holes instead would invent data the system never received.
+ * Shaping query results for the timeseries chart: uPlot wants one shared x array and a y array per
+ * series. Holes become null, which is drawn as a gap; interpolating would invent data.
  */
 import type { Series } from "./metricsApi";
 
@@ -14,9 +8,8 @@ import type { Series } from "./metricsApi";
 export type AlignedData = [number[], ...(number | null)[][]];
 
 /**
- * Aligns series onto the union of their timestamps. Timestamps arrive in
- * milliseconds and leave in seconds, uPlot's native time unit. The result
- * has `series.length + 1` arrays, all the same length, x ascending.
+ * Aligns series onto the union of their timestamps, ascending. They arrive in milliseconds and
+ * leave in seconds, uPlot's unit.
  */
 export function alignSeries(series: readonly Series[]): AlignedData {
   const xsMs = [...new Set(series.flatMap((s) => s.points.map(([t]) => t)))].sort((a, b) => a - b);
@@ -30,17 +23,8 @@ export function alignSeries(series: readonly Series[]): AlignedData {
 }
 
 /**
- * Whether any value in a series stands alone — a number with null on both
- * sides (or at an end with null beside it).
- *
- * A line is drawn *between* values, so a value with no neighbour has no segment to appear in and
- * the series renders as an empty chart. That is the worst thing a chart can do: the reader
- * concludes the service sent nothing, when it sent exactly one thing.
- *
- * uPlot's own rule for showing point markers counts the x axis — it hides them once the chart has
- * more x values than it has room for markers — so on a wide window at a fine interval it hides them
- * precisely when they are the only thing that would be visible. This asks the question the drawing
- * actually depends on instead: are there values a line cannot reach?
+ * Whether any value has null on both sides. A line has no segment for it, and uPlot hides point
+ * markers on a wide window, so the chart would look empty.
  */
 export function hasIsolatedValues(ys: readonly (number | null | undefined)[]): boolean {
   for (let i = 0; i < ys.length; i++) {
@@ -50,11 +34,7 @@ export function hasIsolatedValues(ys: readonly (number | null | undefined)[]): b
   return false;
 }
 
-/**
- * The legend label for a series: `metric{k:v,k2:v2}` with tag keys sorted so
- * a label never changes with the order the server listed them in. A series
- * with no group tags is the whole selection, spelled `{*}`.
- */
+/** The legend label for a series: `metric{k:v,k2:v2}` with sorted keys, or `{*}` without tags. */
 export function seriesLabel(series: Pick<Series, "metric" | "tags">): string {
   const tags = Object.keys(series.tags)
     .sort()
@@ -95,12 +75,9 @@ const SERIES_COLORS = 7;
 export const OVERFLOW_COLOR = "var(--color-series-rest)";
 
 /**
- * The line colour for the i-th series (0-based), as a CSS variable.
- *
- * The palette is in index.css, in a fixed order checked for colour-vision
- * deficiency on neighbouring pairs, with a value per theme. It has no red:
- * red means something is wrong. Colours are never cycled, because a repeated one makes two series
- * indistinguishable; the rest share a neutral grey and rely on the legend.
+ * The colour for the i-th series, as a CSS variable. Never cycled, since a repeated colour makes
+ * two series indistinguishable: the rest are grey. The palette has no red, which means something is
+ * wrong.
  */
 export function seriesColor(i: number): string {
   return i < SERIES_COLORS ? `var(--color-series-${i + 1})` : OVERFLOW_COLOR;

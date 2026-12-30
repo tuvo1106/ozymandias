@@ -4,9 +4,8 @@ import { createQueryClient } from "../lib/queryClient";
 import { LoginGate } from "./LoginGate";
 
 /**
- * App-wide context providers. Mounted inside the route tree (not in main.tsx) so tests that render
- * `routes` in a memory router get the same providers as the real app. The QueryClient is created
- * once per mount; a module-level client would leak cached responses between tests.
+ * App-wide context providers. The QueryClient is created per mount: a module-level one would leak
+ * cached responses between tests.
  */
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(createQueryClient);

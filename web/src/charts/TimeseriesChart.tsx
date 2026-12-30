@@ -1,29 +1,12 @@
 /**
  * A React wrapper around uPlot for line charts.
  *
- * uPlot is an imperative canvas library: you build a chart once with options
- * and then push data into it. React wants to re-render declaratively. The
- * bridge is the usual one for imperative widgets:
+ * New data for the same series goes through `setData`, which keeps the hover position. What uPlot
+ * cannot change in place (series, colours, theme) is in the effect's key and rebuilds the chart.
+ * Nulls are gaps.
  *
- * - the uPlot instance lives in a ref, created in an effect on mount and
- *   destroyed in that effect's cleanup;
- * - new data for the *same* set of series goes through `setData`, which
- *   redraws without rebuilding the DOM, legend or cursor — so a 10-second
- *   auto-refresh doesn't flicker or lose the hover position;
- * - anything uPlot cannot change after construction (the number and labels
- *   of series, their colours, the theme) is part of the effect's key, so a
- *   change rebuilds the chart;
- * - a ResizeObserver keeps the canvas as wide as its container.
- *
- * The legend is ours (Legend.tsx) and shows the values under the cursor as you
- * hover, else each line's last. Nulls in the data are drawn as gaps.
- *
- * `syncKey` is how a dashboard gets one crosshair across a dozen charts:
- * uPlot's own `cursor.sync` puts every chart sharing a key in one group and moves their cursors
- * together, matching on the x *value*. Doing it through React state instead would re-render the
- * grid on every mouse move, which is the thing that makes a dashboard feel broken — and this is a
- * library feature, so there is nothing to hand-roll. Synced on x only: the charts share a time axis
- * and nothing else, and syncing y would drag unrelated scales around.
+ * `syncKey` gives a dashboard one crosshair through uPlot's own sync, on x only: React state would
+ * re-render the grid on every mouse move.
  */
 import { resolveColor } from "../lib/color";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
@@ -65,15 +48,13 @@ export interface TimeseriesChartProps {
   /** See Legend. */
   legend?: "table" | "full" | "inline";
   /**
-   * The x extent in unix seconds, normally the query window. Without it
-   * the axis would shrink to the first and last point, hiding the fact that
-   * a series has no data at the start or end of the range.
+   * The x extent in unix seconds, normally the query window. Without it the axis shrinks to the
+   * data and hides that a series starts late or ends early.
    */
   xRange?: [number, number];
   /**
-   * Canvas height in CSS pixels. **Omit it to fill the container**, which then has to have a
-   * definite height of its own — a dashboard widget does, a page that grows with its content does
-   * not, and auto-fitting inside one that does not is a resize loop.
+   * Canvas height in CSS pixels. **Omit it to fill the container**, which then needs a definite
+   * height, or the resizing loops.
    */
   height?: number;
   /**
@@ -107,9 +88,8 @@ function prefersDark(): boolean {
 }
 
 /**
- * Draws the annotations in canvas pixels. Bands and spans go under the series
- * (the drawAxes hook runs before them), lines and markers over them (draw runs
- * after), so a threshold line is never hidden by the series it judges.
+ * Draws the annotations in canvas pixels: bands and spans under the series, lines and markers over
+ * them.
  */
 function drawUnder(u: uPlot, a: ChartAnnotations | undefined) {
   if (!a) return;

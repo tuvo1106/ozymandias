@@ -1,18 +1,12 @@
 /**
- * Client for ozyd's metrics query API: metric-name and tag autocomplete,
- * and `/api/v1/query` with a metricql `q`.
- *
- * Every function validates the response shape before returning it. The UI is built against a
- * contract, not against whatever the server happens to send, so a drifted server shows up as a
- * readable error in the page rather than as `undefined is not a function` deep inside the chart.
- * Like health.ts, the fetch implementation is an argument so tests run without a server.
+ * Client for ozyd's metrics query API. Every function checks the response's shape, so a drifted
+ * server is a readable error and not a crash inside the chart. The fetch implementation is an
+ * argument, for tests.
  */
 import type { ResolvedRange } from "./timeRange";
 
 /**
- * An error the UI can show as-is. `status` is the HTTP status when the server
- * answered, and undefined when it could not be reached; callers use it to
- * decide whether retrying could help (a 400 never gets better).
+ * An error the UI can show as it is. `status` is undefined when the server could not be reached.
  */
 export class ApiError extends Error {
   readonly status: number | undefined;
@@ -52,9 +46,8 @@ export interface QueryResult {
 type FetchLike = typeof fetch;
 
 /**
- * Issues a request and turns every failure into an ApiError with a message fit for the page: the
- * server's own `{"error": …}` text when it sent one, otherwise the status line or the network
- * error. Aborts pass through untouched so callers (TanStack Query) can recognise and ignore them.
+ * Issues a request and turns every failure into an ApiError: the server's own `{"error": …}` text
+ * if it sent one. Aborts pass through, for TanStack Query to recognize.
  */
 async function requestJSON(url: string, init: RequestInit, fetchImpl: FetchLike): Promise<unknown> {
   let res: Response;
@@ -80,12 +73,8 @@ export async function getJSON(url: string, fetchImpl: FetchLike = fetch, signal?
 }
 
 /**
- * POSTs a JSON document and reads the JSON answer.
- *
- * The query endpoints take either verb, and the UI uses POST for anything
- * carrying a query: a dashboard's variables are a nested object that would
- * have to be flattened into a query string, and a long filter run through a
- * GET is one proxy's URL limit away from a 414 nobody can reproduce.
+ * POSTs a JSON document and reads the answer. Queries go this way because a long filter in a GET
+ * can hit a proxy's URL limit.
  */
 export async function postJSON(url: string, body: unknown, fetchImpl: FetchLike = fetch, signal?: AbortSignal): Promise<unknown> {
   return requestJSON(
@@ -165,11 +154,7 @@ export interface QueryBody {
   to: number;
 }
 
-/**
- * The body for a query and a resolved window; the interval is left to the server (range/300 rounded
- * to 10 s). POST, as [[postJSON]] says why: the query is free text the author typed, possibly over
- * several lines, and does not belong in a URL.
- */
+/** The body for a query and a resolved window. The server chooses the interval. */
 export function queryBody(q: string, range: ResolvedRange): QueryBody {
   return { q, from: range.from, to: range.to };
 }
@@ -207,10 +192,8 @@ export function isQueryResult(v: unknown): v is QueryResult {
 }
 
 /**
- * Runs an M1 link's structured parameters (`metric=…&filter=…`, as explorerState's legacyParams
- * carries them) and validates the result, whose `query` is the server's translation. GET, because
- * that is the verb those parameters were written for and the only one they fit: they are short, and
- * already a query string.
+ * Runs an older link's structured parameters. The result's `query` is the server's translation.
+ * GET, the only verb that takes them.
  */
 export async function fetchLegacyQuery(
   legacy: string,

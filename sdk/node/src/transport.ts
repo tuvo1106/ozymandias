@@ -1,45 +1,18 @@
 /**
- * The UDP transport: turns finished payloads into datagrams to the agent.
+ * The UDP transport: finished payloads as datagrams to the agent. Fire-and-forget, because losing
+ * an increment beats blocking a request handler.
  *
- * Why UDP (and why that is fine): a metric call must never slow down or break the app that makes
- * it. A UDP send is fire-and-forget — no connection to establish, no acknowledgement to wait for,
- * no back-pressure when the agent is down. The price is at-most-once delivery: a datagram can be
- * lost. For pre-aggregated metrics that is acceptable; a lost increment moves a rate by a hair,
- * whereas a blocked request handler is an outage.
+ * idle -> resolving -> connecting -> connected
+ * a failed lookup or socket error drops what is pending and backs off 5 s
  *
- * Lifecycle (one transport per client):
+ * - The socket is connected, so that a send reaches the kernel synchronously: a flush from an
+ *   `exit` handler depends on it. The kernel then also reports a closed port.
+ * - DNS is looked up at most once per 60 s. Never again would pin a restarted agent's old IP.
+ * - IPv4 is preferred: `localhost` often gives `::1` first, and an agent on a v4 socket would never
+ *   see those datagrams.
+ * - The socket is unref'd, and the pending queue bounded, dropping the oldest.
  *
- * ```
- *   idle ──send──► resolving ──lookup ok──► connecting ──connect cb──► connected
- *    ▲                 │ lookup failed           │ socket error            │
- *    └─────────────────┴── (drop pending, back off 5 s) ◄──────────────────┘
- *                                                   (IP changed after 60 s: reconnect)
- * ```
- *
- * Design choices, each with the alternative it rejects:
- *
- * - **Lazy socket.** Nothing is opened until the first payload, so an
- *   initialized-but-idle process holds no handle.
- * - **Connected socket** (`socket.connect` then `send` without an address)
- *   rather than addressing every datagram. A connected send skips Node's
- *   per-send DNS lookup and goes to the kernel synchronously, which is what
- *   makes a best-effort flush from a `process.on("exit")` handler possible at
- *   all (after `exit` no further callbacks or ticks run). It also makes the
- *   kernel report ICMP "port unreachable" as a send error we can count.
- * - **Our own DNS cache** (at most one lookup per 60 s, 5 s after a failure).
- *   Re-resolving on every send would put a resolver round trip behind every
- *   datagram; never re-resolving would pin a container IP that changed when
- *   the agent restarted.
- * - **IPv4 preferred.** `localhost` often resolves to `::1` first, while an
- *   agent listening on a v4 socket never sees v6 datagrams — and UDP would
- *   lose them silently. Taking the first v4 address avoids that trap.
- * - **Unref'd socket.** An open UDP socket normally keeps Node's event loop
- *   alive; a metrics client must not be the reason a script never exits.
- * - **Bounded pending queue** while resolving/connecting (drop oldest), and
- *   immediate drops during the post-failure back-off: memory stays bounded
- *   however long the agent is unreachable.
- *
- * Every error — DNS, socket, send — is swallowed and counted. Nothing here throws to the caller.
+ * Every error is swallowed and counted.
  *
  * @module
  */
@@ -140,9 +113,8 @@ export const defaultTimers: TimerFns = {
 type State = "idle" | "resolving" | "connecting" | "connected" | "closed";
 
 /**
- * Sends payloads to one agent address over UDP. Not safe to share between
- * clients; each `StatsdClient` owns one. All methods are synchronous and
- * non-throwing; completion is observable only through the counters.
+ * Sends payloads to one agent address over UDP. Synchronous and non-throwing: completion shows only
+ * in the counters. One per `StatsdClient`.
  */
 export class UdpTransport {
   private readonly deps: TransportDeps;
@@ -168,11 +140,7 @@ export class UdpTransport {
     return this.socket !== null;
   }
 
-  /**
-   * Queues or sends one payload. Never throws; failures are counted.
-   *
-   * @param payload - the datagram to send.
-   */
+  /** Queues or sends one payload. Failures are counted. */
   send(payload: Payload): void {
     const c = this.deps.counters;
     if (this.state === "closed") {
@@ -199,10 +167,8 @@ export class UdpTransport {
   }
 
   /**
-   * Waits (at most {@link CLOSE_TIMEOUT_MS}) for queued and in-flight sends, then closes the
-   * socket. Payloads still queued at the deadline are dropped and counted. Idempotent.
-   *
-   * @returns a promise that resolves once the socket is closed; never rejects.
+   * Waits up to {@link CLOSE_TIMEOUT_MS} for queued sends, then closes the socket. What is left is
+   * dropped and counted. Idempotent; never rejects.
    */
   close(): Promise<void> {
     if (this.closePromise) return this.closePromise;

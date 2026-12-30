@@ -1,39 +1,15 @@
-"""The trace writer: a bounded queue of finished chunks, shipped by one background thread.
+"""The trace writer: a bounded queue of finished chunks, posted by one background thread.
 
-Data path for one trace::
+* **The caller never waits on the network.** ``submit`` encodes the chunk and appends it.
+* **The queue holds bytes, not spans.** Thousands of queued objects make the host app run more full
+  garbage collections, each of which stops every request (docs/notes/M7.md).
+* **Bounded memory.** Past ``MAX_QUEUED_CHUNKS`` the *oldest* chunk is dropped and counted.
+* **Best-effort.** A 2 s timeout and no retries, on ``429`` either.
+* **Fork-safe.** The child gets fresh locks, an empty queue (the parent sends what was in it) and
+  a thread of its own.
+* **Flush on exit**, for at most 1 s.
 
-    caller thread (span.finish)          flusher thread (daemon, lazy)
-    ───────────────────────────          ─────────────────────────────
-    root finishes ─► submit(chunk)       every 1 s, or woken at 100 queued chunks:
-        JSON
-        lock ─► append ─► unlock             take everything ─► POST /v1/traces
-        (wake if 100 queued)                 read rate_by_service from the 200 response
-
-Same contract as the statsd client, adapted to HTTP:
-
-* **The caller never waits on the network.** ``submit`` encodes the chunk, takes a lock and
-  appends.
-* **The queue holds bytes, not spans.** Encoding on the caller costs it a few microseconds a
-  trace. Queueing the dicts instead looks cheaper and is not: up to a second of traces is
-  thousands of objects that the garbage collector must track, they outlive its young
-  generations, and the host app then runs more full collections, each of which stops every
-  request for as long as the app's whole heap takes to walk (15 ms in the app this was
-  measured in, docs/notes/M7.md). Bytes are not tracked at all.
-* **Bounded memory.** At most ``MAX_QUEUED_CHUNKS`` chunks wait; past that the
-  *oldest* is dropped and counted (recent traces are worth more, and an agent that is
-  down must not grow the host's heap).
-* **Best-effort.** A 2 s timeout, no retries: a trace that did not arrive is gone, and
-  ``429`` ("agent is busy decoding") is answered by dropping, not by trying again.
-* **Fork-safe.** Threads do not survive ``fork()`` and a lock held by another thread at
-  fork time stays held forever in the child; the after-fork hook gives the child fresh
-  locks, an empty queue (the parent still owns and sends those chunks) and no thread,
-  which restarts on the child's first finished trace.
-* **Flush on exit** with a 1 s budget: the thread drains once more and is joined for at
-  most that long, so a dead agent delays interpreter exit by at most a second.
-
-Rejected alternative: a connection kept open between flushes. One request per second
-does not need it, and a stale keep-alive socket is a failure mode (the first request
-after an agent restart fails) that a fresh connection each time simply does not have.
+Each flush opens a new connection: a kept one would fail the first request after an agent restart.
 """
 
 from __future__ import annotations

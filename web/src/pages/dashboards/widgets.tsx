@@ -1,13 +1,6 @@
 /**
- * The five widget types that draw from `/api/v1/query/batch`.
- *
- * Each takes the widget's definition and the results for it — one per query the definition wrote,
- * with a hole where a query produced nothing — and draws that and nothing else. None of them
- * fetches: a dashboard is one request, so a widget that fetched for itself would be the thing
- * ADR-0018's shared selection exists to avoid.
- *
- * The heatmap lives in its own file, because it draws a distribution from a
- * different endpoint (ADR-0019).
+ * The widget types drawn from `/api/v1/query/batch`. Each takes its definition and one result per
+ * query, with a hole where there is none, and never fetches (ADR-0018).
  */
 import type { TimeRange } from "../../lib/timeRange";
 import { useMemo } from "react";
@@ -37,25 +30,18 @@ export interface WidgetProps {
   /** The window the server evaluated, for a chart's x-axis. */
   xRange?: [number, number];
   /**
-   * The range the dashboard asks for, for the widgets that fetch for
-   * themselves (a service summary) and so cannot wait for xRange: a dashboard
-   * of only those has no metric answer to take a window from.
+   * The range the dashboard asks for, for widgets that fetch for themselves and cannot wait for
+   * xRange.
    */
   range?: TimeRange;
   /** Charts sharing this key share a cursor. */
   syncKey?: string;
   /**
-   * The sketch behind a heatmap, from `/api/v1/query/sketch`. Only a heatmap
-   * has one — it is on the shared props rather than on a second interface
-   * because the grid hands every widget the same object, and a renderer table
-   * keyed by type (see [[DashboardGrid]]) needs every entry to take it.
+   * The sketch behind a heatmap; no other widget has one. On the shared props because the renderer
+   * table gives every widget the same.
    */
   sketch?: SketchState;
-  /**
-   * Warnings the page has already said once above the grid, because every
-   * answering widget carried them (see [[sharedWarnings]]). Left out of this
-   * widget's own list so a sentence is not repeated six times.
-   */
+  /** Warnings the page has already said above the grid ([[sharedWarnings]]). */
   hiddenWarnings?: ReadonlySet<string>;
   /** Monitor transitions to mark on a timeseries, when the overlay is on. */
   markers?: Marker[];
@@ -63,12 +49,7 @@ export interface WidgetProps {
   colorMap?: ColorMap;
 }
 
-/**
- * The first error across a widget's queries, or undefined.
- *
- * First rather than all: the widget has one small box, and two stacked messages in it are read as
- * neither. A widget whose queries all failed the same way says it once.
- */
+/** The first error across a widget's queries, or undefined. Only one, as the box is small. */
 function firstError(
   results: readonly (BatchResult | undefined)[],
 ): string | undefined {
@@ -78,24 +59,16 @@ function firstError(
 }
 
 /**
- * Whether every query the widget has is blank, so nothing was or will be
- * asked: the batch skips a blank query rather than letting the server refuse
- * it. The frame says "No query yet" for this rather than "No data", which
- * would tell the reader a service is silent when nobody asked it anything.
+ * Whether every query is blank, so nothing was asked. The frame says "No query yet" and not "No
+ * data".
  */
 export function unasked(widget: Widget): boolean {
   return !(widget.queries ?? []).some((q) => q.q.trim() !== "");
 }
 
 /**
- * Whether this widget has heard back.
- *
- * The distinction the frame needs: "No data" before anything has arrived tells
- * the reader their service is silent, and a dashboard saying that by accident
- * during a slow first load is worse than saying nothing for a moment.
- *
- * An [[unasked]] widget counts as answered even though nothing came back for it, because no answer
- * is coming: left out, it would wait forever rather than say "No query yet".
+ * Whether this widget has heard back: "No data" before that would call the service silent. An
+ * [[unasked]] one counts, or it would wait for ever.
  */
 function answered(
   widget: Widget,
@@ -105,19 +78,9 @@ function answered(
 }
 
 /**
- * The widget's own complaint about a reducer this build cannot apply, if any.
- *
- * An **error** rather than a warning, which is two decisions.
- *
- * It is the widget's problem and not the query's: the server answered, and this build cannot do
- * what the definition asks of the answer. That is the same thing [[UnknownWidget]] says about a
- * type it cannot draw, and it earns the same treatment — including suppressing "No data", because a
- * toplist whose every reducer is unknown has no rows *and* has series, and telling the reader a
- * reporting service is silent is the failure this whole file keeps circling.
- *
- * And the wording has to hold for all three widgets that take a reducer. The row really is gone
- * from a toplist, but a table keeps the column and fills it with dashes, and a query_value shows
- * one — so "left out" was true of one of them and a lie about a full column of dashes.
+ * The complaint about a reducer this build cannot apply, if any. An error and not a warning, so
+ * that it suppresses "No data": the service is reporting. The wording must hold for a toplist, a
+ * table and a query_value.
  */
 function reducerProblem(widget: Widget): string | undefined {
   const unknown = new Set<string>();
@@ -148,11 +111,8 @@ export interface Line extends LegendLine {
 }
 
 /**
- * Flattens a widget's results into lines.
- *
- * A query that asked for a group-by comes back as several series, and the label has to distinguish
- * them — but a query that produced exactly one ungrouped series is better labelled by the author's
- * `name` than by `metric{*}`, which is what the reader already knows.
+ * Flattens a widget's results into lines. A group is labelled by its tags, and a lone ungrouped
+ * series by the author's `name`.
  */
 export function linesOf(
   widget: Widget,
@@ -231,9 +191,8 @@ const FORMAT_CLASSES = {
 } satisfies Record<FormatColor, string>;
 
 /**
- * The class for a value under a widget's conditional formats, or undefined when no rule matches. A
- * rule naming a colour this build does not have draws in the default colour — the editor shows the
- * unknown name as itself, and a value that renders at all beats one that vanishes.
+ * The class for a value under a widget's conditional formats, or undefined. A colour this build
+ * does not know draws in the default one.
  */
 function formatClass(value: number | null, widget: Widget): string | undefined {
   const format = matchConditionalFormat(value, widget.conditional_formats);
@@ -242,16 +201,9 @@ function formatClass(value: number | null, widget: Widget): string | undefined {
 }
 
 /**
- * Formats one reduced number, honouring the widget's `precision`.
- *
- * Precision is a pointer in the definition because 0 is a real answer, so `undefined` means "pick
- * something sensible" and falls through to the same formatter the charts use — which is what makes
- * a query_value and the chart beside it agree about what 1234.5 looks like.
- *
- * A precision `toFixed` would throw on is drawn as if absent. The server refuses anything outside
- * 0…10, but a draft is not saved yet — an import carrying `precision: 101` reaches this before any
- * server sees it — and a RangeError here would unmount the whole editor with the draft in it. The
- * widget panel's precision field is what says the value is wrong.
+ * Formats one reduced number with the widget's `precision`; 0 counts, and undefined uses the
+ * charts' formatter. A precision that `toFixed` would throw on is ignored: an unsaved import can
+ * carry one, and the RangeError would unmount the editor with the draft.
  */
 export function formatWidgetValue(
   value: number | null,
@@ -381,11 +333,8 @@ export function ToplistWidget({
 }
 
 /**
- * One row per group, one column per query.
- *
- * Grouped on the series label, so a table of "requests" and "errors" by route
- * lines the two queries up on the route rather than on the order they came
- * back in — which is what makes the row mean one thing.
+ * One row per group, one column per query, matched on the group's tags and not on the order they
+ * came in.
  */
 export function TableWidget({
   widget,
@@ -465,12 +414,8 @@ export function TableWidget({
 }
 
 /**
- * A note: the author's markdown, rendered as text.
- *
- * Deliberately *not* rendered as HTML. A dashboard can be created by anyone who can POST one, and
- * turning stored text into markup is how a monitoring page becomes a way to run script in an
- * operator's browser. Paragraphs and line breaks are honoured because that is what the whitespace
- * class does; anything richer waits for a sanitizer we have chosen on purpose.
+ * A note: the author's markdown as plain text. *Not* HTML: anyone who can POST a dashboard could
+ * run script in an operator's browser.
  */
 export function NoteWidget({ widget }: WidgetProps) {
   return (

@@ -1,39 +1,15 @@
 """The statsd client: format on the caller's thread, send on a background thread.
 
-Data path for one call, e.g. ``statsd.increment("page.views")``::
+A call formats one line and appends it to a buffer under a lock. A daemon thread sends the buffer
+every ``flush_interval``, or as soon as it is full.
 
-    caller thread                         flusher thread (daemon, lazy)
-    ─────────────                         ─────────────────────────────
-    sample? (random() < rate)
-    format line (pure, _format.py)
-    lock ─► append to buffer              every flush_interval, or when woken:
-            buffer full? ─► pending ──wake──► lock ─► take pending (+ buffer on timer)
-    unlock                                        unlock ─► UdpTransport.send()
-
-The caller never does I/O. It formats a string, takes a lock for a few list
-operations and returns, which is what lets instrumentation sit on hot paths.
-Sending happens on one daemon thread that wakes every ``flush_interval``
-(100 ms) or as soon as a buffer fills up.
-
-Invariants:
-
-* **Bounded memory.** The buffer never exceeds ``max_payload`` bytes and the
-  queue of full payloads waiting to be sent holds at most
-  ``MAX_PENDING_PAYLOADS``; when it overflows, the *oldest* payload is
-  dropped (recent data is worth more) and its messages are counted as
-  dropped. An unreachable agent can never grow the host's memory.
-* **Nothing raises into the host app.** Every public method is wrapped;
-  an internal failure increments ``errors`` and returns ``None``. The one
-  deliberate exception is user code inside ``timed``, whose exceptions
-  propagate unchanged.
-* **Disabled means inert.** Without an agent host, no socket, thread,
-  ``atexit`` hook or fork hook is ever created.
-* **Fork-safe.** Threads do not survive ``fork()``, and a lock held by another
-  thread at fork time stays held forever in the child. An
-  ``os.register_at_fork(after_in_child=…)`` hook therefore gives the child
-  fresh locks, an empty buffer (the parent still owns and sends those
-  messages; the child would duplicate them), its own socket, and a flusher
-  that restarts on the child's first metric.
+* **Bounded memory.** At most ``MAX_PENDING_PAYLOADS`` payloads wait; past that the *oldest* is
+  dropped and counted.
+* **Nothing raises into the host app**, except user code inside ``timed``, unchanged.
+* **Disabled means inert**: no socket, thread or hook.
+* **Fork-safe.** Threads do not survive ``fork()``, and a lock held at that moment stays held in
+  the child. The after-fork hook gives the child fresh locks, an empty buffer (the parent sends
+  what was in it), its own socket and a new flusher.
 """
 
 from __future__ import annotations
@@ -454,9 +430,8 @@ class StatsdClient:
     ) -> None:
         """Record a sample for a globally mergeable distribution (type ``d``).
 
-        From M2 the agent folds these into a DDSketch, which can be merged
-        across hosts and still answer any percentile within 1% relative error.
-        In M1 the agent treats ``d`` like ``h``.
+        The agent folds these into a DDSketch, which can be merged across hosts and still answer
+        any percentile within 1% relative error.
 
         Args:
             name: Metric name, e.g. ``"http.request.duration"``.

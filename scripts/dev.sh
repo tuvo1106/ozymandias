@@ -9,15 +9,12 @@ cd "$(dirname "$0")/.."
 
 mkdir -p data
 pids=()
-# Job control, so each child below lands in its own process group. Without it they share this
-# script's group, Ctrl-C reaches all three at once, and the shutdown order this script exists to
-# impose never happens — ozyd starts draining at the same instant the agent starts its final flush.
+# Job control puts each child in its own process group. Otherwise Ctrl-C reaches all three at once,
+# and ozyd drains while the agent still has its final flush to send.
 set -m
 
-# Stop in reverse pipeline order: the agent's final flush needs ozyd still listening, or its last
-# buckets are lost (compose gets the same order from depends_on). The `:-` defaults matter under
-# `set -u`: the trap is armed before the three processes exist, so an early Ctrl-C would otherwise
-# abort cleanup on an unbound element and leave whatever did start running.
+# Stop in reverse pipeline order: the agent's final flush needs ozyd. The `:-` defaults are for `set
+# -u`, as the trap is armed before the processes exist.
 cleanup() {
   trap - INT TERM EXIT
   kill -TERM "${pids[1]:-}" "${pids[2]:-}" 2>/dev/null || true
@@ -27,14 +24,10 @@ cleanup() {
 }
 trap cleanup INT TERM EXIT
 
-# One name for both, so ozyd's own metrics and the agent's share a host tag
-# (ozyd's OS hostname on macOS is "name.local" or a DHCP name; see
-# scripts/hostname.sh, which also decides for make up and make smoke).
+# One name for both, so that their self-metrics share a host tag.
 host=$(scripts/hostname.sh)
 OZY_HOSTNAME=$host ./bin/ozyd -config deploy/ozyd.yaml & pids+=($!)
-# The Docker socket the CLI uses (Colima's lives in ~/.colima, not
-# /var/run), so the docker collector sees the same containers `docker ps`
-# does. Unset when there is no Docker: the collector then logs one failure.
+# The Docker socket the CLI uses; Colima's is not in /var/run.
 sock=${OZY_AGENT_COLLECTORS_DOCKER_SOCKET:-$(docker context inspect --format '{{.Endpoints.docker.Host}}' 2>/dev/null | sed -n 's|^unix://||p')}
 # env, because an assignment that comes out of an expansion is not an
 # assignment to the shell; env execs the agent, so $! is still its pid.

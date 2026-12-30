@@ -4,13 +4,9 @@ import { fetchSession, login, UNAUTHORIZED_EVENT } from "../lib/authApi";
 type State = "open" | "login";
 
 /**
- * Puts a password form in front of the app when ozyd asks for one.
- *
- * It renders the app straight away and only swaps to the form on evidence: the
- * session probe says this browser is not logged in, or an API call came back
- * 401. The other order (hold everything until the probe answers) would blank the
- * app for every user of an ozyd with auth off, which is the default, and for the
- * length of a probe that never returns.
+ * Puts a password form in front of the app when ozyd asks for one: the session probe says so, or a
+ * call came back 401. Holding the app until the probe answers would blank it for every user with
+ * auth off.
  */
 export function LoginGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>("open");

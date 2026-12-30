@@ -1,14 +1,7 @@
 /**
- * Time-range math for every time-scoped view.
- *
- * A range is either *relative* ("the last 1h", which slides forward as time passes) or *absolute*
- * (two fixed instants). Relative ranges are what make a view "live": they are stored as the preset
- * name, never as resolved numbers, and are resolved against the clock only at the moment a request
- * is made. If the URL held resolved from/to instead, auto-refresh would re-fetch the same frozen
- * window forever and a shared link would show stale data.
- *
- * Everything here is pure: the current time is always an argument, so tests
- * pin it instead of mocking the clock.
+ * Time-range math. A relative range is stored as its preset and resolved only when a request is
+ * made: resolved numbers would refetch one frozen window for ever. Pure: the current time is an
+ * argument.
  */
 
 /** Relative presets offered by the picker, shortest first. */
@@ -72,9 +65,7 @@ function pad(n: number): string {
 }
 
 /**
- * Formats unix seconds as the value of an `<input type="datetime-local">`
- * ("2026-09-19T14:05") in the browser's local time zone — the zone the user
- * reads and types in. Seconds are dropped; the input has minute precision.
+ * Unix seconds as the value of a `datetime-local` input, in the browser's time zone, to the minute.
  */
 export function toLocalInputValue(unixSeconds: number): string {
   const d = new Date(unixSeconds * 1000);

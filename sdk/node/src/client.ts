@@ -1,25 +1,10 @@
 /**
  * The statsd client: sampling, formatting, buffering and flushing.
  *
- * A metric call does three cheap, synchronous things — decide whether this
- * sample is sent, format one line, append it to an in-memory buffer — and
- * returns. The network is touched only when the buffer is flushed, which
- * happens when:
- *
- * 1. the next line would push the buffer past `maxPayloadBytes` (the buffer
- *    is sent first, then the line starts a new one), or
- * 2. `flushIntervalMs` (100 ms) after the first line entered an empty buffer,
- *    via an **unref'd** one-shot timer, or
- * 3. `flush()` / `close()` is called, or the process is about to exit.
- *
- * Coalescing lines into one datagram (joined by `\n`) is the classic statsd
- * optimisation: a busy request handler emitting ten metrics costs one syscall
- * per 100 ms, not ten per request. The 100 ms bound keeps the added latency
- * far below the agent's 10 s aggregation bucket, so it is invisible in graphs.
- *
- * Why a one-shot timer armed on demand instead of a permanent `setInterval`:
- * an idle process then holds no timer at all, and the timer is unref'd so it
- * never keeps a finished script alive.
+ * A metric call appends one line to a buffer and returns. The buffer is sent when the next line
+ * would push it past `maxPayloadBytes`, `flushIntervalMs` after its first line, or on `flush()`,
+ * `close()` and exit. The timer is one-shot and unref'd, so an idle process holds none and a
+ * finished script is not kept alive.
  *
  * @module
  */
@@ -42,9 +27,8 @@ export interface MetricOptions {
   /** Tags for this call, `key:value` or bare `key`; sent before global tags. */
   tags?: string[];
   /**
-   * Fraction of calls to actually send, in (0, 1]. Below 1 the SDK sends with that probability and
-   * writes `|@rate` so the agent scales counts by `1/rate`. Values ≥ 1 (and the default) mean
-   * "always send"; 0, negative and NaN mean "never send".
+   * Fraction of calls to send, in (0, 1]. Below 1 the line carries `|@rate`, and the agent scales
+   * counts back up. 0, negative and NaN mean "never send".
    */
   sampleRate?: number;
 }
@@ -56,20 +40,15 @@ export interface StatsdStats {
   /** Datagrams handed to the kernel successfully. */
   packets: number;
   /**
-   * Messages the SDK knows it did not send: no agent configured yet, queue
-   * full, the send call itself failed, or a NaN/Inf value.
+   * Messages the SDK knows it did not send: no agent yet, a full queue, a failed send, NaN or ±Inf.
    *
-   * Not a delivery guarantee in the other direction. UDP has no acknowledgement, so a message
-   * counted `sent` was handed to the kernel and nothing more. When the agent's port is closed, the
-   * kernel learns that asynchronously (ICMP port-unreachable) *after* the send succeeded: those
-   * messages stay counted `sent` and the failure shows up in `errors` instead. Read the two
-   * together — a healthy client has `errors` at 0.
+   * `sent` means handed to the kernel, not delivered: with the agent's port closed, messages count
+   * as `sent` and the failure shows in `errors`.
    */
   dropped: number;
   /**
-   * Internal errors swallowed (DNS, socket, send, unexpected exceptions),
-   * including asynchronous ones that arrive after a send appeared to succeed.
-   * This is the field that goes non-zero when the agent is not listening.
+   * Internal errors swallowed, including those that arrive after a send appeared to succeed.
+   * Non-zero when the agent is not listening.
    */
   errors: number;
 }
@@ -97,9 +76,8 @@ const encoder = new TextEncoder();
 const NEWLINE_BYTES = 1;
 
 /**
- * An enabled statsd client bound to one agent address. Created by `init()`
- * when an agent host is configured; the exported `statsd` facade forwards to
- * it. Every public method is non-throwing and returns immediately.
+ * An enabled statsd client bound to one agent address, created by `init()`. Every public method is
+ * non-throwing and returns at once.
  */
 export class StatsdClient {
   private readonly config: ResolvedConfig;
@@ -142,16 +120,7 @@ export class StatsdClient {
     );
   }
 
-  /**
-   * Records a numeric metric. Shared by every numeric method; see the facade
-   * in index.ts for per-type semantics.
-   *
-   * @param type - the statsd type.
-   * @param name - metric name.
-   * @param value - the value; anything that is not a finite number is dropped
-   *   and counted.
-   * @param opts - tags and sample rate.
-   */
+  /** Records a numeric metric. A value that is not a finite number is dropped and counted. */
   metric(type: MetricType, name: string, value: number, opts: MetricOptions | undefined): void {
     // Not Number(value): null and [] would become 0.
     const numeric = typeof value === "number" || typeof value === "bigint";
@@ -164,22 +133,12 @@ export class StatsdClient {
     this.emit(type, name, formatted, opts);
   }
 
-  /**
-   * Records a set member. Numbers are sent in their string form.
-   *
-   * @param name - metric name.
-   * @param member - the member to count distinct occurrences of.
-   * @param opts - tags and sample rate.
-   */
+  /** Records a set member. Numbers are sent in their string form. */
   set(name: string, member: string | number, opts: MetricOptions | undefined): void {
     this.emit("s", name, sanitizeTag(String(member)), opts);
   }
 
-  /**
-   * Current counters. The object is a copy, so callers can keep it.
-   *
-   * @returns a snapshot of sent/packets/dropped/errors.
-   */
+  /** A copy of the current counters. */
   stats(): StatsdStats {
     return { ...this.counters };
   }
@@ -211,10 +170,8 @@ export class StatsdClient {
   }
 
   /**
-   * Flushes, then releases the socket once in-flight datagrams are handed to
-   * the kernel (bounded wait). Later calls on this client are ignored.
-   *
-   * @returns a promise that resolves when the socket is closed; never rejects.
+   * Flushes, then releases the socket once in-flight datagrams reach the kernel (bounded wait).
+   * Never rejects; later calls are ignored.
    */
   close(): Promise<void> {
     if (!this.closed) {

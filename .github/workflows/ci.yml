@@ -1,27 +1,10 @@
-# CI — the full gate (ADR-0024). pre-commit (lefthook.yml) runs the fast checks on each commit;
-# there is no pre-push hook. This runs the checks `make ci` runs — lint through golangci-lint-action
-# rather than `make lint`, and a web production build on top — on every pull request, on a clean
-# machine, and `ci` is a required check on main, so no pull request merges without passing it. It
-# also runs on every push to main: the ruleset does not require a branch to be up to date, so two
-# pull requests green on their own can merge into a main neither was tested against, and this is
-# what sees that main. The repo is public, so the minutes are free.
+# The full gate (ADR-0024): what `make ci` runs, plus a web production build. On every push to main
+# too: two pull requests that are green apart can break it together.
 #
-# It runs everything `make ci` runs except the parts that need more than a
-# checkout: `make smoke` (wants the compose stack), the crash loop and
-# `fuzz-long` (minutes of wall clock). Those stay manual, once per milestone.
-# The short fuzz pass is *not* one of the exceptions — it is the only automated
-# guard on the decoders that read corrupt input, so it runs here too.
+# The jobs run side by side (ADR-0066). `ci`, the last one, is the required check. A new job must be
+# added to its `needs`; `make docs-check` fails if one is missing.
 #
-# The jobs run side by side (ADR-0066): one after another they took 16 minutes. `ci`, the last one,
-# is the required check and passes only if every other job passed. A new job must be added to its
-# `needs`, or it would run and block nothing; `make docs-check` fails if one is missing.
-#
-# It runs on *every* pull request, with no paths-ignore. Two reasons. `ci` is a required status
-# check on main, and a check that is required but never reported leaves the pull request waiting
-# forever — a paths-ignore that skips the whole workflow does not mark it passed, it marks it
-# missing, so a docs-only PR would simply never be mergeable. And a docs-only change is not a no-op
-# here: `make ci` runs `make docs-check`, which is the gate that silently stopped checking anything
-# when the self-metrics were renamed.
+# No paths-ignore: a required check that is never reported blocks a pull request for ever.
 name: ci
 
 on:
@@ -39,17 +22,8 @@ concurrency:
 
 jobs:
   test:
-    # ubuntu-latest, deliberately, even though it migrates to Ubuntu 26 on 2026-10-19. Every tool
-    # these jobs run is pinned by a file in the repo, so the image chooses none of them: go.mod
-    # (Go), web/.nvmrc (Node), sdk/python/.tool-versions (uv) and sdk/python/.python-version (the
-    # interpreter), .golangci-lint-version (the linter). Pinning the image instead would trade that
-    # for one that quietly stops getting security updates and is eventually removed, which is the
-    # worse failure for a backstop.
-    #
-    # That list is load-bearing, not decoration. Before this it was untrue of the Python half — uv
-    # and the interpreter were both whatever the image and the day supplied — which meant the SDK's
-    # 90% coverage gate could move to a different interpreter with no commit to this repo, and show
-    # up as a red required check on somebody else's pull request.
+    # Not a pinned image: every tool these jobs run is pinned by a file in the repo, and an old
+    # image stops getting security updates.
     runs-on: ubuntu-latest
     # Above check-coverage.sh's own 25m `go test -timeout`, so a slow package
     # is reported by the test binary rather than killed by the job.
@@ -71,10 +45,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      # version-file, not version: Dependabot rewrites `uses:` references and never a step's `with:`
-      # inputs, so a version pinned inline here would be the one thing in the job it cannot keep
-      # current — and `make lint` could not read it either, so a local `make ci` and CI would lint
-      # with different binaries and neither would say so.
+      # version-file, so that `make lint` reads the same version.
       - uses: golangci/golangci-lint-action@v9
         with:
           version-file: .golangci-lint-version
@@ -128,18 +99,9 @@ jobs:
           node-version-file: web/.nvmrc
           cache: npm
           cache-dependency-path: web/package-lock.json
-      # Pinned to an exact version, unlike the others: astral-sh/setup-uv stopped publishing a
-      # floating major tag after v7, so @v10 does not resolve and the job fails before any step
-      # runs. Dependabot keeps this one current.
-      #
-      # uv's own version comes from sdk/python/.tool-versions, not a `with:`
-      # input, for the same reason as the linter below — an inline pin is the
-      # one thing Dependabot cannot reach, and nothing local could read it.
-      #
-      # Deliberately .tool-versions and not [tool.uv] required-version in
-      # pyproject: uv enforces required-version on *itself*, so pinning there
-      # does not pin CI, it stops anyone whose uv differs from running the
-      # test suite at all. `make sdk-check` warns on a mismatch instead.
+      # An exact version, because astral-sh/setup-uv has no floating major tag after v7. uv's own
+      # version is in sdk/python/.tool-versions, and not in pyproject's required-version, which
+      # would stop anyone with another uv from running the tests.
       - uses: astral-sh/setup-uv@v10.2.0
         with:
           version-file: sdk/python/.tool-versions

@@ -20,9 +20,8 @@ export interface TimeRangePickerProps {
 const CUSTOM = "custom";
 
 /**
- * Relative presets plus a custom absolute window. Choosing "Custom…" opens two local-time inputs
- * prefilled with the window currently shown, so narrowing "the last hour" to a fixed incident
- * window is one edit, not two typed timestamps. The absolute range only reaches the URL on Apply.
+ * Relative presets, and a custom absolute window that opens on the one currently shown and reaches
+ * the URL on Apply.
  */
 export function TimeRangePicker({ range, onChange, now = Date.now }: TimeRangePickerProps) {
   const [editing, setEditing] = useState(range.kind === "absolute");

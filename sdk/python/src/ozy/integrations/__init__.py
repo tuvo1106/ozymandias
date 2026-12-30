@@ -1,17 +1,8 @@
 """Integrations: small adapters from a library or framework to the public tracer API.
 
-Each integration is built **only** on what ``ozy.tracer`` (and ``ozy.statsd``) expose,
-so a third party can write one with exactly the same power; see "Writing your own
-integration" in ``docs/sdk/python.md``. Importing this package imports nothing it
-targets: the ASGI and WSGI middlewares speak their specs rather than a framework's classes, and
-every other integration imports its library lazily inside ``is_available()``/``patch()``
-and does nothing when it is absent. That is how the SDK keeps zero dependencies.
-
-The contract (:class:`Integration`): a ``name``, ``is_available()`` (can I patch? no
-side effects), ``patch()`` and ``unpatch()``, both idempotent and neither allowed to
-raise into the host. :func:`patch` and :func:`patch_all` enforce that last part: an
-integration that fails is logged and skipped, because instrumentation must not stop an
-app booting.
+They use only what ``ozy.tracer`` and ``ozy.statsd`` expose, so a third party can write one too
+(``docs/sdk/python.md``). A target library is imported lazily, inside ``is_available()`` or
+``patch()``, and its absence is a no-op. An integration that fails is logged and skipped.
 """
 
 from __future__ import annotations

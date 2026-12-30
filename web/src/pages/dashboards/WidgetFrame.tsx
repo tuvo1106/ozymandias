@@ -1,23 +1,7 @@
 /**
- * The box every widget is drawn in: a title, and whatever the widget could not draw.
- *
- * Every widget has the same three failure modes and they are worth showing the
- * same way each time, because the reader's question is always "is this widget
- * broken or is the system quiet?":
- *
- *   - **an error** — this query was refused, and the message says why. It is
- *     per widget rather than per dashboard on purpose (ADR-0017): one typo in
- *     one widget must not blank the other eleven. It is drawn *beside* the
- *     body and not instead of it, for the same reason one level down: a
- *     two-query chart whose second query has a typo still has a first query
- *     that answered, and throwing that line away is the per-widget version of
- *     the mistake ADR-0017 is about.
- *   - **warnings** — it answered, and something about the answer is worth
- *     knowing (a variable that resolved to nothing, a series cap hit). Shown
- *     beside the data, never instead of it.
- *   - **nothing** — it answered with no series at all, which is a legitimate
- *     picture of a service that is not reporting. Saying "no data" is the
- *     difference between that and a widget that failed silently.
+ * The box every widget is drawn in, with what it could not draw: an error (this query was refused;
+ * the others still show, ADR-0017), warnings beside the data, or "no data", so that a silent
+ * service and a broken widget look different.
  */
 import type { ReactNode } from "react";
 
@@ -31,15 +15,13 @@ export interface WidgetFrameProps {
   /** Facts about the picture that are not a problem; drawn quietly beside the title. */
   note?: string;
   /**
-   * True when the widget answered and has nothing to draw. False while the answer is still on its
-   * way — "No data" written before anything has arrived tells the reader their service is silent,
-   * which is the one thing a dashboard must not say by accident.
+   * True when the widget answered and has nothing to draw. False while the answer is on its way:
+   * "No data" then would call the service silent.
    */
   empty?: boolean;
   /**
-   * True when the widget has nothing to ask: every query is blank. A fourth state beside error,
-   * warnings and empty, because "No data" says the service is silent, and a widget with no query
-   * has not asked anybody — which is every new widget in the editor.
+   * True when every query is blank, as in a new widget: "No data" would be wrong, since nobody was
+   * asked.
    */
   unasked?: boolean;
   children?: ReactNode;

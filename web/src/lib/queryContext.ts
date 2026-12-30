@@ -1,23 +1,9 @@
 /**
- * What is being typed at the caret of a metricql query: the autocomplete's one question.
+ * What is being typed at the caret of a metricql query. A scanner and not a parser, because the
+ * text under a caret is almost never a whole query. Text that is wrong offers nothing and never
+ * throws; the server's parse error explains it.
  *
- * **A scanner, not a parser**, and deliberately so. A parser answers "is this
- * a query", and the text under an editor's caret almost never is one — it is
- * `sum:http.req` or `avg:x{service:ap` — so a parser would fail on exactly the
- * input this exists for. What completion needs is weaker: which *position* in
- * the grammar the caret is in (an aggregator, a metric, a tag key, a value, a
- * modifier) and which metric and key the position belongs to. That is a state
- * machine over the text before the caret, which tolerates everything after it
- * being missing.
- *
- * It is tolerant in the other direction too: text that is simply wrong (`sum:x{a:b}}`) lands in a
- * state that offers nothing rather than throwing, because the server's parse error is what tells
- * the author it is wrong (POST /api/v1/query/validate) and a second opinion from here would only be
- * able to disagree with it.
- *
- * The grammar this follows is docs/query-language.md; the words it completes
- * come from metricqlVocabulary.json, which a Go test generates from the
- * parser's own tables so the two cannot drift.
+ * The grammar is docs/query-language.md.
  */
 
 /** The positions the editor can complete, and what each needs to know. */
@@ -95,11 +81,8 @@ const isKeyChar = (c: string) => /[A-Za-z0-9_.\-/]/.test(c);
 const isSpace = (c: string) => c === " " || c === "\t" || c === "\n" || c === "\r";
 
 /**
- * The completion context at `caret`.
- *
- * `from`…`to` is the span a chosen completion replaces: from the start of the word being typed to
- * the end of it, *including* the part after the caret, so completing in the middle of
- * `http.re|quest` replaces the whole name rather than leaving `quest` stranded after the insertion.
+ * The completion context at `caret`. `from`…`to` is what a completion replaces: the whole word,
+ * including the part after the caret.
  */
 export function completionContext(text: string, caret: number): CompletionContext {
   const end = Math.max(0, Math.min(caret, text.length));

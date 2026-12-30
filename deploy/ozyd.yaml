@@ -91,7 +91,7 @@ log:
   format: text
 
 provisioning:
-  # Directories of dashboard (M3) and monitor (M6) JSON definitions, upserted by `uid` at startup.
+  # Directories of dashboard and monitor JSON definitions, upserted by `uid` at startup.
   # Several are allowed, so an app can mount its own directory next to ozymandias's — a later
   # directory wins, which is how an app deliberately overrides a stock dashboard.
   #
@@ -109,7 +109,7 @@ provisioning:
   #   - ./deploy/dashboards
   #   - /etc/ozy/dashboards.d   # an app's own, mounted
   #
-  # Monitor definitions (M6), upserted by `uid` the same way. A list of its own
+  # Monitor definitions, upserted by `uid` the same way. A list of its own
   # because each provisioner reads every *.json in its directories as its own
   # kind. The container uses /etc/ozy/monitors.
   monitor_paths:
@@ -189,9 +189,9 @@ notifiers:
   #     from: ozymandias@localhost
 
 pipeline:
-  # direct: a request is stored before it is answered (the pre-M7 path).
-  # queued: a request is made durable in a queue and answered; consumers feed
-  # the stores. 202 then means "durable", not "queryable" (docs/wire-protocol.md).
+  # direct: a request is stored before it is answered. queued: a request is made durable in a queue
+  # and answered, and consumers feed the stores: 202 then means "durable", not "queryable"
+  # (docs/wire-protocol.md).
   mode: queued
   queue:
     # Per-topic size cap. A full topic answers 429 + Retry-After and never drops

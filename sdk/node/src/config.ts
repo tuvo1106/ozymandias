@@ -1,17 +1,10 @@
 /**
- * Configuration: `init()` arguments layered over `OZY_*` environment variables, over defaults.
+ * Configuration: `init()` arguments over `OZY_*` environment variables over defaults, as in the
+ * Python SDK. An empty string counts as unset, since orchestrators render `FOO=` for a missing
+ * value.
  *
- * The precedence rule is "an argument that is set wins, otherwise the environment, otherwise the
- * default" — the rule both SDKs follow (M1 spec), so a service can be configured entirely from its
- * deployment (env) while tests and scripts can pin values in code. An empty string counts as
- * *unset* in both layers: container orchestrators commonly render `FOO=` for a variable that has no
- * value, and treating that as "the host is the empty string" would turn a disabled SDK into a
- * broken one.
- *
- * The single most important decision made here is {@link ResolvedConfig.enabled}:
- * without an agent host the SDK is inert — no socket, timer or exit hook is
- * ever created. That is what lets a library or app ship with the SDK wired in
- * and still behave identically where no agent runs.
+ * Without an agent host the SDK is inert ({@link ResolvedConfig.enabled}): no socket, timer or exit
+ * hook is ever created.
  *
  * @module
  */
@@ -23,9 +16,8 @@ export const DEFAULT_STATSD_PORT = 8125;
 /** Default agent trace-intake port (wire-protocol hop B). */
 export const DEFAULT_TRACE_PORT = 8126;
 /**
- * Default maximum datagram payload: one Ethernet MTU (1500) minus IPv4 (20) and UDP (8) headers,
- * minus 40 bytes of slack for IP options/tunnels — the extended StatsD convention. Bigger datagrams
- * would be fragmented, and losing any fragment loses the whole datagram.
+ * One Ethernet MTU (1500) minus the IPv4 (20) and UDP (8) headers and 40 bytes of slack. A bigger
+ * datagram is fragmented, and losing one fragment loses it all.
  */
 export const DEFAULT_MAX_PAYLOAD_BYTES = 1432;
 /** Default upper bound on how long a message sits in the buffer. */
@@ -68,9 +60,8 @@ export interface InitOptions {
   /** Log SDK-internal events to stderr. Env: `OZY_DEBUG` (`1`/`true`). */
   debug?: boolean;
   /**
-   * Maximum bytes per datagram; messages are coalesced up to this size.
-   * Default 1432. The agent reads datagrams of up to 8192 bytes, so values up
-   * to that are safe on loopback, where there is no MTU to respect.
+   * Maximum bytes per datagram, 1432 by default. The agent reads up to 8192, which is safe on
+   * loopback.
    */
   maxPayloadBytes?: number;
   /** Maximum time a message waits in the buffer, in ms. Default 100. */
@@ -119,24 +110,12 @@ function positiveInt(arg: number | undefined, envValue: string | undefined, fall
   return fallback;
 }
 
-/**
- * Parses a boolean-ish environment value. Only explicit truthy spellings
- * enable a flag, so a typo leaves the default (off) rather than turning it on.
- *
- * @param value - the raw variable value.
- * @returns true for `1`, `true`, `yes`, `on` (any case).
- */
+/** True for `1`, `true`, `yes`, `on` in any case, so a typo leaves a flag off. */
 export function parseBool(value: string | undefined): boolean {
   return value !== undefined && /^(1|true|yes|on)$/i.test(value.trim());
 }
 
-/**
- * Parses `OZY_TAGS`: comma-separated, whitespace-trimmed, empty entries
- * dropped (so a trailing comma is harmless).
- *
- * @param value - the raw variable value.
- * @returns the tag list, possibly empty.
- */
+/** Parses `OZY_TAGS`: comma-separated, trimmed, without empty entries. */
 export function parseTags(value: string | undefined): string[] {
   if (!value) return [];
   return value
@@ -146,15 +125,8 @@ export function parseTags(value: string | undefined): string[] {
 }
 
 /**
- * Layers `init()` options over the environment over defaults.
- *
- * Invalid numeric settings (a port of `abc`, a negative payload size) fall
- * back to the default instead of throwing: configuration mistakes must not be
- * able to crash the host app at startup. Debug mode reports what was chosen.
- *
- * @param options - the `init()` arguments.
- * @param env - the environment to read, normally `process.env`.
- * @returns the resolved configuration.
+ * Layers `init()` options over the environment over defaults. An invalid number falls back to its
+ * default: a configuration mistake must not crash the host app.
  */
 export function resolveConfig(options: InitOptions, env: Env): ResolvedConfig {
   // An explicit "" means off, and must not fall through to the environment.

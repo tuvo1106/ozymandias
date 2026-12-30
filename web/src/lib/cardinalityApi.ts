@@ -1,10 +1,6 @@
 /**
- * Client for the cardinality endpoints behind the Metric Summary page:
- * series per metric (`/api/v1/metrics/cardinality`) and, for one metric, the tag keys that make
- * them (`/api/v1/tags/cardinality`). See ADR-0023 for what is counted.
- *
- * As everywhere in lib/, a response is checked before it is used, so a drifted server is a readable
- * error on the page rather than a TypeError in a table.
+ * Client for the cardinality endpoints behind the Metric Summary page. ADR-0023 says what is
+ * counted. Every response is checked.
  */
 import { ApiError, getJSON } from "./metricsApi";
 

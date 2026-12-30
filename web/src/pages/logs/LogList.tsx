@@ -19,9 +19,7 @@ export interface LogListProps {
 }
 
 /**
- * A virtualized list: only the rows in view (plus overscan) are in the DOM,
- * so tens of thousands of logs cost the same as fifty. Rows are single-line
- * and fixed-height; the full message is in the detail panel.
+ * A virtualized list: only the rows in view are in the DOM. Rows have one line and a fixed height.
  */
 export function LogList({ logs, columns, selected, onSelect, onNearEnd, height: fixed }: LogListProps) {
   const [box, setBox] = useState<HTMLDivElement | null>(null);

@@ -1,17 +1,9 @@
 /**
- * One monitor: where it is now, how it got there, and who was told.
+ * One monitor: its groups, their timeline over the last day, the same day replayed with the
+ * transitions that really happened, its history and its notifications. The replay reads today's
+ * data, so late data or an edit can make the two disagree.
  *
- * - **Groups**: each group's state, worst first, with when it entered it.
- * - **Timeline**: each group's status over the last day, read backwards from
- *   its state through its transitions (lib/monitorView.ts).
- * - **Chart**: the last day replayed (the same backtest the editor runs), with
- *   markers at the transitions that *really* happened. Where the two disagree
- *   is worth looking at: the replay reads today's data, and late data or an
- *   edit since would explain a difference.
- * - **History** and the **notification log**: the events, newest first.
- *
- * Mute, unmute, test notification, edit and delete are here. Delete asks twice in the page rather
- * than through `window.confirm`, which blocks the whole tab and every test of it.
+ * Delete asks twice in the page: `window.confirm` blocks the tab and every test of it.
  */
 import { Panel } from "../../ui/Panel";
 import { useQueryClient } from "@tanstack/react-query";

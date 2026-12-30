@@ -9,9 +9,8 @@ export function tint(color: string, alpha: number): string {
 }
 
 /**
- * The colour with its variables replaced by their values in the current theme. A canvas does not
- * know CSS variables and ignores a colour that has one, so it would draw in whatever colour came
- * before. An unknown variable is left in place (jsdom has no stylesheet).
+ * The colour with its CSS variables resolved. A canvas ignores a colour that has one, and would
+ * keep the colour before it.
  */
 export function resolveColor(color: string): string {
   const root = getComputedStyle(document.documentElement);

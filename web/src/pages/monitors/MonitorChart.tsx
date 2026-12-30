@@ -8,9 +8,8 @@ import { backtestData, levelAnnotations, transitionMarkers, windowSpan } from ".
 import type { Backtest, Levels } from "../../lib/monitorsApi";
 
 /**
- * The evaluated line with its bands, the window an evaluation reads, and a
- * marker per transition. `markers` overrides the backtest's own (the detail
- * page draws what really happened over the line the backtest replays).
+ * The evaluated line with its bands, the window an evaluation reads, and a marker per transition.
+ * `markers` overrides the backtest's own.
  */
 export function MonitorChart({
   backtest,

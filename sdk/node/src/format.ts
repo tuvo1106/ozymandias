@@ -1,16 +1,9 @@
 /**
- * extended StatsD line formatting — the only part of the SDK that decides bytes.
+ * extended StatsD line formatting (docs/wire-protocol.md §A): the only part of the SDK that decides
+ * bytes. Pure functions, checked against goldens the Go parser and the Python SDK load too.
  *
- * The normative spec is docs/wire-protocol.md §A ("What a client sends") and the byte-exact goldens
- * in pkg/wire/testdata/statsd/sdk-cases.json, which the Go parser tests, this SDK and the Python
- * SDK all load. Keeping every byte decision in these few pure functions is what makes that contract
- * testable: no socket, clock or randomness is involved here.
- *
- * Why the client does so little normalization: the agent is the normalizer of record (lowercasing,
- * length limits, character sets). A client only has to make sure one bad value cannot corrupt the
- * *framing* of a datagram — `|` separates sections, `,` separates tags, `\n` separates messages,
- * and `:` ends a name. Doing more here would mean three implementations (Go, Python, Node) of the
- * same rules that could drift apart.
+ * The agent normalizes names and tags. The client only keeps a bad value from corrupting the
+ * framing: `|`, `,`, `:` and newline.
  *
  * @module
  */
@@ -19,23 +12,11 @@
 export type MetricType = "c" | "g" | "h" | "d" | "ms" | "s";
 
 /**
- * Formats a numeric value in the canonical number form of wire-protocol §A:
- * the shortest decimal that round-trips a float64, written positionally when the decimal exponent
- * is in `[-4, 16)` and in exponent form outside it, with a signed exponent of at least two digits.
- * Integral values carry no decimal point (`1`, not `1.0`) and `-0` prints as `0`.
+ * Formats a number in the canonical form of wire-protocol §A: the shortest digits that round-trip,
+ * positional for exponents in `[-4, 16)`. Null for NaN and ±Infinity.
  *
- * `String(value)` is *not* that form. Its thresholds are different — plain digits up to `1e21` and
- * down to `1e-7`, and an unpadded exponent — so `1e16` would be `10000000000000000` here and
- * `1e+16` from the Python SDK. Both parse back to the same float64, but the two SDKs promise the
- * same bytes for the same call, and the shared goldens compare bytes.
- *
- * `toExponential()` with no argument is the shortest round-tripping digits
- * (ECMA-262: "as many digits as necessary to uniquely specify the Number"),
- * which is where the digits come from; only the placement is decided here.
- *
- * @param value - the number to format.
- * @returns the decimal string, or `null` for NaN and ±Infinity, which the
- *   agent would reject as a parse error — they are dropped client-side.
+ * Not `String(value)`, whose thresholds differ: the two SDKs promise the same bytes for the same
+ * call.
  */
 export function formatNumber(value: number): string | null {
   if (!Number.isFinite(value)) return null;
@@ -53,39 +34,22 @@ export function formatNumber(value: number): string | null {
 const NAME_UNSAFE = /[|:,\n]/g;
 const TAG_UNSAFE = /[|,\n]/g;
 
-/**
- * Makes a metric name safe for the datagram: `|`, `:`, `,` and newline become `_`. `:` is included
- * only for names because it is what ends the name section (`name:value|type`); inside a tag it
- * separates key from value and must survive.
- *
- * @param name - the metric name as the caller gave it.
- * @returns the name with framing characters replaced.
- */
+/** Replaces `|`, `:`, `,` and newline in a metric name with `_`. A colon ends the name. */
 export function sanitizeName(name: string): string {
   return name.replace(NAME_UNSAFE, "_");
 }
 
 /**
- * Makes a tag or a set member safe: `|`, `,` and newline become `_`; `:` is
- * kept because it separates a tag's key from its value.
- *
- * @param tag - a `key:value` tag, a bare key, or a set member.
- * @returns the string with framing characters replaced.
+ * Replaces `|`, `,` and newline in a tag or set member with `_`. A colon separates key and value,
+ * and stays.
  */
 export function sanitizeTag(tag: string): string {
   return tag.replace(TAG_UNSAFE, "_");
 }
 
 /**
- * Builds the global tag list appended to every message: the configured tags, then `service:`,
- * `env:` and `version:` for whichever of those are set, in that order (wire-protocol §A). It is
- * computed once at `init()` so the hot path only concatenates.
- *
- * @param tags - the `init()` / `OZY_TAGS` tags.
- * @param service - the service name, if any.
- * @param env - the environment, if any.
- * @param version - the version, if any.
- * @returns sanitized tags in wire order.
+ * The tags appended to every message: the configured ones, then `service:`, `env:` and `version:`
+ * where set, in that order (wire-protocol §A). Computed once, at `init()`.
  */
 export function globalTags(
   tags: readonly string[],
@@ -101,22 +65,9 @@ export function globalTags(
 }
 
 /**
- * Assembles one extended StatsD line in the canonical section order:
- * `name:value|type`, then `|@rate` only when the rate is below 1, then
- * `|#tags` (call tags first, then global tags). The agent accepts any section
- * order; a fixed order is what lets the goldens compare bytes.
- *
- * The sampling *decision* is not made here — the caller has already decided to send. This function
- * only records the rate so the agent can scale counts back up by `1/rate`.
- *
- * @param name - the metric name (sanitized here).
- * @param value - an already-formatted value (a number via {@link formatNumber}
- *   or a sanitized set member).
- * @param type - the metric type.
- * @param sampleRate - the rate the message was sampled at; omitted when ≥ 1.
- * @param callTags - the call's tags (sanitized here).
- * @param global - pre-sanitized global tags from {@link globalTags}.
- * @returns the line, without a trailing newline.
+ * Assembles one line: `name:value|type`, `|@rate` below 1, `|#tags`, call tags first. `value` is
+ * already formatted and `global` already sanitized. The caller has made the sampling decision; the
+ * rate is only recorded.
  */
 export function formatLine(
   name: string,

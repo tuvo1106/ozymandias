@@ -1,28 +1,11 @@
 /**
- * The trace writer: a bounded queue of finished chunks, flushed to the agent
- * over HTTP (`POST /v1/traces`, wire-protocol.md §B).
+ * The trace writer: a bounded queue of finished chunks, flushed to the agent over HTTP (`POST
+ * /v1/traces`, docs/wire-protocol.md §B). Traces are best-effort:
  *
- * Traces are best-effort, and every choice here follows from that:
- *
- * - **Bounded queue, drop-oldest.** When the agent is down the queue fills;
- *   the newest traces are the ones worth keeping, and memory stays bounded
- *   however long the outage lasts. Drops are counted, never silent.
- * - **No retries.** A retry holds spans in memory exactly when the system is
- *   already struggling, and a late trace is worth little. A failed request
- *   drops its chunks and moves on.
- * - **One request in flight.** Flushes that arrive while one is running wait
- *   for the next tick; the queue absorbs the burst.
- * - **Never keeps the process alive.** The timer and the request socket are
- *   `unref`'d. The one exception is the exit flush, which deliberately holds
- *   the loop for at most its budget, because otherwise short scripts would
- *   always lose their last trace.
- * - **`node:http`, not `fetch`.** The SDK wraps `globalThis.fetch` for
- *   tracing; a writer built on it would trace (and recursively flush) its own
- *   traffic.
- * - **No timer while idle.** The flush timer is armed by the first enqueued
- *   chunk, so an initialized-but-quiet process holds nothing.
- *
- * Nothing in this module throws to its caller.
+ * - A full queue drops the oldest, counted. A failed request drops its chunks and is not retried.
+ * - One request is in flight at a time, and no timer runs while idle.
+ * - Timer and socket are unref'd. Only the exit flush holds the loop, within its budget.
+ * - It uses `node:http`: the SDK wraps `fetch`, and would trace its own traffic.
  *
  * @module
  */
@@ -95,13 +78,7 @@ export class TraceWriter {
     this.timeoutMs = opts.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
   }
 
-  /**
-   * Queues one chunk (all spans one process finished for one trace). The chunk is serialized
-   * immediately: after this call the tracer may reuse or mutate its spans without racing the
-   * flusher, and the queue's memory cost is a known number of bytes.
-   *
-   * @param chunk - the finished, normalized spans.
-   */
+  /** Queues one chunk. It is serialized at once, so the tracer may reuse its spans. */
   enqueue(chunk: WireSpan[]): void {
     try {
       if (this.closed || chunk.length === 0) return;
@@ -140,10 +117,8 @@ export class TraceWriter {
   }
 
   /**
-   * Sends what is queued, in requests of bounded size, one at a time. Resolves
-   * when the queue it saw has been attempted; never rejects.
-   *
-   * @returns a promise for the end of the flush.
+   * Sends what is queued, one bounded request at a time. Resolves once that has been attempted;
+   * never rejects.
    */
   flush(): Promise<void> {
     if (this.inflight) return this.inflight;
@@ -249,12 +224,8 @@ export class TraceWriter {
   }
 
   /**
-   * The exit flush: sends what is queued, holding the event loop open for at
-   * most `budgetMs` (the one place this module is allowed to). Anything still
-   * queued after the budget is abandoned with the process.
-   *
-   * @param budgetMs - longest to wait.
-   * @returns a promise that resolves by the budget at the latest.
+   * Sends what is queued, holding the event loop open for at most `budgetMs`. The rest is lost with
+   * the process.
    */
   async flushOnExit(budgetMs = EXIT_BUDGET_MS): Promise<void> {
     if (this.queue.length === 0 && !this.inflight) return;
@@ -276,10 +247,7 @@ export class TraceWriter {
   }
 
   /**
-   * Flushes with the exit budget, then refuses further chunks and clears the
-   * timer. Safe to call twice.
-   *
-   * @returns a promise that never rejects.
+   * Flushes with the exit budget, then refuses further chunks. Safe to call twice; never rejects.
    */
   async close(): Promise<void> {
     await this.flushOnExit();

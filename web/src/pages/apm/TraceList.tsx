@@ -21,10 +21,8 @@ export interface TraceListProps {
 }
 
 /**
- * Entry spans as a virtual list: only the rows in view are in the DOM, so a long search costs what
- * a short one does. A row is a link to the trace view, which makes it middle-clickable and keyboard
- * reachable without row-level handlers. Failed entry spans, and traces where some other span
- * failed, are told apart: the second is not the user's error, but is the one to look at.
+ * Entry spans as a virtual list: only the rows in view are in the DOM. A row is a link. A failed
+ * entry span and a trace where another span failed look different.
  */
 export function TraceList({ traces, onNearEnd, height: fixed, empty = "No traces match." }: TraceListProps) {
   const [box, setBox] = useState<HTMLDivElement | null>(null);

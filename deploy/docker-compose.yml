@@ -1,22 +1,14 @@
-# ozymandias — local stack.  `make up` / `make down` (see Makefile).
+# ozymandias: the local stack, run by `make up` and `make down`.
 #
-#   ozyd       UI, API and intake, on :9400. State in the named
-#              volume `ozymandias-data` (`make down-v` wipes it).
-#   agent      per-host collector: trace/health HTTP on :8126, statsd on
-#              :8125/udp, OpenTelemetry on :4318.
+#   ozyd   UI, API and intake on :9400; state in the volume `ozymandias-data`
+#   agent  traces and health on :8126, statsd on :8125/udp, OpenTelemetry on :4318
 #
-# Both join the external network `ozymandias` (created by `make up`), which is
-# how instrumented apps' containers reach the agent by name:
+# Both join the external network `ozymandias`, where apps' containers reach the agent by name:
 # OZY_AGENT_HOST=agent (docs/onboarding.md).
 #
-# Colima note: its default ssh port forwarder does NOT forward UDP from the Mac into containers, so
-# a host process (e.g. a dev server) can't reach :8125/udp here. Run the agent natively (`make dev`)
-# or switch Colima to `portForwarder: grpc` — see docs/operations.md.
+# Colima does not forward UDP from the Mac by default: see docs/operations.md.
 #
-# The agent reads the Docker daemon's socket for container metrics
-# (ADR-0028): mounted read-only, and reachable by the non-root agent through
-# group_add with the socket's group id, which `make up` looks up. Socket
-# access is root-equivalent on the Docker host whatever the mount says:
+# The agent reads the Docker daemon's socket (ADR-0028). That is root-equivalent on the Docker host:
 # ":ro" stops the file being replaced, not API calls through it.
 
 name: ozymandias
@@ -34,10 +26,8 @@ services:
       # The host tag on ozyd's own metrics. Unset, it would be the container
       # id, new on every recreate. The same name the agent uses.
       OZY_HOSTNAME: ${OZY_HOSTNAME:-ozymandias-host}
-      # Where the `hook` notifier POSTs (deploy/ozyd.yaml). The default is a
-      # listener on the host, which is what scripts/smoke.sh runs. Not OZY_*:
-      # that prefix is reserved for config overrides, and ozyd warns about
-      # any OZY_ variable that matches no setting.
+      # Where the `hook` notifier POSTs: by default a listener on the host, which scripts/smoke.sh
+      # runs. Not OZY_*, which is for config overrides.
       MONITOR_HOOK_URL: ${MONITOR_HOOK_URL:-http://host.docker.internal:9999/alert}
       # Discord, if you set it (docs/operations.md#notifiers); unset, the
       # discord-ops notifier fails each delivery saying so.
@@ -99,10 +89,8 @@ services:
       # formats get their own source in agent.d/<app>.yaml (agent.d/README.md).
       - ${OZY_APP_LOGS:-./app-logs}:/var/log/apps:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
-    # The socket is root:<docker group>, mode 660; the agent runs as
-    # nonroot. The group's id differs per Docker host (991 under Colima), so
-    # `make up` reads it from the socket. 0 without make: root's group, which
-    # is the socket's group on hosts that have no docker group.
+    # The socket is root:<docker group>, mode 660, and the agent is not root. The group's id differs
+    # per host, so `make up` reads it. 0 suits a host without a docker group.
     group_add:
       - "${OZY_DOCKER_GID:-0}"
     healthcheck:

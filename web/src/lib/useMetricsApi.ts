@@ -1,12 +1,6 @@
 /**
- * TanStack Query hooks over metricsApi.ts — the explorer's server state.
- *
- * Query keys are built from *what is being asked*, never from resolved timestamps. For a relative
- * range the key holds the preset ("1h"), and the query function resolves it against the clock each
- * time it runs. That is what makes auto-refresh work: a refetch re-runs the function, which asks
- * for the window ending *now*; if the key held from/to, every refresh would re-request the same
- * frozen hour. It also means changing any control is a new key (and a new cache entry), while a
- * refresh is not.
+ * TanStack Query hooks over metricsApi.ts. A key holds what is being asked, never a resolved
+ * timestamp: a refetch must ask for the window ending now.
  */
 import { keepPreviousData, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import type { ExplorerState } from "./explorerState";
@@ -33,11 +27,8 @@ export function shouldAutoRefresh(state: Pick<ExplorerState, "live" | "range">):
 }
 
 /**
- * An answer, with the query text it answers.
- *
- * `keepPreviousData` hands the *previous* key's answer to a new query while that one loads, which
- * keeps the chart from blanking — and would draw one query's lines under another's text. Carrying
- * `asked` lets the page tell the two apart without trusting a flag about which render it is in.
+ * An answer, with the query text it answers. `keepPreviousData` hands the previous query's answer
+ * to a new one while it loads, and `asked` tells the two apart.
  */
 export interface ExplorerAnswer {
   asked: string;
@@ -55,14 +46,8 @@ export function legacyKey(legacy: string, range: TimeRange): readonly unknown[] 
 }
 
 /**
- * The explorer's chart query. Idle without a query; refetches every REFRESH_INTERVAL_MS while
- * shouldAutoRefresh holds — and TanStack Query pauses interval refetches while the tab is hidden
- * (`refetchIntervalInBackground` defaults to false), so a background tab costs the server nothing.
- * The previous answer stays available while a new one loads, so the chart never blanks between
- * queries.
- *
- * Not retried: a 400 is the query's fault and says so the first time, and a
- * 503 is "out of time", which asking again at once makes more likely.
+ * The explorer's chart query, idle without one. Refetches while shouldAutoRefresh holds and the tab
+ * is visible. Not retried: a 400 will not change, and a 503 is out of time.
  */
 export function useExplorerQuery(
   state: ExplorerState,
@@ -82,10 +67,8 @@ export function useExplorerQuery(
 }
 
 /**
- * The server's translation of an M1 link: its answer to the link's structured parameters, whose
- * `query` is what they mean in the query language. Idle unless the link has them and no `q`. Not
- * retried, for the same reasons as [[useExplorerQuery]], and not refetched: the page replaces the
- * parameters with the translation as soon as it has one.
+ * The server's translation of an older link's structured parameters. Neither retried nor refetched:
+ * the page replaces them with the answer.
  */
 export function useLegacyTranslation(
   state: ExplorerState,

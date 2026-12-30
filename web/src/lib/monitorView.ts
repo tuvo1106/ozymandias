@@ -33,9 +33,8 @@ interface Transition {
 }
 
 /**
- * One life of a group over [lo, hi]: read backwards from `end`, the status at
- * hi, through its transitions (newest first). With no transition to explain
- * it, a state that began inside the life (`since`) was unknown before then.
+ * One life of a group over [lo, hi], read backwards from `end` through its transitions, newest
+ * first. A state that began inside it without a transition was unknown before.
  */
 function life(transitions: Transition[], end: Status | null, lo: number, hi: number, since?: number): Segment[] {
   const out: Segment[] = [];
@@ -56,25 +55,13 @@ function life(transitions: Transition[], end: Status | null, lo: number, hi: num
 }
 
 /**
- * Each group's status over [from, to], from its transitions and its current state.
+ * Each group's status over [from, to], read backwards from its current state through its
+ * transitions.
  *
- * Read backwards from now: a group's status at the end is its current state,
- * and each transition (newest first) says what it was before. Two events end
- * what is known:
+ * Two events end what is known. Before a `reset` the query was another one. After `group_expired`
+ * the status is unknown until the group is seen again; before it, it is the one the event names.
  *
- * - `reset` (the query changed): every group's earlier states answered a
- *   different query, so the timeline is unknown before it.
- * - `group_expired` (forgotten after a day without data): that group's life
- *   ends there. Before it, the status is the one the event says it was
- *   forgotten in, read back through any transitions before it; after it,
- *   unknown until the group is seen again (a later state's `since`, or a
- *   later transition).
- *
- * A state that began inside the range with no transition to explain it is unknown before then: the
- * group was created, and what came before is not this monitor's answer.
- *
- * Groups appear in `states` order (worst first), then any group known only
- * from its transitions or its expiry.
+ * Groups come in `states` order, then those known only from events.
  */
 export function statusTimeline(
   events: readonly MonitorEvent[],

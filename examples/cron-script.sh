@@ -29,11 +29,8 @@ PORT=${OZY_STATSD_PORT:-8125}
 TRACE_PORT=${OZY_TRACE_PORT:-8126}
 JOB=${JOB:-example}
 
-# send <metric-line>...  — one datagram, newline-separated, never fatal.
-#
-# -w1 caps how long nc lingers waiting for a reply that a UDP listener will never send. Not -w0: BSD
-# nc reads that as "don't wait", but busybox nc reads it as "wait forever", which would hang the
-# cron job on the one thing that was supposed to be fire-and-forget.
+# send <metric-line>...: one datagram, newline-separated, never fatal.
+# -w1 and not -w0, which busybox nc reads as "wait forever": the cron job would hang.
 send() {
   printf '%s\n' "$@" | nc -u -w1 "$HOST" "$PORT" 2>/dev/null || true
 }
@@ -59,9 +56,7 @@ status=$?
 elapsed=$(( $(date +%s) - start ))
 
 # --- report --------------------------------------------------------------------
-# A counter per outcome (so a missing success is visible as an absence of increments, not merely as
-# a gauge that stopped moving), and a timer for the duration. `|ms` is a histogram: the agent turns
-# it into avg/min/max/p95 without the script knowing anything about percentiles.
+# A counter per outcome, so that a missing success shows, and a timer for the duration.
 if [ "$status" -eq 0 ]; then
   outcome=ok error=0 level=info
 else

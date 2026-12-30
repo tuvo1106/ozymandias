@@ -26,12 +26,9 @@ const COLUMNS: { key: SortKey; label: string; right?: boolean }[] = [
 ];
 
 /**
- * A requests / errors / latency table, sortable by any column, with a sparkline of requests per
- * row. Numbers come from metrics counted before sampling, so they are exact; a latency cell is "—"
- * when the window holds no latency sketches, and such rows sort last whichever way the column is
- * sorted. The first column's label differs by mode only: a service row opens the service page, a
- * resource row opens the traces of that resource (the resource tag is lower-cased, and the trace
- * search ignores case, so the link finds the span's own spelling).
+ * A sortable table of requests, errors and latency, exact because the metrics are counted before
+ * sampling. A missing latency is "—" and sorts last either way. The resource tag is lower-cased,
+ * and the trace search it links to ignores case.
  */
 export function RedTable({ rows, mode, state, service }: RedTableProps) {
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>(

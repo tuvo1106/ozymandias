@@ -1,15 +1,10 @@
 #!/usr/bin/env bash
-# Prints the Docker socket's group as the Docker VM sees it, for the agent's group_add (ADR-0028).
-# It is read from a throwaway container because the VM's /var/run is not the Mac's.
+# Prints the Docker socket's group as the Docker VM sees it, for the agent's group_add (ADR-0028),
+# read from a throwaway container because the VM's /var/run is not the Mac's.
 #
-# The container is named, and deploy/agent.yaml rewrites that name to drop
-# container_id, because the agent reports every container's exit: an
-# unnamed one would get a new random name (and so a new series) every time. A second `make up` in another worktree can hold that name for
-# a moment, so a name clash is retried. Any other failure (no daemon, no
-# busybox image while offline) prints nothing and says why on stderr:
-# compose then falls back to group 0, which is right on a host with no
-# docker group and wrong under Colima (991), where the agent would be
-# refused the socket.
+# The container has a fixed name, which deploy/agent.yaml rewrites, since each random one would be a
+# new series. A name clash with another `make up` is retried. Any other failure says why on stderr,
+# and compose falls back to group 0, which is wrong under Colima.
 set -u
 err=$(mktemp)
 trap 'rm -f "$err"' EXIT

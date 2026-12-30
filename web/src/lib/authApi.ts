@@ -13,10 +13,8 @@ export interface Session {
 }
 
 /**
- * Asks whether this browser needs to log in. Anything other than a well-formed 200 (a 404 from an
- * ozyd with auth off, a network error, a body that is not a session) is `null`: the UI then shows
- * the app and lets individual calls fail as they would, rather than putting a login form in front
- * of a server that has no login.
+ * Asks whether this browser needs to log in. Anything but a well-formed 200 is null: a login form
+ * must not cover a server that has no login.
  */
 export async function fetchSession(): Promise<Session | null> {
   try {
@@ -33,9 +31,8 @@ export async function fetchSession(): Promise<Session | null> {
 }
 
 /**
- * Asks the server whether the session is still good and, if not, tells the login gate. For failures
- * that carry no status: an EventSource error is just an event, so a tail cut off by an expired
- * session looks like a dropped connection until something asks.
+ * Asks whether the session is still good and, if not, tells the login gate. For failures without a
+ * status: an EventSource error does not say that the session expired.
  */
 export async function notifyIfLoggedOut(): Promise<void> {
   const s = await fetchSession();

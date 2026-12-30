@@ -1,13 +1,7 @@
 /**
- * JSON import and export: the definition as a file.
- *
- * Export writes the definition alone — without the `id`, `provisioned` and timestamps a stored
- * dashboard is served with, which the API refuses on the way back in — so an exported file can be
- * committed to `deploy/dashboards/` or posted to another ozyd as it is.
- *
- * Import reads pasted text or a chosen file with [[readImport]] and shows what it found before
- * anything changes: every way of not being a definition is its own message, and replacing the draft
- * is a separate, deliberate click, because it discards whatever is being edited.
+ * JSON import and export. Export leaves out the columns that the API refuses on the way back in.
+ * Import shows what it found first, and replacing the draft is a separate click, because it
+ * discards the draft.
  */
 import { useState } from "react";
 import type { Dashboard } from "../../../lib/dashboard";
@@ -15,13 +9,8 @@ import { exportDefinition, readImport } from "../../../lib/dashboardEditor";
 import { button } from "./fields";
 
 /**
- * How long a download's blob URL is kept before it is revoked.
- *
- * No event says a download has finished reading its blob, and revoking before it has fails the
- * download ("Failed – No file"). Browsers start a download asynchronously, so "the next task" is
- * not provably late enough; this is FileSaver.js's figure, which has held across browsers for
- * years, and not a measurement. Holding the URL longer only keeps a few kilobytes of JSON alive —
- * the cheap side to err on.
+ * How long a download's blob URL is kept. No event says that a download has read it, and revoking
+ * too early fails the download. FileSaver.js uses this figure.
  */
 export const REVOKE_AFTER_MS = 40_000;
 

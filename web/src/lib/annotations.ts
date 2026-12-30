@@ -1,10 +1,6 @@
 /**
- * Things drawn on a timeseries chart that are not series: threshold bands,
- * recovery lines, a shaded time span, vertical event markers.
- *
- * The chart draws them on its canvas in uPlot hooks (TimeseriesChart.tsx); the geometry is here, as
- * pure functions, because it is where the mistakes are (a band whose far edge is infinite, a y axis
- * that leaves the threshold off screen) and jsdom has no canvas to catch them on.
+ * Things drawn on a chart that are not series: threshold bands, recovery lines, a shaded span,
+ * event markers. The geometry is here as pure functions; TimeseriesChart.tsx draws it.
  */
 
 /** A horizontal band in y units. ±Infinity runs to the plot's edge. */
@@ -58,10 +54,8 @@ export function clipBand(from: number, to: number, min: number, max: number): [n
 }
 
 /**
- * The y range covering the data's [min, max] and every finite value in `include`, with 5% padding
- * on each side so a line on a threshold is not drawn on the frame. Null min/max (no data) leaves
- * only `include`; with nothing at all, or a single value, the range is widened by 1 so it has
- * height.
+ * The y range covering the data and every finite value in `include`, padded by 5%. A single value,
+ * or nothing, is widened by 1 so that it has height.
  */
 export function yRangeIncluding(
   min: number | null | undefined,

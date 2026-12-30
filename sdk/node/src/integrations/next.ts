@@ -1,16 +1,6 @@
 /**
- * Next.js App Router integration: explicit route wrapping.
- *
- * Why wrapping and not patching: Next bundles server code, so a `require` hook (how dd-trace works,
- * via require-in-the-middle / import-in-the-middle) never sees most modules, and reaching into
- * Next's internals would break on every minor release. An app that already funnels its handlers
- * through one door can add one call there instead. Nothing in this module knows about a particular
- * app: it understands the web-standard `Request` / `Response`.
- *
- * - {@link traceRoute} is the primitive: extract propagation headers, open an
- *   `http.request` span with a normalized resource, run the handler, record
- *   the status.
- * - {@link withTelemetry} wraps a route handler with it.
+ * Next.js App Router integration, by explicit wrapping: Next bundles server code, so a `require`
+ * hook would miss most modules.
  *
  * @module
  */
@@ -49,20 +39,11 @@ function pathOf(url: string): { path: string; clean: string } {
 }
 
 /**
- * Runs `fn` inside an `http.request` span for `req`.
+ * Runs `fn` inside an `http.request` span, continuing the caller's trace if there is one.
  *
- * The resource is `"<METHOD> <route>"`, where the route is `routeHint` when the caller knows the
- * pattern (`/api/comics/[id]`) and the normalized path otherwise, so cardinality stays bounded
- * whichever the app supplies. The query string is never recorded. A response with status >= 500
- * marks the span failed; a thrown error marks it failed with status 500 (what Next will answer) and
- * is re-thrown unchanged. Upstream propagation headers make the span a child of the caller's span.
- *
- * Never throws on its own account: if span setup fails, `fn` still runs.
- *
- * @param req - the inbound request.
- * @param routeHint - the route pattern, if known; replaces the normalized path.
- * @param fn - the handler body.
- * @returns whatever `fn` returns.
+ * The resource is `<METHOD> <route>`: `routeHint` if given, else the normalized path, never the
+ * query string. A status of 500 or more, or a thrown error, marks the span failed; the error is
+ * rethrown. If span setup fails, `fn` still runs.
  */
 export function traceRoute<T>(req: RequestLike, routeHint: string | undefined, fn: (span: Span) => T): T {
   let method = "GET";
@@ -135,9 +116,9 @@ class ControlFlow {
 }
 
 /**
- * The HTTP status of a Next.js control-flow error, or undefined for a real one. Next
- * implements redirect() and notFound() by throwing an error whose `digest` names it:
- * `NEXT_REDIRECT;replace;/to;307;`, `NEXT_NOT_FOUND`, `NEXT_HTTP_ERROR_FALLBACK;404`.
+ * The status of a Next.js control-flow error, or undefined for a real one. redirect() and
+ * notFound() throw, and `digest` names them: `NEXT_REDIRECT;replace;/to;307;`, `NEXT_NOT_FOUND`,
+ * `NEXT_HTTP_ERROR_FALLBACK;404`.
  */
 export function controlFlowStatus(err: unknown): number | undefined {
   const digest = (err as { digest?: unknown } | null)?.digest;
@@ -171,15 +152,7 @@ export interface WithTelemetryOptions {
   route?: string;
 }
 
-/**
- * Wraps an App Router route handler so every call is traced with
- * {@link traceRoute}. The handler's arguments and result pass through
- * untouched, so it can wrap `GET`, `POST`, and so on individually.
- *
- * @param handler - `(req, ...rest) => Response | Promise<Response>`.
- * @param opts - optional route pattern.
- * @returns a handler with the same signature.
- */
+/** Wraps a route handler with {@link traceRoute}. Its arguments and result pass through. */
 export function withTelemetry<A extends [RequestLike, ...unknown[]], R>(
   handler: (...args: A) => R,
   opts: WithTelemetryOptions = {},

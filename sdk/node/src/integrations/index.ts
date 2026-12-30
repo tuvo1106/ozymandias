@@ -1,9 +1,6 @@
 /**
- * Integration registry. The built-ins and third-party integrations go through
- * the same {@link registerIntegration}, which is the point: nothing a built-in
- * does is out of reach of an outside integration.
- *
- * There is intentionally no require-hook auto-patcher: see next.ts.
+ * Integration registry. Built-in and third-party integrations use the same {@link
+ * registerIntegration}.
  *
  * @module
  */
@@ -19,12 +16,7 @@ export type { Integration } from "./types.js";
 
 const BUILTIN: Integration[] = [fetchIntegration, sqliteIntegration, nextIntegration, httpIntegration, winstonIntegration];
 
-/**
- * Registers an integration under its `name`, replacing a registered one of the
- * same name (a built-in can be overridden). Registering does not patch.
- *
- * @param integration - the integration.
- */
+/** Registers an integration under its `name`, replacing one of the same name. It does not patch. */
 export function registerIntegration(integration: Integration): void {
   try {
     globalState().integrations.set(integration.name, integration);
@@ -33,11 +25,7 @@ export function registerIntegration(integration: Integration): void {
   }
 }
 
-/**
- * Lists the available integrations (built-in and registered), by name.
- *
- * @returns integration names.
- */
+/** The available integrations, by name. */
 export function listIntegrations(): string[] {
   const names = new Set(BUILTIN.map((i) => i.name));
   for (const n of globalState().integrations.keys()) names.add(n);
@@ -49,11 +37,8 @@ function find(name: string): Integration | undefined {
 }
 
 /**
- * Patches the named integrations (all of them when `names` is omitted). An unknown name, an
- * unavailable target or a throwing `patch()` skips that integration and never reaches the caller.
- *
- * @param names - integration names, or undefined for every one.
- * @returns the names that were patched.
+ * Patches the named integrations, or all, and returns those that were. An unknown name or a
+ * throwing `patch()` skips that one and never reaches the caller.
  */
 export function patchIntegrations(names?: string[]): string[] {
   const patched: string[] = [];
@@ -70,11 +55,7 @@ export function patchIntegrations(names?: string[]): string[] {
   return patched;
 }
 
-/**
- * Unpatches the named integrations (all when omitted). Never throws.
- *
- * @param names - integration names, or undefined for every one.
- */
+/** Unpatches the named integrations, or all. Never throws. */
 export function unpatchIntegrations(names?: string[]): void {
   for (const name of names ?? listIntegrations()) {
     try {

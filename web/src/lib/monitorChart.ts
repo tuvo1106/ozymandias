@@ -1,13 +1,7 @@
 /**
- * What the monitor editor and detail page draw: the evaluated line from a
- * backtest, the threshold bands from the validated levels, the window an
- * evaluation reads, and a marker at every transition.
- *
- * Everything drawn comes from the server's answer, never from re-reading the query here. The bands
- * are `levels` (thresholds with every default applied), the line is what each evaluation compared
- * (`series`), the markers are what the state machine did (`events`). A second, client-side reading
- * of the grammar would be a second source of truth for "would this have fired", which is the one
- * question the editor must not get wrong.
+ * What the monitor editor and detail page draw. All of it comes from the server's answer: `levels`
+ * for the bands, `series` for the line, `events` for the markers. Reading the query here too could
+ * disagree about what would have fired.
  */
 import type { AlignedData } from "./chartData";
 import type { Band, ChartAnnotations, HLine, Marker } from "./annotations";
@@ -22,10 +16,8 @@ export function breachesAbove(op: Levels["op"]): boolean {
 }
 
 /**
- * The bands for a monitor's levels: ALERT from the critical threshold out to the edge on the
- * breaching side, WARN between warning and critical. Recovery levels are dashed lines, drawn only
- * where they differ from their threshold (the default recovery *is* the threshold, and a dashed
- * line on top of a band edge says nothing).
+ * The bands for a monitor's levels: ALERT from critical to the edge, WARN between warning and
+ * critical. Recovery levels are dashed lines, where they differ from their threshold.
  */
 export function levelAnnotations(levels: Levels): Pick<ChartAnnotations, "bands" | "hlines" | "yInclude"> {
   const above = breachesAbove(levels.op);

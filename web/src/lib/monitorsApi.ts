@@ -1,19 +1,9 @@
 /**
- * Client for ozyd's monitor endpoints (docs/api.md#monitors).
+ * Client for ozyd's monitor endpoints (docs/api.md#monitors). Every response is checked.
  *
- * Same contract as dashboardsApi.ts: every response is checked for the shape the UI reads before it
- * reaches a component, so a server that has drifted is a sentence on the page, not a crash in a
- * table. The fetch implementation is an argument so tests need no server.
- *
- * Two answers here are not what they look like, and the types say so:
- *
- * - **A monitor's `status` is `null` more often than "OK".** No groups yet,
- *   disabled, or a stored definition this build cannot compile (`problem`):
- *   each of those is "unknown", and a page that shows them as OK tells someone
- *   their alerting works when it does not.
- * - **`validate` answers 200 for an invalid monitor.** "Here is why it is
- *   invalid" is its successful answer, so it resolves with `valid: false`
- *   rather than rejecting; only a failed *request* rejects.
+ * - A monitor's `status` is null when it has no groups yet, is disabled, or does not compile. That
+ *   is "unknown", and shown as OK it would claim that alerting works.
+ * - `validate` answers 200 for an invalid monitor, with `valid: false`.
  */
 import { ApiError, deleteJSON, getJSON, postJSON, putJSON } from "./metricsApi";
 

@@ -24,9 +24,7 @@ while IFS=: read -r file name; do
   echo "── $pkg $name ($fuzztime)"
   [[ -z ${FUZZ_LIST:-} ]] || continue
   go test "$pkg" -run '^$' -fuzz "^${name}\$" -fuzztime "$fuzztime"
-# --exclude-dir=.claude: agent worktrees live under .claude/worktrees, and each is a whole
-# checkout. Without this their copies of every target are found too, and `go test ./.claude/...`
-# fails because they are not packages of this module.
+# Worktrees under .claude/worktrees are whole checkouts, and their targets are not in this module.
 done < <(grep -rEo '^func (Fuzz[A-Za-z0-9_]*)' --include='*_test.go' --exclude-dir=.claude . |
   sed -E 's/^\.\/(.*):func (Fuzz[A-Za-z0-9_]*)$/\1:\2/' | sort)
 

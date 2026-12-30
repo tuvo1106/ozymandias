@@ -11,9 +11,8 @@ export interface FacetsProps {
 }
 
 /**
- * The most frequent values of each key among the matching logs. Clicking a
- * value adds it to the query, shift-click excludes it: most queries are built
- * by narrowing rather than typed from scratch.
+ * The most frequent values of each key among the matching logs. A click adds one to the query, a
+ * shift-click excludes it.
  */
 export function Facets({ data, onPick }: FacetsProps) {
   if (!data) return <p className="text-sm text-mute">Loading facets…</p>;

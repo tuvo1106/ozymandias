@@ -1,22 +1,8 @@
 /**
- * What the editor says about a save, as one value per way it can go.
- *
- * The status codes are the API's (api.md, "Status codes"), and each is a
- * different instruction to the author:
- *
- *   - **400** — the definition does not validate. The message names every
- *     problem, so it is shown whole rather than summarised.
- *   - **409** — a conflict, which is *two* things on this API: the dashboard
- *     is provisioned from a file, or the `uid` belongs to another dashboard.
- *     The server's sentence says which, so it is shown as-is rather than
- *     guessed at from the code.
- *   - **404** — the dashboard was deleted while it was being edited. The
- *     draft is still here; saving it as new is the way out.
- *   - **no status** — no answer arrived. That is *not* "nothing was
- *     written": a request can reach ozyd and lose its answer on the way back,
- *     and the two look identical from here. Retrying a PUT is harmless; a
- *     POST may create the dashboard twice, so the editor says to check first.
- *   - anything else — ozyd's own failure, with its status.
+ * What the editor says about a save, one value per outcome. A 400 names every problem and is shown
+ * whole. A 409 is a provisioned dashboard or a taken `uid`, and the server says which. On a 404 the
+ * draft can be saved as new. No status does not mean that nothing was written: retrying a POST may
+ * create it twice.
  */
 import { ApiError } from "./metricsApi";
 import type { StoredDashboard } from "./dashboard";
@@ -27,9 +13,8 @@ export type SaveState =
   | { kind: "saving" }
   | { kind: "saved"; dashboard: StoredDashboard }
   /**
-   * Saved — the server said so — but its answer could not be read. `created` says whether that
-   * request was a create: what is safe next depends on the request, not on whether the page had an
-   * id before it (a "save as new" from a deleted dashboard's editor is a create too).
+   * Saved, but the answer could not be read. `created` says whether the request was a create,
+   * whatever the page had before.
    */
   | { kind: "savedUnreadable"; created: boolean }
   | { kind: "refused"; message: string }
@@ -62,9 +47,8 @@ export function saveFailure(e: unknown, created: boolean): SaveState {
 }
 
 /**
- * The server's 400 message as a list. A definition's problems arrive joined
- * by newlines (Go's `errors.Join`), each prefixed with the sentinel "invalid
- * dashboard: "; a list is what the author reads them as.
+ * The server's 400 message as a list: Go's `errors.Join` separates problems by newlines, each with
+ * the prefix "invalid dashboard: ".
  */
 export function problemsOf(message: string): string[] {
   return message

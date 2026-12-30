@@ -1,42 +1,17 @@
 /**
- * Turning a sketch into rectangles: the arithmetic behind the heatmap widget,
- * with no canvas and no React in it.
+ * Turning a sketch into rectangles, with no canvas and no React.
  *
- * A heatmap is one column per time bucket and one rectangle per bin, coloured
- * by how many observations fell in it. The awkward parts are all here, because
- * they are the parts worth testing:
- *
- *   - **A bin can be thinner than a pixel.** DDSketch bins are geometric, so a
- *     latency distribution from 4ms to 2s has hundreds of them and, on a
- *     linear axis, the fast ones land on the same row of pixels. Drawing them
- *     one over the other would show the last one's count and lose the rest —
- *     so bins that collapse onto one band are *merged*, and their counts
- *     added. They are disjoint value ranges, so the sum is the number of
- *     observations that row really holds.
- *   - **Not every value fits on the axis.** A log axis has no room for zero or
- *     for a negative, and zero is its own bin by construction (log γ 0 is
- *     undefined). Those observations are counted out rather than silently
- *     dropped, so the widget can say how many it is not showing.
- *   - **The colour scale is logarithmic.** Traffic is heavily skewed — the
- *     mode of a latency distribution holds orders of magnitude more than its
- *     tail — and a linear ramp paints everything but the mode the same colour,
- *     which is the tail nobody can see and the reason the heatmap exists.
- *
- * Projection is passed in as two functions rather than computed here. The
- * widget gets its scales from uPlot, which owns the axes, the log distribution
- * and the shared cursor; this module needs to know only where a value lands.
+ * - Bins thinner than a pixel are merged and their counts added, or the last one drawn would hide
+ *   the rest.
+ * - A log axis has no place for zero or negatives. They are counted, so that the widget can say so.
+ * - The colour scale is logarithmic: a linear one would paint everything but the mode alike.
  */
 import type { SketchBucket, SketchSeries } from "./dashboardsApi";
 import type { YAxis } from "./dashboard";
 
 /**
- * The shortest a cell can be: one pixel, the smallest thing a canvas can show.
- *
- * Not two. A floor of two makes *contiguous* bins overlap — every bin's rectangle would reach a
- * pixel past its true bottom, into the bin below it — and since [[cellsFor]] merges what overlaps,
- * the merge cascades and a hundred bins collapse into one cell holding the whole bucket. The floor
- * is what makes a sub-pixel bin visible; it must not make an ordinary one collide with its
- * neighbour.
+ * The shortest a cell can be. Not two pixels: contiguous bins would overlap, [[cellsFor]] would
+ * merge them, and a hundred bins would become one.
  */
 export const MIN_CELL_HEIGHT = 1;
 
@@ -54,9 +29,8 @@ export interface HeatCell {
 export interface HeatCells {
   cells: HeatCell[];
   /**
-   * Observations the axis has no room for: zero and negatives on a log axis.
-   * Reported rather than dropped, because "no requests were that fast" and
-   * "the axis cannot show a zero" look identical on the canvas.
+   * Observations the axis has no room for: "no requests were that fast" and "the axis cannot show a
+   * zero" look alike on the canvas.
    */
   offAxis: number;
   /** The largest count in any cell, which is the top of the colour scale. */
@@ -64,12 +38,8 @@ export interface HeatCells {
 }
 
 /**
- * The lowest and highest value any bin covers, or undefined for no bins.
- *
- * `positiveOnly` leaves out everything a log axis has no position for. It is a parameter rather
- * than a filter the caller applies because the alternative — letting one zero-valued observation
- * set `lo` to 0 — turns the whole axis linear, and a latency heatmap ruined by a single zero is a
- * worse answer than one that draws the positive values and says what it left out.
+ * The lowest and highest value any bin covers, or undefined for none. `positiveOnly` is for a log
+ * axis: one zero would ruin it.
  */
 export function valueExtent(
   buckets: readonly SketchBucket[],
@@ -90,12 +60,8 @@ export function valueExtent(
 }
 
 /**
- * The axis range to draw over: the author's `min`/`max` where they gave them,
- * the data's extent otherwise.
- *
- * A single-valued distribution — every observation in one bin — would give a zero-height axis,
- * which no scale can divide by, so it is widened around the value. Widened multiplicatively rather
- * than by a constant, since the same function serves a metric in seconds and one in bytes.
+ * The axis range: the author's `min` and `max`, else the data's extent. One value alone is widened
+ * around itself.
  */
 export function axisRange(
   buckets: readonly SketchBucket[],
@@ -112,32 +78,17 @@ export function axisRange(
 }
 
 /**
- * Whether to draw the value axis logarithmically.
- *
- * The author's `scale` decides; `linear` is the definition's documented default (dashboards.md) and
- * is honoured even though a geometric sketch usually wants `log`, because a widget that ignores
- * what it was told is worse than one that draws badly.
- *
- * It depends on the definition alone and not on the data. A log axis whose *range* reached zero
- * would be incoherent, but that is answered by leaving the non-positive bins off the axis
- * ([[valueExtent]]) and saying how many ([[offAxisCount]]) — not by quietly making the chart
- * linear, which would change what the reader is looking at without telling them. A `min` at or
- * below zero is the one thing that does turn it off, and the server refuses that combination
- * anyway.
+ * Whether the value axis is logarithmic: the author's `scale` decides, never the data. Only a `min`
+ * at or below zero turns it off.
  */
 export function wantsLogAxis(yaxis: YAxis | undefined): boolean {
   return yaxis?.scale === "log" && (yaxis.min === undefined || yaxis.min > 0);
 }
 
 /**
- * Lays a series' buckets out as rectangles.
- *
- * `toX` maps a unix-millisecond instant to a pixel and `toY` a value; both come from the chart's
- * own scales. `intervalMs` is how wide one bucket is — taken from the response rather than from the
- * gap between buckets, which is larger wherever nothing was recorded.
- *
- * Whatever pixels the projections return are the pixels that come back — on a
- * canvas those are device pixels, not CSS ones.
+ * Lays a series' buckets out as rectangles, in the pixels that `toX` (unix ms) and `toY` return.
+ * `intervalMs` is the response's, since the gap between buckets is larger where nothing was
+ * recorded.
  */
 export function cellsFor(
   buckets: readonly SketchBucket[],
@@ -183,11 +134,8 @@ export function cellsFor(
 }
 
 /**
- * How many observations a log axis has no room for: everything at or below zero.
- *
- * The same number [[cellsFor]] reports, arrived at without a canvas — the widget needs it to write
- * a sentence, and making that depend on a paint would mean React state written from inside a draw.
- * Zero for a linear axis, which can show every value a sketch holds.
+ * How many observations are at or below zero, for which a log axis has no room. The number
+ * [[cellsFor]] reports, without a paint.
  */
 export function offAxisCount(
   buckets: readonly SketchBucket[],
@@ -205,12 +153,8 @@ export function offAxisCount(
 }
 
 /**
- * How many observations sit in a bin whose bounds the server could not write as numbers — "past
- * what a float64 can say", which a bucket index near the wire format's limit produces.
- *
- * Separate from [[offAxisCount]] because it is a different thing to tell the reader: a zero on a
- * log axis is a shape the axis cannot hold, and this is a number the format cannot hold. It is off
- * a *linear* axis too, which is why it does not take the scale.
+ * How many observations sit in a bin whose bounds the server could not write as numbers. Off a
+ * linear axis too.
  */
 export function unboundedCount(buckets: readonly SketchBucket[]): number {
   let total = 0;
@@ -224,12 +168,8 @@ export function unboundedCount(buckets: readonly SketchBucket[]): number {
 }
 
 /**
- * The colour ramp, dark to light: viridis' five anchors.
- *
- * Viridis because it is monotonic in perceived lightness, so "darker means fewer" holds whether the
- * page is light or dark and whether the reader sees red and green as different colours. One ramp
- * for both themes: a palette that changed with the theme would make two screenshots of the same
- * distribution uncomparable.
+ * The colour ramp: viridis, monotonic in lightness, so it reads the same in both themes and for
+ * colour-blind readers.
  */
 type Rgb = readonly [number, number, number];
 
@@ -246,13 +186,7 @@ function stop(i: number): Rgb {
   return RAMP[Math.min(Math.max(i, 0), RAMP.length - 1)] ?? [0, 0, 0];
 }
 
-/**
- * The colour for a cell holding `count` observations, where `max` is the fullest cell on the chart.
- *
- * Scaled by log1p rather than linearly: see the file comment. A `max` below
- * one is treated as one, so a chart whose fullest cell holds a single
- * observation paints it at the top of the ramp instead of dividing by zero.
- */
+/** The colour for a cell of `count` observations, where `max` is the fullest. Scaled by log1p. */
 export function heatColor(count: number, max: number): string {
   const span = Math.log1p(Math.max(max, 1));
   const fraction = Math.min(
@@ -269,11 +203,8 @@ export function heatColor(count: number, max: number): string {
 }
 
 /**
- * The widest error bar on the chart: α = (γ-1)/(γ+1) for the least accurate bucket.
- *
- * The largest rather than an average, because the number is there to tell the
- * reader how much to trust a band's position, and the honest answer to "how
- * wrong can this be" is the worst case (api.md). Zero when nothing said.
+ * The least accurate bucket's α = (γ-1)/(γ+1): the honest answer to "how wrong can this be". Zero
+ * when nothing said.
  */
 export function relativeAccuracy(buckets: readonly SketchBucket[]): number {
   let worst = 0;
@@ -286,12 +217,8 @@ export function relativeAccuracy(buckets: readonly SketchBucket[]): number {
 }
 
 /**
- * The series a heatmap draws, and how many it is leaving out.
- *
- * One, because two distributions drawn over each other are unreadable and the
- * definition says so (dashboards.md). A `dist:` query with a `by` is still
- * legal and still returns several groups, so the extras are counted and the
- * widget says how many rather than pretending the first is the whole answer.
+ * The series a heatmap draws, and how many it leaves out: two distributions drawn over each other
+ * are unreadable.
  */
 export function primarySeries(series: readonly SketchSeries[]): {
   series: SketchSeries | undefined;

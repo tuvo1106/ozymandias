@@ -14,11 +14,8 @@ const DashboardView = lazy(async () => ({ default: (await import("./dashboards/D
 export const HOME_UID = "home";
 
 /**
- * Landing page: whether the UI can reach ozyd, then the `home` dashboard, the same widget system as
- * any other (docs/plan/ui.md): per-service health cards, triggered monitors, ingest health.
- *
- * Without a `home` dashboard (not provisioned, or removed) it says so and
- * falls back to the section list, so the first page is never blank.
+ * Landing page: whether the UI can reach ozyd, then the `home` dashboard. Without that dashboard it
+ * says so and lists the sections.
  */
 export function Home() {
   const health = useHealth();

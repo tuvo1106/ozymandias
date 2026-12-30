@@ -1,13 +1,7 @@
 /**
- * The panel that edits one widget: every field docs/dashboards.md defines for
- * its type, and nothing it does not.
- *
- * What is offered comes from [[TYPE_RULES]], so a field appears exactly where the server accepts
- * it. What the widget *carries* is a separate question, and the panel answers both: a field the
- * type does not use is listed with the server's reason and a Remove button ([[unusedFields]]), a
- * key this build does not read is listed as kept ([[unknownKeys]]), and an enum value this build
- * does not know is shown as itself ([[EnumSelect]]). None of those is dropped on the author's
- * behalf.
+ * The panel that edits one widget. It offers the fields its type takes ([[TYPE_RULES]]), and lists
+ * what the widget carries beyond that: unused fields with a Remove button, unknown keys as kept,
+ * unknown values as themselves. Nothing is dropped on the author's behalf.
  */
 import type { Dispatch } from "react";
 import type { ConditionalFormat, Dashboard, DashboardQuery, Widget } from "../../../lib/dashboard";
@@ -280,9 +274,8 @@ function TypedFields({
 }
 
 /**
- * A y-axis with no fields left is removed rather than saved as `{}`: the
- * server reads `{}` as "present", which on a type that does not use a y-axis
- * is a refusal for a setting with nothing in it.
+ * Removes a y-axis with no fields left: the server reads `{}` as present, and refuses it on a type
+ * without one.
  */
 function tidy(y: Record<string, unknown>): Widget["yaxis"] {
   const out = Object.fromEntries(Object.entries(y).filter(([, v]) => v !== undefined));

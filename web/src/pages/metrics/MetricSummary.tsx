@@ -17,13 +17,8 @@ export const SUMMARY_LIMIT = 200;
 export const PREFIX_DEBOUNCE_MS = 300;
 
 /**
- * The Metric Summary (M3 §2): every metric with its series count, highest
- * first, and for the one chosen, the tag keys that make its series — the key
- * with the most values is almost always the reason a metric is high.
- *
- * The URL holds the filter and the choice (`?prefix=`, `?metric=`), so a
- * link to "this metric is too big" shows it. Counts come from the index and
- * have no time range: a series counts until retention drops it (ADR-0023).
+ * Every metric with its series count, highest first, and for the chosen one the tag keys that make
+ * them. The URL holds the filter and the choice. Counts have no time range (ADR-0023).
  */
 export function MetricSummary() {
   const [params, setParams] = useSearchParams();
@@ -173,9 +168,8 @@ function MetricList({ prefix, query, selected, onSelect }: MetricListProps) {
 }
 
 /**
- * The chosen metric's tag keys, or which kind of nothing: none chosen, counting, failed, a metric
- * this store does not have, or one whose series carry no tags — two answers the keys alone cannot
- * tell apart, which is why the answer carries the metric's own series count.
+ * The chosen metric's tag keys, or which kind of nothing. The answer carries the metric's series
+ * count, because an unknown metric and one without tags both have no keys.
  */
 function TagPanel({ metric }: { metric: string }) {
   const query = useQuery<MetricTags>({

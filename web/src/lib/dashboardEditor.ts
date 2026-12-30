@@ -1,20 +1,11 @@
 /**
- * The dashboard editor's model: a draft definition, the edits that change it,
- * and the rules for what each widget type uses.
+ * The dashboard editor's model. Every edit is a pure function from one definition to the next, and
+ * what it does not touch survives, including fields and values this build does not know. Those must
+ * be shown ([[readEnum]], [[unusedFields]], [[unknownKeys]]): dropping one loses it on save, and a
+ * `<select>` would display its first option instead.
  *
- * **The draft is the definition, not a form over it.** Every edit is a pure function from one
- * definition to the next, and anything the editor does not touch survives untouched — including
- * fields and values this build has never heard of. A stored definition is served back without being
- * re-validated (api.md), so a newer `ozyd`, a hand-edited row or an import can hand the editor a
- * widget type, reducer, colour or key this bundle does not know. The two easy mistakes with such a
- * value are both silent: dropping it (the save quietly deletes something) and rendering it through
- * a control that cannot show it (a `<select>` whose value matches no option *displays its first
- * option*, so the editor shows "last" for a reducer that says "p42"). This file's job is to make
- * those cases values the UI must render: see [[readEnum]], [[unusedFields]] and [[unknownKeys]].
- *
- * The rules mirror `internal/dashboard/validate.go`. They are applied as *information* — what the
- * editor offers, and what it flags — never as silent correction; the server remains the one that
- * refuses, and its message (which names every problem) is shown as it is.
+ * The rules mirror `internal/dashboard/validate.go`, to inform and never to correct. The server
+ * refuses.
  */
 import {
   COLUMNS,
@@ -54,9 +45,8 @@ export interface TypeRules {
 }
 
 /**
- * Every type's rules. `satisfies Record<WidgetType, …>` is what makes adding
- * a seventh type fail to compile here until someone decides what it uses —
- * the pattern REDUCERS and RENDERERS use, for the same reason.
+ * Every type's rules. `satisfies` makes a new widget type fail to compile here until someone
+ * decides what it uses.
  */
 export const TYPE_RULES = {
   timeseries: {
@@ -201,14 +191,8 @@ export function rulesFor(type: string): TypeRules | undefined {
 }
 
 /**
- * A field's value as one of the three things it can be.
- *
- *   - `absent` — not in the definition. Distinct from any value, because for
- *     most of these absence means something ("line", "linear", "no reducer
- *     chosen yet").
- *   - `known` — one of the values this build offers.
- *   - `unknown` — present and not one this build knows. `raw` is its text,
- *     so the control can show exactly what the definition says.
+ * A field's value: `absent`, which often has a meaning of its own; `known`; or `unknown`, whose
+ * `raw` text the control shows as it is.
  */
 export type EnumReading<T extends string> =
   | { kind: "absent" }
@@ -216,9 +200,8 @@ export type EnumReading<T extends string> =
   | { kind: "unknown"; raw: string };
 
 /**
- * Reads an enum-valued field. Total over whatever arrived: a number, an
- * object or an empty string where a string was expected is `unknown` rather
- * than absent, because it *is* in the definition and saving will send it.
+ * Reads an enum-valued field. Anything present that is not a known value is `unknown`, because
+ * saving will send it.
  */
 export function readEnum<T extends string>(
   value: unknown,
@@ -247,11 +230,8 @@ export const FORMAT_COLORS = ["red", "yellow", "green", "blue", "grey", "gray"] 
 export type FormatColor = (typeof FORMAT_COLORS)[number];
 
 /**
- * A number typed into a field whose absence means something, read without
- * losing that distinction: `""` is absent, `"0"` is zero, and text that is
- * not a number is neither — it is kept in the input and not written, so a
- * half-typed `-` does not become a `NaN` in the definition (which
- * `JSON.stringify` would then save as `null`).
+ * A number typed into a field whose absence means something: "" is absent, "0" is zero, and a
+ * half-typed `-` is neither, and is not written: `JSON.stringify` saves NaN as null.
  */
 export type NumberReading =
   | { kind: "absent" }
@@ -298,16 +278,9 @@ export interface UnusedField {
 }
 
 /**
- * Every field a widget carries that its type does not use.
- *
- * These are what a type change leaves behind, and what an import can bring in. The server refuses
- * each of them ("a field that belongs to another type is an error rather than ignored",
- * dashboards.md), so the editor lists them with a way to remove each — rather than dropping them
- * itself on a type change, which would throw away a conditional format the author flipped to a
- * timeseries and back to look at.
- *
- * Presence is by key, not truthiness: `precision: 0` is present, `limit: 0`
- * is the server's "not set" and is not.
+ * Every field a widget carries that its type does not use, usually left by a type change. The
+ * server refuses them, so the editor lists each with a Remove button. By key, not truthiness:
+ * `precision: 0` is present.
  */
 export function unusedFields(w: Widget): UnusedField[] {
   const rules = rulesFor(w.type);
@@ -375,9 +348,8 @@ const KNOWN_KEYS = {
 } as const;
 
 /**
- * Keys on an object this build does not read. The editor keeps them — an edit spreads the object it
- * changes, so they survive every save — and lists them, because a key the page cannot show is
- * otherwise a key nobody knows is there.
+ * Keys on an object that this build does not read. The editor keeps them through every save, and
+ * lists them.
  */
 export function unknownKeys(obj: object, kind: keyof typeof KNOWN_KEYS): string[] {
   const known: readonly string[] = KNOWN_KEYS[kind];
@@ -385,9 +357,8 @@ export function unknownKeys(obj: object, kind: keyof typeof KNOWN_KEYS): string[
 }
 
 /**
- * The aggregator a query starts with, read off the text. A heuristic, used only to *hint* at the
- * heatmap's `dist:` rule while typing; the server's refusal on save is the authority. Undefined
- * when the text does not start `word:` — an arithmetic expression, a function call, a blank.
+ * The aggregator a query starts with, read off its text, only to hint at the heatmap's `dist:`
+ * rule.
  */
 export function leadingAggregator(q: string): string | undefined {
   return /^\s*([A-Za-z][A-Za-z0-9]*)\s*:/.exec(q)?.[1]?.toLowerCase();
@@ -530,12 +501,8 @@ export function editDashboard(d: Dashboard, a: EditorAction): Dashboard {
 export const DATABASE_FIELDS = ["id", "provisioned", "created_at", "updated_at"] as const;
 
 /**
- * A definition with the database's columns removed.
- *
- * The API splices `id`, `provisioned`, `created_at` and `updated_at` in beside a definition's
- * fields when it serves one, and refuses a definition that contains them (they are not fields of
- * one). So a stored dashboard sent back as-is is a 400 — this is what makes export, copy and save
- * work on something that came from `GET`.
+ * A definition without the columns the API adds when it serves one, and refuses when it is sent
+ * back.
  */
 export function definitionOf(d: Dashboard): { definition: Dashboard; dropped: string[] } {
   const out: Record<string, unknown> = { ...d };
@@ -555,15 +522,8 @@ export function exportDefinition(d: Dashboard): string {
 }
 
 /**
- * A copy of a definition to be saved as a new dashboard. The `uid` goes,
- * because it is the original's identity and saving a second row under it is
- * a 409; the title says it is a copy, so two rows in the picker are two rows.
- *
- * `service` is given for a template instance, whose title the server wrote
- * as `<template title>: <service>` and cut from the front so the service
- * survives — it is what tells one instance from another. A title too long
- * for " (copy)" is cut the same way here, or copies of one template from two
- * services could come out with the same title.
+ * A copy to be saved as a new dashboard, without the `uid`, which would be a 409. A long title is
+ * cut for " (copy)" and, for a template instance, keeps its `service`, which tells two apart.
  */
 export function copyOf(d: Dashboard, service?: string): Dashboard {
   const { definition } = definitionOf(d);
@@ -581,13 +541,8 @@ function copyTitle(title: string, service: string | undefined): string {
 }
 
 /**
- * The draft with a timeseries widget charting `q` added below everything
- * else, and that widget's id — the Metrics Explorer's "Save to dashboard".
- *
- * A timeseries because it is what the explorer drew, so the widget shows
- * what the author was looking at when they chose to keep it. Titled with the
- * query, cut to the server's limit: that is the one true thing to call it
- * until the author names it, which the editor opens on the widget to invite.
+ * The draft with a timeseries widget charting `q` added below everything else, and that widget's
+ * id. Titled with the query until the author names it.
  */
 export function withQueryWidget(d: Dashboard, q: string): { dashboard: Dashboard; id: string } {
   const widget: Widget = {
@@ -602,13 +557,7 @@ export function withQueryWidget(d: Dashboard, q: string): { dashboard: Dashboard
 export const MAX_TITLE_BYTES = 200;
 const COPY_SUFFIX = " (copy)";
 
-/**
- * `text + suffix`, cutting `text` so the whole fits in `max` UTF-8 bytes.
- *
- * Needed because a template instance's title is already cut to the limit by the server
- * (template.go), so a copy that only appended would be refused on its first save for a title the
- * author never typed. Cut on a code point, so the result is never a broken character.
- */
+/** `text + suffix`, with `text` cut on a code point so that the whole fits in `max` UTF-8 bytes. */
 export function withSuffix(text: string, suffix: string, max: number): string {
   const enc = new TextEncoder();
   const room = max - enc.encode(suffix).length;
@@ -635,18 +584,9 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 }
 
 /**
- * Reads imported text, naming every problem rather than the first.
- *
- * It checks the *shapes* the editor and the preview read without checking:
- * a title; widgets with a string id and type, a numeric layout, queries of `{"q": string}`, a
- * string title and markdown, an object yaxis and a list of objects for conditional_formats; a
- * string description; and template_vars with a string name and tag (and default, if present). A
- * wrong shape in any of those is a TypeError in a render, not a value to show.
- *
- * It does not check *values* (a query that does not parse, an unknown type or reducer, a field in
- * the wrong place, a precision out of range): the editor shows each of those in its own field and
- * the server refuses them, which says it better than a second validator here would. A value that
- * would throw where it is drawn — a precision `toFixed` rejects — is guarded there.
+ * Reads imported text, naming every problem. It checks the shapes that the editor and preview read
+ * without checking, since a wrong one is a TypeError in a render. Wrong values are left to the
+ * editor's fields and the server.
  */
 export function readImport(text: string): ImportReading {
   if (text.trim() === "") return { kind: "empty" };
@@ -694,21 +634,14 @@ export function readImport(text: string): ImportReading {
 }
 
 /**
- * Whether two drafts are the same definition, whatever order their keys are in. Order-insensitive
- * because removing a field and typing it back re-adds the key at the end of the object: comparing
- * raw `JSON.stringify` output would then call an unchanged draft modified, arm the leave-page
- * prompt and enable Save for nothing. Array order still counts — widgets and queries are in the
- * author's order, and reordering them is a change.
+ * Whether two drafts are the same definition, whatever the order of their keys: removing a field
+ * and typing it back is not a change. Array order counts.
  */
 export function sameDefinition(a: Dashboard, b: Dashboard): boolean {
   return canonical(a) === canonical(b);
 }
 
-/**
- * JSON with every object's keys sorted, and undefined-valued keys dropped as JSON drops them: two
- * definitions are the same when these are equal. Exported so a caller comparing against one fixed
- * side on every render can compute that side once.
- */
+/** JSON with every object's keys sorted, equal when two definitions are the same. */
 export function canonical(v: unknown): string {
   return JSON.stringify(v, (_k, value: unknown) =>
     isRecord(value)

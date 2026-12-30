@@ -1,24 +1,11 @@
 /**
- * `fetch` integration: `http.client` spans around outgoing requests, and
- * propagation headers for hosts the app has said it trusts.
+ * `fetch` integration: `http.client` spans around outgoing requests, and propagation headers.
  *
- * - **Wraps whatever `globalThis.fetch` is at the time.** Next.js patches
- *   `fetch` itself (for its data cache); wrapping the current value instead of
- *   a saved original keeps that chain intact, and means the SDK sits outside
- *   Next's layer, timing what the app experiences.
- * - **Idempotent.** The wrapper carries a marker; a second call (or a second
- *   copy of the package) only updates the allow-list.
- * - **Headers only for allow-listed hosts, default none.** Trace headers
- *   reveal trace ids and sampling decisions, and an app calls third parties
- *   (a payment provider, a metadata API) that have no business seeing them.
- *   Matching is exact on `host` or `host:port`, or `*.suffix` for subdomains.
- * - **Only when a trace is active.** A fetch outside any request would be an
- *   orphan root; Next's own background fetches would flood the agent.
- * - **Semantics preserved.** The same arguments go to the original (the
- *   abort signal included, so aborting rejects exactly as before), the same
- *   `Response` object comes back, and a rejection is re-thrown as the same
- *   error. The span ends when headers arrive, not when the body is consumed:
- *   the body stream belongs to the caller.
+ * - It wraps whatever `globalThis.fetch` is at the time, which keeps Next.js's own patch in the
+ *   chain.
+ * - Headers go only to allow-listed hosts, none by default: trace ids are not for third parties.
+ * - A fetch outside any trace gets no span, or background fetches would flood the agent.
+ * - Arguments, response and rejection pass through unchanged. The span ends when headers arrive.
  *
  * @module
  */
@@ -28,9 +15,8 @@ import type { Integration } from "./types.js";
 
 type FetchFn = typeof globalThis.fetch;
 /**
- * One record per process, shared by every copy of the package, describing the
- * wrapper in place. It lives on `globalThis` (not on the wrapper function) so
- * `unpatch` can find it even after another library wrapped fetch on top of ours.
+ * Describes the wrapper in place. On `globalThis`, so that `unpatch` finds it from any copy of the
+ * package, even after another library wrapped fetch on top.
  */
 const META = Symbol.for("ozy.fetch.meta");
 
@@ -144,11 +130,8 @@ function makeWrapper(inner: FetchFn, m: { active: boolean }): FetchFn {
 }
 
 /**
- * Wraps `globalThis.fetch` once. Calling it again (also from another copy of
- * the package) updates the allow-list and re-activates a wrapper that was
- * `unpatch`ed instead of stacking another layer.
- *
- * @param opts - which hosts get propagation headers.
+ * Wraps `globalThis.fetch` once. Calling it again updates the allow-list and re-activates a wrapper
+ * that was unpatched.
  */
 export function instrumentFetch(opts: InstrumentFetchOptions = {}): void {
   try {
@@ -172,10 +155,8 @@ export function instrumentFetch(opts: InstrumentFetchOptions = {}): void {
 }
 
 /**
- * Turns the wrapper off. If it is still the outermost `fetch`, the original is
- * restored; if another library wrapped on top of it, the wrapper stays in the
- * chain as a pass-through (cutting a layer out of the middle would drop the
- * other library's instrumentation with it).
+ * Turns the wrapper off. If another library wrapped on top, it stays as a pass-through: cutting it
+ * out would drop that library's layer too.
  */
 export function uninstrumentFetch(): void {
   try {

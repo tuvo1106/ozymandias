@@ -1,21 +1,10 @@
 /**
  * better-sqlite3 integration: `sqlite.query` spans around statement execution.
  *
- * better-sqlite3 is synchronous, so a span is started and finished around the
- * call and no async context is involved. Choices:
- *
- * - **Wrap `prepare` on the class prototype, once.** Statements are created
- *   by `prepare`; wrapping it lets every statement of every connection be
- *   timed without touching app code that holds `db`. The first `db` passed to
- *   {@link instrumentSqlite} identifies the prototype; the library is never
- *   imported, so the SDK has no dependency on it.
- * - **Only when a trace is active.** A query outside any request (a boot-time
- *   migration, a cron tick) would otherwise become a one-span root trace of
- *   noise, and the agent would count it as a service entry.
- * - **The resource is the statement source, never its parameters.** Bound
- *   values are user data (emails, tokens); the SDK never reads the arguments
- *   to `run/get/all/iterate` at all, which is the only way to be sure.
- * - **A throwing statement marks the span and re-throws unchanged.**
+ * - It wraps `prepare` on the prototype of the first `db` it is given, so every connection is
+ *   covered and the library is never imported.
+ * - A query outside any trace gets no span: a migration would become a one-span root trace.
+ * - The resource is the statement's source. Bound values are user data, and are never read.
  *
  * @module
  */
@@ -127,11 +116,8 @@ function patchProto(proto: Record<string | symbol, unknown>): void {
 }
 
 /**
- * Instruments the better-sqlite3 `Database` class that `db` is an instance of: statements prepared
- * from now on (on any connection) are traced. Idempotent, and never throws.
- *
- * @param db - any better-sqlite3 `Database` instance.
- * @returns `db`, for chaining.
+ * Traces statements prepared from now on, on any connection of `db`'s class. Idempotent, never
+ * throws, and returns `db`.
  */
 export function instrumentSqlite<D extends object>(db: D): D {
   try {

@@ -1,9 +1,7 @@
 /**
- * API keys and what each one sent (docs/api.md, "Auth and keys").
- *
- * Two sources: `/api/v1/keys` says what the keys are and where they stand against their limits
- * now, and ozyd's own `ozy.intake.key.*` metrics, tagged `key_id`, say what they sent over a
- * window. The metrics know a key only by id; the name is joined here.
+ * API keys and what each one sent (docs/api.md, "Auth and keys"). `/api/v1/keys` says what they
+ * are; ozyd's `ozy.intake.key.*` metrics, tagged `key_id`, say what they sent. The name is joined
+ * here.
  */
 import { ApiError, getJSON, type Series } from "./metricsApi";
 

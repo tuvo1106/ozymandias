@@ -1,12 +1,6 @@
 /**
- * The two places the shell shows monitor health: a badge on the Monitors nav item counting
- * triggered monitors, and a banner across every page when evaluation has stopped.
- *
- * The banner is the self-watchdog's voice (docs/api.md#get-apiv1monitorsstatus):
- * when no monitor has evaluated for a while, nothing will alert, and the one
- * place that can say so is a page someone is already looking at. A failed
- * status request shows nothing: ozyd being unreachable is the home page's to
- * report, and a banner that says "unknown" on every page would be noise.
+ * The shell's monitor health: a badge counting triggered monitors, and a banner when evaluation has
+ * stopped, because then nothing will alert. A failed status request shows nothing.
  */
 import { formatUptime } from "../lib/health";
 import { useMonitorsStatus } from "../lib/useMonitors";

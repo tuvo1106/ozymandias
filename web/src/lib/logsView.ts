@@ -1,8 +1,4 @@
-/**
- * Pure helpers behind the Log Explorer: building queries from clicks, merging
- * the live tail into the list, flattening attributes for the detail panel,
- * and saved views. No React, no network: everything here is tested directly.
- */
+/** Pure helpers behind the Log Explorer. No React, no network. */
 import type { LogEntry } from "./logsApi";
 
 /** Status values and the colour class that draws each, from least to most severe. */
@@ -36,10 +32,8 @@ export function quoteValue(v: string): string {
 }
 
 /**
- * Adds `key:value` (or `@key:value` for an attribute) to a query, or its
- * negation. Clicking a facet value is how people build most queries, so this
- * must never produce a query that does not parse: values are quoted, and a
- * term already present is not repeated.
+ * Adds `key:value` (`@key:value` for an attribute) to a query, or its negation. The result must
+ * always parse, so values are quoted. A term already there is not repeated.
  */
 export function addTerm(q: string, key: string, value: string, negate = false): string {
   const name = LABELS.has(key) ? key : `@${key.replace(/^@/, "")}`;
@@ -73,9 +67,8 @@ export function rowKey(l: LogEntry): string {
 }
 
 /**
- * Puts tailed logs above a list, newest first, without repeating one the list
- * already has (once per copy) (the API says a log may be seen both in the page and the tail),
- * and keeps at most `cap` rows so a long tail cannot grow memory forever.
+ * Puts tailed logs above a list, newest first, without those the list already has: a log may be in
+ * both the page and the tail. Keeps at most `cap` rows.
  */
 export function mergeTail(list: readonly LogEntry[], incoming: readonly LogEntry[], cap: number): LogEntry[] {
   // A multiset: distinct logs can share every field of the key.
@@ -149,9 +142,8 @@ export function deleteView(name: string, storage: Pick<Storage, "getItem" | "set
 export const LABEL_KEYS: readonly string[] = ["service", "status", "host", "source", "env", "trace_id"];
 
 /**
- * Completions for the token being typed, as whole replacement queries (the query box swaps its text
- * for the one picked). A token with no colon completes to a key; `key:prefix` completes to a value
- * the facets know. Only the last token completes: the rest of the query is left as typed.
+ * Completions for the last token, as whole replacement queries: a key, or after a colon a value the
+ * facets know.
  */
 export function completions(draft: string, facets: Record<string, readonly { value: string }[]>, limit = 8): string[] {
   const m = /(^|\s)(-?)(@?[A-Za-z0-9_.]*)(:?)([^\s:"]*)$/.exec(draft);
