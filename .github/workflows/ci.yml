@@ -102,7 +102,7 @@ jobs:
       # An exact version, because astral-sh/setup-uv has no floating major tag after v7. uv's own
       # version is in sdk/python/.tool-versions, and not in pyproject's required-version, which
       # would stop anyone with another uv from running the tests.
-      - uses: astral-sh/setup-uv@v10.2.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           version-file: sdk/python/.tool-versions
           enable-cache: true
@@ -142,7 +142,7 @@ jobs:
           cache-dependency-path: |
             examples/express-app/package-lock.json
             sdk/node/package-lock.json
-      - uses: astral-sh/setup-uv@v10.2.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           version-file: sdk/python/.tool-versions
           enable-cache: true
