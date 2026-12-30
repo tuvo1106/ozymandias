@@ -5,19 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math"
 	"net/http"
 	"net/url"
 	"slices"
-	"sort"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/tuvo1106/ozymandias/internal/clock"
-	"github.com/tuvo1106/ozymandias/internal/query/metricql"
 	"github.com/tuvo1106/ozymandias/internal/query/metricql/eval"
-	"github.com/tuvo1106/ozymandias/internal/sketchstore"
 	"github.com/tuvo1106/ozymandias/internal/tracestore"
 	"github.com/tuvo1106/ozymandias/internal/tsdb"
 	"github.com/tuvo1106/ozymandias/pkg/wire"
@@ -278,36 +273,17 @@ func (a *APM) serviceMap(w http.ResponseWriter, r *http.Request) {
 	}{nl, out})
 }
 
-// red is one row of a requests/errors/latency table.
-type red struct {
-	Service string `json:"service"`
-	Env     string `json:"env,omitempty"`
-	// Name is the entry span's name (http.request, arq.job): a service with two
-	// kinds of entry has a row for each, because latency percentiles of different
-	// operations cannot honestly be merged.
-	Name      string    `json:"name"`
-	Resource  string    `json:"resource,omitempty"`
-	Requests  float64   `json:"requests"`
-	PerSecond float64   `json:"requests_per_second"`
-	Errors    float64   `json:"errors"`
-	ErrorPct  float64   `json:"error_pct"`
-	P50Ms     *float64  `json:"p50_ms"`
-	P95Ms     *float64  `json:"p95_ms"`
-	P99Ms     *float64  `json:"p99_ms"`
-	Spark     []float64 `json:"sparkline"`
-}
-
 // services handles GET /api/v1/services.
 func (a *APM) services(w http.ResponseWriter, r *http.Request) {
-	a.redTable(w, r, "", []string{"service", "env"})
+	a.writeRed(w, r, "", []string{"service", "env"})
 }
 
 // resources handles GET /api/v1/services/{service}/resources.
 func (a *APM) resources(w http.ResponseWriter, r *http.Request) {
-	a.redTable(w, r, r.PathValue("service"), []string{"service", "env", "resource"})
+	a.writeRed(w, r, r.PathValue("service"), []string{"service", "env", "resource"})
 }
 
-func (a *APM) redTable(w http.ResponseWriter, r *http.Request, service string, by []string) {
+func (a *APM) writeRed(w http.ResponseWriter, r *http.Request, service string, by []string) {
 	v := r.URL.Query()
 	fromMs, toMs, err := a.window(v)
 	if err != nil {
@@ -327,168 +303,6 @@ func (a *APM) redTable(w http.ResponseWriter, r *http.Request, service string, b
 	}{rows, fromMs, toMs, truncated})
 }
 
-// matcher renders key:value for a metricql filter. Values are raw text there, with
-// no quoting, so one holding a character the grammar reserves cannot be asked
-// for; that is reported rather than silently queried as something else.
-func matcher(key, value string) (string, error) {
-	if strings.ContainsAny(value, ",{}\n\r") {
-		return "", fmt.Errorf("%s %q contains a comma, brace or newline, which a metric query cannot express", key, value)
-	}
-	return key + ":" + value, nil
-}
-
-func (a *APM) red(ctx context.Context, env, service string, by []string, from, to int64) ([]red, bool, error) {
-	if to <= from {
-		to = from + 1
-	}
-	var matchers []string
-	for _, kv := range [][2]string{{"env", env}, {"service", service}} {
-		if kv[1] == "" {
-			continue
-		}
-		m, err := matcher(kv[0], kv[1])
-		if err != nil {
-			return nil, false, &badInput{err}
-		}
-		matchers = append(matchers, m)
-	}
-	names, err := a.Store.MetricNames(ctx, "trace.", 1000)
-	if err != nil {
-		return nil, false, err
-	}
-	var entry []string
-	for _, n := range names {
-		if base, ok := strings.CutSuffix(n, ".hits"); ok {
-			entry = append(entry, strings.TrimPrefix(base, "trace."))
-		}
-	}
-	truncated := false
-	if len(entry) > maxEntryNames {
-		entry, truncated = entry[:maxEntryNames], true
-	}
-	sel := "{*}"
-	if len(matchers) > 0 {
-		sel = "{" + strings.Join(matchers, ",") + "}"
-	}
-	group := " by {" + strings.Join(by, ",") + "}"
-	spark := max((to-from)/sparkPoints, 1)
-	secs := float64(to - from)
-
-	type key struct{ name, svc, env, res string }
-	rows := map[key]*red{}
-	row := func(name string, s eval.Series) *red {
-		k := key{name, s.Tags["service"], s.Tags["env"], s.Tags["resource"]}
-		if rows[k] == nil {
-			rows[k] = &red{Service: k.svc, Env: k.env, Name: name, Resource: k.res}
-		}
-		return rows[k]
-	}
-	existing := func(name string, s eval.Series) *red {
-		return rows[key{name, s.Tags["service"], s.Tags["env"], s.Tags["resource"]}]
-	}
-	// One evaluator over one snapshot: a bucket landing between reads would give a row a p95 and no
-	// p50. The sparkline reads whole buckets, or every service would dip at the window's start.
-	ev := &eval.Evaluator{Store: a.Store, Types: a.Types}
-	if a.Sketches != nil {
-		ev.Sketches = &snapshotSketches{inner: a.Sketches}
-	}
-	run := func(q string, interval int64, clamp bool) (eval.Result, error) {
-		node, err := metricql.Parse(q)
-		if err != nil {
-			return eval.Result{}, err
-		}
-		return ev.Eval(ctx, eval.Request{Expr: node, From: from, To: to, Interval: interval, ClampToWindow: clamp})
-	}
-	sum := func(s eval.Series) (n float64) {
-		for _, p := range s.Points {
-			if !math.IsNaN(p.V) {
-				n += p.V
-			}
-		}
-		return n
-	}
-	for _, name := range entry {
-		base := "trace." + name
-		hits, err := run("sum:"+base+".hits"+sel+group+".as_count()", wholeWindow, true)
-		if err != nil {
-			return nil, false, err
-		}
-		for _, s := range hits.Series {
-			if n := sum(s); n > 0 {
-				row(name, s).Requests = n
-			}
-		}
-		errs, err := run("sum:"+base+".errors"+sel+group+".as_count()", wholeWindow, true)
-		if err != nil {
-			return nil, false, err
-		}
-		for _, s := range errs.Series {
-			if rw := existing(name, s); rw != nil {
-				rw.Errors = sum(s)
-			}
-		}
-		spk, err := run("sum:"+base+".hits"+sel+group+".as_count()", spark, false)
-		if err != nil {
-			return nil, false, err
-		}
-		for _, s := range spk.Series {
-			if rw := existing(name, s); rw != nil {
-				for _, p := range s.Points {
-					rw.Spark = append(rw.Spark, nanToZero(p.V))
-				}
-			}
-		}
-		// Averaging per-bucket percentiles would be wrong.
-		if a.Sketches != nil {
-			for _, q := range []struct {
-				fn  string
-				dst func(*red) **float64
-			}{{"p50", func(r *red) **float64 { return &r.P50Ms }}, {"p95", func(r *red) **float64 { return &r.P95Ms }}, {"p99", func(r *red) **float64 { return &r.P99Ms }}} {
-				// Unclamped, a bucket this wide would read every sketch ever stored.
-				res, err := run(q.fn+":"+base+".duration"+sel+group, wholeWindow, true)
-				if err != nil {
-					return nil, false, err
-				}
-				for _, s := range res.Series {
-					rw := existing(name, s)
-					if rw == nil {
-						continue
-					}
-					for i := len(s.Points) - 1; i >= 0; i-- {
-						if p := s.Points[i]; !math.IsNaN(p.V) {
-							ms := p.V * 1000
-							*q.dst(rw) = &ms
-							break
-						}
-					}
-				}
-			}
-		}
-	}
-	out := make([]red, 0, len(rows))
-	for _, rw := range rows {
-		rw.PerSecond = rw.Requests / secs
-		if rw.Requests > 0 {
-			rw.ErrorPct = rw.Errors / rw.Requests * 100
-		}
-		out = append(out, *rw)
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Requests != out[j].Requests {
-			return out[i].Requests > out[j].Requests
-		}
-		return out[i].Service+out[i].Name+out[i].Resource < out[j].Service+out[j].Name+out[j].Resource
-	})
-	return out, truncated, nil
-}
-
-func nanToZero(v float64) float64 {
-	if math.IsNaN(v) || math.IsInf(v, 0) {
-		return 0
-	}
-	return v
-}
-
 // badInput marks an error caused by the request's own parameters.
 type badInput struct{ error }
 
@@ -503,46 +317,4 @@ func (a *APM) fail(w http.ResponseWriter, r *http.Request, what string, err erro
 	}
 	a.Logger.Error("apm: "+what, "err", err)
 	writeError(w, http.StatusInternalServerError, errors.New(what+" failed"))
-}
-
-// snapshotSketches serves a request's repeated reads of one series from the
-// first read. The points are handed out as stored; the evaluator clones before
-// it merges (percentile.go), so replaying them is safe.
-type snapshotSketches struct {
-	inner eval.SketchReader
-	mu    sync.Mutex
-	got   map[snapKey][]sketchstore.Point
-}
-
-type snapKey struct {
-	series   string
-	from, to int64
-}
-
-func (s *snapshotSketches) ReadEach(ctx context.Context, ref tsdb.SeriesRef, from, to int64, fn func(sketchstore.Point) error) error {
-	k := snapKey{ref.Key(), from, to}
-	s.mu.Lock()
-	pts, ok := s.got[k]
-	s.mu.Unlock()
-	if !ok {
-		err := s.inner.ReadEach(ctx, ref, from, to, func(p sketchstore.Point) error {
-			pts = append(pts, p)
-			return nil
-		})
-		if err != nil {
-			return err
-		}
-		s.mu.Lock()
-		if s.got == nil {
-			s.got = map[snapKey][]sketchstore.Point{}
-		}
-		s.got[k] = pts
-		s.mu.Unlock()
-	}
-	for _, p := range pts {
-		if err := fn(p); err != nil {
-			return err
-		}
-	}
-	return nil
 }

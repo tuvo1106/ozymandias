@@ -154,49 +154,52 @@ func (q *queryRequest) window(now int64) (from, to int64) {
 	return from, to
 }
 
+// readQuery reads the request that both query endpoints take. If it is not usable, readQuery answers
+// and returns false. text is the query as asked, for the log.
+func (m *Metrics) readQuery(w http.ResponseWriter, r *http.Request) (req eval.Request, text string, warnings []string, ok bool) {
+	q, err := m.readQueryRequest(w, r)
+	if err == nil {
+		text, warnings, err = q.expression()
+	}
+	if err == nil {
+		req.Expr, err = metricql.Parse(text)
+	}
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return req, "", nil, false
+	}
+	req.From, req.To = q.window(m.Clock.Now().Unix())
+	req.Interval, req.Vars = q.Interval, q.Vars
+	return req, text, warnings, true
+}
+
+// failQuery answers a query that did not evaluate. what names the endpoint in the log.
+func (m *Metrics) failQuery(w http.ResponseWriter, r *http.Request, what, text string, err error) {
+	switch status := statusFor(err); {
+	case errors.Is(err, context.Canceled) && r.Context().Err() != nil:
+		m.Logger.Debug(what+" abandoned by the client", "query", text)
+		writeError(w, statusClientClosedRequest, errors.New("the client closed the request"))
+	case errors.Is(err, eval.ErrNoSketchStore), errors.Is(err, eval.ErrSketchesDisagree):
+		m.Logger.Error(what+" cannot be answered by this server", "query", text, "err", err)
+		writeError(w, http.StatusServiceUnavailable, err)
+	case status == http.StatusInternalServerError:
+		// A store's error can name a file or a table.
+		m.Logger.Error(what+" failed", "query", text, "err", err)
+		writeError(w, status, errors.New("the query could not be answered"))
+	default:
+		writeError(w, status, err)
+	}
+}
+
 // query handles GET and POST /api/v1/query.
 func (m *Metrics) query(w http.ResponseWriter, r *http.Request) {
-	req, err := m.readQueryRequest(w, r)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, err)
+	req, text, warnings, ok := m.readQuery(w, r)
+	if !ok {
 		return
 	}
-	from, to := req.window(m.Clock.Now().Unix())
-	text, warnings, err := req.expression()
+	res, err := m.eval.Eval(r.Context(), req)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err)
-		return
-	}
-	expr, err := metricql.Parse(text)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, err)
-		return
-	}
-	res, err := m.eval.Eval(r.Context(), eval.Request{
-		Expr:     expr,
-		From:     from,
-		To:       to,
-		Interval: req.Interval,
-		Vars:     req.Vars,
-	})
-	switch {
-	case errors.Is(err, context.Canceled) && r.Context().Err() != nil:
-		m.Logger.Debug("query abandoned by the client", "query", text)
-		writeError(w, statusClientClosedRequest, errors.New("the client closed the request"))
-		return
-	case errors.Is(err, eval.ErrNoSketchStore), errors.Is(err, eval.ErrSketchesDisagree):
-		m.Logger.Error("query cannot be answered by this server", "query", text, "err", err)
-		writeError(w, http.StatusServiceUnavailable, err)
-		return
-	case err != nil:
-		status := statusFor(err)
-		if status == http.StatusInternalServerError {
-			// A store's error can name a file or a table.
-			m.Logger.Error("query failed", "query", text, "err", err)
-			writeError(w, status, errors.New("the query could not be answered"))
-			return
-		}
-		writeError(w, status, err)
+		m.failQuery(w, r, "query", text, err)
 		return
 	}
 	if res.Warnings = append(warnings, res.Warnings...); res.Warnings == nil {
@@ -206,7 +209,7 @@ func (m *Metrics) query(w http.ResponseWriter, r *http.Request) {
 		Status string `json:"status"`
 		Query  string `json:"query"`
 		eval.Result
-	}{"ok", expr.String(), res})
+	}{"ok", req.Expr.String(), res})
 }
 
 // statusClientClosedRequest is nginx's 499, which log aggregators already read as "the client

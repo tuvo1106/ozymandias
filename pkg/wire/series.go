@@ -151,22 +151,34 @@ func DecodeSeries(body []byte, opts DecodeOptions) ([]Series, []Rejection, error
 	if len(raw.Series) > MaxSeriesPerRequest {
 		return nil, nil, fmt.Errorf("%d series in one request; the limit is %d", len(raw.Series), MaxSeriesPerRequest)
 	}
-	valid := make([]Series, 0, len(raw.Series))
-	var rejects []Rejection
-	for i, item := range raw.Series {
-		var s Series
-		if err := json.Unmarshal(item, &s); err != nil {
-			rejects = append(rejects, Rejection{Index: i, Metric: s.Metric, Reason: err.Error()})
-			continue
-		}
-		if err := ValidateSeries(&s, opts); err != nil {
-			rejects = append(rejects, Rejection{Index: i, Metric: s.Metric, Reason: err.Error()})
-			continue
+	valid, rejects := decodeEach(raw.Series, func(s *Series) string { return s.Metric }, func(s *Series) error {
+		if err := ValidateSeries(s, opts); err != nil {
+			return err
 		}
 		s.Tags = CanonicalTags(s.Tags)
-		valid = append(valid, s)
-	}
+		return nil
+	})
 	return valid, rejects, nil
+}
+
+// decodeEach decodes and checks each item on its own, so that a bad one does not refuse the rest.
+// Undecodable items are rejected under whatever metric name was read before the error.
+func decodeEach[T any](items []json.RawMessage, metric func(*T) string, check func(*T) error) ([]T, []Rejection) {
+	valid := make([]T, 0, len(items))
+	var rejects []Rejection
+	for i, item := range items {
+		var v T
+		err := json.Unmarshal(item, &v)
+		if err == nil {
+			err = check(&v)
+		}
+		if err != nil {
+			rejects = append(rejects, Rejection{Index: i, Metric: metric(&v), Reason: err.Error()})
+			continue
+		}
+		valid = append(valid, v)
+	}
+	return valid, rejects
 }
 
 // ValidateSeries checks one series against §C. It does not modify s.

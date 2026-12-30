@@ -137,21 +137,13 @@ func DecodeSketches(body []byte, opts DecodeOptions) ([]SketchSeries, []Rejectio
 	if len(raw.Sketches) > MaxSketchesPerRequest {
 		return nil, nil, fmt.Errorf("%d sketch series in one request; the limit is %d", len(raw.Sketches), MaxSketchesPerRequest)
 	}
-	valid := make([]SketchSeries, 0, len(raw.Sketches))
-	var rejects []Rejection
-	for i, item := range raw.Sketches {
-		var s SketchSeries
-		if err := json.Unmarshal(item, &s); err != nil {
-			rejects = append(rejects, Rejection{Index: i, Metric: s.Metric, Reason: err.Error()})
-			continue
-		}
-		if err := ValidateSketchSeries(&s, opts); err != nil {
-			rejects = append(rejects, Rejection{Index: i, Metric: s.Metric, Reason: err.Error()})
-			continue
+	valid, rejects := decodeEach(raw.Sketches, func(s *SketchSeries) string { return s.Metric }, func(s *SketchSeries) error {
+		if err := ValidateSketchSeries(s, opts); err != nil {
+			return err
 		}
 		s.Tags = CanonicalTags(s.Tags)
-		valid = append(valid, s)
-	}
+		return nil
+	})
 	return valid, rejects, nil
 }
 
