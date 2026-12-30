@@ -8,10 +8,11 @@
  * `syncKey` gives a dashboard one crosshair through uPlot's own sync, on x only: React state would
  * re-render the grid on every mouse move.
  */
-import { resolveColor } from "../lib/color";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
+import { useDark } from "../lib/useDark";
+import { resolveColor } from "../lib/color";
 import { clipBand, inXRange, yRangeIncluding, type ChartAnnotations } from "../lib/annotations";
 import { hasIsolatedValues, seriesColor, type AlignedData } from "../lib/chartData";
 import { axisLabels, timeTicks } from "../lib/legend";
@@ -74,18 +75,6 @@ const MIN_HEIGHT = 40;
 
 /** Canvas height when the container cannot say, e.g. before the first layout. */
 const FALLBACK_HEIGHT = 320;
-
-const DARK_QUERY = "(prefers-color-scheme: dark)";
-
-function subscribeDark(onChange: () => void): () => void {
-  const mql = window.matchMedia?.(DARK_QUERY);
-  mql?.addEventListener("change", onChange);
-  return () => mql?.removeEventListener("change", onChange);
-}
-
-function prefersDark(): boolean {
-  return window.matchMedia?.(DARK_QUERY).matches ?? false;
-}
 
 /**
  * Draws the annotations in canvas pixels: bands and spans under the series, lines and markers over
@@ -249,7 +238,7 @@ export function TimeseriesChart({ data, labels, names, colors, unit, yPin, legen
   const xRangeRef = useRef(xRange);
   const dataRef = useRef(data);
   const annotationsRef = useRef(annotations);
-  const dark = useSyncExternalStore(subscribeDark, prefersDark, () => false);
+  const dark = useDark();
   const palette = useMemo(() => colors ?? labels.map((_, i) => seriesColor(i)), [colors, labels]);
   const buildKey = JSON.stringify([labels, { colors: palette, unit, yPin }]);
   const includesY = (annotations?.yInclude?.length ?? 0) > 0;

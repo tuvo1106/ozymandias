@@ -7,6 +7,7 @@
  * The rules mirror `internal/dashboard/validate.go`, to inform and never to correct. The server
  * refuses.
  */
+import { isRecord } from "./json";
 import {
   COLUMNS,
   type ConditionalFormat,
@@ -578,10 +579,6 @@ export type ImportReading =
   | { kind: "notJson"; message: string }
   | { kind: "notDashboard"; problems: string[] }
   | { kind: "ok"; dashboard: Dashboard; dropped: string[] };
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
 
 /**
  * Reads imported text, naming every problem. It checks the shapes that the editor and preview read

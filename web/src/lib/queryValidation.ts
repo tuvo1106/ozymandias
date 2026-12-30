@@ -1,3 +1,5 @@
+import { ApiError, type FetchLike, postJSON } from "./http";
+import { isRecord } from "./json";
 /**
  * Asking ozyd whether a query parses, for the editor to underline.
  *
@@ -6,9 +8,6 @@
  *   ([[validationState]]).
  * - "Could not ask" is neither valid nor invalid, and has its own state.
  */
-import { ApiError, postJSON } from "./metricsApi";
-
-type FetchLike = typeof fetch;
 
 /** What ozyd said about one query. */
 export type ValidationAnswer =
@@ -18,10 +17,6 @@ export type ValidationAnswer =
   | { kind: "invalid"; msg: string; col: number }
   /** ozyd answered with something this build does not understand. */
   | { kind: "unrecognised" };
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
 
 /**
  * Reads a validate response. Anything but the two documented shapes is `unrecognised`, not a guess.

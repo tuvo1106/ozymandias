@@ -1,10 +1,9 @@
+import { type FetchLike, getJSON, unexpected } from "./http";
+import { isRecord } from "./json";
 /**
  * Client for the cardinality endpoints behind the Metric Summary page. ADR-0023 says what is
  * counted. Every response is checked.
  */
-import { ApiError, getJSON } from "./metricsApi";
-
-type FetchLike = typeof fetch;
 
 /** One metric and its series. */
 export interface MetricCardinality {
@@ -38,10 +37,6 @@ export interface MetricTags {
   /** The metric's own series; 0 means this store does not have it. */
   series: number;
   keys: TagCardinality[];
-}
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
 const isCount = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
@@ -86,13 +81,13 @@ export async function fetchMetricCardinality(
   signal?: AbortSignal,
 ): Promise<MetricCardinalityList> {
   const body = await getJSON(`/api/v1/metrics/cardinality?${new URLSearchParams({ prefix, limit: String(limit) })}`, fetchImpl, signal);
-  if (!isMetricCardinalityList(body)) throw new ApiError("ozyd sent an unexpected /api/v1/metrics/cardinality response");
+  if (!isMetricCardinalityList(body)) throw unexpected("/api/v1/metrics/cardinality");
   return body;
 }
 
 /** One metric's tag keys. */
 export async function fetchMetricTags(metric: string, fetchImpl: FetchLike = fetch, signal?: AbortSignal): Promise<MetricTags> {
   const body = await getJSON(`/api/v1/tags/cardinality?${new URLSearchParams({ metric })}`, fetchImpl, signal);
-  if (!isMetricTags(body)) throw new ApiError("ozyd sent an unexpected /api/v1/tags/cardinality response");
+  if (!isMetricTags(body)) throw unexpected("/api/v1/tags/cardinality");
   return body;
 }

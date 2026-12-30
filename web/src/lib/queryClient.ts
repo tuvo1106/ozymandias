@@ -1,6 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import { ApiError } from "./http";
 import { UNAUTHORIZED_EVENT } from "./authApi";
-import { ApiError } from "./metricsApi";
 
 /** Whether to retry a failed request: never a 4xx, whose answer will not change; else twice. */
 export function shouldRetry(failureCount: number, error: unknown): boolean {

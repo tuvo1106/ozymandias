@@ -1,14 +1,5 @@
-import {
-  ApiError,
-  fetchMetricNames,
-  fetchLegacyQuery,
-  fetchQuery,
-  fetchTagKeys,
-  fetchTagValues,
-  getJSON,
-  isQueryResult,
-  queryBody,
-} from "./metricsApi";
+import { ApiError, getJSON } from "./http";
+import { fetchMetricNames, fetchLegacyQuery, fetchQuery, fetchTagKeys, fetchTagValues, isQueryResult, queryBody } from "./metricsApi";
 
 type Handler = (url: string) => Promise<Response>;
 

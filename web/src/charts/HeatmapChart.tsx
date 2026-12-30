@@ -3,10 +3,11 @@
  * cursor, and the cells are painted in its `draw` hook. Its one series is empty and hidden: a scale
  * needs a series to belong to. Same lifecycle as [[TimeseriesChart]].
  */
-import { resolveColor } from "../lib/color";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef } from "react";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
+import { useDark } from "../lib/useDark";
+import { resolveColor } from "../lib/color";
 import { axisLabels, formatUnit, timeTicks } from "../lib/legend";
 import { cellsFor, heatColor } from "../lib/heatmap";
 import type { SketchBucket } from "../lib/dashboardsApi";
@@ -39,18 +40,6 @@ const MIN_HEIGHT = 40;
 
 /** Canvas height when the container cannot say. */
 const FALLBACK_HEIGHT = 240;
-
-const DARK_QUERY = "(prefers-color-scheme: dark)";
-
-function subscribeDark(onChange: () => void): () => void {
-  const mql = window.matchMedia?.(DARK_QUERY);
-  mql?.addEventListener("change", onChange);
-  return () => mql?.removeEventListener("change", onChange);
-}
-
-function prefersDark(): boolean {
-  return window.matchMedia?.(DARK_QUERY).matches ?? false;
-}
 
 /** Everything the draw hook needs, read fresh on every paint. */
 interface DrawState {
@@ -124,7 +113,7 @@ export function HeatmapChart({ buckets, interval, xRange, yRange, log = false, u
   const plotRef = useRef<uPlot | null>(null);
   const rangesRef = useRef({ x: xRange, y: yRange });
   const stateRef = useRef<DrawState>({ buckets, interval });
-  const dark = useSyncExternalStore(subscribeDark, prefersDark, () => false);
+  const dark = useDark();
 
   useEffect(() => {
     rangesRef.current = { x: xRange, y: yRange };

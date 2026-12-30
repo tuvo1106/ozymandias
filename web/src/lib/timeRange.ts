@@ -85,3 +85,17 @@ export function fromLocalInputValue(value: string): number | undefined {
   if (date.getMonth() !== mo - 1 || date.getDate() !== d) return undefined;
   return Math.floor(date.getTime() / 1000);
 }
+
+/** Reads a shared link's `from` and `to`, or its `range` preset. */
+export function rangeFromParams(params: URLSearchParams, fallback: TimeRange): TimeRange {
+  // Number("") is 0, so a blank ?from= would be 1970.
+  const int = (name: string): number => {
+    const raw = params.get(name);
+    return raw === null || raw.trim() === "" ? NaN : Number(raw);
+  };
+  const from = int("from");
+  const to = int("to");
+  if (Number.isInteger(from) && Number.isInteger(to) && from < to) return { kind: "absolute", from, to };
+  const preset = params.get("range") ?? "";
+  return isRangePreset(preset) ? { kind: "relative", preset } : fallback;
+}

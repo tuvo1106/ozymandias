@@ -1,3 +1,5 @@
+import { deleteJSON, type FetchLike, getJSON, postJSON, putJSON, unexpected } from "./http";
+import { isRecord } from "./json";
 /**
  * Client for ozyd's monitor endpoints (docs/api.md#monitors). Every response is checked.
  *
@@ -5,9 +7,6 @@
  *   is "unknown", and shown as OK it would claim that alerting works.
  * - `validate` answers 200 for an invalid monitor, with `valid: false`.
  */
-import { ApiError, deleteJSON, getJSON, postJSON, putJSON } from "./metricsApi";
-
-type FetchLike = typeof fetch;
 
 /** A group's status. The order is severity, worst last (see `severity`). */
 export const STATUSES = ["OK", "WARN", "NO_DATA", "ALERT"] as const;
@@ -218,10 +217,6 @@ export interface TestResult {
   error?: string;
 }
 
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-
 const isNum = (v: unknown): v is number => typeof v === "number";
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isNumOrNull = (v: unknown): v is number | null => v === null || isNum(v);
@@ -325,10 +320,6 @@ function isStatusDoc(v: unknown): v is MonitorsStatus {
     typeof v.loading === "boolean" &&
     isCounts(v.monitors_by_status)
   );
-}
-
-function unexpected(endpoint: string): ApiError {
-  return new ApiError(`ozyd sent an unexpected ${endpoint} response`);
 }
 
 /** Filters for the list; every one optional. */

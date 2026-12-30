@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useDark } from "../../lib/useDark";
 import { resolveColor } from "../../lib/color";
 import { DIM_ALPHA, formatDuration, hitTest, panView, serviceColor, viewOf, zoomView, type FlameLayout, type View } from "../../lib/flame";
 
@@ -16,10 +17,6 @@ export interface FlameCanvasProps {
   onSelect: (id: string | undefined) => void;
   /** Dim everything off the critical path. */
   critical: boolean;
-}
-
-function prefersDark(): boolean {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
 /**
@@ -66,7 +63,7 @@ export function FlameCanvas({ layout, view, onView, selected, onSelect, critical
     return () => el.removeEventListener("wheel", onWheel);
   }, [onView]);
 
-  const dark = prefersDark();
+  const dark = useDark();
   useEffect(() => {
     const el = canvas.current;
     const ctx = el?.getContext("2d");

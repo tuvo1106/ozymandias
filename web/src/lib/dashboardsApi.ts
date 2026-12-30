@@ -3,35 +3,11 @@
  * query is not a failed request**: the batch answers 200 with a status per query (ADR-0017), so
  * `fetchBatch` rejects only when the request failed.
  */
-import { ApiError, getJSON, postJSON, putJSON, type Series } from "./metricsApi";
+import { type FetchLike, getJSON, postJSON, putJSON, unexpected } from "./http";
+import { isRecord } from "./json";
+import { isSeries, type Series } from "./metricsApi";
 import type { Dashboard, StoredDashboard } from "./dashboard";
 import type { ResolvedRange } from "./timeRange";
-
-type FetchLike = typeof fetch;
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-
-function isPoint(v: unknown): v is [number, number | null] {
-  return (
-    Array.isArray(v) &&
-    v.length === 2 &&
-    typeof v[0] === "number" &&
-    (typeof v[1] === "number" || v[1] === null)
-  );
-}
-
-function isSeries(v: unknown): v is Series {
-  return (
-    isRecord(v) &&
-    typeof v.metric === "string" &&
-    isRecord(v.tags) &&
-    Object.values(v.tags).every((t) => typeof t === "string") &&
-    Array.isArray(v.points) &&
-    v.points.every(isPoint)
-  );
-}
 
 /**
  * Checks a definition only as far as the renderer depends on it. The server has validated the rest.
@@ -78,7 +54,7 @@ export async function fetchDashboards(
     !Array.isArray(body.dashboards) ||
     !body.dashboards.every(isStoredDashboard)
   ) {
-    throw new ApiError("ozyd sent an unexpected /api/v1/dashboards response");
+    throw unexpected("/api/v1/dashboards");
   }
   const unreadable = Array.isArray(body.unreadable)
     ? body.unreadable.filter((x): x is number => typeof x === "number")
@@ -94,9 +70,7 @@ export async function fetchDashboard(
 ): Promise<StoredDashboard> {
   const body = await getJSON(`/api/v1/dashboards/${id}`, fetchImpl, signal);
   if (!isStoredDashboard(body))
-    throw new ApiError(
-      `ozyd sent an unexpected /api/v1/dashboards/${id} response`,
-    );
+    throw unexpected(`/api/v1/dashboards/${id}`);
   return body;
 }
 
@@ -147,9 +121,7 @@ export async function fetchServices(
     !Array.isArray(body.services) ||
     !body.services.every((s) => typeof s === "string")
   ) {
-    throw new ApiError(
-      "ozyd sent an unexpected /api/v1/dashboards/services response",
-    );
+    throw unexpected("/api/v1/dashboards/services");
   }
   return {
     services: body.services as string[],
@@ -177,9 +149,7 @@ export async function fetchServiceDashboards(
     signal,
   );
   if (!isRecord(body) || !Array.isArray(body.dashboards)) {
-    throw new ApiError(
-      "ozyd sent an unexpected /api/v1/dashboards/service response",
-    );
+    throw unexpected("/api/v1/dashboards/service");
   }
   const out: ServiceDashboard[] = [];
   for (const entry of body.dashboards) {
@@ -188,9 +158,7 @@ export async function fetchServiceDashboards(
       typeof entry.template_id !== "number" ||
       !isDashboardish(entry.dashboard)
     ) {
-      throw new ApiError(
-        "ozyd sent an unexpected /api/v1/dashboards/service response",
-      );
+      throw unexpected("/api/v1/dashboards/service");
     }
     out.push({
       template_id: entry.template_id,
@@ -265,7 +233,7 @@ export async function fetchBatch(
     !Array.isArray(parsed.results) ||
     !parsed.results.every(isBatchResult)
   ) {
-    throw new ApiError("ozyd sent an unexpected /api/v1/query/batch response");
+    throw unexpected("/api/v1/query/batch");
   }
   return { from: parsed.from, to: parsed.to, results: parsed.results };
 }
@@ -385,7 +353,7 @@ export async function fetchSketch(
     !Array.isArray(parsed.series) ||
     !parsed.series.every(isSketchSeries)
   ) {
-    throw new ApiError("ozyd sent an unexpected /api/v1/query/sketch response");
+    throw unexpected("/api/v1/query/sketch");
   }
   return {
     from: parsed.from,

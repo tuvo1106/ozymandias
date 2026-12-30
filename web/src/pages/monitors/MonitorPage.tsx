@@ -5,10 +5,11 @@
  *
  * Delete asks twice in the page: `window.confirm` blocks the tab and every test of it.
  */
-import { Panel } from "../../ui/Panel";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { Loading } from "../../ui/Status";
+import { Panel } from "../../ui/Panel";
 import { transitionMarkers } from "../../lib/monitorChart";
 import { definitionOf, formOf } from "../../lib/monitorForm";
 import {
@@ -41,7 +42,7 @@ export function MonitorPage() {
   if (deleted === id) return <p className="text-sm text-mute">Deleted.</p>;
   // Read during incidents: a failed refetch must not blank it.
   if (m.error && !m.data) return <ErrorText>{m.error.message}</ErrorText>;
-  if (!m.data) return <p className="text-sm text-mute">Loading…</p>;
+  if (!m.data) return <Loading />;
   // Not the clock: render stays a function of the data.
   return (
     <>

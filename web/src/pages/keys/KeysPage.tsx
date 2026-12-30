@@ -5,11 +5,12 @@
  */
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { ApiError } from "../../lib/http";
 import { TimeseriesChart } from "../../charts/TimeseriesChart";
 import { alignSeries } from "../../lib/chartData";
 import { fetchKeys, keyNames, totals, USAGE_METRICS, usageQuery, type ApiKey, type UsageMetric } from "../../lib/keysApi";
 import { formatUnit } from "../../lib/legend";
-import { ApiError, fetchQuery, type QueryResult } from "../../lib/metricsApi";
+import { fetchQuery, type QueryResult } from "../../lib/metricsApi";
 import { resolveTimeRange, type TimeRange } from "../../lib/timeRange";
 import { rangeKey, REFRESH_INTERVAL_MS } from "../../lib/useMetricsApi";
 import { Panel } from "../../ui/Panel";

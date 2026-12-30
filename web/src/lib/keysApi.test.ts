@@ -12,7 +12,7 @@ describe("fetchKeys", () => {
 
   it("refuses a body that is not a key list", async () => {
     for (const body of [null, {}, { keys: null }, { keys: [{ id: "1", name: "x", created_at: "" }] }])
-      await expect(fetchKeys(answer(body))).rejects.toThrow("Unexpected response");
+      await expect(fetchKeys(answer(body))).rejects.toThrow("unexpected /api/v1/keys");
   });
 });
 

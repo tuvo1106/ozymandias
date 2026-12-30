@@ -1,12 +1,11 @@
+import { type FetchLike, getJSON, unexpected } from "./http";
+import { isRecord } from "./json";
 /**
  * Client for ozyd's tracing API (docs/api.md, "Tracing (APM)"). Every response is checked.
  *
  * Two units: request windows are unix MILLISECONDS, times inside a trace or span MICROSECONDS, as
  * on the wire. Two sources: traces and the map are a sample, the tables' counts are exact.
  */
-import { ApiError, getJSON } from "./metricsApi";
-
-type FetchLike = typeof fetch;
 
 /** The window every APM request shares: unix milliseconds, inclusive. */
 export interface ApmWindow {
@@ -137,14 +136,6 @@ export interface RedTable {
   to: number;
 }
 
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-
-function bad(endpoint: string): ApiError {
-  return new ApiError(`ozyd sent an unexpected ${endpoint} response`);
-}
-
 const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const str = (v: unknown): v is string => typeof v === "string";
 const nullableNum = (v: unknown): v is number | null => v === null || num(v);
@@ -218,7 +209,7 @@ export async function fetchTraces(
   signal?: AbortSignal,
 ): Promise<TracePage> {
   const body = await getJSON(`/api/v1/traces?${searchParams(f, w, opts)}`, fetchImpl, signal);
-  if (!isRecord(body) || !Array.isArray(body.traces) || !body.traces.every(isSummary)) throw bad("/api/v1/traces");
+  if (!isRecord(body) || !Array.isArray(body.traces) || !body.traces.every(isSummary)) throw unexpected("/api/v1/traces");
   return {
     traces: body.traces,
     cursor: str(body.cursor) && body.cursor ? body.cursor : undefined,
@@ -230,7 +221,7 @@ export async function fetchTraces(
 export async function fetchTrace(traceId: string, fetchImpl: FetchLike = fetch, signal?: AbortSignal): Promise<TraceDetail> {
   const body = await getJSON(`/api/v1/traces/${encodeURIComponent(traceId)}`, fetchImpl, signal);
   if (!isRecord(body) || !Array.isArray(body.spans) || !body.spans.every(isSpan) || !num(body.start) || !num(body.duration)) {
-    throw bad("/api/v1/traces/{id}");
+    throw unexpected("/api/v1/traces/{id}");
   }
   return {
     trace_id: str(body.trace_id) ? body.trace_id : traceId,
@@ -249,18 +240,18 @@ export async function fetchServiceMap(env: string, w: ApmWindow, fetchImpl: Fetc
   const p = new URLSearchParams({ from: String(w.from), to: String(w.to) });
   if (env) p.set("env", env);
   const body = await getJSON(`/api/v1/service-map?${p}`, fetchImpl, signal);
-  if (!isRecord(body)) throw bad("/api/v1/service-map");
+  if (!isRecord(body)) throw unexpected("/api/v1/service-map");
   const nodes = Array.isArray(body.nodes) ? body.nodes : [];
   const edges = Array.isArray(body.edges) ? body.edges : [];
   const okNode = (n: unknown): n is MapNode => isRecord(n) && str(n.service) && num(n.calls_in) && num(n.errors_in);
   const okEdge = (e: unknown): e is MapEdge => isRecord(e) && str(e.parent) && str(e.child) && num(e.calls) && num(e.errors) && num(e.avg_duration);
-  if (!nodes.every(okNode) || !edges.every(okEdge)) throw bad("/api/v1/service-map");
+  if (!nodes.every(okNode) || !edges.every(okEdge)) throw unexpected("/api/v1/service-map");
   return { nodes, edges };
 }
 
 async function fetchRed(url: string, endpoint: string, fetchImpl: FetchLike, signal?: AbortSignal): Promise<RedTable> {
   const body = await getJSON(url, fetchImpl, signal);
-  if (!isRecord(body) || !Array.isArray(body.services) || !body.services.every(isRed) || !num(body.from) || !num(body.to)) throw bad(endpoint);
+  if (!isRecord(body) || !Array.isArray(body.services) || !body.services.every(isRed) || !num(body.from) || !num(body.to)) throw unexpected(endpoint);
   const services = (body.services as RedRow[]).map((r) => ({ ...r, sparkline: Array.isArray(r.sparkline) ? r.sparkline.filter(num) : [] }));
   return { services, from: body.from, to: body.to };
 }

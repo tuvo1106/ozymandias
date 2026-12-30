@@ -14,6 +14,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useReducer, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { Failed, Loading } from "../../../ui/Status";
 import type { Dashboard, WidgetType } from "../../../lib/dashboard";
 import {
   canonical,
@@ -50,18 +51,6 @@ export function staleAfterSave(queryKey: readonly unknown[]): boolean {
 
 /** How long the draft must be still before the preview asks about it. */
 export const PREVIEW_DEBOUNCE_MS = 400;
-
-function Loading({ what }: { what: string }) {
-  return <p className="text-sm text-mute">Loading {what}…</p>;
-}
-
-function Failed({ message }: { message: string }) {
-  return (
-    <p role="alert" className="rounded-md border border-bad/40 p-3 text-sm text-bad">
-      {message}
-    </p>
-  );
-}
 
 /** What the Editor opens on: the draft, what counts as unsaved, and the panel. */
 interface Opening {

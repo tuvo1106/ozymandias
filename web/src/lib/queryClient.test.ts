@@ -1,4 +1,5 @@
-import { ApiError } from "./metricsApi";
+
+import { ApiError } from "./http";
 import { createQueryClient, shouldRetry } from "./queryClient";
 
 describe("shouldRetry", () => {
