@@ -29,7 +29,7 @@ const (
 func dialPgx(ctx context.Context, cfg Config) (conn, error) {
 	pc, err := pgx.ParseConfig(connString(cfg))
 	if err != nil {
-		return nil, err
+		return nil, err // pgconn redacts the password: never add the URL to this error
 	}
 	c, err := pgx.ConnectConfig(ctx, pc)
 	if err != nil {

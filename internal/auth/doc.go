@@ -30,5 +30,6 @@
 //
 // The per-metric tag allow/deny list belongs to a metric, not to a key: see
 // package tagcfg. Authentication is also off by default: with auth.enabled false,
-// nothing in this package runs and ozyd answers anyone.
+// nothing in this package runs and ozyd answers anyone, except that only its own
+// host may ask for a backup (package server).
 package auth

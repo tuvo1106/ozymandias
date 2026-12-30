@@ -242,7 +242,8 @@ func (r *Redactor) String(s string) (string, bool) {
 			if r.onMatch != nil {
 				r.onMatch(tr.name)
 			}
-			// `low` may be stale: "[REDACTED]" holds nothing that a filter looks for.
+			// `low` may be stale: "[REDACTED]" holds nothing that a filter looks for. A custom
+			// replacement might, so custom rules must stay needNone.
 		}
 	}
 	return s, changed
