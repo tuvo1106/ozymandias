@@ -47,11 +47,8 @@ def inject_job_kwargs(kwargs: dict[str, Any], *, function: str | None = None) ->
 
         await pool.enqueue_job("judge", **inject_job_kwargs({"submission_id": sid}))
 
-    The span is started and finished here, so it is an instant: it marks *when* the job
-    was enqueued and is the parent of the job's span, but it does not time the Redis
-    write. ``patch()`` wraps ``enqueue_job`` itself and times the real call, which is
-    why it is the better choice. Returns ``kwargs`` unchanged (a new dict, never the
-    caller's) when tracing is disabled. Never raises.
+    The span is an instant: it does not time the Redis write, as ``patch()`` does. Returns a new
+    dict, without the carrier when tracing is disabled. Never raises.
     """
     out = dict(kwargs)
     try:
@@ -81,19 +78,9 @@ def _wait_ms(enqueue_time: Any, now: float) -> float | None:
 def traced[F](func: F) -> F:
     """Wrap an arq job so it runs inside an ``arq.job`` span continuing the enqueuer's trace.
 
-    Accepts a plain coroutine function, an ``arq.func(...)`` ``Function`` or an
-    ``arq.cron(...)`` ``CronJob``; for the last two the *options* (timeout, max_tries,
-    name, schedule, ...) are preserved and only the coroutine is wrapped, because arq
-    reads them off the object. For a coroutine function ``__name__`` and the signature
-    are preserved too, so arq's default job name (the function's qualified name) is
-    unchanged.
-
-    Inside, in this order: the ``_ozymandias`` kwarg is *popped* (your function never
-    sees it, so it cannot fail on an argument it does not declare), a context is
-    extracted from it (none means a new root trace: cron jobs, legacy enqueuers), and
-    the ``arq.job`` span is started as that context's child, type ``worker``, resource
-    the function name, ``span.kind=consumer``, tagged ``job.id`` and ``job.try`` with the
-    metric ``queue.wait_ms``. An exception marks the span and propagates unchanged.
+    Accepts a coroutine function, an ``arq.func(...)`` or an ``arq.cron(...)``. The job's name and
+    options are unchanged, and your function never sees the carrier. An exception marks the span and
+    propagates unchanged.
     """
     if getattr(func, "__ozy_traced__", False):
         return func  # already wrapped: a second wrapper would nest a spurious root job span
@@ -107,7 +94,7 @@ def traced[F](func: F) -> F:
 
 
 traced_job = traced
-"""Alias of :func:`traced`, for decorator use: ``@traced_job`` above ``async def job(ctx, ...)``."""
+"""Alias of :func:`traced`, for use as a decorator."""
 
 
 def _wrap(func: Any, name: str | None = None) -> Any:
@@ -189,9 +176,7 @@ def _wrap_enqueue(original: Callable[..., Any]) -> Callable[..., Any]:
 class ArqIntegration:
     """Inject the carrier on every ``ArqRedis.enqueue_job`` made inside a trace.
 
-    ``patch()`` handles the producer half only; the consumer half is :func:`traced`
-    on the worker's functions (see the module docstring for why they are separate and
-    which to deploy first).
+    The producer half only; the worker's functions need :func:`traced`, deployed first.
     """
 
     name = "arq"

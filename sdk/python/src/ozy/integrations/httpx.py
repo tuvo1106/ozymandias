@@ -1,27 +1,10 @@
 """httpx: one ``http.client`` span per outgoing request, with the trace headers injected.
 
-Mental model
-------------
-``Client.send`` / ``AsyncClient.send`` is the one door every request leaves through
-(``get``, ``post``, ``request``, redirects and all). Wrapping it gives a span for the
-call and a place to write the propagation headers, so the service on the other end
-continues the same trace::
-
-    http.request (this service)
-      └─ http.client  GET payments.internal     ── x-ozy-trace-id / -parent-id / -priority ──►
-                                                     http.request (that service, same trace)
-
-The span is type ``http``, resource ``"<METHOD> <host>"`` (the host, not the path:
-paths carry ids and the host is what a service map wants), with ``http.method``,
-``http.url`` (scheme, host and path only: no query string and no credentials, either of
-which can hold secrets) and ``http.status_code``. A 5xx answer marks it as an error.
-
-Headers are injected for **no** host by default, as in the Node SDK: a trace id and a
-sampling decision are a correlation handle and a lever that a third party has no business
-holding or setting. Set ``INTEGRATION.inject_hosts = {"payments.internal"}`` to allow-list
-the services of yours that should join the trace (the span is recorded either way).
-
-Only inside a trace, like every client integration.
+* The resource is ``"<METHOD> <host>"``: paths carry ids.
+* ``http.url`` has no query string and no credentials, either of which can hold secrets.
+* Headers go to **no** host by default: a trace id and a sampling decision are not for third
+  parties. ``INTEGRATION.inject_hosts = {"payments.internal"}`` names the services that join.
+* Only inside a trace, like every client integration.
 """
 
 from __future__ import annotations
@@ -50,8 +33,7 @@ class HttpxIntegration:
     """Trace ``httpx.Client`` and ``httpx.AsyncClient`` requests.
 
     Attributes:
-        inject_hosts: hostnames to inject the propagation headers for; empty by default,
-            so no request carries them until you name the hosts that should.
+        inject_hosts: Hostnames to inject the propagation headers for; none by default.
     """
 
     name = "httpx"

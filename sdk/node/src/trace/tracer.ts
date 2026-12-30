@@ -153,12 +153,9 @@ class NoopSpan implements Span {
 /** The shared inert span. */
 export const NOOP_SPAN: Span = new NoopSpan();
 
-// ---- ids ------------------------------------------------------------------
-
 const POOL_BYTES = 4096;
 let pool: Buffer = Buffer.alloc(0);
 let poolPos = 0;
-/** Test seam: replaces the entropy source. */
 let entropy: (n: number) => Buffer = randomBytes;
 
 /** Overrides the random source, for tests; undefined restores it. */
@@ -185,8 +182,6 @@ export function newId(bytes: number): string {
   }
 }
 
-// ---- clock ----------------------------------------------------------------
-
 let anchorWallUs = Date.now() * 1000;
 let anchorHr = process.hrtime.bigint();
 
@@ -203,8 +198,6 @@ function startClock(): [number, bigint] {
   return [us, hr];
 }
 
-// ---- shared state ---------------------------------------------------------
-
 function als(state: GlobalState): AsyncLocalStorage<Span> {
   return (state.als ??= new AsyncLocalStorage<Span>());
 }
@@ -213,7 +206,6 @@ function runtime(): TraceRuntime | null {
   return globalState().trace;
 }
 
-/** Identity-based key the agent uses in `rate_by_service`. */
 function rateKey(service: string, env: string): string {
   return `service:${service},env:${env}`;
 }
@@ -223,8 +215,6 @@ function decide(rt: TraceRuntime, traceId: string, service: string): 0 | 1 {
   const rate = rt.rates.get(rateKey(service, rt.config.env)) ?? rt.config.sampleRate;
   return sampleKeep(traceId, rate) ? 1 : 0;
 }
-
-// ---- spans ----------------------------------------------------------------
 
 /**
  * Brand checked instead of `instanceof`: Next dev can load this module twice, and a span made by one
@@ -386,8 +376,6 @@ function flushBuffer(buf: TraceBuffer): void {
   buf.runtime.writer.enqueue(chunk);
 }
 
-// ---- tracer ---------------------------------------------------------------
-
 /** Mutable header carriers: a plain object or anything with `set` (a `Headers`). */
 export type HeaderCarrier = Record<string, string | string[] | undefined> | { set(name: string, value: string): void };
 /** Readable header sources: a plain object, a `Headers`, or a `Request`-like holder. */
@@ -426,7 +414,7 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
 export interface Scope {
   /** The active span, or null outside any trace (or when tracing is off). */
   active(): Span | null;
-  /** Runs `fn` with `span` active. */
+  /** Runs `fn` with `span` active. It does not finish the span. */
   activate<T>(span: Span, fn: () => T): T;
 }
 
@@ -603,12 +591,10 @@ export const tracer: Tracer = {
     try {
       await runtime()?.writer.flush();
     } catch {
-      // never rejects
+      // Never rejects.
     }
   },
 };
-
-// ---- init wiring ----------------------------------------------------------
 
 /**
  * Installs the tracer runtime, or removes it if tracing is off. The previous writer is flushed in
