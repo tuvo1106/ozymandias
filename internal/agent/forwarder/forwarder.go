@@ -680,14 +680,20 @@ func (f *Forwarder) Shutdown(ctx context.Context) error {
 		f.queueBytes.Set(float64(f.bytes))
 		f.mu.Unlock()
 	}
-	var closeErr error
-	for _, sp := range f.spools {
-		closeErr = errors.Join(closeErr, sp.Close())
-	}
+	closeErr := f.Close()
 	if lost > 0 {
 		return errors.Join(fmt.Errorf("forwarder: %d series not delivered before shutdown", lost), closeErr)
 	}
 	return closeErr
+}
+
+// Close closes the disk buffers of a Forwarder that never started. After Start, use Shutdown.
+func (f *Forwarder) Close() error {
+	var err error
+	for _, sp := range f.spools {
+		err = errors.Join(err, sp.Close())
+	}
+	return err
 }
 
 func (f *Forwarder) containsLocked(p *payload) bool {

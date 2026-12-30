@@ -3,13 +3,10 @@ package agent
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
-	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -18,15 +15,10 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/agent/collector"
 	"github.com/tuvo1106/ozymandias/internal/agent/collector/docker"
 	"github.com/tuvo1106/ozymandias/internal/agent/collector/dockerapi"
-	hostcoll "github.com/tuvo1106/ozymandias/internal/agent/collector/host"
-	"github.com/tuvo1106/ozymandias/internal/agent/concentrator"
 	"github.com/tuvo1106/ozymandias/internal/agent/config"
 	"github.com/tuvo1106/ozymandias/internal/agent/forwarder"
-	"github.com/tuvo1106/ozymandias/internal/agent/otlp"
-	"github.com/tuvo1106/ozymandias/internal/agent/sampler"
 	"github.com/tuvo1106/ozymandias/internal/agent/statsd"
 	"github.com/tuvo1106/ozymandias/internal/agent/tailer"
-	"github.com/tuvo1106/ozymandias/internal/agent/tracerecv"
 	"github.com/tuvo1106/ozymandias/internal/buildinfo"
 	"github.com/tuvo1106/ozymandias/internal/clock"
 	base "github.com/tuvo1106/ozymandias/internal/config"
@@ -89,200 +81,34 @@ type Agent struct {
 // and HTTP routes. Binding here rather than in Run means a port conflict fails startup with a clear
 // error. Call Run to start, or Close to release the socket without running.
 func New(cfg config.Agent, opts Options) (*Agent, error) {
-	if opts.Logger == nil {
-		opts.Logger = slog.Default()
-	}
-	if opts.Registry == nil {
-		opts.Registry = selfmetrics.NewRegistry()
-	}
-	if opts.Clock == nil {
-		opts.Clock = clock.Real()
-	}
-	if opts.Hostname == nil {
-		opts.Hostname = os.Hostname
-	}
+	opts.setDefaults()
 	host, hostTag, err := base.ResolveHostname(cfg.Hostname, opts.Hostname)
 	if err != nil {
 		return nil, err
 	}
 	a := &Agent{cfg: cfg, log: opts.Logger, reg: opts.Registry, clock: opts.Clock, hostname: host, started: opts.Clock.Now()}
-
-	a.reg.Gauge("ozy.build.info", "component:"+Component, "version:"+buildinfo.Version).Set(1)
-	a.reg.GaugeFunc("ozy.process.uptime_seconds", func() float64 {
-		return a.clock.Now().Sub(a.started).Seconds()
-	}, "component:"+Component)
-
-	a.agg = aggregator.New(aggregator.Options{
-		Started:             a.started,
-		Clock:               a.clock,
-		Registry:            a.reg,
-		HostTag:             hostTag,
-		Tags:                cfg.Tags,
-		FlushInterval:       cfg.Aggregator.FlushInterval,
-		ContextExpiry:       cfg.Aggregator.ContextExpiry,
-		HistogramMaxSamples: cfg.Aggregator.HistogramMaxSamples,
-	})
-	a.fwd = forwarder.New(forwarder.Options{
-		URL:           strings.TrimSuffix(cfg.Intake.URL, "/"),
-		Timeout:       cfg.Forwarder.Timeout,
-		MaxQueueBytes: cfg.Forwarder.MaxQueueBytes,
-		BufferDir:     cfg.Forwarder.BufferPath,
-		MaxDiskBytes:  cfg.Forwarder.MaxDiskBytes,
-		Hostname:      host,
-		Version:       buildinfo.Version,
-		Key:           a.intakeKey(),
-		Clock:         a.clock,
-		Registry:      a.reg,
-		Logger:        a.log,
-	})
-	a.self = selfmetrics.NewReporter(a.reg, cfg.Aggregator.FlushInterval, hostTag)
-	a.self.NotBefore(a.started)
-	selfmetrics.RegisterRuntime(a.reg, "component:"+Component)
-
-	collectors := slices.Clone(opts.Collectors)
-	if h := cfg.Collectors.Host; h.Enabled {
-		exclude, err := h.Excludes()
-		if err != nil {
-			return nil, err
-		}
-		collectors = append(collectors, hostcoll.New(hostcoll.Options{Interval: h.Interval, ExcludeInterfaces: exclude, Clock: a.clock}))
+	if err := a.build(opts, hostTag); err != nil {
+		return nil, errors.Join(err, a.Close())
 	}
-	var (
-		dockerAPI      docker.API
-		dockerRewrites []docker.Rewrite
-		nameCap        *docker.NameCap
-	)
-	if d := cfg.Collectors.Docker; d.Enabled {
-		rewrites, err := d.Rewrites()
-		if err != nil {
-			return nil, err
-		}
-		api := opts.DockerAPI
-		if api == nil {
-			a.dockerClient = dockerapi.New(dockerapi.Options{Socket: d.Socket, MaxIdleConns: d.MaxConcurrency})
-			api = a.dockerClient
-		}
-		folded := a.reg.Counter("ozy.agent.docker.container_names_folded")
-		nameCap = docker.NewNameCap(d.MaxContainerNames, folded.Inc)
-		dc := docker.New(docker.Options{
-			API: api, Interval: d.Interval, MaxConcurrency: d.MaxConcurrency, Rewrites: rewrites, NameCap: nameCap,
-		})
-		collectors = append(collectors, dc)
-		a.watcher = docker.NewWatcher(docker.WatcherOptions{
-			API: api, Sink: a.fromDockerEvent, Rewrites: rewrites, NameCap: nameCap, OnStart: dc.ContainerStarted,
-			Clock: a.clock, Registry: a.reg, Logger: a.log,
-		})
-		dockerAPI, dockerRewrites = api, rewrites
-	}
-	if err := a.setupLogs(opts); err != nil {
-		return nil, err
-	}
-	checks := opts.Checks
-	if checks == nil {
-		checks = DefaultChecks()
-	}
-	configured, err := checks.Configured(cfg.Collectors.Instances(), a.clock, a.log)
-	if err != nil {
-		return nil, fmt.Errorf("collectors.checks: %w", err)
-	}
-	collectors = append(collectors, configured...)
-	a.sched = collector.New(collector.Options{
-		Collectors: collectors,
-		Interval:   cfg.Collectors.Interval,
-		Timeout:    cfg.Collectors.Timeout,
-		Sink:       a.fwd.Submit,
-		SketchSink: a.fwd.SubmitSketches,
-		HostTag:    hostTag,
-		Tags:       cfg.Tags,
-		Clock:      a.clock,
-		Registry:   a.reg,
-		Logger:     a.log,
-	})
-	if dockerAPI != nil && cfg.Collectors.Docker.Autodiscovery {
-		var reserved []string
-		for _, c := range collectors {
-			reserved = append(reserved, c.Name())
-		}
-		a.discovery = autodiscovery.New(autodiscovery.Options{
-			Reserved: reserved,
-			API:      dockerAPI, Checks: checks, Scheduler: a.sched, Rewrites: dockerRewrites, NameCap: nameCap,
-			Network: cfg.Collectors.Docker.AutodiscoveryNetwork,
-			Clock:   a.clock, Logger: a.log, Registry: a.reg,
-		})
-	}
-
-	if cfg.Statsd.Enabled {
-		s, err := statsd.Listen(statsd.Options{
-			Addr:       cfg.Statsd.Addr,
-			ReadBuffer: cfg.Statsd.ReadBuffer,
-			Readers:    cfg.Statsd.Readers,
-			Workers:    cfg.Statsd.Workers,
-			QueueSize:  cfg.Statsd.QueueSize,
-			Sink:       a.fromStatsd,
-			Clock:      a.clock,
-			Registry:   a.reg,
-			Logger:     a.log,
-		})
-		if err != nil {
-			return nil, err
-		}
-		a.statsd = s
-	}
-
-	mux := http.NewServeMux()
-	mux.Handle("GET /healthz", httpserve.Health(Component, a.started, a.clock.Now, func() map[string]any {
-		extra := map[string]any{"hostname": a.hostname, "intake_url": a.cfg.Intake.URL}
-		if a.statsd != nil {
-			extra["statsd_addr"] = a.statsd.Addr().String()
-		}
-		if a.otlp != nil {
-			extra["otlp_addr"] = a.otlp.Addr().String()
-		}
-		return extra
-	}))
-	mux.Handle("GET /debug/vars", a.reg.Handler())
-	if cfg.Traces.Enabled {
-		env := ""
-		for _, t := range cfg.Tags {
-			if k, v := wire.SplitTag(t); k == "env" {
-				env = v
-			}
-		}
-		// Statistics before sampling: see package concentrator.
-		receiver := tracerecv.New(tracerecv.Options{
-			Observer: concentrator.New(concentrator.Options{Sink: a.agg, Env: env, MaxResources: cfg.Traces.MaxResourcesPerService, Registry: a.reg, Clock: a.clock}),
-			Decider: sampler.New(sampler.Options{TargetTPS: cfg.Traces.MaxTracesPerSecond, ErrorTPS: cfg.Traces.ErrorTracesPerSecond,
-				RareTPS: cfg.Traces.RareTracesPerSecond, Env: env, Registry: a.reg}),
-			Sink: a.fwd, Env: env, Host: host, MaxBody: cfg.Traces.MaxBodyBytes, Clock: a.clock, Registry: a.reg, Logger: a.log,
-		})
-		mux.Handle("POST /v1/traces", receiver)
-		if err := a.setupOTLP(receiver); err != nil {
-			_ = a.Close()
-			return nil, err
-		}
-	}
-	a.handler = httpserve.Instrument(a.reg, Component, mux)
 	return a, nil
 }
 
-// setupOTLP binds the OpenTelemetry receiver, when it is on. Its spans go through
-// the native trace receiver's pipeline.
-func (a *Agent) setupOTLP(spans *tracerecv.Handler) error {
-	if !a.cfg.OTLP.Enabled {
-		return nil
+func (o *Options) setDefaults() {
+	if o.Logger == nil {
+		o.Logger = slog.Default()
 	}
-	h, err := otlp.New(otlp.Options{
-		Spans: spans, Logs: a.newLogSink(), Metrics: a.agg, Host: a.hostname, Tags: a.cfg.Tags,
-		MaxBody: a.cfg.Traces.MaxBodyBytes, Clock: a.clock, Registry: a.reg, Logger: a.log,
-	})
-	if err != nil {
-		return fmt.Errorf("otlp: %w", err)
+	if o.Registry == nil {
+		o.Registry = selfmetrics.NewRegistry()
 	}
-	if a.otlp, err = httpserve.Listen(a.cfg.OTLP.Addr); err != nil {
-		return fmt.Errorf("otlp: %w", err)
+	if o.Clock == nil {
+		o.Clock = clock.Real()
 	}
-	a.otlpHandler = httpserve.Instrument(a.reg, Component, h)
-	return nil
+	if o.Hostname == nil {
+		o.Hostname = os.Hostname
+	}
+	if o.Checks == nil {
+		o.Checks = DefaultChecks()
+	}
 }
 
 // statsdKinds maps statsd types to aggregation kinds. Timing is a histogram of milliseconds.
@@ -356,7 +182,7 @@ func (a *Agent) OTLPAddr() net.Addr {
 	return a.otlp.Addr()
 }
 
-// Close releases the sockets of an agent that will not Run.
+// Close releases the sockets and the disk buffer of an agent that will not Run.
 func (a *Agent) Close() error {
 	var errs []error
 	if a.statsd != nil {
@@ -365,6 +191,7 @@ func (a *Agent) Close() error {
 	if a.otlp != nil {
 		errs = append(errs, a.otlp.Close())
 	}
+	errs = append(errs, a.fwd.Close())
 	return errors.Join(errs...)
 }
 
