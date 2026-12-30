@@ -243,6 +243,11 @@ class Span:
         except Exception:
             _log.debug("ozy: set_error failed", exc_info=True)
 
+    def _stop_clock(self) -> None:
+        """Fix the duration now, for a span that stays the parent of what still runs."""
+        if self._tracer is not None and not self._finished:
+            self.duration_us = self._tracer._elapsed_us(self)
+
     def finish(self) -> None:
         """End the span. Idempotent: only the first call records anything."""
         tracer = self._tracer
@@ -603,12 +608,16 @@ class Tracer:
         self.spans_started += 1
         return span
 
+    def _elapsed_us(self, span: Span) -> int:
+        return max(0, (self._mono_ns() - span._t0_ns) // 1000)
+
     def _finish(self, span: Span) -> None:
         # No lock: two threads finishing one span is the caller's bug.
         if span._finished:
             return
         span._finished = True
-        span.duration_us = max(0, (self._mono_ns() - span._t0_ns) // 1000)
+        if span.duration_us is None:
+            span.duration_us = self._elapsed_us(span)
         if span._activated:
             self._deactivate(span)
         self.spans_finished += 1

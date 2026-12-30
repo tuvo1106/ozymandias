@@ -164,6 +164,37 @@ describe("layoutTrace", () => {
     expect(l.clamped).toBe(0);
   });
 
+  it("lets work outlast the request it belongs to, but not a request inside another", () => {
+    const web = { type: "web" };
+    const l = layoutTrace([
+      sp("req", null, 0, 50, web),
+      sp("mw", "req", 10, 100), // a middleware's own span, open until the background task is done
+      sp("task", "req", 60, 290),
+      sp("q", "task", 70, 300),
+      sp("other", "req", 40, 30, web),
+      sp("skewed", "req", -20, 10),
+    ]);
+    const r = byId(l.rects);
+    expect(r("mw")).toMatchObject({ start: 10, end: 110, clamped: false });
+    expect(r("task")).toMatchObject({ start: 60, end: 350, clamped: false });
+    expect(r("q")).toMatchObject({ end: 350, clamped: true });
+    expect(r("other")).toMatchObject({ end: 50, clamped: true });
+    expect(r("skewed")).toMatchObject({ start: 0, end: 0, clamped: true });
+  });
+
+  it("keeps a late subtree clear of the rows beside its parent", () => {
+    const l = layoutTrace([
+      sp("root", null, 0, 400),
+      sp("req", "root", 0, 50, { type: "web" }),
+      sp("task", "req", 50, 300),
+      sp("next", "root", 60, 100),
+      sp("inner", "next", 60, 100),
+    ]);
+    const r = byId(l.rects);
+    expect(r("inner").row).not.toBe(r("task").row);
+    expect(r("next").row).toBe(3);
+  });
+
   it("draws no gap when the job starts inside its enqueue, and clamps nothing else for jobs elsewhere", () => {
     const l = layoutTrace([sp("e", null, 0, 50, { name: "arq.enqueue" }), sp("j", "e", 10, 10, { name: "arq.job" })]);
     expect(l.gaps).toEqual([]);

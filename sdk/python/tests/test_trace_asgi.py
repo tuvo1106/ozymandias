@@ -9,6 +9,10 @@ import pytest
 from fastapi import APIRouter, FastAPI, HTTPException, WebSocket
 from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
+from starlette.applications import Starlette
+from starlette.background import BackgroundTask
+from starlette.responses import PlainTextResponse
+from starlette.routing import Route
 
 import ozy
 from ozy import StatsdClient, Tracer
@@ -323,6 +327,7 @@ def test_a_failure_while_finishing_the_span_never_reaches_the_request(
         raise RuntimeError("tracer is broken")
 
     monkeypatch.setattr(ozy.Span, "set_tag", boom)
+    monkeypatch.setattr(ozy.Span, "_stop_clock", boom)
     assert TestClient(build()).get("/health").status_code == 200
 
 
@@ -419,3 +424,58 @@ def test_a_private_tracer_and_client_can_be_injected(
     TestClient(app).get("/p")
     private.flush()
     assert [s["resource"] for s in trace_agent.spans()] == ["GET /p"]
+
+
+def test_a_background_task_is_in_the_trace_but_not_in_the_request_time(
+    traced: FakeTraceAgent, make_client: ClientFactory, agent: FakeAgent
+) -> None:
+    async def after() -> None:
+        with ozy.tracer.trace("after.response"):
+            await asyncio.sleep(0.3)
+
+    async def home(request: Any) -> PlainTextResponse:
+        await asyncio.sleep(0.05)
+        return PlainTextResponse("ok", background=BackgroundTask(after))
+
+    client = make_client()
+    app = Starlette(routes=[Route("/", home)])
+    app.add_middleware(TraceMiddleware, client=client)
+    assert TestClient(app).get("/").text == "ok"
+    client.flush()
+    (line,) = [x for x in agent.recv().splitlines() if x.startswith("http.request.duration:")]
+    assert 50 <= float(line.split(":", 1)[1].split("|", 1)[0]) < 250
+    request, task = (
+        request_span(traced),
+        next(s for s in spans_of(traced) if s["name"] == "after.response"),
+    )
+    assert 50_000 <= request["duration"] < 250_000
+    assert task["duration"] >= 290_000
+    assert (task["trace_id"], task["parent_id"]) == (request["trace_id"], request["span_id"])
+
+
+def test_a_file_sent_by_the_server_ends_the_request_time(traced: FakeTraceAgent) -> None:
+    async def app(scope: Any, receive: Any, send: Any) -> None:
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.pathsend", "path": "/tmp/x"})
+        await asyncio.sleep(0.2)
+
+    async def send(message: Any) -> None:
+        pass
+
+    asyncio.run(TraceMiddleware(app)({"type": "http", "path": "/", "method": "GET"}, send, send))  # type: ignore[arg-type]
+    assert request_span(traced)["duration"] < 150_000
+
+
+def test_a_response_that_is_never_finished_is_timed_until_the_app_returns(
+    traced: FakeTraceAgent,
+) -> None:
+    async def app(scope: Any, receive: Any, send: Any) -> None:
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"part", "more_body": True})
+        await asyncio.sleep(0.05)
+
+    async def send(message: Any) -> None:
+        pass
+
+    asyncio.run(TraceMiddleware(app)({"type": "http", "path": "/", "method": "GET"}, send, send))  # type: ignore[arg-type]
+    assert request_span(traced)["duration"] >= 45_000

@@ -227,10 +227,10 @@ own error handler still sits outside it, which is why a handler that raises is r
 
 - **`route` is the route pattern**, such as `/problems/{slug}`, read from
   `scope["route"]` after the inner app returns (routing has not happened when the request
-  arrives). It is the path *as the framework reports it*: FastAPI's `include_router(prefix=...)`
-  is not part of it, so an app mounted under `/api/v1` sees `/problems/{slug}`, not
-  `/api/v1/problems/{slug}`. A sub-app reached through Starlette's `Mount` is similar: depending
-  on the Starlette version its route is relative to the mount, or absent and so `unmatched`. Neither
+  arrives). It is the path *as the framework reports it*. An `include_router(prefix=...)`
+  prefix is part of it with FastAPI 0.142 (`tests/test_trace_asgi.py`), and was not with older
+  versions. For a sub-app reached through Starlette's `Mount`, depending
+  on the Starlette version the route is relative to the mount, or absent and so `unmatched`. Neither
   can be recovered from inside a middleware; to get exact patterns for a mounted app, add the
   middleware inside it. A request that matched nothing is `route:unmatched`, so a scanner probing
   random URLs is one series rather than thousands.
@@ -249,7 +249,8 @@ own error handler still sits outside it, which is why a handler that raises is r
   `ClientDisconnect`) is `499`: a handler bug that follows one stays `500` so it reaches your
   5xx alerts. A failed write of the response's first message counts as no response, not as the
   status the app tried to send. Once a response has started, its status stands even if the body then fails.
-- **Duration runs until the inner app returns**, so a streamed response, server-sent events or a
+- **Duration runs until the last of the response is sent**, not until background tasks are done
+  (their spans are still in the trace). A streamed response, server-sent events or a
   long poll records its whole lifetime as latency. That is the honest "how long did this request
   take", but it is not time-to-first-byte; list such routes in `exclude_paths` if their numbers
   would swamp a latency chart. A bare string for `exclude_paths` is treated as one path.
@@ -454,7 +455,7 @@ type only, since Redis errors quote arguments.
 **httpx.** Headers are injected for **no** host by default (the Node `fetch` integration does the same):
 a trace id and a sampling decision are a correlation handle and a lever a third party should not hold
 or set. `ozy.integrations.httpx.INTEGRATION.inject_hosts = {"payments.internal"}` names the services of
-yours that should join the trace (the span is recorded either way). The `http.url` tag has no query string and no
+yours that should join the trace (the span is recorded either way). A redirect to any other host loses the headers. The `http.url` tag has no query string and no
 credentials.
 
 #### arq: the trace crosses the queue
