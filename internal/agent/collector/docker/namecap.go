@@ -12,27 +12,13 @@ const DefaultMaxContainerNames = 200
 // already admitted as many distinct names as [NameCap] allows.
 const OverflowName = "other"
 
-// NameCap bounds how many distinct container_name values one agent puts on its container metrics,
-// folding every name past the limit into [OverflowName].
+// NameCap bounds the distinct container_name values of one agent, folding the rest into
+// [OverflowName]: each unnamed `docker run` mints a new name, and a tag value is a series.
 //
-// Why it exists: a container name is a tag, a tag value is a series, and nothing about a Docker
-// daemon bounds its names. Every unnamed `docker run` gets a fresh generated one (admiring_allen),
-// so one machine running throwaway containers for a month mints a series per container, per metric,
-// for as long as the TSDB retains them. container_name_rewrite is the precise remedy and stays the
-// first choice, but it needs an operator to have predicted the pattern; this is the backstop for
-// the names nobody did.
+// A name once admitted stays for the life of the process, since one that flipped to "other" would
+// split its series. Giving a dead name's slot to a new one would bound nothing.
 //
-// Admission is first come, first kept, for the life of the process. A name, once admitted, is
-// admitted for good, because a name that flipped to "other" mid-life would split one container's
-// series in two. The price is that names which died long ago still hold their slots, so a
-// long-running agent on a churning daemon fills up and then folds every new name; the fold counter
-// (ozy.agent.docker.container_names_folded) is how an operator notices, and a restart empties the
-// set. Evicting dead names instead was rejected: it would hand a slot to a new name whose series
-// the TSDB keeps apart from the old one's only by tag, and make the cap bound nothing.
-//
-// The nil *NameCap and a limit of zero are both unlimited, so the cap is
-// opt-out and every caller that has no cap needs no branch. Safe for
-// concurrent use: the collector samples containers on several goroutines.
+// A nil *NameCap and a limit of zero are unlimited. Safe for concurrent use.
 type NameCap struct {
 	max    int
 	onFold func()

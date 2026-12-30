@@ -31,12 +31,8 @@ type WriterOptions struct {
 	ResolutionS int
 }
 
-// Writer builds one block. Series are added in any order — the index sorts
-// them — and each series' samples must be in ascending time order.
-//
-// Chunks stream to disk as they fill, so writing a block costs one chunk of memory per call plus
-// the index; only the index is held whole. That is the asymmetry the format is built around: the
-// index is small because of the symbol table, and the data is large but write-once.
+// Writer builds one block. Series come in any order, each with its samples ascending. Chunks stream
+// to disk as they fill; only the index is held whole.
 type Writer struct {
 	parent string
 	tmpDir string
@@ -124,12 +120,9 @@ func (w *Writer) writeChunk(samples []tsdb.Sample) (chunkRef, error) {
 	}, nil
 }
 
-// Close finalizes the block and makes it visible, returning its meta.
-//
-// The order is the whole durability argument: chunks and index are written and fsynced, then
-// meta.json, then the temp directory is renamed. Rename is atomic, so a block either appears
-// complete or does not appear at all. A crash before the rename leaves a `.tmp` directory, which
-// startup deletes; nothing can observe a half-written block.
+// Close finalizes the block and returns its meta. Chunks and index are fsynced, then meta.json,
+// then the directory is renamed, so a block appears complete or not at all. A crash before the
+// rename leaves a `.tmp` directory for startup to delete.
 func (w *Writer) Close() (Meta, error) {
 	if w.closed {
 		return Meta{}, errors.New("block: writer is closed")
@@ -213,22 +206,11 @@ func Write(parent string, series []tsdb.SeriesSamples, opts WriterOptions) (Meta
 	return w.Close()
 }
 
-// CleanTmp removes the leftovers of interrupted writes: any directory whose
-// name carries the .tmp suffix, and any empty directory without a meta.json. It
-// runs at startup, before blocks are opened.
+// CleanTmp removes what interrupted writes leave: every .tmp directory, and every empty one without
+// a meta.json. Run it at startup, before blocks are opened.
 //
-// A directory that is not ".tmp" and has files in it but no meta.json is not an
-// interrupted write (those are ".tmp" until the rename that publishes them) and
-// not an interrupted deletion ([CleanCondemned] has finished those by now): it is
-// a block that lost its meta.json, which is damage, so it is left for [OpenAll]
-// to quarantine and is not deleted here. A quarantined directory is never touched.
-//
-// The suffix has to be enough on its own. meta.json is written last *inside* the temporary
-// directory, so a crash in the window between that write and the rename leaves a .tmp directory
-// that is complete in every respect except the one that counts — and judging it by its contents
-// would keep it forever, invisible to [OpenAll] and to queries but charged against the size cap.
-// The rename is the commit, not the meta.json, and the data is still in the write-ahead log either
-// way: the log is only truncated once the block is in place.
+// The suffix alone decides, whatever is inside: the rename is the commit, and the data is still in
+// the log. A directory with files and no meta.json is damage, left for [OpenAll] to quarantine.
 func CleanTmp(parent string) (removed []string, err error) {
 	entries, err := os.ReadDir(parent)
 	if err != nil {

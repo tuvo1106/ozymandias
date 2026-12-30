@@ -194,21 +194,14 @@ func (c *Client) Now(ctx context.Context) (time.Time, error) {
 // a --rm container is gone.
 const eventFilters = `{"type":["container"],"event":["start","oom","die"]}`
 
-// Events streams container start, oom and die events to fn until ctx is cancelled, the daemon
-// closes the stream, or fn returns an error, and returns why it stopped: ctx's error,
-// [ErrStreamClosed], fn's error, or a connection or decoding error. It always returns an error;
-// there is no "done".
+// Events streams start, oom and die events to fn until ctx ends, the daemon closes the stream
+// ([ErrStreamClosed]) or fn fails, and always returns why.
 //
-// since, when not zero, replays events from that instant on, inclusive:
-// pass the last delivered event's [Event.At] to resume after a disconnect,
-// and expect that event once more. Zero means "from now".
+// since replays from that instant, inclusive: pass the last event's [Event.At] to resume, and
+// expect it again. Zero is "from now". A slow fn holds the stream, and the daemon drops a client
+// that falls too far behind.
 //
-// fn runs on the calling goroutine, one event at a time. A slow fn holds
-// the stream; the daemon buffers, and past its buffer, drops the client.
-//
-// A line that cannot be decoded, or is longer than MaxEventBytes, is skipped and reported to
-// skipped (if not nil), not treated as the end of the stream: ending it would reconnect from the
-// last good event, and the daemon would replay the same bad line, forever.
+// A bad line goes to skipped and does not end the stream: a reconnect would replay it for ever.
 func (c *Client) Events(ctx context.Context, since time.Time, fn func(Event) error, skipped func(error)) error {
 	q := url.Values{"filters": {eventFilters}}
 	if !since.IsZero() {
@@ -361,12 +354,8 @@ func (c *Client) apiError(resp *http.Response, method, path string) error {
 	return &APIError{Method: method, Path: path, Status: resp.StatusCode, Message: msg}
 }
 
-// DecodeEvent parses one line of the event stream. Exported for the fuzz
-// target and for callers replaying captured streams.
-//
-// Older daemons put the action and id at the top level ("status", "id"); newer ones in "Action" and
-// "Actor.ID", and send both. Either is accepted, and the result always has Action and Actor.ID
-// filled when the input had either form.
+// DecodeEvent parses one line of the event stream. It accepts both the old field names ("status",
+// "id") and the new ones, and always fills Action and Actor.ID.
 func DecodeEvent(line []byte) (Event, error) {
 	var ev Event
 	if err := json.Unmarshal(line, &ev); err != nil {
@@ -396,14 +385,9 @@ func (e Event) ExitCode() (code int, ok bool) {
 	return n, true
 }
 
-// Logs opens a container's log stream (GET /containers/{id}/logs) and returns its raw body for the
-// caller to demultiplex: with timestamps on, every line begins with an RFC 3339 nanosecond
-// timestamp, which is what lets a reader that was cut off resume exactly where it stopped. since is
-// the daemon's "from this time on" (zero: from the start of the log); follow keeps the stream open
-// for new lines. The caller closes the body.
-//
-// The request carries no deadline of its own beyond the header timeout: a log
-// stream is meant to stay open, and ctx bounds it.
+// Logs opens a container's log stream, from since (zero: the start), for the caller to demultiplex
+// and close. Every line begins with an RFC 3339 nanosecond timestamp, which is what a cut-off
+// reader resumes from. Only ctx bounds it.
 func (c *Client) Logs(ctx context.Context, id string, since time.Time, follow bool) (io.ReadCloser, error) {
 	if err := checkID(id); err != nil {
 		return nil, err

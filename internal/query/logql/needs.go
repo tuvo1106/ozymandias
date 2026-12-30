@@ -15,18 +15,12 @@ const MinLiteral = 3
 // grow past this is dropped in favour of a weaker (smaller) one.
 const maxAlts = 16
 
-// Need says what text a block of logs must contain for a query to possibly match any log in it. It
-// is how a per-block bloom filter skips a block without decompressing it.
+// Need says what text a block must contain for a query to possibly match a log in it, so that a
+// bloom filter can skip the block. Alts is an OR of ANDs of case-folded literals; nil, or an empty
+// alternative, is no constraint.
 //
-// Alts is a disjunction of conjunctions: the block can match only if, for some
-// alternative, EVERY literal in it occurs (case-folded) in the block's text. A
-// nil Alts means "no constraint": the query says nothing a filter can test, so
-// the block cannot be skipped. An empty alternative means the same for its arm.
-//
-// The one property that matters is soundness: a log that matches the query
-// always satisfies its block's Need. A Need may be weaker than it could be (a
-// short literal, a numeric comparison, a NOT: all say nothing), never
-// stronger. Soundness is checked against the matcher itself in the tests.
+// It must be sound: a matching log always satisfies its block's Need. Weaker than possible is fine,
+// stronger loses logs.
 type Need struct{ Alts [][]string }
 
 // None reports whether the Need constrains nothing.

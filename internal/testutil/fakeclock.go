@@ -8,23 +8,14 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/clock"
 )
 
-// FakeClock is a [clock.Clock] whose time only moves when the test calls
-// [FakeClock.Advance] or [FakeClock.Set].
+// FakeClock is a [clock.Clock] that moves only on [FakeClock.Advance] or [FakeClock.Set], which
+// fire every timer crossed, in deadline order, with Now at each deadline. As in package time, a
+// tick that finds its channel full is dropped.
 //
-// Advancing fires every ticker and timer whose deadline is crossed, in deadline order, and moves
-// Now to each deadline as it fires — so a component that reads Now inside its tick handler sees the
-// tick's time, as it would in production. Delivery matches package time: channels hold one value
-// and a tick that finds the channel full is dropped, never queued. A ticker left several periods
-// behind by one big Advance therefore delivers its first missed deadline and nothing else, and the
-// cost of the Advance does not grow with the span skipped.
+// A fired value says only that the channel was written: assert on the effect with [Eventually],
+// never by sleeping. Before the first Advance, wait for the code under test to create its ticker:
 //
-// A fired value only says the channel was written; the goroutine reading it runs whenever the
-// scheduler gets to it. Tests therefore assert on the component's observable effect with
-// [Eventually], or synchronise through the component's own API — never by sleeping. Stop and Reset
-// discard an unread fire, matching package time's Go 1.23+ semantics.
-//
-// The usual race to avoid: calling Advance before the code under test has created its ticker. Wait
-// for it first with `Eventually(t, time.Second, func() bool { return fc.Waiters() >= 1 })`.
+//	Eventually(t, time.Second, func() bool { return fc.Waiters() >= 1 })
 type FakeClock struct {
 	mu      sync.Mutex
 	now     time.Time

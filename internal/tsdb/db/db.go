@@ -107,13 +107,9 @@ func (o *Options) setDefaults() {
 	}
 }
 
-// DB is the real time series database: a write-ahead log, an in-memory head,
-// and a set of immutable blocks on disk.
-//
-// It is the [tsdb.MetricStore] the rest of ozymandias talks to, and the place where the pieces
-// below it meet. The division of labour is the one every LSM-shaped store uses: the WAL makes a
-// write durable immediately but is useless for reading, the head makes it queryable but is lost on
-// a crash, and blocks make it both — at the cost of being written only in batches.
+// DB is the time series database: a write-ahead log for durability, an in-memory head for reading
+// recent samples, and immutable blocks on disk for both. It is the [tsdb.MetricStore] the rest of
+// ozymandias uses.
 type DB struct {
 	opts      Options
 	dir       string
@@ -143,13 +139,9 @@ type DB struct {
 
 var _ tsdb.MetricStore = (*DB)(nil)
 
-// Open opens or creates the database in opts.Dir.
-//
-// The startup sequence matters. Leftovers from an interrupted delete or block write are cleared
-// first, because a half-written block must never be read. Then blocks are opened, so the head knows
-// which time ranges are already persisted. Only then is the WAL replayed: its samples are the ones
-// that had not yet reached a block, and any that a block already covers are refused by the head's
-// own bounds check rather than duplicated.
+// Open opens or creates the database in opts.Dir. The order matters: clear what interrupted deletes
+// and writes left, open the blocks, so that the head knows what is persisted, and only then replay
+// the log, whose samples a block already covers are refused.
 func Open(opts Options) (*DB, error) {
 	opts.setDefaults()
 	if opts.Dir == "" {
@@ -407,14 +399,10 @@ func (db *DB) Stats() tsdb.StoreStats {
 	return out
 }
 
-// Backup writes a consistent copy of the store into dst, which must be empty
-// or absent, while the store keeps accepting writes.
-//
-// Blocks are immutable, so they are hard-linked (copied across filesystems). The write-ahead log
-// grows, so it is cut under its lock and each file copied to the length it had then: that prefix
-// replays to every sample acknowledged before the cut. The block-cut lock is held throughout, so no
-// compaction or retention pass deletes a block between the two steps, and no cut truncates the log
-// under the copy.
+// Backup writes a consistent copy into dst, which must be empty or absent, while the store keeps
+// accepting writes. Blocks are hard-linked, and the log is cut under its lock and copied to that
+// length. The block-cut lock is held throughout, so no block is deleted and no log truncated in
+// between.
 func (db *DB) Backup(dst string) error {
 	db.cutMu.Lock()
 	defer db.cutMu.Unlock()

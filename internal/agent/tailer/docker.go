@@ -83,14 +83,9 @@ type DockerStats struct {
 	Containers, Reconnects, SendErrors, TruncatedLines int64
 }
 
-// Docker follows the log streams of running containers.
-//
-// One goroutine per container owns that container's stream end to end (read,
-// reassemble, join, process, send, commit), so a slow or failing container
-// cannot hold up another. The registry keeps, per container, the timestamp of
-// the last log line the intake acknowledged; reconnecting asks the daemon for
-// everything since then and drops the lines at or before it that the daemon
-// replays, so a reconnect costs no duplicates and a restart of the agent costs at most the lines in flight.
+// Docker follows the log streams of running containers, one goroutine each, so a slow one does not
+// hold up another. The registry keeps the timestamp of each container's last acknowledged line: a
+// reconnect asks for what came after, so a restart repeats at most the lines in flight.
 type Docker struct {
 	opts    DockerOptions
 	sources []*dockerSource

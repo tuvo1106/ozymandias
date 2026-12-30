@@ -91,32 +91,19 @@ func (db *DB) Sync() error {
 // it commits an offset: ADR-0063), or accept the SyncInterval window.
 func (db *DB) SyncOnAppend() bool { return db.opts.SyncOnAppend }
 
-// Syncs reports how many times the write-ahead log has been flushed since
-// startup, for the ozy.tsdb.wal_syncs gauge.
-//
-// It is worth a metric because the thing it detects has already happened once:
-// group-commit shared a goroutine with the maintenance pass, so syncs stopped
-// for the length of a compaction and the window an acknowledged sample spent
-// in the page cache quietly stopped being SyncInterval. A counter that should
-// climb at a known rate is the cheapest way to see that from the outside.
+// Syncs reports how many times the log has been flushed since startup, for ozy.tsdb.wal_syncs. A
+// count that stops climbing means acknowledged samples are waiting in the page cache.
 func (db *DB) Syncs() uint64 { return db.syncs.Load() }
 
 // errNothingToCut means the head has not grown past the threshold yet. It is
 // the normal case, not a failure.
 var errNothingToCut = errors.New("tsdb: the head does not span a full block range yet")
 
-// CutBlock writes the head's oldest complete block range to disk, drops it
-// from memory, and truncates the log up to it.
+// CutBlock writes the head's oldest complete block range to disk, drops it from memory and
+// truncates the log, in that order, so that a crash leaves the data in the log or the block, or
+// both, and never in neither.
 //
-// The head is cut once it spans 1.5 block ranges rather than exactly one. The extra half range is
-// landing room: samples arrive slightly out of step with each other, and cutting the instant a
-// range completed would start rejecting anything a moment behind as out of bounds.
-//
-// The order is what makes it crash-safe. The block is written and renamed into place first, so it
-// exists before anything is dropped; then the head forgets what the block now holds; then the log
-// is truncated. A crash at any point leaves either the log or the block holding the data, never
-// neither. The cost is that a crash in the middle can leave both, which replay handles — the head
-// refuses samples a block already covers.
+// It cuts once the head spans 1.5 ranges: the extra half is room for samples that arrive late.
 func (db *DB) CutBlock() error {
 	db.cutMu.Lock()
 	defer db.cutMu.Unlock()
@@ -192,12 +179,9 @@ func (db *DB) truncateLog() error {
 		head.KeepForCheckpoint(db.head.MinValidTime()))
 }
 
-// Compact merges one run of adjacent same-level blocks, if there is one worth
-// merging. It reports whether it did anything.
-//
-// One run per call, deliberately. A compaction reads and rewrites every byte of its inputs while
-// queries are being served off the same disk; doing all the available work at once would make the
-// tail latency of a query depend on how long the database had been running.
+// Compact merges one run of adjacent same-level blocks, if one is worth merging, and reports
+// whether it did. One run per call, because it rewrites every byte of its inputs on the disk that
+// queries read.
 func (db *DB) Compact() (bool, error) {
 	db.cutMu.Lock()
 	defer db.cutMu.Unlock()
@@ -254,13 +238,9 @@ func (db *DB) Compact() (bool, error) {
 	return true, nil
 }
 
-// ApplyRetention deletes blocks whose newest sample has aged out, and then, if
-// the database is still over MaxBytes, the oldest blocks until it is not.
-//
-// Retention is enforced on whole blocks, never on samples inside one: a block is immutable, so
-// deleting part of it means rewriting it. That is why the oldest data can outlive the retention
-// window by up to one block range, and why the block range is a retention-granularity decision as
-// much as a compaction one.
+// ApplyRetention deletes blocks whose newest sample has aged out, then the oldest ones until the
+// database fits in MaxBytes. Only whole blocks, so data can outlive the window by up to one block
+// range.
 func (db *DB) ApplyRetention() error {
 	// Retention unlinks blocks that a compaction may be reading.
 	db.cutMu.Lock()
@@ -390,12 +370,9 @@ func dirSize(root string) (int64, error) {
 	return total, nil
 }
 
-// QuarantinedBlocks is how many block directories are set aside as damaged: the ones this start moved and
-// the ones an earlier start did, which stay until an operator deals with them. While it is not zero, the
-// time those blocks covered is missing from every answer. See [block.Quarantine].
-//
-// It reads the directory each time, so it follows an operator who removes or restores one while ozyd runs.
-// If the directory cannot be read it reports the count from the last time it could.
+// QuarantinedBlocks is how many block directories are set aside as damaged. While it is not zero,
+// their time range is missing from every answer. It reads the directory each time, and falls back
+// on the last count if it cannot.
 func (db *DB) QuarantinedBlocks() int {
 	names, err := block.ListQuarantined(filepath.Join(db.dir, blocksDirName))
 	if err != nil {

@@ -368,17 +368,9 @@ func (a *Agent) Close() error {
 	return errors.Join(errs...)
 }
 
-// Run serves until ctx is cancelled, then shuts down in pipeline order so
-// nothing received is lost on the way out:
-//
-//  1. stop accepting: collectors stop at once (a run in progress is
-//     cancelled and what it had read is still sent; one stuck in a syscall
-//     is abandoned after 2s), HTTP drains within http.shutdown_timeout, and
-//     the statsd socket closes after its queue is parsed;
-//  2. the aggregator does a final flush of every open bucket that has
-//     begun (ADR-0029);
-//  3. the forwarder makes one last delivery attempt within
-//     forwarder.shutdown_timeout.
+// Run serves until ctx is cancelled, then shuts down in pipeline order: stop accepting, flush every
+// open bucket that has begun (ADR-0029), and make one last delivery attempt. A collector stuck in a
+// syscall is abandoned after 2s.
 func (a *Agent) Run(ctx context.Context, ln net.Listener) error {
 	if ln == nil {
 		var err error

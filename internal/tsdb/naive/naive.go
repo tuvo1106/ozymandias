@@ -131,12 +131,8 @@ type querier interface {
 	QueryContext(ctx context.Context, q string, args ...any) (*sql.Rows, error)
 }
 
-// Append stores a batch in one transaction.
-//
-// Samples are append-only (ADR-0011): a sample newer than the series' newest is stored, an exact
-// repeat of it is a no-op so agent retries are idempotent, and anything else at or before it is
-// rejected. The store could overwrite — it is SQL — but then it would stop being a faithful oracle
-// for the TSDB, which physically cannot.
+// Append stores a batch in one transaction, append-only as ADR-0011 says. SQL could overwrite, but
+// this store is the oracle for the TSDB, which cannot.
 func (s *Store) Append(ctx context.Context, batch []tsdb.SeriesSamples) (tsdb.AppendResult, error) {
 	var res tsdb.AppendResult
 	s.mu.Lock()

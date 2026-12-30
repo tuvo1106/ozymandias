@@ -16,12 +16,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/selfmetrics"
 )
 
-// Serve runs srv on ln until ctx is cancelled or the server fails. On cancellation it shuts down
-// gracefully: new connections are refused at once, in-flight requests get up to grace to complete,
-// and anything still running after that is forcibly closed.
-//
-// It returns nil after a clean shutdown, the server's error if it failed on
-// its own, or an error if the grace period ran out.
+// Serve runs srv on ln until ctx ends or the server fails. On ctx, requests in flight get up to
+// grace to complete and are then cut off, which is an error. A clean shutdown returns nil.
 func Serve(ctx context.Context, srv *http.Server, ln net.Listener, grace time.Duration) error {
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()

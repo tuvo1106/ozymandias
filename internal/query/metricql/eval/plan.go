@@ -21,16 +21,9 @@ func DefaultInterval(from, to int64) int64 {
 	return max(iv, 10)
 }
 
-// ValidateWindow checks what can be known about a window before an expression is looked at: that it
-// runs forwards, that it is within the representable range, and that the interval is not negative.
-//
-// Exported because a batch needs to refuse a bad window *once*, at the request level, rather than
-// once per query. Without it, a time picker sending `to <= from` produced a 200 carrying fifty
-// identical copies of the same message — which is how a client learns to stop reading them. The
-// planner still calls it, so the rules cannot be enforced in one place and skipped in the other.
-//
-// It deliberately does not check the bucket count: that depends on the interval
-// the planner settles on, which a `.rollup()` inside the expression can change.
+// ValidateWindow checks that a window runs forwards, is representable, and has no negative
+// interval. A batch calls it once, so as not to repeat one message per query. The bucket count is
+// not checked: a `.rollup()` can change the interval.
 func ValidateWindow(from, to, interval int64) error {
 	if to <= from {
 		return badf("to (%d) must be after from (%d)", to, from)

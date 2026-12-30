@@ -8,13 +8,9 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// ResolveHostname is the one place ozyd and the agent decide what to put in their `host` tag: the
-// configured name if there is one, else lookup (the OS hostname). It returns the name as given and
-// the normalized `host:<name>` tag.
-//
-// A name the wire cannot carry as a tag ("a,b", or one past the length
-// limit) is an error rather than an empty tag: the intake rejects every
-// self-metric series that carries one, with nothing but a warning in the log.
+// ResolveHostname is the one place ozyd and the agent decide their `host` tag: the configured name,
+// else lookup's. It returns the name and the normalized tag. A name that cannot be a tag is an
+// error: the intake would refuse every self-metric that carries it.
 func ResolveHostname(configured string, lookup func() (string, error)) (name, tag string, err error) {
 	name = configured
 	if name == "" {

@@ -131,15 +131,9 @@ type Query struct {
 // there is no separate flag for it and nothing to keep consistent.
 type Filter []Matcher
 
-// Matcher is one term of a filter, in one of three shapes:
-//
-//   - a tag match, `key:value`, where the value may contain '*' wildcards;
-//   - a set match, `key IN (a,b)`, which is an OR over values;
-//   - a template variable, `$env`, which a dashboard resolves to zero or more
-//     of the other two before the query is planned.
-//
-// Var is non-empty for the third shape, and then every other field is unset. Neg negates the first
-// two ('!'); a variable cannot be negated, because what it expands to decides that.
+// Matcher is one term of a filter: `key:value`, where the value may contain '*'; `key IN (a,b)`; or
+// a template variable, `$env`, which stands for any number of the other two. If Var is set, every
+// other field is unset. Neg negates the first two.
 type Matcher struct {
 	Var    string
 	Neg    bool
@@ -188,13 +182,8 @@ func (*Call) node()   {}
 func (*Unary) node()  {}
 func (*Binary) node() {}
 
-// String formats the literal the shortest way that reads back as the same
-// float64 ('g' with precision -1), so printing and re-parsing is exact.
-//
-// Only for a value [Parse] could have produced: a non-negative, finite one.
-// The grammar has no literal for a negative number — a '-' is always its own
-// [Unary] node — and none for NaN or an infinity, so a hand-built Number
-// holding one of those prints text that does not parse back. See [Node].
+// String formats the literal the shortest way that reads back as the same float64. The grammar has
+// no negative, NaN or infinite literal, so a hand-built one prints text that does not parse back.
 func (n *Number) String() string { return strconv.FormatFloat(n.Value, 'g', -1, 64) }
 
 func (s *String) String() string { return strconv.Quote(s.Value) }
@@ -214,16 +203,9 @@ func (u *Unary) String() string {
 	return string(u.Op) + u.X.String()
 }
 
-// String parenthesises a child exactly where dropping the parentheses would
-// re-parse into a different tree.
-//
-// On the left that means a child that binds less tightly. On the right it
-// also means a child that binds *equally* tightly, for every operator and not
-// only for the two that are not associative: the parser builds left-leaning
-// trees, so `a + (b + c)` printed without its parentheses comes back as
-// `(a + b) + c` — a different tree, and over float64 often a different
-// number. The only way to hold such a tree in the first place is to have
-// written those parentheses or built the node in code, and both mean them.
+// String parenthesizes a child where the tree would otherwise re-parse differently: on the left one
+// that binds less tightly, on the right also one that binds equally. `a + (b + c)` is not `(a + b)
+// + c` over float64.
 func (b *Binary) String() string {
 	left, right := b.Left.String(), b.Right.String()
 	if precedence(b.Left) < precedence(b) {

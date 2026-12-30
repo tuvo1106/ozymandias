@@ -37,21 +37,12 @@ var ErrNoDashboard = errors.New("no such dashboard")
 // error with their uid in it, not a 500 about a constraint.
 var ErrDuplicateUID = errors.New("that uid is already taken")
 
-// ErrProvisioned is returned when a write targets a dashboard that came from a file.
-//
-// Allowing the write would be worse than refusing it: provisioning runs at
-// every startup and would silently restore the file's version, so the edit
-// would vanish at the next restart with nothing anywhere explaining why. The
-// person to tell is the one making the edit, at the moment they make it.
+// ErrProvisioned refuses a write to a dashboard that came from a file: the next startup would
+// restore the file's version, and the edit would vanish unexplained.
 var ErrProvisioned = errors.New("this dashboard is provisioned from a file")
 
-// DashboardRow is one stored dashboard: the metadata the database owns, plus
-// the definition it does not interpret.
-//
-// It is deliberately not internal/dashboard.Dashboard. This package stores rows and must keep
-// working when the definition's shape changes; making it import the definition types would put a
-// JSON schema decision in the storage layer, and give internal/dashboard and internal/meta a
-// dependency neither needs.
+// DashboardRow is one stored dashboard: the metadata, and the definition, which this package does
+// not interpret.
 type DashboardRow struct {
 	ID          int64
 	UID         string
@@ -117,13 +108,8 @@ func (d *DB) UpdateDashboard(ctx context.Context, id int64, row DashboardRow, no
 	return row, nil
 }
 
-// UpsertProvisionedDashboard writes a dashboard read from a file, keyed by uid.
-//
-// It is separate from Create and Update because provisioning is the one writer
-// allowed to overwrite a provisioned row, and because it must be idempotent:
-// it runs at every startup, and a restart that changed nothing must leave
-// updated_at alone so that "when did this dashboard last change" keeps meaning
-// something. An unchanged definition is therefore not a write at all.
+// UpsertProvisionedDashboard writes a dashboard read from a file, keyed by uid. An unchanged
+// definition is not written, so that a restart leaves updated_at alone.
 func (d *DB) UpsertProvisionedDashboard(ctx context.Context, row DashboardRow, now time.Time) (DashboardRow, bool, error) {
 	if row.UID == "" {
 		return DashboardRow{}, false, fmt.Errorf("meta: a provisioned dashboard needs a uid")
@@ -207,12 +193,7 @@ func (d *DB) scanOne(row *sql.Row, which string) (DashboardRow, error) {
 	return r, nil
 }
 
-// Dashboards lists every dashboard, by title.
-//
-// The definitions come back too. A list of twenty dashboards is a few tens of kilobytes, and the
-// alternative — a summary list plus a fetch per row — is what makes a dashboard picker feel slow.
-// If a deployment ever has enough dashboards for that to be wrong, the fix is a `?fields=`
-// parameter, not a second table.
+// Dashboards lists every dashboard by title, definitions included.
 func (d *DB) Dashboards(ctx context.Context) ([]DashboardRow, error) {
 	rows, err := d.db.QueryContext(ctx, dashboardColumns+` ORDER BY title, id`)
 	if err != nil {

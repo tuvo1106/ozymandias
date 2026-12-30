@@ -14,16 +14,11 @@ const (
 	LabelService        = "ozy.service"
 )
 
-// Rewrite renames containers whose name matches Match to Replace, before the name becomes a tag.
-// The whole name is replaced, whatever part of it Match matched: `^judge-` with Replace `judge`
-// renames judge-8f3a to judge. Replace is a Go regexp template, so ${1} is the match's first group;
-// that is how a rule keeps a name (`^(ozy-smoke-[a-z]+)$` → `${1}`) while still dropping its id.
+// Rewrite renames containers whose name matches Match to Replace, a Go regexp template, before it
+// becomes a tag. The whole name is replaced: `^judge-` with `judge` turns judge-8f3a into judge.
 //
-// It exists for containers that are many and short-lived by design — a judge
-// sandbox per submission — where tagging each by its own name would create a
-// series per container and bury the metric under them. A rewritten
-// container also loses its container_id tag, which would defeat the point:
-// the rewrite says "these are one thing", and the id says the opposite.
+// It is for many short-lived containers. A rewritten one also loses its container_id tag, which
+// would keep the series apart.
 type Rewrite struct {
 	Match   *regexp.Regexp
 	Replace string

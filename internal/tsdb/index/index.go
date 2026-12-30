@@ -11,18 +11,11 @@ import (
 // as "which series have env:prod" — one postings list, no special case.
 const MetricName = "__name__"
 
-// MemPostings is an in-memory inverted index: for every (key, value) pair, the
-// sorted ids of the series carrying it.
+// MemPostings is an in-memory inverted index: for every tag pair, the sorted ids of the series
+// carrying it. A tag query is an intersection of lists, and a tag like `user_id` makes one list per
+// user, which is why the head limits series.
 //
-// This is the data structure that makes a tag query cheap. Answering `{env:prod, service:web}`
-// without it means examining every series; with it, it is an intersection of two sorted id lists,
-// and the cost is proportional to the smaller one rather than to the database.
-//
-// It is also where cardinality hurts: every distinct value is another list,
-// and a tag like `user_id` makes one list per user, each holding a single id.
-// The head enforces a series limit for exactly this reason.
-//
-// MemPostings is not safe for concurrent use; the head serializes access.
+// Not safe for concurrent use; the head serializes access.
 type MemPostings struct {
 	// m[key][value] = sorted series ids.
 	m map[string]map[string][]uint64

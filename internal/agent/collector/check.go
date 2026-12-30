@@ -22,12 +22,9 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// Check is a kind of collector that users configure: a factory, registered under a name, that turns
-// one configured instance into a [Collector]. The built-in collectors (host, docker) are wired by
-// the agent; a check is instantiated once per entry under collectors.checks.<name>.instances, or
-// per container that asks for it with ozy.check.<name>.* labels (autodiscovery). The factory is the
-// whole extension point: a new check is a package with a New(Instance) function and one line in the
-// agent's registry.
+// Check is a kind of collector that users configure: a factory that turns one instance into a
+// [Collector]. It is the whole extension point: a new check is a package with a New(Instance)
+// function and one line in the agent's registry.
 type Check func(Instance) (Collector, error)
 
 // Registry maps check names to their factories. It is a plain map, built by the agent and passed
@@ -57,16 +54,11 @@ type Instance struct {
 	Logger     *slog.Logger
 }
 
-// Decode decodes the instance's settings into v, a pointer to the check's
-// config struct, strictly: a setting v has no field for is an error, so a
-// misspelt key fails at startup rather than being silently ignored — the
-// same rule the agent's own config follows.
+// Decode decodes the instance's settings into v, a pointer to the check's config struct. A setting
+// that v has no field for is an error.
 //
-// A setting given as plain text that looks like a list or a mapping — a container label "[200,
-// 301]" or "{Authorization: Bearer x}", the only way a label can spell one — is read as one when,
-// and only when, v's field for it is a list or a map. A label is text, and a password "[pw]" is
-// text too; whether brackets mean a list is a question only the field's type answers. Quoted text
-// in a config file stays text.
+// Text that looks like a list or mapping, the only way a container label can spell one, is read as
+// one only if v's field is one: a password may be "[pw]".
 func (i Instance) Decode(v any) error {
 	settings, cloned := i.Settings, false
 	if colls := collectionFields(reflect.TypeOf(v)); len(colls) > 0 {
@@ -180,11 +172,9 @@ func collectionFields(t reflect.Type) map[string]reflect.Kind {
 	return out
 }
 
-// TargetTags returns tags, the ones a check uses to name its target by address (postgres' server:,
-// http_check's url:), or nothing for a discovered instance. A discovered target's address is its
-// container's, which changes when the container restarts, and every change would start a new series
-// of what the container's tags already identify. One rule, here, rather than one special case per
-// check that a new check could forget.
+// TargetTags returns tags, which name a check's target by address, or nothing for a discovered
+// instance: a container's address changes when it restarts, and each change would start a new
+// series.
 func (i Instance) TargetTags(tags ...string) []string {
 	if i.Discovered {
 		return nil
@@ -199,13 +189,9 @@ const (
 	settingTags     = "tags"
 )
 
-// NewInstance builds the collector for one instance of check from its raw
-// settings: it applies the common settings — name, interval (a duration
-// string), tags (a list of "key:value") — and hands the rest to the factory.
-//
-// index is the instance's position in its list, used for the name when there are several unnamed
-// instances of one check, so that each has its own self-metrics. extraTags are added to every
-// metric after the instance's own (autodiscovery passes the container's tags).
+// NewInstance builds the collector for one instance: it applies name, interval and tags, and hands
+// the rest to the factory. index names it when several are unnamed. extraTags are added to every
+// metric.
 func (r Registry) NewInstance(check string, index, of int, raw map[string]any, extraTags []string, clk clock.Clock, log *slog.Logger) (Collector, error) {
 	return r.newInstance(check, index, of, raw, extraTags, false, clk, log)
 }
@@ -326,18 +312,11 @@ func (i *instance) Collect(ctx context.Context, emit Emit) error {
 	})
 }
 
-// Configured builds every instance under collectors.checks, in a stable
-// order (by check name, then position), and returns every error rather than
-// the first, so one startup shows every misconfigured instance.
+// Configured builds every instance under collectors.checks in a stable order, and returns every
+// error at once.
 //
-// Each instance that has something to tell it apart — a name, or a position among several unnamed
-// ones — gets the tag instance:<that>. Most checks name nothing about their target in their metrics
-// (redis.mem.used is tagged only with the agent's host), so two redis instances would otherwise
-// write the same series, and the store keeps one point per series and timestamp: one server's
-// numbers would overwrite the other's. A single unnamed instance gets no tag; it has nothing to
-// collide with. An instance whose own tags already say instance: keeps that one. Two names that
-// normalise to one tag (Cache, cache) are refused like two equal names. Discovered instances
-// (autodiscovery calls NewDiscovered, not this) carry their container's tags instead.
+// An instance with a name, or one of several unnamed, is tagged instance:<that>, or two redis
+// servers would write one series. Two names that normalize to the same tag are refused.
 func (r Registry) Configured(checks map[string][]map[string]any, clk clock.Clock, log *slog.Logger) ([]Collector, error) {
 	names := make([]string, 0, len(checks))
 	for n := range checks {

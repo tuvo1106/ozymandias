@@ -58,13 +58,8 @@ type Stats struct {
 	Files, Truncations, SendErrors, TruncatedLines int64
 }
 
-// Files tails every file matching its sources' globs.
-//
-// The mechanism, in the order a line travels: a poll reads new bytes from each open file at its own
-// offset; complete lines are joined into events by the multiline rule; each event goes through the
-// source's pipeline; the resulting logs go to the sink; and only when the sink says they are
-// accepted does the offset move into the registry. A crash or a failed send therefore costs
-// duplicates (the lines are read again), never gaps.
+// Files tails every file matching its sources' globs. An offset is committed only when the sink has
+// accepted the logs up to it, so a crash or a failed send repeats lines and never skips them.
 type Files struct {
 	opts    Options
 	sources []*fileSource

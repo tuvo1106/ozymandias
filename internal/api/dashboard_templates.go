@@ -24,12 +24,8 @@ const maxServices = 1000
 // answer does not depend on load.
 const maxLookups = 500
 
-// TagValueReader is what template instantiation needs from the metric store:
-// the values a tag key takes on a metric.
-//
-// An interface, and this narrow, for the usual two reasons — a handler test should not need a TSDB
-// to prove that an unknown service is a 404, and the dashboard endpoints have no business with the
-// other six methods of [tsdb.MetricStore] — Append least of all.
+// TagValueReader is what template instantiation needs of the metric store: the values a tag key
+// takes on a metric.
 type TagValueReader interface {
 	TagValues(ctx context.Context, metric, key string, limit int) ([]string, error)
 }

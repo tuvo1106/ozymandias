@@ -11,31 +11,14 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/sketch"
 )
 
-// MaxBinsPerRequest bounds the bins one distribution answer may carry.
-//
-// A sketch's bin count grows with the *ratio* between the largest and smallest value it has seen,
-// not with how many observations there were: at the default relative accuracy, latencies spanning a
-// millisecond to ten seconds occupy around 460 buckets. Multiply by 1500 output buckets and a few
-// groups and the response is hundreds of megabytes of JSON describing a picture with more columns
-// than a screen has pixels.
-//
-// 200000 is roughly a 4 MB response: enough for a heatmap far denser than one anybody can read, and
-// small enough that a careless query is refused rather than served. The error says which two dials
-// to turn, because neither is guessable from the outside.
+// MaxBinsPerRequest bounds the bins of one distribution answer, about 4 MB of JSON. A sketch's bins
+// grow with the ratio of its largest to its smallest value: a millisecond to ten seconds is some
+// 460 per bucket and group.
 const MaxBinsPerRequest = 200_000
 
-// Bin is one bar of a distribution: the half-open value range (Lower, Upper]
-// and how many observations fell in it.
-//
-// Resolved bounds rather than the sketch's bucket index, which is what the store holds. The index
-// is meaningless without γ and the convention that γ^k is the bucket's *upper* bound, and shipping
-// those two would make every client reimplement the mapping — including the sign rule, where a
-// negative value's index is of its absolute value, so ascending index is descending value. Bounds
-// are also stable under a future change of γ: a client that draws them keeps working, where one
-// that drew indices would silently redraw the axis.
-//
-// Zero is its own bin, (0, 0], because log_γ 0 is undefined and a sketch counts
-// zeros separately for exactly that reason.
+// Bin is one bar of a distribution: the range (Lower, Upper] and how many observations fell in it.
+// Bounds, not the sketch's index, which means nothing without γ and the sign rule. Zero is its own
+// bin, (0, 0].
 type Bin struct {
 	Lower, Upper float64
 	Count        float64
@@ -59,12 +42,8 @@ func (b Bin) MarshalJSON() ([]byte, error) {
 	return append(out, ']'), nil
 }
 
-// UnmarshalJSON reads [lower, upper, count].
-//
-// A null *bound* is accepted and means unbounded on that side — which is what
-// [Bin.MarshalJSON] emits when γ^k overflows a float64. A null *count* is not:
-// a bin whose count is unknown is not a bin, and accepting one would put a NaN
-// into whatever the client sums.
+// UnmarshalJSON reads [lower, upper, count]. A null bound is unbounded on that side, as
+// [Bin.MarshalJSON] writes it; a null count is an error.
 func (b *Bin) UnmarshalJSON(data []byte) error {
 	var triple [3]*float64
 	if err := json.Unmarshal(data, &triple); err != nil {
@@ -84,12 +63,8 @@ func (b *Bin) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// DistBucket is one output bucket's merged distribution.
-//
-// Count, Sum, Min and Max are exact — a sketch carries them alongside the bins
-// rather than estimating them from the bins — so a tooltip can show the real
-// mean and the real maximum next to an approximate shape. Saying so matters:
-// the bins are accurate to the store's relative accuracy and these four are not approximate at all.
+// DistBucket is one output bucket's merged distribution. Count, Sum, Min and Max are exact, while
+// the bins are accurate to the store's relative accuracy.
 type DistBucket struct {
 	T int64 `json:"t"`
 	// Gamma is the ratio between this bucket's bin bounds, which is what the
@@ -161,20 +136,9 @@ type Distribution struct {
 	Warnings []string `json:"warnings"`
 }
 
-// Distribution answers `dist:metric{filter} by {keys}`: the merged sketch of
-// every selected series, per bucket, as bins.
-//
-// It is its own entry point rather than a case inside [Evaluator.Eval] because the answer is not a
-// number. Everything Eval returns is a series of floats that can be added, divided, compared to a
-// threshold and drawn as a line; a distribution is none of those. Forcing it through the same
-// return type would mean either a Result whose Series are empty and whose meaning lives in a
-// side-channel, or a float that is secretly a handle — both of which are worse than a second
-// method.
-//
-// The expression must be exactly one `dist:` query. Not a sum of two, not a
-// ratio: merging is the only operation a distribution supports, and arithmetic
-// on two distributions is a different (and much larger) question than this
-// endpoint answers. The error says so rather than quietly using the first one.
+// Distribution answers `dist:metric{filter} by {keys}`: the merged sketch of every selected series,
+// per bucket, as bins. The expression must be exactly one `dist:` query, because merging is the
+// only operation a distribution has.
 func (e *Evaluator) Distribution(ctx context.Context, req Request) (Distribution, error) {
 	q, err := distQuery(req.Expr)
 	if err != nil {

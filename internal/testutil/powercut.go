@@ -9,17 +9,11 @@ import (
 	"testing"
 )
 
-// SyncTracker stands in for a log's file fsync (wal.Options.SyncFile) and remembers how long each
-// file was at its last successful fsync. Those lengths are what a power cut leaves: bytes written
-// after them were only in the page cache.
+// SyncTracker stands in for a log's file fsync (wal.Options.SyncFile) and remembers each file's
+// length at its last one, which is what a power cut leaves. A kill -9 cannot test that, since the
+// kernel keeps the unsynced bytes.
 //
-// A process kill (kill -9) loses none of those bytes, since the kernel still has them, so no drill
-// that kills the process can tell a missing fsync from a present one. [SyncTracker.PowerCut]
-// can: it builds the directory a power cut would have left, and a test opens that.
-//
-// It models the file contents only. It does not model the directory entry of a file whose creation
-// was never synced (the WAL syncs its directory itself when it creates a segment), and a real disk
-// may keep some of the unsynced bytes: PowerCut's extra says how many.
+// It models file contents, not a directory entry that was never synced.
 type SyncTracker struct {
 	mu     sync.Mutex
 	synced map[string]int64 // by the file's path as it was opened
@@ -60,14 +54,9 @@ func (st *SyncTracker) Syncs() int {
 	return len(st.synced)
 }
 
-// PowerCut returns a copy of src as a power cut at this instant would leave it. Every file under
-// logDir (the directory the tracked log writes to) is cut back to its length at its last fsync, or
-// to nothing if it never had one, then given up to extra of the bytes written after that: 0 is the
-// worst case, a large number is a disk that happened to keep everything. Everything else in src is
-// copied whole, so a test must not let anything else under src matter: a block or a checkpoint
-// written outside the log is the code under test's own fsyncs, which this does not see.
-//
-// Take the copy from a running store. Close syncs, and a store closed first has nothing to lose.
+// PowerCut returns a copy of src as a power cut would leave it now. Every file under logDir is cut
+// back to its last fsync, plus up to extra of the bytes after it. Everything else is copied whole,
+// so a test must not depend on it. Take the copy from a running store: Close syncs.
 func (st *SyncTracker) PowerCut(t testing.TB, src, logDir string, extra int64) string {
 	t.Helper()
 	if extra < 0 {

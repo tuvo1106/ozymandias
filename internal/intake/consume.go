@@ -29,33 +29,17 @@ type Syncer interface{ Sync() error }
 // ConsumerName is the queue consumer name for a topic's store.
 func ConsumerName(topic string) string { return consumerPrefix + "-" + topic }
 
-// RunConsumer drains one topic into its store until ctx ends: poll, apply
-// each record, sync the stores that deferred their fsync, then commit the
-// batch's last offset. It returns nil on a clean stop.
+// RunConsumer drains one topic into its store until ctx ends: poll, apply, sync the stores that
+// deferred their fsync, commit. Any other order loses data in a crash; this one repeats a batch,
+// which the stores absorb (ADR-0063).
 //
-// The order is the whole point. Commit comes after apply, so a crash between them redelivers the
-// batch (at-least-once) and idempotent stores make that invisible; commit-before-apply would turn
-// the same crash into silent loss. The same goes for the sync: a store that left its fsync out of
-// Append has only written the batch into the operating system's cache, so committing the offset
-// before Sync would let a power cut take records the queue has already let go of. Sync comes after
-// the whole batch, so one fsync covers up to consumeBatch records (ADR-0063).
+// After a failed Sync the whole batch is applied again: the kernel may have dropped the pages, and
+// a second fsync would succeed without them.
 //
-// A failed Sync is retried with the whole batch applied again first. After a
-// failed fsync the kernel may have dropped the dirty pages it could not write, so
-// a second fsync can succeed for data that is no longer there; rewriting the
-// batch (every store absorbs a repeat, within the limits ADR-0063 notes) is how a
-// store that is not fail-stop recovers. The WALs ozyd writes are fail-stop (wal.Options.StopOnSyncError): after
-// a failed fsync they refuse everything until restart, the retry fails, the topic
-// backs up, and the restart redelivers the uncommitted batch from the queue.
+// A store's error is retried and never skipped, so the topic backs up and intake sheds load. Only a
+// record that does not decode is counted and passed over (errPoison).
 //
-// pending is set to the produce time of each batch's first record; the server
-// reads it for ozy.queue.lag_seconds, which is 0 when nothing is uncommitted.
-//
-// A store error is not the record's fault, so the consumer does not skip: it retries the same
-// record with backoff and the topic backs up behind it. That is the right behaviour for a full disk
-// or a stalled compaction (intake turns the backlog into 429s long before the queue cap), and the
-// wrong one for a record the store will never accept — which is why a record that does not even
-// decode is counted and committed past (errPoison), not retried.
+// pending is the produce time of the batch's first record, for ozy.queue.lag_seconds.
 func (in *Intake) RunConsumer(ctx context.Context, topic string, c *queue.Consumer, pending *atomic.Int64) error {
 	poisoned := in.opts.Metrics.Counter("ozy.consumer.poison_records", "topic:"+topic)
 	failures := in.opts.Metrics.Counter("ozy.consumer.queue_errors", "topic:"+topic)

@@ -359,15 +359,9 @@ func contextKey(kind Kind, name string, tags []string) string {
 	return b.String()
 }
 
-// Flush emits every bucket that has closed by now (end <= now) and forgets contexts idle for longer
-// than the expiry. With final set it also emits the open buckets — used once, at shutdown, when
-// there is no later flush to wait for. A restarted agent does not write that bucket again: it
-// stamps nothing before its first whole bucket (Options.Started). No bucket that starts after now
-// is emitted even then: the next agent's first bucket is the one after the second it starts in,
-// which can be any bucket after now, and it would be refused a second point there. Such buckets
-// hold the samples of an agent stopped within its first interval (moved forward to its floor) or
-// from a client clock running fast; losing them at shutdown is the cost of never having a point
-// refused (ADR-0029).
+// Flush emits every bucket that has closed by now and forgets idle contexts. final, for shutdown,
+// also emits the open ones, but none that starts after now: the next agent may write that bucket,
+// and the store would refuse its point (ADR-0029).
 func (a *Aggregator) Flush(now time.Time, final bool) ([]wire.Series, []wire.SketchSeries) {
 	began := time.Now()
 	nowS := now.Unix()
@@ -553,11 +547,9 @@ func (e *emitter) series() []wire.Series {
 	return out
 }
 
-// Run flushes on every bucket boundary until ctx ends, handing each flush to sink — even an empty
-// one, so the sink can add series of its own (the agent's self-metrics) on the same cadence — then
-// does a final flush of the open buckets. It checks the clock once a second rather than ticking
-// once per interval: a ticker started at an arbitrary phase would delay every bucket by up to a
-// whole interval.
+// Run flushes on every bucket boundary until ctx ends, then once more with final. Every flush goes
+// to sink, even an empty one, so that the self-metrics keep the same cadence. It polls the clock
+// each second: a ticker with an arbitrary phase would delay every bucket.
 func (a *Aggregator) Run(ctx context.Context, sink func([]wire.Series, []wire.SketchSeries)) {
 	t := a.clock.NewTicker(time.Second)
 	defer t.Stop()

@@ -72,25 +72,14 @@ type Metric struct {
 // counted, because the batch it belonged to has already been sent.
 type Emit func(Metric)
 
-// Collector is one source of pull-based metrics: the host, the Docker daemon,
-// one configured check instance.
+// Collector is one source of pull-based metrics. The scheduler relies on this contract:
 //
-// The contract, all of which the scheduler relies on:
+//   - Collect reads its source once. It may emit nothing: a rate needs two readings.
+//   - It must honour ctx, which ends at its timeout and at shutdown. Nothing can stop one that does
 //
-//   - Collect reads its source once and emits what it found. It may emit
-//     nothing (a rate needs two readings; the first run has one).
-//   - Collect honours ctx. The scheduler cancels it at the collector's timeout
-//     and at shutdown, and cannot stop a goroutine that ignores it: a collector
-//     that blocks past its deadline delays only itself, but it does delay the
-//     agent's shutdown.
-//     Either way ctx.Err() is context.Canceled; context.Cause(ctx) is
-//     context.DeadlineExceeded for a timeout, and the scheduler reports a
-//     timed-out run's error as one.
-//   - An error means "this run failed". What was emitted before it is still
-//     sent — a disk that cannot be read should not hide the CPU numbers read
-//     a moment earlier. The error is logged and counted, never fatal.
-//   - Collect is never called concurrently with itself, so a collector may
-//     keep state between runs (previous counter readings) without locking.
+// not.
+//   - An error fails the run, but what was emitted before it is still sent.
+//   - It is never called concurrently with itself, so it may keep state without locking.
 type Collector interface {
 	// Name identifies the collector in logs and on its self-metrics (collector:<name>). Stable,
 	// lower-case, short, and unique among the scheduler's collectors: two with one name would share

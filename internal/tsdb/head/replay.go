@@ -7,15 +7,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb/wal"
 )
 
-// Replay rebuilds a head from a write-ahead log directory.
-//
-// It is the other half of the durability bargain: Append wrote the record before acknowledging, and
-// this reads it back. What it restores is exactly what was acknowledged — samples logged but not
-// yet synced may be missing, and that is the promise, not a bug.
-//
-// Series ids are taken from the log rather than reassigned, so ids stay stable across restarts and
-// sample records keep pointing at the right series. Samples the head would now reject (out of
-// order, out of bounds) are counted and skipped: replay is not a second chance to accept bad data.
+// Replay rebuilds a head from a log directory. Series keep the ids in the log, so that sample
+// records still point at them. Samples that the head would now refuse are counted and skipped.
 func Replay(h *Head, dir string) (Stats, error) {
 	r, err := wal.NewReader(dir)
 	if err != nil {

@@ -37,15 +37,9 @@ type Branch struct {
 // that is how `service:api OR service:worker` stays an index lookup.
 type Plan struct{ Branches []Branch }
 
-// Split plans a query. The matchers are necessary conditions lifted out of
-// the top-level conjunction, and Filter is everything else, evaluated on each
-// log; a log in a selected stream that passes Filter satisfies the branch,
-// which is the property the tests check against a brute-force match.
-//
-// Only a top-level OR is distributed into branches. An OR nested inside an AND (`service:api
-// (status:error OR status:critical)`) stays in the filter and costs a scan of every selected
-// stream. Distributing it would multiply branches with each nested OR, and the filter already
-// evaluates labels correctly; the price is paid only by queries that nest.
+// Split plans a query: Matchers are necessary conditions from the top-level AND, and Filter is the
+// rest, evaluated on each log. Only a top-level OR becomes branches; a nested one stays in the
+// filter and scans every selected stream, since distributing it would multiply them.
 func Split(n Node) Plan {
 	if n == nil {
 		return Plan{Branches: []Branch{{}}}

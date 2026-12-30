@@ -232,14 +232,9 @@ type Check struct {
 	Instances []map[string]any `yaml:"instances"`
 }
 
-// UnmarshalYAML keeps each instance setting as the YAML node it was written as, rather than a Go
-// value YAML guessed a type for: decoded into any, a password 0123 is the number 83 and a database
-// name 1e3 is 1000, before the check ever sees it. The check decodes the node into its own config
-// struct (collector.Instance.Decode), which types it by the field — text for a string, a number for
-// an int — exactly as written.
-//
-// A decode inside UnmarshalYAML does not inherit the outer decoder's KnownFields, so the keys are
-// checked here: instnaces: would otherwise load as no instances at all, without a word.
+// UnmarshalYAML keeps each instance setting as its YAML node, for the check to decode by its
+// field's type: guessed, a password 0123 would be the number 83. The keys are checked here, because
+// the outer decoder's KnownFields does not reach this far.
 func (c *Check) UnmarshalYAML(n *yaml.Node) error {
 	if n.Kind == yaml.MappingNode {
 		for i := 0; i+1 < len(n.Content); i += 2 {
@@ -395,19 +390,9 @@ type HostCollector struct {
 	ExcludeInterfaces []string `yaml:"exclude_interfaces"`
 }
 
-// DefaultExcludeInterfaces are virtual interfaces that would each be eight
-// series and say nothing a real one does not:
-//
-//   - macOS's VPN and system tunnels (utun), Apple Wireless Direct Link
-//     (awdl, llw), the Apple Silicon internal NICs (anpi) and the legacy
-//     IPv6 tunnels (gif, stf) — a Mac has a dozen;
-//   - Docker's on Linux: a veth per container, with a random name, so a
-//     host that starts a hundred containers a day would gain eight hundred
-//     series a day that stop the moment each container does; and the
-//     docker0 and br-* bridges, whose traffic the real NIC already counts.
-//     container.net.* reports each container's traffic by name.
-//
-// Loopback and real NICs are kept.
+// DefaultExcludeInterfaces are virtual interfaces, each worth eight series that say nothing:
+// macOS's tunnels and internal NICs, and Docker's veths (a random name per container) and bridges,
+// whose traffic the real NIC counts already.
 var DefaultExcludeInterfaces = []string{`^(utun|awdl|llw|anpi|gif|stf)[0-9]+$`, `^(veth[0-9a-f]+|docker0|br-[0-9a-f]+)$`}
 
 // Agent is the agent's configuration.

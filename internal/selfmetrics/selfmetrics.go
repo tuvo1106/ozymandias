@@ -145,15 +145,9 @@ func getOrCreate[T any](m map[string]*entry[T], name string, tags []string, mk f
 	return e.inst
 }
 
-// Release gives up one hold on the counter or gauge name with tags, taken by a Counter or Gauge
-// call. Once every hold is given up, the instrument is reported one last time and then removed, so
-// a process whose instruments come and go — one set per discovered check, tagged with its
-// container's name — holds only the live ones. Without it the registry, and the Reporter's memory
-// of each counter, grow with every name ever seen.
-//
-// Instruments nobody releases (almost all of them: a process-lifetime
-// counter is never given up) are unaffected. A Counter or Gauge call for a
-// released identity before its last report takes it back, value intact.
+// Release gives up one hold on a counter or gauge. After the last one the instrument is reported
+// once more and removed, or the registry would grow with every container ever seen. Asked for again
+// before that report, it keeps its value.
 func (r *Registry) Release(name string, tags ...string) {
 	k := key(name, normalizeTags(tags))
 	r.mu.Lock()
@@ -264,13 +258,8 @@ func key(name string, normTags []string) string {
 	return name + "|" + strings.Join(normTags, ",")
 }
 
-// RegisterRuntime adds the Go runtime's view of the process: goroutines, heap
-// in use, and GC cycles. They answer "is this process leaking" — a goroutine
-// count that climbs with every reconnect, a heap that never comes back down.
-//
-// Read through runtime/metrics rather than runtime.ReadMemStats, which stops
-// the world to take its snapshot; these samples are the ones the runtime
-// keeps current anyway, so reading them costs a few loads.
+// RegisterRuntime adds the Go runtime's goroutines, heap in use and GC cycles. It reads
+// runtime/metrics, since runtime.ReadMemStats stops the world.
 func RegisterRuntime(r *Registry, tags ...string) {
 	read := func(name string) func() float64 {
 		return func() float64 {

@@ -130,13 +130,9 @@ func (d *Discovery) Run(ctx context.Context) {
 	}
 }
 
-// Sync reads the running containers once and starts and stops instances to match. A failed list
-// changes nothing: a daemon that is briefly away should not stop every discovered check.
-//
-// Each instance's settings are resolved again every sync. The same settings leave it alone;
-// different ones (the container restarted in place with a new address) rebuild it; settings that
-// failed before are not retried or logged again until they change — a container listed before it
-// had an address is tried again once it has one.
+// Sync lists the running containers once and starts and stops instances to match. A failed list
+// changes nothing. An instance is rebuilt only when its settings change, and one that failed is
+// tried again only then.
 func (d *Discovery) Sync(ctx context.Context) {
 	list, err := d.opts.API.ListContainers(ctx)
 	if err != nil {

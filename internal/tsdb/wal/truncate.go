@@ -41,19 +41,11 @@ func TruncateTail(dir string, pos Position) error {
 	return syncDir(dir)
 }
 
-// Repair readies a log for appending after a crash, discarding a torn record
-// at the end if there is one. It reports whether it cut anything.
+// Repair cuts a torn record off the end of the log, and reports whether it cut anything. It must
+// run before the log is opened for writing: replay stops at a torn record, so whatever is written
+// behind it would be acknowledged and lost at the next restart.
 //
-// It has to run before the log is opened for writing, and running it is not optional. A crash can
-// leave a partial record at the end of the last segment; replay stops there, correctly and quietly,
-// because a torn tail is the expected shape of an interrupted write. But an appender that then
-// writes *behind* that record has put its data somewhere no replay will ever reach — so the process
-// acknowledges writes, serves them from memory, and loses every one of them at the next restart.
-// Reading the log without repairing it turns one lost record into unbounded silent loss.
-//
-// Damage that is not a torn tail — a bad checksum in the middle of the log — is returned as an
-// error and nothing is cut. That is a corrupt log, not an interrupted write, and it is not this
-// function's business to decide how much of it to throw away.
+// Damage anywhere else is an error, and nothing is cut.
 func Repair(dir string) (bool, error) {
 	r, err := NewReader(dir)
 	if err != nil {
@@ -81,15 +73,9 @@ func Repair(dir string) (bool, error) {
 	return true, TruncateTail(dir, pos)
 }
 
-// Truncate deletes every segment before `before`, after copying forward the
-// records that later segments still depend on.
-//
-// keep decides what survives: the TSDB keeps series records, because a sample record names its
-// series by an id defined in one. Returning false for a record means "this is already durable
-// elsewhere" — for samples, that they are in a block on disk.
-//
-// The checkpoint is written to a temp file and renamed, so a crash leaves either the old segments
-// or a complete checkpoint, never a half-written one that replay would trust.
+// Truncate deletes every segment before `before`, after copying forward the records that keep
+// wants: the TSDB keeps series records, which later samples refer to. False means "already durable
+// elsewhere". The checkpoint is written aside and renamed, so a crash never leaves half of one.
 func Truncate(dir string, before int, keep func(Record) bool) error {
 	segs, err := listNumbered(dir, "", segmentExt)
 	if err != nil {

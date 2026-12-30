@@ -12,17 +12,9 @@ import (
 // leakGrace is how long CheckGoroutines waits: shutdown is asynchronous.
 const leakGrace = 2 * time.Second
 
-// CheckGoroutines fails the test if goroutines started during it are still
-// running shortly after it finishes. Call it first thing in the test:
-//
-//	func TestServer_Close(t *testing.T) {
-//	    testutil.CheckGoroutines(t)
-//	    ...
-//	}
-//
-// It compares goroutine IDs before and after, so it must not be used in a test that calls
-// t.Parallel (other tests' goroutines would count as leaks). HTTP clients keep idle connections
-// alive in background goroutines: close them (client.CloseIdleConnections) before the test returns.
+// CheckGoroutines fails the test if goroutines started during it still run shortly after it ends.
+// Call it first thing. Not with t.Parallel, whose goroutines would count as leaks, and close idle
+// HTTP connections before returning.
 func CheckGoroutines(t T) {
 	t.Helper()
 	before := goroutineIDs(stacks())

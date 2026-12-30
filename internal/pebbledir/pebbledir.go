@@ -328,15 +328,13 @@ func (d *DB) Note(err error) error {
 // CorruptReads is how many reads met damage.
 func (d *DB) CorruptReads() int64 { return d.corruptReads.Load() }
 
-// Do runs fn, which calls into Pebble, and returns what it returns. **Every call into an open database goes through here**
-// (or through [DB.Write], for writes), because Pebble has answers that a server cannot use: when the disk refuses a write to
-// its log or manifest, or a table is gone, it calls Fatalf, and goes on as if nothing had happened if that returns; or it panics
-// with its main lock held, after which whatever takes that lock waits for ever: writes, but also closing an iterator, Metrics,
-// Checkpoint and Close.
+// Do runs fn, which calls into Pebble. **Every call into an open database goes through here**, or
+// through [DB.Write]: when the disk fails, Pebble calls Fatalf, or panics with its main lock held,
+// after which whatever takes that lock waits for ever.
 //
-// So fn runs on a goroutine of its own, and its caller is let go when the database stops being usable, with an error. The
-// goroutine may be left behind, stuck or still finishing: fn must hand its results over by returning them, and must not call back into its caller
-// unless it can be told to stop. A panic that is a bug reaches the caller.
+// So fn runs on its own goroutine, and the caller is let go with an error once the database is
+// unusable. The goroutine may stay behind: fn must return its results, and not call back into its
+// caller unless it can be told to stop. A panic that is a bug reaches the caller.
 func Do[T any](d *DB, fn func() (T, error)) (T, error) {
 	var zero T
 	if err := d.Unusable(); err != nil {

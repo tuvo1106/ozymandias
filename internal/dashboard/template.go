@@ -9,18 +9,9 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/query/metricql"
 )
 
-// Metrics returns the metric names this definition's queries read, sorted and deduplicated.
-//
-// It exists for template instantiation, which has to answer "which services would this dashboard
-// have anything to say about?" and has only the definition to answer it from — see the HTTP layer's
-// service discovery. It is the metric as *written*, not the series a query ends up selecting: a
-// distribution's tags live on its `.count` series, and which metrics are distributions is something
-// this package deliberately does not know (see the package comment on not touching the data).
-//
-// An unparseable query is an error rather than a skipped one. Every stored definition has been
-// through [Dashboard.Validate], which parses every query, so this can only fire on a hand-edited
-// row — and silently dropping its metrics would quietly shorten the list of services the template
-// covers, which is the kind of wrong answer nobody goes looking for.
+// Metrics returns the metric names this definition's queries read, as written, sorted and unique. A
+// query that does not parse is an error: skipping it would silently shorten the list of services a
+// template covers.
 func (d *Dashboard) Metrics() ([]string, error) {
 	var out []string
 	for i := range d.Widgets {
@@ -58,40 +49,12 @@ func (d *Dashboard) ServiceTag() string {
 	return ""
 }
 
-// Instantiate returns this template bound to one service.
+// Instantiate returns this template bound to one service: the `service` variable's default is set,
+// and the queries keep their `$service`. `template` and `uid` are cleared, since an instance is
+// neither a template nor stored, and the title gains the service name.
 //
-// Binding, not rewriting. The instance is the same definition with the `service` variable's default
-// set to the service name; the queries' `$service` text is untouched, and the evaluator resolves it
-// per request as it does for any other variable. Rewriting the query text would mean the instance a
-// reader sees and the query the server runs are two different strings, which is one more thing that
-// can disagree — and it would put a variable-substitution pass in the one package that promises not
-// to interpret data.
-//
-// What changes besides the default:
-//
-//   - `template` is cleared. An instance is not itself instantiable, and
-//     leaving it set would make a client that lists templates find this one.
-//   - `uid` is cleared. A uid is the identity provisioning upserts by, and
-//     nothing stores an instance — a uid on one would be a promise that
-//     `GET /api/v1/dashboards` can find it, which it cannot.
-//   - the title gains the service name, because a picker showing four
-//     identically titled dashboards is not a picker.
-//
-// The description is *not* touched, which is a decision and not an omission: it describes what the
-// dashboard shows, and that is the same for every instance. It does mean a template's description
-// is read by somebody looking at one service, so it should describe the content rather than the
-// templating — a description that says "this is a template, instantiated at
-// /dashboards/service/<name>" tells the reader of an instance that they are looking at a template,
-// on the very URL it points them to. That was true of the shipped template until it was reworded;
-// docs/dashboards.md now warns template authors.
-//
-// The result is a definition that passes [Dashboard.Validate] — which is worth
-// more than it sounds: it is what lets the UI offer "save a copy of this" and
-// have the copy store, and it is why the title is length-capped below rather
-// than left to overflow.
-//
-// An error means the caller asked for something incoherent: a definition that
-// is not a template, or an empty service name.
+// The result passes [Dashboard.Validate], so a copy of it can be saved. The description is kept, so
+// a template's should describe the content.
 func (d *Dashboard) Instantiate(service string) (Dashboard, error) {
 	if !d.Template {
 		return Dashboard{}, invalidf("%q is not a template, so there is nothing to instantiate", d.Title)

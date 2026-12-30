@@ -76,13 +76,9 @@ type claim struct {
 	ok   bool
 }
 
-// Store keeps spans in Pebble. Safe for concurrent use.
-//
-// The mental model is one primary table (every span, by trace id) and a few narrow indexes over the
-// *entry* spans only. APM's questions are about requests (slow ones, failing ones, one route's),
-// and an entry span is one per request per service, so the indexes are orders of magnitude smaller
-// than the spans they point at. Everything else is derived: the service map from a counter updated
-// as spans arrive, retention from a first-seen index.
+// Store keeps spans in Pebble: one primary table by trace id, and narrow indexes over the entry
+// spans only, one per request per service. The service map is a counter updated on arrival. Safe
+// for concurrent use.
 type Store struct {
 	db        *pebbledir.DB
 	retention time.Duration
@@ -196,12 +192,9 @@ func loadKnown(db *pebble.DB) (map[string]struct{}, error) {
 	return known, errors.Join(it.Error(), it.Close())
 }
 
-// Backup writes a consistent copy of the store into dst, which must not exist, while the store
-// keeps serving. The log is flushed first (WithFlushedWAL), so a write that was acknowledged
-// without an fsync is in the copy too. Pebble's checkpoint hard-links the immutable SSTables
-// (copying across filesystems) and copies the write-ahead log and manifest at one instant, which is
-// the one thing a plain file copy of a live Pebble directory cannot do: its background compactions
-// rewrite files while a copy runs.
+// Backup writes a consistent copy into dst, which must not exist, while the store keeps serving.
+// The log is flushed first, so a write acknowledged without an fsync is in the copy too. A plain
+// copy of a live Pebble directory would not be consistent.
 func (s *Store) Backup(dst string) error {
 	if s.closed.Load() {
 		return errors.New("tracestore: backup of a closed store")
@@ -248,12 +241,9 @@ func (s *Store) Broken() error { return s.db.Broken() }
 // owns durability, and a test of how the server opened its stores, can ask.
 func (s *Store) DeferSync() bool { return s.deferSync }
 
-// Sync makes every span appended before the call durable: one fsync of Pebble's WAL, however many
-// Appends it covers. It is what a DeferSync store owes its caller before the caller forgets the
-// batch; for any other store it is a redundant fsync. With NoSync it does nothing, as Append does.
-//
-// It writes an empty marker record with the Sync option. Pebble's WAL is one ordered file, so
-// the fsync that makes the marker durable makes everything before it durable too.
+// Sync makes every span appended before the call durable. It fsyncs an empty marker record:
+// Pebble's WAL is one ordered file, so everything before the marker is durable too. A DeferSync
+// store needs it before the caller forgets the batch. With NoSync it does nothing.
 func (s *Store) Sync() error {
 	if s.noSync {
 		return nil
@@ -267,12 +257,9 @@ func (s *Store) Sync() error {
 	return nil
 }
 
-// Append stores spans. It returns nil only once they are durable (fsynced, unless NoSync): ozyd's
-// intake acknowledges the agent on that. Appending the same span twice is harmless: every key it
-// writes is a pure function of the span, so the second write replaces the first with itself. The
-// edge counters are the one write that is not, so an edge is counted only when its entry key is
-// new: an agent that resends a batch whose acknowledgement was lost does not double the service
-// map.
+// Append stores spans, and returns nil only once they are durable, unless NoSync or DeferSync.
+// Repeating a batch is harmless: a span replaces itself, and an edge is counted only when its entry
+// key is new.
 func (s *Store) Append(ctx context.Context, spans []wire.Span) error {
 	if len(spans) == 0 {
 		return nil

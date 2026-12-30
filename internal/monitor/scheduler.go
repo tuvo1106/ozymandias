@@ -92,13 +92,9 @@ type entry struct {
 	lastErr   string
 }
 
-// Scheduler runs monitors.
-//
-// One goroutine (Run) owns the schedule: it sleeps until the earliest monitor is due, hands due
-// monitors to a pool of Workers goroutines, and wakes early when Reload is called. An evaluation
-// still running when its monitor is due again is not queued behind itself: that tick is skipped and
-// counted (ozy.monitor.eval_skipped), because a backlog of stale evaluations is worse than one
-// missing one.
+// Scheduler runs monitors. Run sleeps until one is due and hands it to a pool of Workers. A monitor
+// still being evaluated when it is due again skips that tick, counted in ozy.monitor.eval_skipped:
+// a backlog of stale evaluations is worse.
 type Scheduler struct {
 	opt Options
 	log *slog.Logger
@@ -557,12 +553,8 @@ func (s *Scheduler) stallAfter() time.Duration {
 	return max(3*longest, 2*time.Minute)
 }
 
-// Health reports whether evaluations are happening.
-//
-// Monitors counts the runnable ones: an entry whose stored definition no longer compiles is never
-// evaluated, and counting it would make an idle scheduler look stalled forever. While the startup
-// load keeps failing there are no entries at all, so that case is reported separately: Loading, and
-// stalled once it has failed for as long as a stall takes.
+// Health reports whether evaluations are happening. Monitors counts only those that compile, or an
+// idle scheduler would look stalled. Loading means that the startup load keeps failing.
 func (s *Scheduler) Health() Health {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -34,21 +34,11 @@ type Outbox interface {
 	CompleteOutbox(ctx context.Context, id int64, outcome meta.EventRow) error
 }
 
-// Dispatcher delivers owed notifications from the outbox.
+// Dispatcher delivers owed notifications from the outbox. Evaluation never waits for it, and each
+// notifier has its own worker, so a slow webhook delays only its own messages.
 //
-// # Why every notifier has its own worker
-//
-// Evaluation must never wait on delivery: a Discord outage is exactly when the other channels
-// matter. So the scheduler only writes outbox rows and calls [Dispatcher.Enqueue], which never
-// blocks. Each notifier then has its own queue and goroutine, so a webhook that takes ten seconds
-// to time out three times delays its own messages by thirty seconds and nobody else's.
-//
-// # Delivery is at least once
-//
-// A row leaves the outbox only after its attempts are over, in the same transaction that records
-// the outcome event. A crash between a successful POST and that transaction redelivers on restart.
-// The alternative, deleting before sending, loses the notification instead, and a duplicate page is
-// the cheaper failure of the two.
+// A row leaves the outbox in the transaction that records the outcome, so a crash after a send
+// repeats it: a duplicate page is a cheaper failure than a lost one.
 type Dispatcher struct {
 	Notifiers map[string]Notifier
 	Store     Outbox

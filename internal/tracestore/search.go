@@ -87,12 +87,9 @@ func (s *Store) pairs(f Filter) []pair {
 	return out
 }
 
-// Search lists entry spans in [fromUs, toUs] newest first.
-//
-// One iterator per (env, service) walks its index in time order and a heap merges them, so a search
-// across services is a merge of sorted runs rather than a sort of everything. The cursor is the
-// position in that merged order (a start time, trace and span id), which is unique to one entry, so
-// resuming does not repeat or skip a result even when many share a timestamp.
+// Search lists entry spans in [fromUs, toUs], newest first, merging one iterator per (env,
+// service). The cursor is a position unique to one entry, so resuming neither repeats nor skips,
+// even among equal timestamps.
 func (s *Store) Search(ctx context.Context, f Filter, fromUs, toUs int64, limit int, cursor string) (*SearchResult, error) {
 	if s.closed.Load() {
 		return nil, errors.New("tracestore: closed")

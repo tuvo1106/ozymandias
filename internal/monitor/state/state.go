@@ -99,15 +99,9 @@ type Result struct {
 // Changed reports whether the status moved.
 func (r Result) Changed() bool { return r.From != r.To }
 
-// Step advances one group by one observation.
-//
-// It is a pure function of (previous state, observation, config): no clock, no store, no
-// randomness. Everything the scheduler does around it — persist, emit an event, send — is driven by
-// the Result, so replaying a value sequence replays the events exactly, and a restart that reloads
-// the previous state cannot tell it was restarted.
-//
-// The transitions are the table in docs/plan/M6-monitors.md §2, and
-// DESIGN.md#monitor-state-machine draws them.
+// Step advances one group by one observation. It is a pure function, so replaying the values
+// replays the events, and a restart from the saved state changes nothing.
+// DESIGN.md#monitor-state-machine draws the transitions.
 func Step(prev Group, obs Observation, cfg Config) (Group, Result) {
 	next := prev
 	next.LastEval = obs.Now

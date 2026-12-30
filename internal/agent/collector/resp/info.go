@@ -10,11 +10,8 @@ import (
 // server wrote them. Fields that appear before any "# Section" header are under "".
 type Info map[string]map[string]string
 
-// ParseInfo parses INFO's text. It never fails: INFO is written for humans, every release adds
-// fields, and a scraper that refuses what it does not recognise breaks on the next upgrade. So it
-// tolerates CRLF or LF, blank lines, headers in any case, lines without a colon (skipped), and
-// values that themselves contain colons (split at the first one only —
-// "executable:/usr/local/bin/redis-server").
+// ParseInfo parses INFO's text. It never fails, because every Redis release adds fields: a line
+// without a colon is skipped, and a value may contain colons.
 func ParseInfo(s string) Info {
 	info := Info{}
 	section := ""
@@ -41,14 +38,8 @@ func ParseInfo(s string) Info {
 	return info
 }
 
-// Get returns a field's value from whichever section holds it. Field names
-// are unique across INFO's sections in every Redis version, which is what
-// lets a check ask for "used_memory" without knowing it lives in "memory".
-//
-// If two sections ever did share a field, the one whose section name sorts first answers, so the
-// answer is the same every time whatever the map's order. It is found in one pass over the
-// sections, keeping the least name that holds the field, rather than by sorting every section name
-// on every call: the redis check asks for a dozen fields a run.
+// Get returns a field's value from whichever section holds it. If two did, the section whose name
+// sorts first answers, so that the answer is stable.
 func (i Info) Get(field string) (string, bool) {
 	var (
 		best  string

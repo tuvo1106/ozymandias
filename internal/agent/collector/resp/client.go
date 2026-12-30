@@ -83,13 +83,11 @@ func Dial(ctx context.Context, addr string, opts Options) (*Conn, error) {
 	return c, nil
 }
 
-// Do sends one command and reads its reply. An error reply returns the value and a [*ServerError];
-// the connection stays usable. Any other error — I/O, a deadline, [ErrProtocol], [ErrTooLarge] —
-// breaks the connection, because the reply stream is no longer in step with the requests, and every
-// later Do returns [ErrClosed].
+// Do sends one command and reads its reply. A [*ServerError] leaves the connection usable. Any
+// other error breaks it, because replies no longer match requests, and every later Do returns
+// [ErrClosed].
 //
-// The deadline is the context's or Timeout from now, whichever is earlier;
-// cancelling ctx interrupts a blocked read or write at once.
+// The deadline is ctx's or Timeout from now, whichever is earlier.
 func (c *Conn) Do(ctx context.Context, args ...string) (Value, error) {
 	if len(args) == 0 {
 		return Value{}, errors.New("resp: empty command")

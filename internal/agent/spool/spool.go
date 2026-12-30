@@ -264,12 +264,11 @@ func (s *Spool) dropOldestLocked() int {
 	return lostSer
 }
 
-// Peek returns the oldest undelivered payload without removing it, or false if
-// there is none. Peeking again before Ack returns the same item. skipped is how
-// many series were lost to damage found on the way.
+// Peek returns the oldest undelivered payload, again until Ack, or false if there is none. skipped
+// is how many series were lost to damage on the way.
 //
-// err is a read that failed for a reason other than damage (no file descriptors, an I/O error).
-// Nothing was changed; the caller should wait and ask again, and must not treat the spool as empty.
+// err is a read that failed for another reason. Nothing changed: wait and ask again, and do not
+// treat the spool as empty.
 func (s *Spool) Peek() (it Item, ok bool, skipped int, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

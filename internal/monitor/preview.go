@@ -120,14 +120,9 @@ func (v TickValue) MarshalJSON() ([]byte, error) {
 	return json.Marshal([2]any{v.Ts.Unix(), notify.ValuePtr(v.Value)})
 }
 
-// Backtest replays c over [from, to] on a simulated clock: every tick the scheduler would have run
-// (same interval, same phase), the same window, the same reduction, the same state machine,
-// starting from no state. The events are the markers the editor draws.
-//
-// It fetches the whole range once and slides the window over it, which is what [eval.Reduce] exists
-// for; the alternative, one query per tick, is two thousand eight hundred queries for one day of a
-// thirty-second monitor. Muting is ignored: the question is what would have alerted, not who would
-// have been told.
+// Backtest replays c over [from, to] on a simulated clock: the scheduler's ticks, windows and state
+// machine, from no state. It fetches the range once and slides the window over it. Muting is
+// ignored: the question is what would have alerted.
 func (s *Scheduler) Backtest(ctx context.Context, c *spec.Compiled, id int64, from, to time.Time) (Backtest, error) {
 	if !to.After(from) {
 		return Backtest{}, fmt.Errorf("backtest: to must be after from")

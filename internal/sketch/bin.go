@@ -20,19 +20,11 @@ func (s *Sketch) PositiveBins() []Bin { return s.pos.bins() }
 // and the decoder does the same, so the two never have to agree on which direction is natural.
 func (s *Sketch) NegativeBins() []Bin { return s.neg.bins() }
 
-// AddBin restores a bucket directly, for a decoder rebuilding a sketch that was encoded elsewhere.
+// AddBin restores a bucket, for a decoder. It leaves count, sum, min and max to
+// [Sketch.SetAggregates], which has them exactly. An empty bucket is skipped.
 //
-// It deliberately does not touch count, sum, min or max: those are carried
-// exactly on the wire and restoring them from buckets would replace known
-// values with estimates. [Sketch.SetAggregates] sets them.
-//
-// It returns an error rather than absorbing whatever it is handed, because every caller is a
-// decoder holding bytes from another process. A NaN count poisons the running total and makes every
-// later quantile comparison false, so the sketch answers max for everything — plausible and wrong.
-// An index outside ±2^31 overflows the store's width arithmetic and panics on the next append;
-// [Sketch.Add] clamps its own indices to that range precisely so the store never has to deal with
-// one, and no encoder can emit a wider one. An empty bucket is not corruption — a sparse encoding
-// may carry one — and is skipped.
+// A bad value is an error, since the bytes come from another process: a NaN count would make every
+// quantile the maximum, and an index outside ±2^31 would panic later.
 func (s *Sketch) AddBin(b Bin, negative bool) error {
 	if !finite(b.Count) {
 		return fmt.Errorf("%w: count %v", ErrBadBin, b.Count)
@@ -51,13 +43,9 @@ func (s *Sketch) AddBin(b Bin, negative bool) error {
 	return nil
 }
 
-// SetAggregates restores the exact aggregates a decoder read off the wire.
-//
-// Validated for the same reason [Sketch.AddBin] is: these are the numbers Quantile trusts
-// completely. A NaN count makes every rank NaN, and a min above its max silently inverts the clamp
-// that is supposed to make estimates more accurate. An empty sketch is the one case where min and
-// max are not real numbers — they are the ±Inf sentinels a fresh sketch starts with — so they are
-// only required to be finite once there is something to describe.
+// SetAggregates restores the exact aggregates that a decoder read. They are validated, because
+// Quantile trusts them: a NaN count or a min above max would quietly ruin every answer. An empty
+// sketch's ±Inf sentinels are allowed.
 func (s *Sketch) SetAggregates(count, sum, min, max, zeros float64) error {
 	if !finite(count) || count < 0 {
 		return fmt.Errorf("%w: count %v", ErrBadBin, count)

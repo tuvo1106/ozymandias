@@ -87,14 +87,12 @@ func (e *ParseError) Error() string { return "statsd: " + e.Reason }
 
 func parseErr(reason string) error { return &ParseError{Reason: reason} }
 
-// Parse parses one statsd line (no trailing newline):
+// Parse parses one statsd line, without its newline:
 //
 //	<name>:<value>|<type>[|@<rate>][|#<tags>][|T<unix_seconds>]
 //
-// Sections after the type may come in any order; unknown ones (such as the
-// |c: container id modern extended StatsD clients add) are ignored, as §0 requires
-// of every receiver. Validation of names and tags is left to the aggregator,
-// which normalizes rather than rejects.
+// Sections after the type come in any order, and unknown ones are ignored (§0). The aggregator
+// normalizes names and tags.
 func Parse(line []byte) (Message, error) {
 	var m Message
 	if bytes.HasPrefix(line, []byte("_e{")) {

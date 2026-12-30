@@ -12,13 +12,10 @@ import (
 	"path/filepath"
 )
 
-// Reader replays a log: every checkpoint in order, then every segment in order. Use it before
-// writing, to rebuild state and to learn where the good data ends.
+// Reader replays a log: every checkpoint, then every segment.
 //
 //	r, err := wal.NewReader(dir)
-//	for r.Next() {
-//	    rec := r.Record()
-//	}
+//	for r.Next() { rec := r.Record() }
 //	if err := r.Err(); err != nil { … }
 //	end := r.End() // pass to Truncate to drop a torn tail
 type Reader struct {
@@ -45,15 +42,9 @@ type Reader struct {
 	end Position
 }
 
-// NewSegmentReader reads one segment starting at byte offset off, which must
-// be the start of a record (an earlier Position.Offset, or 0).
-//
-// It is strict: any damage is ErrCorrupt, never a torn tail. That is right for its one caller, the
-// queue, which reads a segment the writer may still be appending to and so must never read past the
-// last *synced* record — and everything before that point is whole by construction. A reader that
-// met a short record there would be looking at lost acknowledged data, not at a crash in progress.
-// Stopping at the synced end is the caller's job: this reader returns false at the end of the bytes
-// it finds.
+// NewSegmentReader reads one segment from byte offset off, the start of a record. Any damage is
+// ErrCorrupt, never a torn tail: its caller, the queue, must stop at the synced end by itself, and
+// everything before that is whole.
 func NewSegmentReader(dir string, seg int, off int64) *Reader {
 	return &Reader{
 		dir:      dir,

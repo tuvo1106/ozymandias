@@ -32,12 +32,8 @@ func NewChunk() *Chunk {
 	return &Chunk{b: bstream{stream: make([]byte, headerLen, 64)}}
 }
 
-// FromBytes wraps an existing encoding. The slice is not copied and must not
-// be modified while the chunk is in use.
-//
-// The chunk remembers that the bytes are not its own, so that appending to it
-// — which is legal, and is how a chunk read back from disk is resumed — copies
-// first instead of writing into the caller's buffer. See [Chunk.Appender].
+// FromBytes wraps an existing encoding without copying it, so the slice must not change while the
+// chunk is in use. Appending copies it first.
 func FromBytes(b []byte) (*Chunk, error) {
 	if len(b) < headerLen {
 		return nil, fmt.Errorf("chunkenc: chunk of %d bytes is shorter than its header", len(b))

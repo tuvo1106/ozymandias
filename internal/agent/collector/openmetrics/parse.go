@@ -60,12 +60,8 @@ type Label struct {
 	Name, Value string
 }
 
-// Sample is one line of a family: a full sample name (with any `_bucket`,
-// `_sum`, `_count`, `_total`, `_created` suffix — the family's name is on the
-// [Family]), its labels in the order written, and its value.
-//
-// Values keep NaN and ±Inf: `+Inf` is a legitimate bucket count bound and a NaN gauge is what some
-// exporters write for "no data". Dropping them is the consumer's decision, not the parser's.
+// Sample is one line of a family: its full name with any suffix, its labels in the order written,
+// and its value. NaN and ±Inf are kept, for the consumer to judge.
 type Sample struct {
 	Name   string
 	Labels []Label
@@ -157,11 +153,8 @@ func (e *ParseError) Error() string {
 // caller can count oversized targets separately from malformed ones.
 var ErrTooLarge = errors.New("openmetrics: body exceeds the size limit")
 
-// Parse reads one scrape body and returns its families in order of first appearance.
-//
-// It is all or nothing: any syntax error or limit hit returns an error and no families. A partial
-// result would be worse than none, because the consumer turns counters into rates by differencing
-// scrapes; half a page followed by a whole one would read as every missing counter restarting.
+// Parse reads one scrape body and returns its families in order of appearance, or an error and
+// none: half a page, then a whole one, would read as every missing counter restarting.
 func Parse(r io.Reader, opts Options) ([]Family, error) {
 	lim := opts.Limits.withDefaults()
 	body, err := io.ReadAll(io.LimitReader(r, lim.MaxBytes+1))

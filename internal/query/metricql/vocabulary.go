@@ -2,18 +2,9 @@ package metricql
 
 import "slices"
 
-// Vocabulary is every fixed word a query can contain, grouped by the position it can appear in. It
-// exists for the dashboard editor's autocomplete, which needs the same lists the parser accepts and
-// must not keep its own: a second list in TypeScript is one that goes stale the day an aggregator
-// is added, and an editor that stops offering a word the parser accepts looks exactly like one
-// where the word does not exist.
-//
-// The web UI carries a copy as JSON (web/src/lib/metricqlVocabulary.json),
-// generated from this function and checked by a test in this package, so the
-// copy cannot drift without `go test` failing. A build-time copy rather than
-// an endpoint because the UI is embedded in the same binary as this parser:
-// the two are always the same version, and an endpoint would add a "not loaded yet" and a "failed
-// to load" state to every completion for no information it does not already have.
+// Vocabulary is every fixed word a query can contain, by position, for the editor's autocomplete.
+// The web UI carries a copy (web/src/lib/metricqlVocabulary.json), which a test here compares with
+// this function.
 type Vocabulary struct {
 	// Aggregators, the word before a query's ':'.
 	Aggregators []string `json:"aggregators"`

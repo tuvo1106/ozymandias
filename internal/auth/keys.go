@@ -121,12 +121,8 @@ func (k *Keyring) add(r meta.APIKey) {
 	k.byHash[h] = e
 }
 
-// Authenticate returns the principal for a presented key.
-//
-// It looks the key's SHA-256 up in a map. A lookup that returns early on a near match would leak
-// timing if it were keyed by the secret; keyed by the hash of a random 256-bit secret it leaks
-// nothing an attacker can use (a prefix of the hash says nothing about the key), and it costs one
-// hash however many keys, revoked ones included, have ever been made.
+// Authenticate returns the principal for a presented key, looked up by its SHA-256. The lookup is
+// not constant-time, and need not be: the hash of a random 256-bit key says nothing about the key.
 func (k *Keyring) Authenticate(presented string) (*Principal, bool) {
 	if !strings.HasPrefix(presented, keyPrefix) {
 		return nil, false

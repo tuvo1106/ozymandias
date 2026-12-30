@@ -23,14 +23,9 @@ type Entry struct {
 	LastSeen int64 `json:"last_seen"`
 }
 
-// Registry persists [Entry] values by key so a restart resumes where the last acknowledged line
-// ended, instead of re-sending a file or skipping what was written while the agent was down.
-//
-// It is a JSON file replaced atomically (write a temp file, fsync, rename): a crash leaves the old
-// registry or the new one, never half of one. Losing the registry is safe, only wasteful or lossy
-// at the edges depending on start_position: the agent starts those files over from its configured
-// start position. A registry that cannot be parsed is treated as empty for the same reason, and the
-// corruption is reported to the caller.
+// Registry persists [Entry] values by key, so that a restart resumes after the last acknowledged
+// line. The file is replaced atomically. One that cannot be parsed is reported and treated as
+// empty: each source starts over from its start_position.
 type Registry struct {
 	path string
 	// noSync skips the fsync, for tests that simulate crashes at the logical level and would

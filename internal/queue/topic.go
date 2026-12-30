@@ -120,14 +120,10 @@ type Topic struct {
 	done chan struct{}
 }
 
-// Open opens or creates the topic in opts.Dir, recovering from a crash: every record is read once
-// to rebuild the segment index, the torn tail of the last segment is cut (it was never
-// acknowledged), the offsets of every consumer that has ever committed are loaded, and the newest
-// segment is fsynced before anything in it is offered to a consumer.
-//
-// Reading the whole topic at startup costs time proportional to its size; that is the price of not
-// keeping a separate index file that could itself disagree with the segments. A topic is normally
-// near-empty (consumers keep up), so the cost is paid in full only after a long store outage.
+// Open opens or creates the topic in opts.Dir. It reads every record once to rebuild the index,
+// cuts a torn tail, which was never acknowledged, and fsyncs the newest segment before offering
+// anything to a consumer. The read takes time in proportion to the backlog, which is normally near
+// empty.
 func Open(opts Options) (*Topic, error) {
 	if opts.Dir == "" {
 		return nil, errors.New("queue: Dir is required")
@@ -524,13 +520,9 @@ func (t *Topic) breakLocked(cause error) error {
 	return t.broken
 }
 
-// Consumer registers (or re-attaches) the consumer called name. A consumer
-// that has committed before resumes from its committed offset; a new one
-// starts at the oldest record still retained, and its offset file is written
-// at once so that it holds back retention from then on, across restarts too.
-//
-// Consumers are expected to register at startup, before anyone commits: a
-// consumer added later starts wherever retention has got to.
+// Consumer registers the consumer called name, or re-attaches it at its committed offset. A new one
+// starts at the oldest record retained and holds back retention from then on, so register every
+// consumer at startup, before anyone commits.
 func (t *Topic) Consumer(name string) (*Consumer, error) {
 	if !consumerName.MatchString(name) {
 		return nil, fmt.Errorf("queue: consumer name %q must match %s", name, consumerName)
@@ -630,16 +622,9 @@ func (t *Topic) retain() {
 	}
 }
 
-// Backup writes a consistent copy of the topic into dst, which must be empty or
-// absent, while producers and consumers carry on.
-//
-// The cut is taken with appends held off: the log is made durable and each segment's size noted,
-// then appends resume while the segments are copied to those sizes. The consumers' committed
-// offsets are written from what they were at the cut, not copied later from their files: a consumer
-// that commits while the copy runs would otherwise leave an offset past the records the copy holds,
-// and a topic whose consumer offset names a record that is not there does not open. Retention is
-// held off for the duration, so no segment the copy needs is deleted from under it (a Commit waits
-// for it, and retries nothing).
+// Backup writes a consistent copy of the topic into dst, which must be empty or absent, while
+// producers and consumers carry on. The sizes and the committed offsets are both taken at one cut,
+// because an offset past the copied records would not open. Retention waits until the copy is done.
 func (t *Topic) Backup(dst string) error {
 	t.retMu.Lock()
 	defer t.retMu.Unlock()

@@ -157,16 +157,9 @@ func (in *Intake) newConsumer() *Intake {
 // consumer counts it, logs it and commits past it.
 var errPoison = errors.New("undecodable queue record")
 
-// Apply applies one record to its store. A nil return means the record is
-// done (stored, or poison and counted) and may be committed; any other error
-// is a store failure to retry. Applying is idempotent per store — the
-// property that makes at-least-once delivery safe:
-//
-//   - series: the TSDB no-ops a repeated (t, v);
-//   - sketches: the sketch store is last-write-wins by bucket, the scalar
-//     series are TSDB series;
-//   - logs: the log store drops an entry it holds already (logstore.Append);
-//   - traces: the trace store overwrites a span by key.
+// Apply applies one record to its store. nil means it is done, stored or poison, and may be
+// committed; an error is to be retried. Applying twice is harmless: each store ignores or replaces
+// what it already holds.
 func (in *Intake) Apply(ctx context.Context, topic string, payload []byte) error {
 	c := in.consumer()
 	switch topic {

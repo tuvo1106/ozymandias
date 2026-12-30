@@ -6,12 +6,8 @@ import (
 	"math"
 )
 
-// DefaultAlpha is the relative-error bound every sketch in ozymandias uses.
-//
-// One percent is the number the whole pipeline is specified against: the agent sketches with it,
-// the wire format carries the γ it implies, and the M2 acceptance criterion is a p95 within 1% of
-// exact. It is also about the point where a tighter bound stops being free — halving α roughly
-// doubles the bucket count for the same value range.
+// DefaultAlpha is the relative error of every sketch in ozymandias. Halving it roughly doubles the
+// buckets.
 const DefaultAlpha = 0.01
 
 // Errors this package returns. They are values because callers act on them:
@@ -77,12 +73,8 @@ func New(alpha float64) *Sketch {
 // NewDefault returns an empty sketch at [DefaultAlpha].
 func NewDefault() *Sketch { return New(DefaultAlpha) }
 
-// NewWithGamma rebuilds a sketch for a γ that came off the wire, rather than
-// from an α this process chose.
-//
-// The wire carries γ and not α because γ is what the bucket indices actually mean: a decoder that
-// recomputed γ from a rounded α would place the same index at a slightly different value, and the
-// two sketches would stop being mergeable for reasons invisible in the payload.
+// NewWithGamma rebuilds a sketch for a γ off the wire. γ and not α, because the bucket indexes are
+// defined by it: recomputed from a rounded α, two sketches would silently stop being mergeable.
 func NewWithGamma(gamma float64) (*Sketch, error) {
 	if !finite(gamma) || gamma <= 1 {
 		return nil, fmt.Errorf("sketch: gamma %v must be finite and greater than 1", gamma)
@@ -173,12 +165,8 @@ func (s *Sketch) Max() float64 { return s.max }
 // it into the lowest positive bucket would report zero as a small positive number.
 func (s *Sketch) ZeroCount() float64 { return s.zeros }
 
-// Merge adds other into s. Both must have the same γ.
-//
-// This is the operation the whole design exists for: a query merges every sketch in a group — many
-// hosts, many intervals, in whatever order the storage returns them — and the answer is the same as
-// if one sketch had seen every observation. Addition is associative and commutative, so the merge
-// is too.
+// Merge adds other into s; both must have the same γ. The result is the same as if one sketch had
+// seen every observation, in whatever order they are merged.
 func (s *Sketch) Merge(other *Sketch) error {
 	if other == nil {
 		return nil
@@ -208,14 +196,8 @@ func (s *Sketch) Clone() *Sketch {
 	return &c
 }
 
-// Quantile returns the value at q, within a relative error of [Sketch.Alpha]
-// — except at the ends, which are exact.
-//
-// It returns NaN for an empty sketch, because there is no value to be within
-// α of and any number would be a lie. Callers render that as "no data".
-//
-// The rank convention is q*(count-1), the same one NumPy's linear interpolation and DataDog's
-// implementation use: q=0 is the minimum and q=1 the maximum, with no off-by-one at either end.
+// Quantile returns the value at q within a relative error of [Sketch.Alpha]; the ends are exact. An
+// empty sketch gives NaN. The rank is q*(count-1), as in NumPy: 0 is the minimum and 1 the maximum.
 func (s *Sketch) Quantile(q float64) (float64, error) {
 	if !(q >= 0 && q <= 1) {
 		return math.NaN(), fmt.Errorf("%w: %v", ErrBadQuantile, q)

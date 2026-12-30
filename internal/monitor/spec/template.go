@@ -69,18 +69,12 @@ type Template struct {
 	named []string
 }
 
-// CompileTemplate parses a message and proves it renders.
+// CompileTemplate parses a message and renders it against sample data, so that a misspelt field is
+// a 400 at save and not a failure when an alert fires. A missing group key renders empty, since it
+// depends on the data.
 //
-// Proving means executing it against sample data: a misspelt `{{.Valu}}`
-// parses fine and then fails at the moment an alert fires, which is the moment
-// nobody is there to fix it. Run once here, the same mistake is a 400 at save.
-// A missing *group* key is different, and renders empty (missingkey=zero):
-// which tags a group carries is a fact about the data, not the template, and
-// `{{.Group.queue}}` is right for a monitor grouped by queue.
-//
-// `range`, `template`, `define` and `block` are refused. Nothing in [Data] is a list, so range has
-// nothing to iterate except an integer — and `{{range 1000000000}}` is a loop the server would run
-// on every notification. Template definitions add nothing a message needs.
+// `range`, `template`, `define` and `block` are refused: nothing in [Data] is a list, and `{{range
+// 1000000000}}` would loop on every notification.
 func CompileTemplate(text string) (*Template, error) {
 	t, err := template.New("message").Option("missingkey=zero").Parse(text)
 	if err != nil {

@@ -8,12 +8,8 @@ import (
 	"strconv"
 )
 
-// KindDistribution is the type recorded for a metric that arrives on /v1/sketches (§D).
-//
-// It never appears in a /v1/series body — the endpoint says what the payload
-// is, so a `type` field would only be a second, disagreeing source of truth —
-// but it is what the metadata registry stores, and what tells the query layer
-// that this metric answers percentiles rather than avg and sum.
+// KindDistribution is the type recorded for a metric that arrives on /v1/sketches (§D), which tells
+// the query layer that it answers percentiles. It never appears in a /v1/series body.
 const KindDistribution Kind = "distribution"
 
 // Suffixes of the ordinary series ozyd writes beside every sketch (§D).
@@ -88,15 +84,9 @@ func (b *SketchBin) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// Sketch is one DDSketch as it crosses the wire (§D).
-//
-// γ travels with every sketch rather than being deployment configuration, because γ is what the
-// bucket indices *mean*. Two agents configured with different relative accuracies produce indices
-// that look alike and are not, and a receiver that assumed its own γ would merge them into a
-// confident wrong answer. Carrying it makes the mismatch detectable.
-//
-// Count, Sum, Min and Max are exact — they are accumulated, not estimated —
-// and are what the `.count/.sum/.min/.max` series are written from.
+// Sketch is one DDSketch on the wire (§D). It carries its γ, because the bucket indexes mean
+// nothing without it: a receiver that assumed its own would merge two accuracies into a confident
+// wrong answer. Count, Sum, Min and Max are exact.
 type Sketch struct {
 	Gamma float64 `json:"gamma"`
 	Count float64 `json:"count"`

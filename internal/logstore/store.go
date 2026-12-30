@@ -146,20 +146,12 @@ type chunkState struct {
 	w      *chunkWriter
 }
 
-// Store is a Loki-style log store: logs grouped into streams (a unique label
-// set), buffered per stream in a head block, sealed into compressed chunk
-// files, and searched by index-then-scan. See doc.go for the mental model.
+// Store is a Loki-style log store: streams (one per label set), each with a head in memory and
+// compressed chunk files, searched by index, then scan. See doc.go.
 //
-// # Locking
-//
-// Two locks, with a deliberate split. wmu serializes the write side — Append, sealing, retention,
-// Close — which is what lets a seal write a block to disk without anyone else mutating the head it
-// is reading. smu protects what a search reads (the stream map, each head, each chunk's published
-// blocks) and is held only to *publish* a change, never across disk I/O. A search takes a snapshot
-// under smu.RLock and then reads blocks lock-free, because a published block is immutable. The one
-// rule that makes this correct: a seal writes and fsyncs its block first, and only then, under
-// smu.Lock, adds it to the chunk's published list and empties the head, in one step. A search
-// therefore sees every log exactly once: in the head or in a block, never both and never neither.
+// wmu serializes writes: Append, sealing, retention, Close. smu guards what a search reads, and is
+// held only to publish a change, never across disk I/O. A seal fsyncs its block first, then lists
+// it and empties the head in one step under smu, so a search sees every log exactly once.
 type Store struct {
 	opts   Options
 	clk    clock.Clock
@@ -847,15 +839,11 @@ func (s *Store) expire(now time.Time) error {
 	return errors.Join(errs...)
 }
 
-// Backup writes a consistent copy of the store into dst, which must be empty or absent. It holds
-// the write lock for the copy, so ingest into this store waits for it; reads do not.
+// Backup writes a consistent copy into dst, which must be empty or absent. Ingest waits for it;
+// reads do not. The copy is what a crash would leave, which Open recovers from.
 //
-// The copy is what a crash would leave, which is a state Open recovers from: the WAL is cut under
-// its lock and copied to that length, each chunk that is still being appended to is copied up to
-// its last whole block (a chunk without a footer is valid, its blocks are found by walking), the
-// stream catalog is written with VACUUM INTO, and a chunk whose footer is written is copied whole.
-// Chunk files are copied and never hard-linked: reopening a closed chunk for appending cuts its
-// footer off in place, which would change a linked file.
+// Chunks are copied, never hard-linked: reopening one cuts its footer off in place, which would
+// change the copy.
 func (s *Store) Backup(dst string) error {
 	s.wmu.Lock()
 	defer s.wmu.Unlock()

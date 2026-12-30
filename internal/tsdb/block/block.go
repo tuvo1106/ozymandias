@@ -18,12 +18,9 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb/index"
 )
 
-// Block is an open, immutable block: its index in memory and its chunks file held open for reads.
-//
-// Immutability is what makes everything else simple. A block can be read by any number of
-// goroutines with no locking on the data itself (the only lock here counts readers, so a block
-// being deleted underneath one stays open long enough to finish), and compaction never edits — it
-// writes a new block and deletes the sources. The only mutable data in the TSDB is the head.
+// Block is an open, immutable block: its index in memory, its chunks file open for reads. Any
+// number of goroutines can read it; the only lock counts readers, so that a block being deleted
+// stays open until they finish.
 type Block struct {
 	dir    string
 	meta   Meta
@@ -39,15 +36,9 @@ type Block struct {
 	closing bool
 }
 
-// ErrCorrupt marks damage to a block's own files: a meta.json that does not parse, an index that fails its
-// checksum, a chunks.dat that is not one or that ends before the index says it does, a chunk that fails its
-// checksum, a file that has gone missing. It is what [OpenAll] quarantines on, and nothing else.
-//
-// What is not ErrCorrupt matters as much. A block written by a different version of this software
-// is fine and a build that cannot read it must not hide it. An I/O error (EIO, EMFILE, EACCES) says
-// nothing about the block, which may be perfectly healthy. Both still stop the open, as they always
-// did: moving a good block aside because of a transient fault is the one mistake a quarantine
-// cannot afford.
+// ErrCorrupt marks damage to a block's own files, and is what [OpenAll] quarantines on. A block of
+// another version, or an I/O error, is not ErrCorrupt and stops the open: setting a good block
+// aside for a passing fault is the mistake a quarantine must not make.
 var ErrCorrupt = errors.New("block: corrupt")
 
 // missingIsCorrupt turns a file that is not there into damage, and leaves every other error as the
@@ -60,14 +51,10 @@ func missingIsCorrupt(err error, path string) error {
 	return err
 }
 
-// Open reads a block directory. An error that wraps [ErrCorrupt] means the block's files are damaged;
-// any other error is not a verdict on the block.
-//
-// What it checks is what opening reads: the meta, the whole index (checksummed, then decoded, so every
-// chunk reference is known), the chunks file's header, and that the chunks file is as long as the index
-// needs it to be. It does not read the chunks. A flipped bit inside one is found when a query reads that
-// chunk, whose checksum then fails with an error wrapping ErrCorrupt (never a wrong sample), which is the
-// price of an open that does not read the whole block.
+// Open reads a block directory. Only an error that wraps [ErrCorrupt] says the block is damaged. It
+// checks the meta, the whole index, and the length of the chunks file, but does not read the
+// chunks: a flipped bit in one is found by the query that reads it, as an error and never as a
+// wrong sample.
 func Open(dir string) (*Block, error) {
 	m, err := ReadMeta(dir)
 	if err != nil {
@@ -205,17 +192,11 @@ func ListQuarantined(parent string) ([]string, error) {
 	return out, nil
 }
 
-// OpenAll opens every complete block under parent, sorted by time, and quarantines the damaged ones
-// (see [ErrCorrupt]) instead of failing: the rest are served and the caller is told what was set aside,
-// so that it can say so loudly. now names the quarantine directories.
+// OpenAll opens every block under parent, by time, and quarantines the damaged ones, returned so
+// that the caller can say so loudly. Anything that is not damage still fails it.
 //
-// It still fails on anything that is not damage: an I/O error, a block of a version this build does
-// not read, a damaged block it cannot move aside. Directories that are already quarantined are left
-// alone. ".tmp" directories are skipped rather than reported: [CleanTmp] is what removes them.
-//
-// A directory with files in it and no meta.json is a block that lost its meta. Nothing else explains one
-// here: a crashed write is a ".tmp" directory, and a crashed deletion is tombstoned and is finished by
-// [CleanCondemned] before this runs. It is quarantined, and [CleanTmp] leaves it alone.
+// A directory with files and no meta.json is damage: a crashed write is a ".tmp" directory, and
+// [CleanCondemned], which must run first, has finished the crashed deletions.
 func OpenAll(parent string, now time.Time) (blocks []*Block, quarantined []Quarantined, err error) {
 	entries, err := os.ReadDir(parent)
 	if err != nil {
@@ -303,14 +284,12 @@ func (b *Block) Close() error {
 	return nil
 }
 
-// Acquire registers a reader and reports whether the block is still readable.
-// Every Acquire that returns true is paired with a [Block.Release].
+// Acquire registers a reader and reports whether the block is still readable; pair each true with a
+// [Block.Release].
 //
-// False means the block has been closed, and a caller must read that as "this block is gone", never
-// as "this block is empty" — the difference is silently wrong query results. A caller that cannot
-// afford to miss the data acquires while holding whatever lock guards the list it found the block
-// in: a block still in that list has not been closed, because removing it from the list comes
-// first, so the acquire cannot fail. That is the discipline the database's query path follows.
+// False means "this block is gone", never "it is empty". A caller that cannot miss the data
+// acquires under the lock that guards the block list, where it cannot fail: a block is unlisted
+// before it is closed.
 func (b *Block) Acquire() bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -413,15 +392,9 @@ func (b *Block) All() ([]tsdb.SeriesSamples, error) {
 	return out, nil
 }
 
-// Delete removes a block from disk. It is used by compaction (after its
-// replacement is durable) and by retention.
-//
-// A tombstone marks the block as condemned before anything is unlinked, so a crash halfway through
-// leaves a directory that startup finishes removing rather than a block missing half its files.
-//
-// Deleting a block that is already gone succeeds. Both callers retry after a crash, and they cannot
-// tell "I deleted this last time" from "this was never here" — making the second attempt an error
-// would turn a finished job into a permanent failure.
+// Delete removes a block from disk. A tombstone comes first, so that startup finishes what a crash
+// interrupts. Deleting a block that is already gone succeeds, because a retry cannot tell the
+// difference.
 func Delete(dir string) error {
 	tomb := filepath.Join(dir, tombstoneFilename)
 	if err := writeFileSync(tomb, []byte("deleted\n")); err != nil && !os.IsNotExist(err) {
@@ -544,12 +517,8 @@ func (b *Block) SeriesOf(metric string) ([]tsdb.SeriesRef, error) {
 	return out, nil
 }
 
-// SamplesFor returns every sample of one series, or nil if the block does not
-// hold it. Series are stored in key order, so the lookup is a binary search.
-//
-// This is what lets compaction merge k blocks while holding one series in
-// memory rather than all of them: the alternative, reading each block whole,
-// would make the memory cost of a compaction the size of its output.
+// SamplesFor returns every sample of one series, or nil if the block does not hold it, by binary
+// search. It lets compaction hold one series in memory and not whole blocks.
 func (b *Block) SamplesFor(key string) ([]tsdb.Sample, error) {
 	i := sort.Search(len(b.ix.series), func(i int) bool {
 		return b.ix.series[i].ref.Key() >= key

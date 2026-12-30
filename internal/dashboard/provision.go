@@ -13,12 +13,8 @@ import (
 	"time"
 )
 
-// Row is a definition on its way into storage: the columns a database needs,
-// plus the bytes it will not interpret.
-//
-// It exists so that this package does not import a storage package. A dashboard is a *definition*;
-// where the rows live is somebody else's problem, and a domain type that knows about SQLite is a
-// domain type that has to change when the SQLite does.
+// Row is a definition on its way into storage: the columns, and the bytes the database will not
+// interpret.
 type Row struct {
 	UID         string
 	Title       string
@@ -26,12 +22,8 @@ type Row struct {
 	Definition  []byte
 }
 
-// Store is the little that provisioning needs from a database: write this
-// definition, keyed by uid, and say whether it was actually different.
-//
-// Narrow on purpose. The implementation (internal/meta, via a few lines of
-// adapter) has a dozen methods, and depending on all of them here would mean a
-// test of provisioning needed a SQLite file to say anything.
+// Store is what provisioning needs of a database: write this definition, keyed by uid, and say
+// whether it changed.
 type Store interface {
 	UpsertProvisionedDashboard(ctx context.Context, row Row, now time.Time) (changed bool, err error)
 }
@@ -49,26 +41,11 @@ type ProvisionResult struct {
 	Failed int
 }
 
-// Provision reads every *.json file under each of paths and upserts it by uid.
+// Provision reads every *.json file in each of paths and upserts it by uid. A bad file is logged,
+// counted and skipped: refusing to start would make one app's typo everyone's outage. A missing
+// directory is not an error, an unreadable one is a failure.
 //
-// # Why one bad file does not stop the rest
-//
-// Provisioning runs during startup, and the directories come from config: an app repo mounts its
-// own, so a file ozyd has never seen can appear because somebody deployed a different service.
-// Refusing to start would make one team's typo an outage for everybody's monitoring — at the exact
-// moment the monitoring is most wanted. So a file that cannot be parsed or validated is logged with
-// its path and the reason, counted, and skipped. The dashboards that are fine are loaded.
-//
-// A *directory* that does not exist is also not an error, for the same reason
-// in reverse: `provisioning.paths` naming a directory an app has not mounted
-// yet is a configuration that will become correct, and it should not stop ozyd
-// until it does. A path that exists but cannot be read is different — that is a
-// permission problem somebody needs to know about — and is counted as a
-// failure.
-//
-// Files are read in sorted order within a directory, and directories in the
-// order configured, so that two files claiming one uid resolve the same way on
-// every startup instead of by whatever order the filesystem felt like.
+// Files are read in sorted order, so that two claiming one uid resolve the same way at every start.
 func Provision(ctx context.Context, store Store, paths []string, now time.Time, log *slog.Logger) ProvisionResult {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)

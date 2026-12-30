@@ -35,15 +35,8 @@ func invalidf(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(format, a...))
 }
 
-// Validate reports whether this definition is worth storing.
-//
-// It collects every problem rather than stopping at the first, because the caller is usually a
-// person editing JSON: telling them about one missing field at a time turns one fix into six round
-// trips. The errors are joined, so the message names all of them.
-//
-// What it does *not* check is anything that depends on the data — see the package comment. A query
-// that parses is valid even if the metric does not exist yet, because the dashboard for a service
-// is often written before the service ships.
+// Validate reports every problem of the definition at once, for a person editing JSON. It checks
+// nothing that depends on data: a dashboard is often written before its service ships.
 func (d *Dashboard) Validate() error {
 	var errs []error
 

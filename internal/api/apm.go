@@ -31,12 +31,9 @@ type TraceReader interface {
 	ServicesIn(ctx context.Context, env string, fromUs, toUs int64) ([][2]string, error)
 }
 
-// APM serves the trace and service endpoints.
-//
-// Two sources, on purpose. Traces and the service map come from the trace store, which holds only
-// what the samplers kept. The service and resource tables (requests, errors, latency) come from the
-// trace.* metrics the agent computed from every span before sampling, because a count of stored
-// traces is a sample and would understate load by whatever the sample rate was.
+// APM serves the trace and service endpoints. Traces and the service map come from the trace store,
+// which holds what the samplers kept. The tables come from the trace.* metrics, computed before
+// sampling: counting stored traces would understate load.
 type APM struct {
 	Traces   TraceReader
 	Store    tsdb.MetricStore

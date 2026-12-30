@@ -59,17 +59,9 @@ type Options struct {
 	Rand     *rand.Rand            // start-time jitter; default randomly seeded
 }
 
-// Scheduler runs collectors, each on its own goroutine and interval, and
-// hands their output to a sink.
-//
-// One goroutine per collector, rather than one loop running them in turn, is what makes "a failing
-// or slow collector never delays the others" true by construction: a Docker daemon that takes nine
-// seconds to answer holds up the Docker collector and nothing else.
-//
-// Each collector starts after a random delay within its first interval, so that ten checks on the
-// same 15s interval spread across it instead of all firing on the same tick — the same reason cron
-// jobs get jitter. After that the period is fixed, so the spacing between two readings (the
-// denominator of every rate) stays the interval.
+// Scheduler runs collectors, each on its own goroutine and interval, so that a slow one never
+// delays the others. Each starts at a random point of its first interval, so that many checks do
+// not fire together.
 type Scheduler struct {
 	opts    Options
 	log     *slog.Logger
@@ -149,18 +141,11 @@ func (s *Scheduler) Collectors() []Collector {
 	return out
 }
 
-// Add schedules c — before Run, or while it runs (autodiscovery adds a check when a container
-// asking for one starts) — and returns a function that stops it again. Stopping cancels its
-// context; a run in progress is cut short and not sent (counted in ozy.agent.collector.dropped),
-// since what it reads of its own cancellation is not a reading of the source. After Run has begun
-// shutting down, Add does nothing.
+// Add schedules c, before Run or while it runs, and returns a function that stops it. A run cut
+// short by that is not sent (ozy.agent.collector.dropped). Once Run is shutting down, Add does
+// nothing.
 //
-// Collectors that share a name share its self-metrics: counts add up, and the duration is the
-// latest run's. That is what autodiscovery wants when several containers fold into one name
-// (container_name_rewrite), and what makes a recreated container's check start at once rather than
-// wait for its predecessor's goroutine to wind down. Configured instances cannot share a name; the
-// registry refuses that at startup. A collector's self-metrics are released when its loop ends, so
-// they last as long as some collector of that name runs, plus one report.
+// Collectors that share a name share its self-metrics, which are released when the last one ends.
 func (s *Scheduler) Add(c Collector) (remove func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -204,23 +189,12 @@ func (s *Scheduler) startLocked(t *task) {
 	})
 }
 
-// Run is called once. It starts every collector and blocks until ctx is cancelled and every
-// collector's goroutine has returned — or, after cancellation, until Options.ShutdownTimeout has
-// passed, whichever is first. A Collect in progress at cancellation sees its context cancelled and
-// its batch is not sent: what it read after the cancellation describes the cancellation, not the
-// source. Shutdown loses at most the run that was interrupted.
+// Run runs every collector until ctx ends, then waits a bounded time for the runs in
+// progress, whose batch is not sent.
 //
-// The bound is there because cancellation cannot interrupt everything: a statfs on a hung disk
-// ignores its context. Without it, one stuck mount would hold the agent's shutdown until the
-// container was killed, and the aggregator's final flush — every statsd bucket still open — would
-// never run. A collector still running past the bound is abandoned (logged); its goroutine ends
-// with the process, and whatever it collects is dropped.
-//
-// Abandoned means leaked: Go cannot stop a goroutine from outside, and one that ignores its context
-// — which is what being abandoned means — runs until it returns or the process exits. Its loop then
-// sees ctx cancelled and ends, as does the goroutine waiting for it. In the agent the process exits
-// moments later; an embedder that outlives Run should expect up to two goroutines per stuck
-// collector.
+// The bound is there because a statfs on a hung disk ignores its context: without it, one stuck
+// mount would keep the aggregator's final flush from ever running. Such a collector is abandoned
+// and logged, and its goroutine leaks.
 func (s *Scheduler) Run(ctx context.Context) {
 	s.mu.Lock()
 	if s.ctx != nil || s.closing {

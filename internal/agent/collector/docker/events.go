@@ -50,13 +50,9 @@ type WatcherOptions struct {
 	Logger   *slog.Logger          // default slog.Default()
 }
 
-// Watcher follows the daemon's event stream for what polling misses: a container that lives for two
-// seconds starts and dies between two 15s polls and is never listed, but its start and die are in
-// the stream. On each die it reports
-//
-//   - container.exits, a count tagged exit_code and oom_killed, and
-//   - container.lifetime, a distribution of seconds from start to die,
-//     when the start was seen (or can be inspected).
+// Watcher follows the daemon's event stream for what polling misses: a container that lives two
+// seconds. On each die it reports container.exits, tagged exit_code and oom_killed, and
+// container.lifetime in seconds, if the start is known.
 type Watcher struct {
 	api   API
 	sink  func(Sample)
@@ -123,12 +119,8 @@ const (
 	maxBackoff = 30 * time.Second
 )
 
-// Run follows the stream until ctx is cancelled, reconnecting with backoff when it ends. A
-// reconnect asks for events since the last one seen, so a dropped connection loses nothing the
-// daemon still remembers; the events the resume replays are recognised and skipped.
-//
-// The daemon being unreachable (not running, socket not mounted) is logged
-// once, not on every retry, like a failing collector.
+// Run follows the stream until ctx ends, reconnecting with backoff and asking for the events since
+// the last one seen; replayed ones are skipped. An unreachable daemon is logged once.
 func (w *Watcher) Run(ctx context.Context) {
 	backoff := minBackoff
 	var lastErr string

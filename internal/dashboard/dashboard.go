@@ -93,13 +93,8 @@ type MonitorFilter struct {
 	Name string `json:"q,omitempty"`
 }
 
-// Widget is one tile.
-//
-// It is one struct with optional fields rather than a per-type union, because JSON has no tagged
-// unions and every scheme for faking one — an inner "options" object, a second decode pass — costs
-// more at every call site than it saves here. [Widget.validate] is what makes the combinations
-// legal: the fields that do not belong to a type must be absent, so a `markdown` on a timeseries is
-// an error and not a field quietly ignored.
+// Widget is one tile: one struct with optional fields, because JSON has no tagged unions.
+// [Widget.validate] refuses the fields that do not belong to its type.
 type Widget struct {
 	// ID is unique within the dashboard. The UI uses it as a React key and for
 	// per-widget URL state (a full-screen widget, a copied link), so it has to
@@ -234,12 +229,8 @@ type Stored struct {
 	Dashboard
 }
 
-// Parse decodes and validates a definition in one step, because a definition that has been decoded
-// but not checked is the thing every caller here would otherwise have to remember not to use.
-//
-// Unknown fields are an error. A misspelled `widget` or `template_var` that
-// was quietly dropped would produce a dashboard missing whatever the author
-// meant to add, with nothing anywhere saying so.
+// Parse decodes and validates a definition. An unknown field is an error: a misspelt one would
+// silently drop part of the dashboard.
 func Parse(data []byte) (Dashboard, error) {
 	var d Dashboard
 	dec := json.NewDecoder(bytes.NewReader(data))

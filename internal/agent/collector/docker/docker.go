@@ -86,14 +86,9 @@ type seen struct {
 	gen    uint64
 }
 
-// ContainerStarted forgets a container's cached start time and moves its generation on, so the next
-// run inspects it again and measures from new baselines. The event watcher calls it on every start
-// event; without it, uptime would keep counting from the first start — hiding exactly the crash
-// loop uptime is read to find.
-//
-// Only a container a run has already met has anything to forget: a start
-// of one never seen adds nothing, so starts arriving while the list keeps
-// failing (and nothing is pruned) cannot grow the map.
+// ContainerStarted forgets a container's cached start time, so that the next run measures from new
+// baselines. Without it, uptime would hide a crash loop. A container no run has met is ignored,
+// which bounds the map.
 func (c *Collector) ContainerStarted(id string) {
 	c.livesMu.Lock()
 	defer c.livesMu.Unlock()

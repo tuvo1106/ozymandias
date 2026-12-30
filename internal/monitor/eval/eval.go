@@ -83,12 +83,9 @@ type Value struct {
 	DataTs time.Time
 }
 
-// Window is the range one evaluation at now reads: it ends `delay` before now,
-// aligned down to the step so consecutive evaluations read whole buckets.
-//
-// Aligned, not exact, for the same reason dashboards align: a bucket the
-// window cuts in half reduces to a value that depends on where the cut fell,
-// and the backtest — which slides over buckets — could not reproduce it.
+// Window is the range that an evaluation at now reads: it ends `delay` before now, aligned down to
+// the step. A half bucket would reduce to a value that the backtest, which slides over buckets,
+// cannot reproduce.
 func Window(c *spec.Compiled, now time.Time) (from, to time.Time) {
 	step := Step(c)
 	to = now.Add(-c.Delay).Truncate(step)

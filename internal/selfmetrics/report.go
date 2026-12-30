@@ -54,16 +54,11 @@ func NewReporter(reg *Registry, interval time.Duration, tags ...string) *Reporte
 	return &Reporter{reg: reg, interval: iv, tags: tags, prev: map[string]float64{}}
 }
 
-// Collect snapshots the registry. Counters become counts of what happened since the previous
-// Collect (the first call reports everything since start); gauges become gauges. Non-finite gauges
-// are skipped — the wire has no way to say NaN.
+// Collect snapshots the registry: counters as what happened since the previous Collect, gauges as
+// they are, without the non-finite ones.
 //
-// A bucket is reported at most once. Collect stamps its points at the start of the interval
-// containing now, and callers may call it more than once inside one interval — the agent does,
-// because shutdown flushes whatever is open. A second snapshot of the same bucket would carry only
-// the delta since the first, and storage is last-write-wins, so it would *replace* a full
-// interval's counts with a sliver. Losing the sliver is the lesser error: the numbers are then
-// always "what happened in this interval", never a fraction of it presented as the whole.
+// A bucket is reported at most once, although the agent collects again at shutdown: the store would
+// refuse a second point for it. What was counted in between is lost.
 func (r *Reporter) Collect(now time.Time) []wire.Series {
 	ts := now.Unix() / r.interval * r.interval
 	snap := r.reg.Snapshot()

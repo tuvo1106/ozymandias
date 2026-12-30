@@ -45,14 +45,9 @@ var castagnoli = crc32.MakeTable(crc32.Castagnoli)
 // explain as a torn tail. It names the file and offset.
 var ErrCorrupt = errors.New("wal: corrupt record")
 
-// ErrSync wraps every fsync failure the log reports: Sync, the segment sync
-// and directory sync a rollover does, and Close.
-//
-// What to do about one is the caller's policy, set by [Options].StopOnSyncError. After a failed
-// fsync Linux may already have dropped the dirty pages, and a later fsync can report success
-// without writing them (PostgreSQL's 2018 "fsyncgate"), so every log ozyd writes stops: the queue,
-// the TSDB and the log store. A stopped store fails every write, and says so on /readyz, in a gauge
-// and in the log, so that it does not do it while looking healthy.
+// ErrSync wraps every fsync failure the log reports. After one Linux may have dropped the dirty
+// pages, and a later fsync can succeed without them, so every log ozyd writes stops for good
+// ([Options].StopOnSyncError), and the store says so on /readyz.
 var ErrSync = errors.New("wal: fsync failed")
 
 // ErrBroken is wrapped by every error from a log that can no longer accept writes, whatever any
@@ -340,16 +335,9 @@ func (w *WAL) Cut() ([]Mark, error) {
 	return out, nil
 }
 
-// Sync makes everything Log has written before the call durable. Until it
-// returns, a power cut can lose any of it.
-//
-// Concurrent callers share fsyncs (group commit). One caller runs the fsync; the ones that arrive
-// while it is running wait and are answered together by the next, which starts when the first ends.
-// The fsync does not hold the log's lock, so Log goes on while one is in flight and those records
-// join the next group. Every caller's records were written before it called Sync, and the fsync
-// that answers it starts after that, so each returns only once its own records are durable. A
-// failed fsync fails every caller in its group (none is told its records are safe), and on a log
-// that stops on failure it stops the log before the next group can run.
+// Sync makes everything logged before the call durable. Concurrent callers share fsyncs: those that
+// arrive while one runs are answered together by the next. Log goes on meanwhile. A failed fsync
+// fails its whole group, and on a log that stops on failure it does so before the next group runs.
 func (w *WAL) Sync() error {
 	w.gmu.Lock()
 	if !w.syncing {
@@ -474,12 +462,8 @@ func (w *WAL) Close() error {
 	return err
 }
 
-// End returns the position just past the last record written, in the segment currently being
-// written. A caller that serializes its own Log calls (the queue does) learns from it where each
-// record ended, which is what a later [NewSegmentReader] bounds its reads by.
-//
-// The position is of bytes *written*, not synced: pair it with Sync before
-// treating anything up to it as durable.
+// End returns the position just past the last record written, for a caller that serializes its own
+// Log calls. Written, not synced: call Sync before treating it as durable.
 func (w *WAL) End() Position {
 	w.mu.Lock()
 	defer w.mu.Unlock()

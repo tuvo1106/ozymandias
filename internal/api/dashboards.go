@@ -33,12 +33,8 @@ type DashboardStore interface {
 	DeleteDashboard(ctx context.Context, id int64) error
 }
 
-// Dashboards serves dashboard CRUD.
-//
-// Definitions are validated on the way in and returned verbatim on the way out. "Verbatim" is
-// deliberate: the stored bytes are what the author wrote, so a GET after a PUT gives back the same
-// JSON rather than this build's re-encoding of it — which keeps a dashboard exported from one ozyd
-// and imported into another from acquiring spurious diffs.
+// Dashboards serves dashboard CRUD. Definitions are validated on the way in and stored byte for
+// byte, so that exporting and importing one makes no diff.
 type Dashboards struct {
 	Store  DashboardStore
 	Clock  clock.Clock  // default clock.Real()
@@ -111,46 +107,13 @@ type dashboardMetadata struct {
 // containing any of them is refused rather than served — see [storedDashboard.MarshalJSON].
 var reservedFields = []string{"id", "provisioned", "created_at", "updated_at"}
 
-// MarshalJSON splices the definition's fields alongside the metadata, so the
-// response is one flat object.
+// MarshalJSON splices the definition's bytes beside the metadata, in one flat object, so that key
+// order and every number survive as written.
 //
-// Hand-written rather than an embedded struct, because the definition is spliced as bytes rather
-// than decoded and re-encoded. What that buys is narrow: the author's key *order* survives, which a
-// map would sort, and so does every number exactly as written, which a map would turn into a
-// float64 — 12345678901234567890 comes back itself rather than as 1.2345678901234567e+19. What does
-// *not* survive is whitespace and HTML escaping: encoding/json runs a custom MarshalJSON's bytes
-// through compact and escapes <, > and & inside strings. The *stored* bytes are untouched either
-// way.
-//
-// # The metadata cannot be overridden
-//
-// Splicing means reasoning about bytes, and three things about them are easy to
-// get wrong:
-//
-//   - The definition's last byte need not be '}'. One read from a file ends with
-//     a newline.
-//   - len(def) > 2 does not mean "has fields". `{ }` and `{\n}` have none, and
-//     merging them as if they did leaves a trailing comma.
-//   - The order of the two halves does not protect the metadata. Parsers happen
-//     to keep the last of two duplicate keys, but JSON does not promise it, and
-//     encoding/json/v2 rejects duplicates outright.
-//
-// So the body is trimmed before it is tested, and a definition carrying one of the four
-// [reservedFields] is *refused*. The metadata still goes last, as a second line of defence.
-//
-// Refused rather than served with those keys stripped, which would keep the
-// dashboard renderable: stripping means cutting a member out of raw bytes. Such a
-// row cannot be created through the API or by provisioning — dashboard.Parse
-// refuses unknown fields on both paths — so it is a hand-edited database, and the
-// useful answer to one is which row and why. It costs a decode of the definition
-// on the way out, into map[string]json.RawMessage so that only the top level is
-// interpreted and nothing is re-encoded.
-//
-// # What catches a malformed definition
-//
-// The decode above, and the encoder afterwards, which validates what a custom MarshalJSON returns.
-// The caller then answers a 500 rather than an empty 200, and the error names the dashboard; it
-// reaches the log only because the handlers marshal through writeJSONErr.
+// A definition that claims one of [reservedFields] is refused, not stripped: JSON does not say
+// which of two equal keys wins. The API and provisioning cannot store one, so it is a hand-edited
+// row, and the error names it. The bytes are trimmed first, since a file ends with a newline, and
+// `{ }` has no fields to put a comma after.
 func (s storedDashboard) MarshalJSON() ([]byte, error) {
 	head, err := json.Marshal(dashboardMetadata{s.ID, s.Provisioned, s.CreatedAt.UTC(), s.UpdatedAt.UTC()})
 	if err != nil {

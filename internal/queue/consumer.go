@@ -52,15 +52,9 @@ func (c *Consumer) Close() {
 // Name is the consumer's name.
 func (c *Consumer) Name() string { return c.name }
 
-// Poll returns up to max durable records starting at the cursor, waiting until at least one exists
-// or ctx ends. The cursor advances past what is returned; nothing is committed.
-//
-// The consumer's lock is not held while waiting, so a Commit from another
-// goroutine (a pipelined apply loop) is never stuck behind an idle Poll.
-//
-// It returns records or an error, never both: on an error the cursor is put
-// back where this Poll started, so the next Poll reads the same records
-// again rather than starting after ones the caller was never given.
+// Poll returns up to max durable records from the cursor on, waiting until there is one or ctx
+// ends, and advances the cursor. The lock is not held while waiting, so a Commit is never stuck
+// behind it. On an error it returns no records and puts the cursor back.
 func (c *Consumer) Poll(ctx context.Context, max int) ([]Record, error) {
 	if max <= 0 {
 		return nil, fmt.Errorf("queue: Poll max must be positive, got %d", max)
@@ -168,13 +162,9 @@ func (c *Consumer) readSegment(out *[]Record, max int, durable uint64) (bool, er
 	return true, nil
 }
 
-// Commit records that every offset up to and including offset has been processed, durably: after it
-// returns, a restart resumes at offset+1. It then runs a retention pass; a retention failure is not
-// a commit failure and is reported in [Stats].RetentionErr instead. Committing an offset at or
-// below an earlier commit is a no-op, so a consumer may re-commit after a retry without checking.
-//
-// Committing past the cursor is an error — it would skip records nobody
-// read — as is committing on a closed topic.
+// Commit records durably that every offset up to and including offset has been processed. It then
+// runs retention, whose failure is in [Stats].RetentionErr and not returned. An offset already
+// committed is a no-op; one past the cursor is an error, as it would skip records nobody read.
 func (c *Consumer) Commit(offset uint64) error {
 	advanced, err := c.commit(offset)
 	if err != nil || !advanced {

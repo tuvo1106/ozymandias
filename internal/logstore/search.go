@@ -246,13 +246,9 @@ func (r *run) load(files fileCache) ([]rawEntry, error) {
 	return readBlock(f, r.meta)
 }
 
-// Search returns the logs matching q in [from, to] (unix ms, both ends
-// inclusive), newest first by default, a page at a time.
-//
-// The index selects streams, then a lazy merge reads only the blocks whose time range could still
-// contribute to the next log in order: each block is decoded when the merge reaches its newest (or
-// oldest) timestamp, so a newest-first search for 100 lines decodes a few blocks of the newest
-// streams, not the week.
+// Search returns the logs matching q in [from, to] (unix ms, inclusive), newest first by default, a
+// page at a time. The index picks the streams, and a lazy merge decodes a block only when it could
+// hold the next log.
 func (s *Store) Search(ctx context.Context, q logql.Node, from, to int64, opts SearchOpts) (*SearchResult, error) {
 	limit := opts.Limit
 	if limit <= 0 {
