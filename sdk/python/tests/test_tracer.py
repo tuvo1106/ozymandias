@@ -6,6 +6,7 @@ import asyncio
 import concurrent.futures
 import contextlib
 import dataclasses
+import enum
 import json
 import math
 import re
@@ -1092,11 +1093,6 @@ def test_after_fork_the_child_gets_fresh_state(make_tracer: TracerFactory) -> No
 # -- bad values from the host ------------------------------------------------------
 
 
-class Unprintable:
-    def __str__(self) -> str:
-        raise RuntimeError("no text")
-
-
 def test_a_span_with_text_fields_that_are_not_text_is_still_sent(
     make_tracer: TracerFactory, trace_agent: FakeTraceAgent
 ) -> None:
@@ -1110,6 +1106,31 @@ def test_a_span_with_text_fields_that_are_not_text_is_still_sent(
     assert spans["child"]["service"] == "7"
 
 
+def test_an_object_as_resource_does_not_make_a_new_resource_every_time(
+    make_tracer: TracerFactory, trace_agent: FakeTraceAgent
+) -> None:
+    class Job:
+        pass
+
+    tracer = make_tracer()
+    for _ in range(2):
+        tracer.trace("op", resource=Job()).finish()  # type: ignore[arg-type]
+    assert {s["resource"] for s in sent(trace_agent, tracer)} == {"Job"}
+
+
+def test_a_string_enum_is_its_value(
+    make_tracer: TracerFactory, trace_agent: FakeTraceAgent
+) -> None:
+    class Kind(str, enum.Enum):  # noqa: UP042 - str() of a StrEnum is already the value
+        WEB = "web"
+
+    tracer = make_tracer()
+    with tracer.trace("op", resource=Kind.WEB, type=Kind.WEB):
+        pass
+    (span,) = sent(trace_agent, tracer)
+    assert (span["resource"], span["type"]) == ("web", "web")
+
+
 def test_a_span_that_cannot_be_encoded_loses_only_itself(
     make_tracer: TracerFactory, trace_agent: FakeTraceAgent
 ) -> None:
@@ -1117,7 +1138,7 @@ def test_a_span_that_cannot_be_encoded_loses_only_itself(
     with tracer.trace("root") as root:
         with tracer.trace("child"):
             pass
-        root.resource = Unprintable()  # type: ignore[assignment]
+        root.meta = None  # type: ignore[assignment]
     (span,) = sent(trace_agent, tracer)
     assert span["name"] == "child"
     assert span["metrics"]["_sampling_priority"] == 0  # the agent reads it off the first span

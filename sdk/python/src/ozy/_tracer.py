@@ -42,6 +42,7 @@ from types import TracebackType
 from typing import Any, TypeVar, overload
 
 from ._config import Config
+from ._format import plain_text
 from ._trace_writer import TraceWriter
 from ._tracing import (
     HEADER_PARENT_ID,
@@ -651,7 +652,6 @@ class Tracer:
             meta["env"] = cfg.env
         if cfg.version and "version" not in meta:
             meta["version"] = cfg.version
-        span_type = str(span.type)
         return {
             "trace_id": span.trace_id,
             "span_id": span.span_id,
@@ -659,7 +659,9 @@ class Tracer:
             "service": _clip(span.service, MAX_SERVICE_BYTES) or "unknown",
             "name": _clip(span.name, MAX_NAME_BYTES) or "unnamed",
             "resource": _clip(span.resource, MAX_RESOURCE_BYTES),
-            "type": span_type if span_type in SPAN_TYPES else "custom",
+            "type": span.type
+            if isinstance(span.type, str) and span.type in SPAN_TYPES
+            else "custom",
             "start": span._start_us,
             "duration": span.duration_us or 0,
             "error": 1 if span.error else 0,
@@ -850,8 +852,13 @@ def _qualified_name(cls: type) -> str:
 
 
 def _clip(value: object, limit: int) -> str:
-    """``value`` as text, cut to ``limit`` bytes of UTF-8 without splitting a character."""
-    text = value if isinstance(value, str) else str(value)
+    """``value`` as text, cut to ``limit`` bytes of UTF-8 without splitting a character.
+
+    An object that is not plain text or a number is its type's name.
+    """
+    text = plain_text(value)
+    if text is None:
+        text = type(value).__name__
     if len(text) * 4 <= limit:
         return text  # even at 4 bytes a character it fits
     raw = text.encode("utf-8", "replace")

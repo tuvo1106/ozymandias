@@ -351,6 +351,6 @@ class TestFailuresStayInsideTheSdk:
 
 def test_a_numeric_tag_is_sent_as_text(make_client: ClientFactory, agent: FakeAgent) -> None:
     client = make_client()
-    client.increment("a", tags=["ok:1", 7, 1.5])  # type: ignore[list-item]
+    client.increment("a", tags=["ok:1", 7, 1.5, 2.0, True])  # type: ignore[list-item]
     client.flush()
-    assert agent.recv() == "a:1|c|#ok:1,7,1.5"
+    assert agent.recv() == "a:1|c|#ok:1,7,1.5,2,true"  # what the Node SDK sends

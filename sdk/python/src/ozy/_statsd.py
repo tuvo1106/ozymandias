@@ -30,7 +30,7 @@ from types import TracebackType
 from typing import Any, ParamSpec, TypeVar, cast
 
 from ._config import Config
-from ._format import format_line, format_number, sanitize_tag
+from ._format import format_line, format_number, plain_text, sanitize_tag
 from ._transport import Resolver, SocketFactory, UdpTransport
 
 MAX_PENDING_PAYLOADS = 64
@@ -486,8 +486,10 @@ class StatsdClient:
 
 
 def _tag(tag: object) -> str:
-    # Numbers only: the text of any other object may hold its address, a new series every call.
-    return sanitize_tag(str(tag) if isinstance(tag, int | float) else cast(str, tag))
+    text = plain_text(tag)
+    if text is None:
+        raise TypeError(f"a tag must be text or a number, not {type(tag).__name__}")
+    return sanitize_tag(text)
 
 
 class Timed:

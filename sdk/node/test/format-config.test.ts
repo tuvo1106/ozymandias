@@ -61,7 +61,7 @@ describe("globalTags / formatLine", () => {
     expect(formatLine("m", "1", "c", 1, [], [])).toBe("m:1|c");
   });
   it("coerces non-string tags instead of throwing", () => {
-    expect(formatLine("m", "1", "c", 1, [42 as unknown as string], [])).toBe("m:1|c|#42");
+    expect(formatLine("m", "1", "c", 1, [42, 2.0, true] as unknown as string[], [])).toBe("m:1|c|#42,2,true");
   });
 });
 
