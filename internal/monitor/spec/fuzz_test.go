@@ -2,10 +2,9 @@ package spec
 
 import "testing"
 
-// FuzzParseQuery holds the monitor query parser to two rules on arbitrary
-// input: it never panics (it runs on whatever a POST to the API carries), and
-// whatever it accepts it accepts again after printing, unchanged — the
-// canonical form the API echoes must itself be a valid monitor query.
+// FuzzParseQuery holds the monitor query parser to two rules on arbitrary input: it never panics
+// (it runs on whatever a POST to the API carries), and whatever it accepts it accepts again after
+// printing, unchanged — the canonical form the API echoes must itself be a valid monitor query.
 func FuzzParseQuery(f *testing.F) {
 	for _, s := range []string{
 		"avg(last_5m):avg:jobs.queue.depth{service:api} > 20",
@@ -39,7 +38,7 @@ func FuzzParseQuery(f *testing.F) {
 	})
 }
 
-// FuzzCompileTemplate: an arbitrary message never panics at compile, and one
+// An arbitrary message never panics at compile, and one
 // that compiles renders for every status without error and within the bound
 // — compile is the promise that a saved monitor's message can be sent.
 func FuzzCompileTemplate(f *testing.F) {

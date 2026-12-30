@@ -67,17 +67,12 @@ const (
 	unsupportedPoint // exponential histograms and summaries
 )
 
-// streams turns running totals into what happened since the last report.
+// streams turns running totals into what happened since the last report. A stream is one
+// series of one meter of one process, from one start, so a restarted process is a new stream.
 //
-// An OpenTelemetry SDK reports totals since some start, so a report means nothing
-// without the one before. A stream is one series of one meter of one process, from
-// one start: the start is part of its identity, so a restarted process is a new
-// stream, and so are two processes that describe themselves identically.
-//
-// Is a stream's first report all new? It is if the stream started after this memory
-// did, or if its process has reported before without it, because an SDK repeats every
-// total each time. Otherwise the agent may be the one that restarted, and counting
-// the total would count it twice: the report is only the starting point for the next.
+// Its first report is all new only if it started after this memory did, or its process has
+// reported before without it. Otherwise the agent may be what restarted, and counting the
+// total would count it twice.
 type streams struct {
 	mu        sync.Mutex
 	since     time.Time // no process that started after this was ever forgotten
@@ -109,11 +104,8 @@ func newStreams(now time.Time) *streams {
 	return &streams{since: now, swept: now, last: map[streamID]reading{}, processes: map[streamID]*sender{}}
 }
 
-// sweep forgets processes that stopped reporting, with their streams, and levels
-// that did. A stream is kept as long as its process: SDKs repeat every total each
-// time, so one that is missing is rare, and if it returned after being forgotten it
-// would look new. A process seen last before the cutoff also started before it, which
-// is what lets since be the cutoff.
+// sweep forgets processes that stopped reporting, with their streams, and levels that did. A
+// stream lives as long as its process: returning after being forgotten, it would look new.
 func (s *streams) sweep(now time.Time) {
 	if now.Sub(s.swept) < streamExpiry/10 {
 		return
@@ -271,8 +263,7 @@ func (p process) tags() []string {
 	return tags
 }
 
-// sample maps one point. ok is false for one that says nothing new, which is not an
-// error.
+// sample maps one point. ok is false for one that says nothing new, which is not an error.
 func (m *mapper) sample(p *point, resource [sha256.Size]byte, s *streams, now time.Time) (out aggregator.Sample, ok bool, err error) {
 	if _, valid := wire.NormalizeMetricName(p.metric); !valid {
 		return out, false, fmt.Errorf("not a usable metric name")

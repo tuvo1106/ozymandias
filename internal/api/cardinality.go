@@ -7,15 +7,13 @@ import (
 	"sort"
 )
 
-// The cardinality view (M3 §2, "Metric Summary"): how many series each metric
-// has, and which of its tag keys make them. A metric's series count is the
-// number that decides what it costs to store and to query, and the tag key
-// with the most values is almost always why it is high — an id, a timestamp
-// or a URL path where a route template belonged.
+// The cardinality view (M3 §2, "Metric Summary"): how many series each metric has, and which of its
+// tag keys make them. A metric's series count is the number that decides what it costs to store and
+// to query, and the tag key with the most values is almost always why it is high — an id, a
+// timestamp or a URL path where a route template belonged.
 //
-// Both endpoints read the store's index and never its samples (ADR-0023),
-// and like the other metadata endpoints take no time range: a series counts
-// until retention drops it.
+// Both endpoints read the store's index and never its samples (ADR-0023), and like the other
+// metadata endpoints take no time range: a series counts until retention drops it.
 
 // metricCardinality is one row of GET /api/v1/metrics/cardinality.
 type metricCardinality struct {
@@ -35,12 +33,8 @@ type tagCardinality struct {
 	Values int `json:"values"`
 }
 
-// metricsCardinality handles GET /api/v1/metrics/cardinality?prefix=&limit=:
-// metrics by series count, highest first.
-//
-// Every matching metric is counted, whatever the limit: "the highest" is a
-// question about all of them. The limit bounds the response, and `total`
-// with `truncated` say what it left out.
+// metricsCardinality handles GET /api/v1/metrics/cardinality. The limit bounds the response,
+// never what is counted.
 func (m *Metrics) metricsCardinality(w http.ResponseWriter, r *http.Request) {
 	limit, ok := listLimit(w, r)
 	if !ok {
@@ -63,14 +57,8 @@ func (m *Metrics) metricsCardinality(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"metrics": rows, "total": total, "truncated": total > len(rows)})
 }
 
-// tagsCardinality handles GET /api/v1/tags/cardinality?metric=: one metric's
-// tag keys, highest value count first — the key most likely to be the reason.
-//
-// With the metric's own series count, because "no keys" is two different
-// answers: a metric whose series carry no tags (series > 0), and a metric
-// this store does not have (series 0). The page says which. The count comes
-// from the same store read as the keys, so a key is never on more series
-// than the metric has.
+// tagsCardinality handles GET /api/v1/tags/cardinality. The metric's series count tells a metric
+// without tags from one the store does not have, and comes from the same read as the keys.
 func (m *Metrics) tagsCardinality(w http.ResponseWriter, r *http.Request) {
 	metric := r.URL.Query().Get("metric")
 	if metric == "" {

@@ -8,9 +8,8 @@ import (
 	"syscall"
 )
 
-// fileID is a file's identity: device and inode, which survive a rename and
-// are not reused while the file is open. A path is not an identity: the path
-// of a rotated log is soon a different file.
+// fileID is a file's identity: device and inode, which survive a rename and are not reused while
+// the file is open. A path is not an identity: the path of a rotated log is soon a different file.
 type fileID struct{ dev, ino uint64 }
 
 func (i fileID) String() string { return fmt.Sprintf("%d:%d", i.dev, i.ino) }

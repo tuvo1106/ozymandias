@@ -10,14 +10,8 @@ function clamp01(n: number): number {
 }
 
 /**
- * Parses a sampling rate: a finite number is clamped into [0, 1]; anything
- * else gives the fallback. Clamping, not rejecting, because `OZY_TRACE_SAMPLE_RATE=5`
- * most plausibly means "everything" and `-1` "nothing".
- *
- * @param arg - the `init()` option.
- * @param envValue - the `OZY_TRACE_SAMPLE_RATE` value.
- * @param fallback - used when neither is valid.
- * @returns the rate.
+ * A finite number clamped into [0, 1], else the fallback: `OZY_TRACE_SAMPLE_RATE=5` most plausibly
+ * means "everything".
  */
 export function parseSampleRate(arg: number | undefined, envValue: string | undefined, fallback = 1): number {
   if (typeof arg === "number" && Number.isFinite(arg)) return clamp01(arg);

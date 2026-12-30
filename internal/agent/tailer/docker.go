@@ -69,9 +69,8 @@ type DockerOptions struct {
 
 	ScanInterval time.Duration
 	BatchLogs    int
-	// CollectAll tails every container not excluded, choosing the pipeline by
-	// looking at the line (JSON or plain). Containers can still opt out with
-	// ozy.logs.enabled=false.
+	// CollectAll tails every container not excluded, choosing the pipeline by looking at the line
+	// (JSON or plain). Containers can still opt out with ozy.logs.enabled=false.
 	CollectAll bool
 	// Totals receives every container pipeline's counters.
 	Totals *logpipeline.Totals
@@ -84,14 +83,9 @@ type DockerStats struct {
 	Containers, Reconnects, SendErrors, TruncatedLines int64
 }
 
-// Docker follows the log streams of running containers.
-//
-// One goroutine per container owns that container's stream end to end (read,
-// reassemble, join, process, send, commit), so a slow or failing container
-// cannot hold up another. The registry keeps, per container, the timestamp of
-// the last log line the intake acknowledged; reconnecting asks the daemon for
-// everything since then and drops the lines at or before it that the daemon
-// replays, so a reconnect costs no duplicates and a restart of the agent costs at most the lines in flight.
+// Docker follows the log streams of running containers, one goroutine each, so a slow one does not
+// hold up another. The registry keeps the timestamp of each container's last acknowledged line: a
+// reconnect asks for what came after, so a restart repeats at most the lines in flight.
 type Docker struct {
 	opts    DockerOptions
 	sources []*dockerSource
@@ -171,8 +165,7 @@ func (d *Docker) Stats() DockerStats {
 	return DockerStats{Containers: n, Reconnects: d.nReconnects.Load(), SendErrors: d.nSendErrors.Load(), TruncatedLines: d.nTruncated.Load()}
 }
 
-// Run scans for containers until ctx is done, then waits for the followers to
-// flush and stop.
+// Run scans for containers until ctx is done, then waits for the followers to flush and stop.
 func (d *Docker) Run(ctx context.Context) {
 	d.mu.Lock()
 	d.ctx = ctx
@@ -449,9 +442,8 @@ func (d *Docker) sleep(ctx context.Context, dur time.Duration) bool {
 	}
 }
 
-// pump reads one open stream until it ends or breaks. It returns the committed
-// timestamp, whether the stream ended cleanly (the container stopped), and the
-// error if it broke.
+// pump reads one open stream until it ends or breaks. It returns the committed timestamp, whether
+// the stream ended cleanly (the container stopped), and the error if it broke.
 func (d *Docker) pump(ctx context.Context, rc io.Reader, tty bool, st *stream, committed int64, c *cont, key string) (int64, bool, error) {
 	type batch struct {
 		lines []dockerLine

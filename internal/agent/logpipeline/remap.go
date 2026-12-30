@@ -10,10 +10,9 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// NormalizeStatus maps whatever an app calls a severity onto the five wire
-// statuses. It accepts names in any case (INFO, Warning, fatal), syslog
-// numbers (0 emergency .. 7 debug), and the 10..60 numbers pino and bunyan
-// use. It reports false for a value it does not recognize, so a caller can
+// NormalizeStatus maps whatever an app calls a severity onto the five wire statuses. It accepts
+// names in any case (INFO, Warning, fatal), syslog numbers (0 emergency .. 7 debug), and the 10..60
+// numbers pino and bunyan use. It reports false for a value it does not recognize, so a caller can
 // fall back to another field or a default instead of inventing a level.
 func NormalizeStatus(v any) (string, bool) {
 	switch v := v.(type) {
@@ -49,9 +48,8 @@ var statusNames = map[string]string{
 	"error": wire.StatusError, "err": wire.StatusError, "exception": wire.StatusError, "severe": wire.StatusError,
 	"critical": wire.StatusCritical, "crit": wire.StatusCritical, "fatal": wire.StatusCritical, "alert": wire.StatusCritical,
 	"emerg": wire.StatusCritical, "emergency": wire.StatusCritical, "panic": wire.StatusCritical,
-	// PostgreSQL's severities beyond the shared names: the lines that follow an
-	// ERROR (DETAIL, HINT, STATEMENT, CONTEXT) are information about it, and
-	// DEBUG1 to DEBUG5 are debug levels.
+	// PostgreSQL's severities beyond the shared names: the lines that follow an ERROR (DETAIL,
+	// HINT, STATEMENT, CONTEXT) are information about it, and DEBUG1 to DEBUG5 are debug levels.
 	"statement": wire.StatusInfo, "detail": wire.StatusInfo, "hint": wire.StatusInfo, "context": wire.StatusInfo,
 	"debug1": wire.StatusDebug, "debug2": wire.StatusDebug, "debug3": wire.StatusDebug, "debug4": wire.StatusDebug, "debug5": wire.StatusDebug,
 	// Redis marks a line with one character: . debug, - verbose, * notice, # warning.
@@ -87,13 +85,8 @@ func statusFromNumber(n int) (string, bool) {
 	return "", false
 }
 
-// parseTimestamp reads a log's own timestamp, in ms. It takes RFC 3339 (with
-// or without fractional seconds), the space-separated forms Python and many
-// loggers print ("2026-10-04 12:00:00,123" included), and epoch numbers in
-// seconds, milliseconds, microseconds or nanoseconds, told apart by size: a
-// real timestamp in any of the four lands in a different decade of
-// magnitude, so no flag is needed. It reports false for anything else, and
-// the caller uses the time the line was received.
+// parseTimestamp reads RFC 3339, the space-separated forms that loggers print, and epoch
+// numbers, in ms.
 func parseTimestamp(v any) (int64, bool) {
 	switch v := v.(type) {
 	case string:
@@ -112,9 +105,8 @@ func parseTimestamp(v any) (int64, bool) {
 	return 0, false
 }
 
-// timeLayouts are tried in order. Go accepts a comma as the fractional-second
-// separator when parsing, so Python's default asctime ("2026-10-04 12:00:00,123")
-// needs no layout of its own.
+// timeLayouts are tried in order. Go accepts a comma as the fractional-second separator when
+// parsing, so Python's default asctime ("2026-10-04 12:00:00,123") needs no layout of its own.
 var timeLayouts = []string{
 	time.RFC3339Nano,
 	"2006-01-02T15:04:05.999999999", // no zone: read as UTC
@@ -142,12 +134,7 @@ func parseTimestampString(s string) (int64, bool) {
 	return 0, false
 }
 
-// epochToMs takes a number of seconds, milliseconds, microseconds or
-// nanoseconds since the epoch and returns milliseconds. The unit is read from
-// the size: any date from 2001 on is at least 1e9 in seconds, and the same
-// instant is a thousand times larger in each finer unit, so the four ranges
-// below do not overlap for any plausible log. Anything smaller than 1e9 is
-// not a timestamp.
+// epochToMs reads the unit from the size: from 2001 on, seconds, ms, µs and ns do not overlap.
 func epochToMs(f float64) (int64, bool) {
 	if math.IsNaN(f) || math.IsInf(f, 0) || f <= 0 {
 		return 0, false
@@ -167,12 +154,8 @@ func epochToMs(f float64) (int64, bool) {
 	return 0, false
 }
 
-// normalizeTraceID returns a 32-character lowercase hex trace id from what an
-// app logs. For a hex field (trace_id) that is 32 hex characters in any case,
-// or 16 (a 64-bit trace, padded on the left). For a decimal field (Datadog's
-// dd.trace_id) it is the decimal rendering of a 64-bit id. Which one it is
-// comes from the *name* of the field, never from the digits: a 16-digit string
-// is a valid hex id and a valid decimal id, and only the key says which.
+// normalizeTraceID returns a 32-character lowercase hex id from 32 or 16 hex characters, or from a
+// decimal 64-bit id (dd.trace_id). The field's name says which: 16 digits can be either.
 func normalizeTraceID(v any, decimal bool) (string, bool) {
 	s := strings.TrimSpace(stringOf(v))
 	if s == "" {

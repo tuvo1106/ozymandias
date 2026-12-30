@@ -288,7 +288,7 @@ func TestMonitors_NoEngine(t *testing.T) {
 	}
 }
 
-// TestMonitors_NoSecretsInResponses: every endpoint's body is checked for the
+// Every endpoint's body is checked for the
 // one secret the test plants, which is the claim notify.Info makes.
 func TestMonitors_NoSecretsInResponses(t *testing.T) {
 	const secret = "https://discord.example/api/webhooks/1/SUPERSECRET"

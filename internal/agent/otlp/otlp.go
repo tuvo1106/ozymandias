@@ -61,8 +61,7 @@ type Options struct {
 	Logger        *slog.Logger
 }
 
-// Handler serves POST /v1/traces, /v1/logs and /v1/metrics in OTLP/HTTP, protobuf
-// and JSON.
+// Handler serves POST /v1/traces, /v1/logs and /v1/metrics in OTLP/HTTP, protobuf and JSON.
 type Handler struct {
 	opts Options
 	mapper
@@ -120,8 +119,7 @@ type failure struct {
 
 func (f *failure) Error() string { return f.msg }
 
-// consume handles a decoded body. It returns how many records it refused and why
-// the first was.
+// consume handles a decoded body. It returns how many records it refused and why the first was.
 type consume func(ctx context.Context, body []byte, isJSON bool) (rejected int, reason string, err error)
 
 // signal wraps what both endpoints share: a slot, reading the body, and answering

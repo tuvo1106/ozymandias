@@ -5,27 +5,11 @@ import (
 	"time"
 )
 
-// Rates turns successive readings of cumulative counters (bytes received
-// since boot, CPU seconds since the container started) into per-second
-// rates. One Rates belongs to one collector and is not safe for concurrent
-// use, which the Collector contract makes unnecessary.
+// Rates turns readings of cumulative counters into per-second rates. Not safe for concurrent use.
 //
-// Three things make this more than a subtraction:
-//
-//   - The first reading of a key has nothing to subtract from, so it yields
-//     no rate. Reporting 0 instead would draw a false dip every time the
-//     agent restarts or a new interface appears.
-//   - A counter that goes down was reset: the machine rebooted, the container
-//     restarted, a 32-bit counter wrapped. The difference is meaningless (it
-//     would be a huge negative rate) and the true increase since the reset is
-//     unknowable — the reading itself is a lower bound on it, but only if the
-//     reset happened right after the previous reading. Prometheus's rate()
-//     assumes exactly that and adds the new value; here the reading is
-//     skipped instead, costing one interval's rate after a reset and never
-//     inventing a spike. The next reading proceeds normally.
-//   - Keys disappear (an unplugged interface, a stopped container). [Rates.Prune]
-//     forgets them, so memory is bounded by what currently exists rather
-//     than by everything that ever did.
+// A first reading gives no rate, since 0 would draw a false dip. Nor does one that fell: the
+// counter was reset, and what happened since is unknowable. [Rates.Prune] forgets keys that are
+// gone.
 type Rates struct {
 	last  map[string]reading
 	swept time.Time // the previous Sweep
@@ -39,10 +23,9 @@ type reading struct {
 // NewRates returns an empty tracker.
 func NewRates() *Rates { return &Rates{last: map[string]reading{}} }
 
-// Observe records value for key at the time it was read, and returns the
-// per-second rate since the previous reading of key. ok is false when there
-// is no usable previous reading: the first time a key is seen, after a reset,
-// when no time has passed, or when either value is not finite.
+// Observe records value for key at the time it was read, and returns the per-second rate since the
+// previous reading of key. ok is false when there is no usable previous reading: the first time a
+// key is seen, after a reset, when no time has passed, or when either value is not finite.
 func (r *Rates) Observe(key string, value float64, at time.Time) (rate float64, ok bool) {
 	if math.IsNaN(value) || math.IsInf(value, 0) {
 		// A stored NaN would lose the next interval too.
@@ -61,15 +44,9 @@ func (r *Rates) Observe(key string, value float64, at time.Time) (rate float64, 
 	return (value - prev.value) / dt, true
 }
 
-// Change records value for key like [Rates.Observe], and returns the
-// signed difference from the previous reading rather than a per-second
-// rate: for a cumulative value sent as "this interval's change" (a
-// histogram's _count and _sum). It applies no reset rule, because which
-// falls are restarts depends on the value: a count that falls restarted
-// (the new value is then the increase), while a sum of negative
-// observations may simply fall, and is told from a restart by its count.
-// The caller decides. ok is false for a first reading or a value that is
-// not finite, which is forgotten. A key is used with one of Observe or
+// Change returns the signed difference from the previous reading, for a value sent as "this
+// interval's change". It applies no reset rule: a sum of negative observations may simply fall, so
+// the caller decides. ok is false for a first or non-finite reading. Use a key with Observe or
 // Change, not both.
 func (r *Rates) Change(key string, value float64, at time.Time) (diff float64, ok bool) {
 	if math.IsNaN(value) || math.IsInf(value, 0) {
@@ -84,10 +61,9 @@ func (r *Rates) Change(key string, value float64, at time.Time) (diff float64, o
 	return value - prev.value, true
 }
 
-// Prune forgets every key last observed before cutoff. Collectors call it
-// after each run with a cutoff of a few intervals ago, so a key that misses
-// one run (a slow read) keeps its history but one that is gone for good does
-// not accumulate.
+// Prune forgets every key last observed before cutoff. Collectors call it after each run with a
+// cutoff of a few intervals ago, so a key that misses one run (a slow read) keeps its history but
+// one that is gone for good does not accumulate.
 func (r *Rates) Prune(cutoff time.Time) {
 	for k, v := range r.last {
 		if v.at.Before(cutoff) {
@@ -96,10 +72,9 @@ func (r *Rates) Prune(cutoff time.Time) {
 	}
 }
 
-// Forget drops every key for which drop returns true: for a collector that
-// knows exactly which keys are gone (a container that left the list, one
-// restarted in place whose counters began again) rather than inferring it
-// from time, which [Rates.Prune] does on the readings' own clock.
+// Forget drops every key for which drop returns true: for a collector that knows exactly which keys
+// are gone (a container that left the list, one restarted in place whose counters began again)
+// rather than inferring it from time, which [Rates.Prune] does on the readings' own clock.
 func (r *Rates) Forget(drop func(key string) bool) {
 	for k := range r.last {
 		if drop(k) {
@@ -108,22 +83,14 @@ func (r *Rates) Forget(drop func(key string) bool) {
 	}
 }
 
-// ForgetAfter is how long [Rates.Sweep] keeps a key that stopped
-// appearing, at the least. Long enough to survive a few failed runs, short
-// enough that a laptop's churn of tunnels and USB disks, or a host's churn
-// of containers, does not accumulate.
+// ForgetAfter is how long [Rates.Sweep] keeps a key that stopped appearing, at the least. Long
+// enough to survive a few failed runs, short enough that a laptop's churn of tunnels and USB disks,
+// or a host's churn of containers, does not accumulate.
 const ForgetAfter = 5 * time.Minute
 
-// Sweep is [Rates.Prune] for a collector that calls it once per run, at the
-// run's start time: it forgets keys unseen for ForgetAfter, or for three
-// times the gap since the previous Sweep if that is longer. With a long
-// interval (10m) a fixed 5 minutes would forget, after one failed read,
-// the readings the next run needs. The gap is measured rather than taken
-// from configuration, where zero means "the scheduler's default".
-//
-// It returns the cutoff it used, so a collector with per-series state of
-// its own (the openmetrics check's histogram buckets) forgets that state
-// by the same rule rather than a copy of it.
+// Sweep is [Rates.Prune], called once per run at its start time. It forgets keys unseen for
+// ForgetAfter, or for three gaps between runs if that is longer, and returns the cutoff, for a
+// collector with per-series state of its own.
 func (r *Rates) Sweep(now time.Time) (cutoff time.Time) {
 	keep := ForgetAfter
 	if !r.swept.IsZero() {

@@ -23,16 +23,10 @@ function prefersDark(): boolean {
 }
 
 /**
- * The flame graph, painted on a canvas: a trace can hold thousands of spans
- * and a DOM node each would make zoom and pan stutter. The layout module
- * decided every rect; this only maps fractions to pixels (through the zoom
- * window), paints, and turns pointer events back into fractions for
- * hit-testing.
+ * The flame graph, on a canvas: a DOM node per span would make zoom and pan stutter. The wheel
+ * zooms, a drag pans, a click selects and a double-click zooms to the span.
  *
- * Gestures: wheel zooms about the cursor, drag pans, a click selects, a
- * double-click zooms to the span, and a click on empty space deselects. The
- * canvas is not keyboard-navigable; the waterfall view is the accessible
- * alternative to it and the page offers it one click away.
+ * It has no keyboard navigation; the waterfall view is the accessible alternative.
  */
 export function FlameCanvas({ layout, view, onView, selected, onSelect, critical }: FlameCanvasProps) {
   const wrap = useRef<HTMLDivElement>(null);

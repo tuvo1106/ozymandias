@@ -9,21 +9,9 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/query/metricql/eval"
 )
 
-// querySketch handles GET and POST /api/v1/query/sketch: the distribution
-// behind a metric, per bucket, rather than a number taken from it.
-//
-// # Why this is not /api/v1/query
-//
-// Everything that endpoint returns is a series of floats — addable, divisible,
-// comparable to a threshold, drawable as a line. A distribution is none of
-// those. It is a shape, and the only thing two of them do is merge. Sharing a
-// response type would mean a `series` of nulls with the real answer somewhere
-// beside it, so it gets its own endpoint and its own shape, the way the plan
-// asks (M3 §2, the heatmap widget).
-//
-// It takes the same query language, both verbs and the same window rules as
-// /api/v1/query, because a person moving between a line chart and a heatmap is
-// asking about the same metric and should not have to rewrite the filter.
+// querySketch handles GET and POST /api/v1/query/sketch: a metric's distribution per bucket.
+// It takes the same queries and windows as /api/v1/query, and has its own response because a
+// distribution is not a series of numbers.
 func (m *Metrics) querySketch(w http.ResponseWriter, r *http.Request) {
 	req, err := m.readQueryRequest(w, r)
 	if err != nil {

@@ -1,14 +1,9 @@
 import { useEffect, useState } from "react";
 
 /**
- * The height that takes an element down to the bottom of the window, less
- * `below` for what follows it. For virtual lists, which need a number: a fixed
- * one leaves half of a tall screen empty.
- *
- * Takes the element, not a ref, so that a list that starts empty is measured
- * when its box appears. Watches every ancestor because the body is at least as
- * tall as the window: a banner that goes away above the list changes the
- * page's own box and not the body's.
+ * The height that takes an element to the bottom of the window, less `below`. It takes the element,
+ * not a ref, so that a box that appears later is measured, and watches every ancestor, because the
+ * body does not shrink when a banner above the list goes away.
  */
 export function useFillHeight(el: HTMLElement | null, below: number, min = 240): number {
   const [height, setHeight] = useState(min);

@@ -36,8 +36,6 @@ func BenchmarkPipeline_PlainPythonLine(b *testing.B) {
 }
 
 // What redaction costs: the same JSON line with every default rule turned off.
-// The difference between this and BenchmarkPipeline_JSONLine is the price of
-// "no secret is ever stored", paid on every line.
 func BenchmarkPipeline_JSONLineNoRedaction(b *testing.B) {
 	var spec Spec
 	spec.Source, spec.RateLimit = "json", -1
@@ -47,9 +45,7 @@ func BenchmarkPipeline_JSONLineNoRedaction(b *testing.B) {
 	})
 }
 
-// A backlog is many seconds of lines read in one poll, all stamped with the
-// same instant. With no rate_limit set none of it may be dropped: the app never
-// exceeded its rate, the agent was just catching up.
+// A backlog is many seconds of lines read in one poll, all stamped with the same instant.
 func TestPipeline_ABacklogIsNotRateLimitedByDefault(t *testing.T) {
 	p, _ := newPipeline(t, Spec{Source: "plain"})
 	n := 0

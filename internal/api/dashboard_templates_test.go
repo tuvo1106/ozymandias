@@ -21,10 +21,6 @@ import (
 )
 
 // tagValues is a TagValueReader over a fixed map, recording what was asked.
-//
-// The recording is half the point: which series a metric's tags are looked up
-// on is a decision (a distribution's live on its `.count`), and a fake that only
-// returned values could not tell a right lookup from a lucky one.
 type tagValues struct {
 	values map[string][]string // "metric/key" -> values
 	asked  []string
@@ -98,8 +94,7 @@ func stringsOf(t *testing.T, v any, where string) []string {
 	return out
 }
 
-// The endpoint's whole answer: which services a template covers, and where that
-// set came from.
+// The endpoint's whole answer: which services a template covers, and where that set came from.
 func TestTemplates_ServicesAreTheTagValuesOfTheTemplatesOwnMetrics(t *testing.T) {
 	vals := &tagValues{values: map[string][]string{
 		"http.request.count/service":          {"web", "checkout"},
@@ -130,8 +125,7 @@ func TestTemplates_ServicesAreTheTagValuesOfTheTemplatesOwnMetrics(t *testing.T)
 	}
 }
 
-// A dashboard that is not a template contributes nothing — not its services,
-// and not a lookup.
+// A dashboard that is not a template contributes nothing — not its services, and not a lookup.
 func TestTemplates_ANonTemplateIsNotADiscoverySource(t *testing.T) {
 	vals := &tagValues{values: map[string][]string{"queue.depth/service": {"worker"}}}
 	plain := `{"uid":"p","title":"Plain","widgets":[{"id":"w1","type":"timeseries",
@@ -391,8 +385,7 @@ func TestTemplates_AnInvalidTemplateRowIsNamedAndLoggedOnce(t *testing.T) {
 	}
 }
 
-// A row that is not a template and does not parse is not this endpoint's
-// business. GET /api/v1/dashboards is where a row nobody can read belongs.
+// A row that is not a template and does not parse is not this endpoint's business.
 func TestTemplates_AnInvalidNonTemplateRowIsNotReportedHere(t *testing.T) {
 	junk := `{"uid":"j","title":"","widgets":[]}`
 	h, _, logs := templatesAPI(t, &tagValues{}, types{}, junk)
@@ -408,9 +401,8 @@ func TestTemplates_AnInvalidNonTemplateRowIsNotReportedHere(t *testing.T) {
 	}
 }
 
-// Both dependencies are optional fields, so that a test of the CRUD endpoints
-// needs neither a metric store nor a metadata registry. A deployment that wired
-// one and not the other gets a reason rather than "there are no services".
+// Both dependencies are optional fields, so that a test of the CRUD endpoints needs neither a
+// metric store nor a metadata registry.
 func TestTemplates_WithoutAMetricStoreThePointIs503(t *testing.T) {
 	for name, d := range map[string]*Dashboards{
 		"no values": {Types: types{}},
@@ -497,9 +489,7 @@ func TestTemplates_AnInstanceIsAValidDefinition(t *testing.T) {
 	}
 }
 
-// A template that breaks, gets fixed and breaks again the same way is reported
-// both times. Without that, "say it once" means "say it once ever", and the
-// second outage is silent.
+// A template that breaks, gets fixed and breaks again the same way is reported both times.
 func TestTemplates_AFixedThenRebrokenTemplateIsReportedAgain(t *testing.T) {
 	broken := `{"uid":"b","title":"Broken","template":true,
 		"widgets":[{"id":"w1","type":"timeseries","layout":{"x":0,"y":0,"w":6,"h":3},
@@ -529,9 +519,8 @@ func TestTemplates_AFixedThenRebrokenTemplateIsReportedAgain(t *testing.T) {
 	}
 }
 
-// A tag value is free text, so `service: ` is a value the intake accepts — and
-// a blank name is one Instantiate refuses. Discovering it would put a name in
-// the list that the instantiation endpoint then answers 500 for.
+// A tag value is free text, so `service: ` is a value the intake accepts — and a blank name is
+// one Instantiate refuses.
 func TestTemplates_ABlankTagValueIsNotAService(t *testing.T) {
 	vals := &tagValues{values: map[string][]string{
 		"http.request.count/service": {" ", "\t", "checkout"},
@@ -581,9 +570,7 @@ func bigTemplate(t *testing.T, metrics int) string {
 	return string(body)
 }
 
-// The amplification bound. A template may name a thousand metrics and nothing
-// bounds how many templates exist, so without a cap one unauthenticated GET can
-// ask the store about tens of thousands of metrics.
+// The amplification bound.
 func TestTemplates_TheLookupsPerRequestAreBounded(t *testing.T) {
 	vals := &tagValues{values: map[string][]string{"m0000/service": {"checkout"}}}
 	big := bigTemplate(t, 1000)
@@ -634,28 +621,6 @@ func TestTemplates_DiscoveryStopsOnceTheServiceCapIsReached(t *testing.T) {
 }
 
 // How much a template endpoint costs when most dashboards are not templates.
-//
-// The interesting number is the non-template row: discovery has to learn one
-// boolean from it, and dashboard.Parse answers that by validating the whole
-// definition — which means running the metricql parser over every query in it.
-// Fifty ordinary dashboards of a thousand queries each is 50,000 query parses
-// for a request that wanted none of them.
-//
-// Measured on an M-series laptop, 50 such dashboards, none of them templates,
-// -benchtime 5x, three runs each with nothing else running:
-//
-//	Parse first (what this was):  25.0ms/op
-//	claimsTemplate first:          5.5ms/op
-//
-// Take the conditions seriously. The first numbers recorded here were 73ms and
-// 10.3ms, measured while a container image was building alongside: both sides
-// inflated by roughly the same factor, so the ratio survived and the absolute
-// figures were fiction.
-//
-// The remaining 5.5ms is reading 50 definitions out of SQLite and scanning them
-// for one field, which is the floor for "is any of these a template" without a
-// column to index. If these endpoints ever get hot enough to care, that column —
-// or a cache — is the next step, and this benchmark is how to tell.
 func BenchmarkDiscover(b *testing.B) {
 	t := &testing.T{}
 	plain := strings.Replace(bigTemplate(t, 1000), `"template":true,`, "", 1)
@@ -688,11 +653,9 @@ func BenchmarkDiscover(b *testing.B) {
 	}
 }
 
-// Templates overlap by design — several app repos each mounting a provisioning
-// directory beside the stock one, all drawing http.request.count — so a
-// (series, key) pair is asked about once, not once per template. Without this,
-// the lookup budget is spent on repeats and the answer comes back truncated
-// with real services missing from it.
+// Templates overlap by design — several app repos each mounting a provisioning directory
+// beside the stock one, all drawing http.request.count — so a (series, key) pair is asked
+// about once, not once per template.
 func TestTemplates_ALookupIsNotRepeatedPerTemplate(t *testing.T) {
 	vals := &tagValues{values: map[string][]string{
 		"http.request.count/service":          {"checkout"},
@@ -719,10 +682,7 @@ func TestTemplates_ALookupIsNotRepeatedPerTemplate(t *testing.T) {
 	}
 }
 
-// Asking about one service stops as soon as it turns up. That is not only
-// cheaper: the budget is spent in template order, so a deployment with more
-// templates than it covers would otherwise 404 a service that does report the
-// metrics, for a reason that has nothing to do with that service.
+// Asking about one service stops as soon as it turns up.
 func TestTemplates_OneServiceIsLookedUpAndThenTheSearchStops(t *testing.T) {
 	vals := &tagValues{values: map[string][]string{"m0000/service": {"checkout"}}}
 	h, _, _ := templatesAPI(t, vals, types{}, bigTemplate(t, 60))

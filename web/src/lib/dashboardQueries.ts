@@ -1,24 +1,7 @@
 /**
- * Turning a dashboard into requests, and the answers back into widgets.
- *
- * A dashboard is one time picker over many widgets, so its queries go to
- * `/api/v1/query/batch` together: queries sharing a selector are selected and
- * bucketized once for the whole batch, which is the saving ADR-0018 measured.
- * That makes this file's job bookkeeping — which query belongs to which
- * widget, and how to put a flat array of results back where it came from.
- *
- * Two things stop it being a one-liner:
- *
- *   - **A dashboard can hold more queries than a batch can carry.** A
- *     definition may have 100 widgets of 10 queries and the server refuses
- *     more than 50 per request, so the queries are chunked and the chunks
- *     issued together. The sharing is per request, so chunking costs some of
- *     it — which is an argument for smaller dashboards, not for a bigger
- *     limit, since the batch deadline is per request too.
- *   - **A heatmap does not go in the batch at all.** It draws a distribution,
- *     which `/api/v1/query/sketch` answers and `/api/v1/query` refuses; the
- *     two endpoints reject each other's queries on purpose (ADR-0019). So
- *     heatmap widgets are collected separately and asked for one at a time.
+ * Turning a dashboard into requests, and the answers back into widgets. Queries go to
+ * `/api/v1/query/batch` together, because those that share a selector share work (ADR-0018), in
+ * chunks of the 50 a request may hold. A heatmap's `dist:` query has its own endpoint (ADR-0019).
  */
 import type { Widget } from "./dashboard";
 import { rulesFor } from "./dashboardEditor";
@@ -41,23 +24,16 @@ export interface DashboardRequests {
 }
 
 /**
- * Whether a widget's type takes no queries, by its rules rather than by name,
- * so a new query-less type is covered. An unknown type's queries are still
- * sent: whether it takes them is unknown.
+ * Whether a widget's type takes no queries, by its rules rather than by name, so a new query-less
+ * type is covered. An unknown type's queries are still sent: whether it takes them is unknown.
  */
 function takesNoQueries(w: Widget): boolean {
   return rulesFor(w.type)?.queries === "none";
 }
 
 /**
- * Collects everything a dashboard's widgets ask for.
- *
- * A type that takes no queries (a note, the feed widgets) is skipped even when
- * it still carries some, left over from a type change in the editor: they
- * would be evaluated for a widget that never draws them. A widget whose `q` is
- * blank is skipped rather
- * than sent: the server would refuse it, and one unfinished widget should not
- * cost its neighbours a request.
+ * Everything a dashboard's widgets ask for. Skipped are blank queries, and those left on a type
+ * that takes none.
  */
 export function collectRequests(widgets: readonly Widget[]): DashboardRequests {
   const slots: QuerySlot[] = [];
@@ -79,26 +55,16 @@ export function collectRequests(widgets: readonly Widget[]): DashboardRequests {
 }
 
 /**
- * A stable key for a dashboard's batch, so that refetching is a refetch and
- * editing a query is a new cache entry.
- *
- * The queries themselves, in order — not the dashboard's id, which does not
- * change when a widget is edited, and not a hash, which would make a cache
- * miss impossible to explain while debugging.
+ * A stable cache key for a dashboard's batch: the queries themselves, in order, so that an edit is
+ * a new entry.
  */
 export function requestsKey(requests: DashboardRequests): string {
   return JSON.stringify([requests.chunks.map((c) => c.map((s) => s.q)), requests.heatmaps.map((h) => h.q)]);
 }
 
 /**
- * One answer, and the query text it answers.
- *
- * The text travels with the answer because an answer outlives the definition
- * that asked for it: `keepPreviousData` holds it on screen while the next
- * request runs, and in the editor the definition changes on every keystroke.
- * Paired by `(widget, index)` alone, deleting a widget's first query would
- * hand the first query's answer to what had been the second — a line drawn
- * under another query's name, which is the worst failure a dashboard has.
+ * One answer, and the query text it answers. Answers outlive the definition that asked, so paired
+ * by position alone, deleting a query would draw a line under another query's name.
  */
 export interface Answer<T> {
   /** The trimmed text that was sent for this slot. */
@@ -107,13 +73,8 @@ export interface Answer<T> {
 }
 
 /**
- * Puts a chunk's results back against the slots that asked for them.
- *
- * Matched on the result's own `index` rather than on array position: the
- * server repeats the index precisely so a result survives being handed
- * around, and trusting position instead would mean a server that ever
- * reordered or dropped one would silently show a widget somebody else's
- * numbers — the worst failure a dashboard has.
+ * Puts a chunk's results back against the slots that asked, by the result's own `index` and not its
+ * position.
  */
 export function pairResults<T extends { index: number }>(
   slots: readonly QuerySlot[],
@@ -147,14 +108,8 @@ export function mergeWidgetResults<T>(maps: readonly Map<string, Map<number, T>>
 }
 
 /**
- * One widget's results in the order its queries are written, with a hole
- * where a query has no answer *to the text it now says*.
- *
- * Ordered by the definition rather than by what came back, because a table's
- * columns and a chart's legend are in the author's order and a missing answer
- * must not shift the rest along. An answer to different text is a hole, not
- * a stand-in: see [[Answer]]. A window change keeps the same text, so it
- * still pairs, and the page dims it as the previous window's (useDashboards).
+ * One widget's results in the order its queries are written, with a hole where there is no answer
+ * to the text a query now has.
  */
 export function widgetResults<T>(
   widget: Widget,
@@ -168,9 +123,8 @@ export function widgetResults<T>(
 }
 
 /**
- * A heatmap's sketch, if it answers one of the widget's queries as written
- * now — the same rule as [[widgetResults]], for the one widget that is not in
- * the batch.
+ * A heatmap's sketch, if it answers one of the widget's queries as written now — the same rule as
+ * [[widgetResults]], for the one widget that is not in the batch.
  */
 export function widgetSketch<S extends { asked: string }>(
   widget: Widget,
@@ -192,21 +146,9 @@ type Said =
   | { kind: "answered"; warnings: Set<string> };
 
 /**
- * The warnings every answering widget on the dashboard carries, to be said
- * once above the grid instead of once per widget.
- *
- * The case this exists for is a service template's `$env` resolving to
- * nothing: every query mentions it, so every widget said the same sentence.
- * The hazard is concluding "every widget" from the ones that have spoken, so:
- *
- *   - **nothing is hoisted until every widget that asked has answered.** A
- *     widget still waiting might not carry the warning, and hoisting early
- *     would move a sentence out of it and back on the next render.
- *   - **a widget whose every query was refused is left out**, because a
- *     refusal has no warnings to compare — its silence is not disagreement.
- *     It still shows its own error.
- *   - **at least two widgets must share it.** One widget's warning is that
- *     widget's, and moving it away from the thing it is about helps nobody.
+ * The warnings that every answering widget carries, to be said once above the grid. Only once all
+ * have answered, or a sentence would jump; without the widgets whose every query was refused; and
+ * only if at least two share it.
  */
 export function sharedWarnings<
   R extends { status: string; warnings: readonly string[] },
@@ -239,9 +181,8 @@ export function sharedWarnings<
 }
 
 /**
- * The server's sentence for a variable bound to nothing, for each variable of
- * a dashboard. On a dashboard that is the "All" its own selector shows, so
- * the page leaves it out; elsewhere it is worth saying.
+ * The server's sentence for a variable bound to nothing. On a dashboard that is the "All" its own
+ * selector shows, so the page leaves it out.
  */
 export function unsetVariableWarnings(vars: readonly { name: string }[] | undefined): string[] {
   return (vars ?? [])

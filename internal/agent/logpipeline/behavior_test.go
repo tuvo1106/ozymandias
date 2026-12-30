@@ -203,7 +203,7 @@ func TestRails_MemoryIsBounded(t *testing.T) {
 	}
 }
 
-// TestRails_FlushKeepsArrivalOrderOnTies: requests timed out together, whose
+// Requests timed out together, whose
 // first lines share a received time, come out in the order they opened.
 func TestRails_FlushKeepsArrivalOrderOnTies(t *testing.T) {
 	p, clk := newPipeline(t, Spec{Source: "rails", RailsGroupTimeout: 5 * time.Second, RateLimit: -1})
@@ -223,8 +223,7 @@ func TestRails_FlushKeepsArrivalOrderOnTies(t *testing.T) {
 	}
 }
 
-// TestRails_ShutdownFlushKeepsArrivalOrder: FlushAll, on shutdown, emits the
-// open requests in the order they opened, ties included.
+// FlushAll, on shutdown, emits the open requests in the order they opened, ties included.
 func TestRails_ShutdownFlushKeepsArrivalOrder(t *testing.T) {
 	p, clk := newPipeline(t, Spec{Source: "rails", RateLimit: -1})
 	m := meta()
@@ -277,9 +276,8 @@ func TestPipeline_MultilineEventsStillMatchTheirFirstLinesPattern(t *testing.T) 
 	}
 }
 
-// TestRails_TheQueueIsBoundedAtTheCap: at the cap, eviction pops the queue
-// from the front, which keeps it bounded however many requests pass through.
-// (Below the cap, compaction does that: TestRails_TheQueueCompactsBelowTheCap.)
+// At the cap, eviction pops the queue from the front,
+// which keeps it bounded however many requests pass through.
 func TestRails_TheQueueIsBoundedAtTheCap(t *testing.T) {
 	p, _ := newPipeline(t, Spec{Source: "rails", RateLimit: -1})
 	p.Process(`[keepopen] Started GET "/long" for 1.1.1.1 at 2026-10-04 12:00:00 +0000`, meta())
@@ -318,9 +316,8 @@ func BenchmarkRails_NewRequestAtTheCap(b *testing.B) {
 	}
 }
 
-// TestRails_TheQueueCompactsBelowTheCap: below the cap nothing is evicted, so
-// only compaction keeps finished requests from piling up in the queue behind
-// one that stays open.
+// Below the cap nothing is evicted, so only compaction
+// keeps finished requests from piling up in the queue behind one that stays open.
 func TestRails_TheQueueCompactsBelowTheCap(t *testing.T) {
 	p, _ := newPipeline(t, Spec{Source: "rails", RateLimit: -1})
 	p.Process(`[keepopen] Started GET "/long" for 1.1.1.1 at 2026-10-04 12:00:00 +0000`, meta())
@@ -334,9 +331,7 @@ func TestRails_TheQueueCompactsBelowTheCap(t *testing.T) {
 	}
 }
 
-// TestRails_AFinishedRequestIsNeverEvicted: a request that completed is still
-// in the queue until it reaches the front. Eviction must skip it, not emit it
-// a second time as incomplete.
+// A request that completed is still in the queue until it reaches the front.
 func TestRails_AFinishedRequestIsNeverEvicted(t *testing.T) {
 	p, _ := newPipeline(t, Spec{Source: "rails", RateLimit: -1})
 	p.Process(`[done0001] Started GET "/quick" for 1.1.1.1 at 2026-10-04 12:00:00 +0000`, meta())
@@ -352,9 +347,8 @@ func TestRails_AFinishedRequestIsNeverEvicted(t *testing.T) {
 	}
 }
 
-// TestRails_AFlushThatEmptiesTheGrouperReleasesTheQueue: once no request is
-// open, nothing in the queue is live, so it is let go rather than held while
-// the source is quiet.
+// Once no request is open, nothing in
+// the queue is live, so it is let go rather than held while the source is quiet.
 func TestRails_AFlushThatEmptiesTheGrouperReleasesTheQueue(t *testing.T) {
 	p, clk := newPipeline(t, Spec{Source: "rails", RailsGroupTimeout: 5 * time.Second, RateLimit: -1})
 	m := meta()

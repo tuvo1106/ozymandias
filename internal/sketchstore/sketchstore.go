@@ -47,23 +47,12 @@ const (
 // carries unix seconds in 32 bits, which runs out in 2106.
 const MaxTimestamp = int64(math.MaxUint32)
 
-// ErrIDCollision means two different series hashed to the same id. See
-// [SeriesID].
+// ErrIDCollision means two different series hashed to the same id. See [SeriesID].
 var ErrIDCollision = errors.New("sketchstore: series id collision")
 
-// SeriesID is the 64-bit id a series is stored under: FNV-1a over its
-// canonical key.
-//
-// A hash rather than an assigned number, because the alternative is a second
-// source of truth for series identity that has to be kept in step with the
-// TSDB's across restarts, compactions and a head that forgets a series when
-// it truncates. A hash needs no coordination: given a [tsdb.SeriesRef], any
-// process can compute where its sketches live.
-//
-// The cost is that two series can collide — about one chance in 37 million at
-// a hundred thousand series. The store keeps the canonical key beside the id
-// so it can tell, and a collision is a rejection with a name in it rather
-// than two metrics quietly sharing a percentile.
+// SeriesID is the 64-bit id a series is stored under: FNV-1a over its canonical key. A hash needs
+// no coordination with the TSDB's ids. Two series may collide, so the store keeps the key beside
+// the id and rejects the second.
 func SeriesID(ref tsdb.SeriesRef) uint64 {
 	h := fnv.New64a()
 	_, _ = h.Write([]byte(ref.Key()))
@@ -84,9 +73,8 @@ type Entry struct {
 	Points []Point
 }
 
-// AppendResult reports what Append stored. Per-series problems come back
-// here rather than as an error, so one bad series does not fail a batch —
-// the same contract [tsdb.MetricStore] has.
+// AppendResult reports what Append stored. Per-series problems come back here rather than as an
+// error, so one bad series does not fail a batch — the same contract [tsdb.MetricStore] has.
 type AppendResult struct {
 	Series, Points int
 	Rejected       []tsdb.Rejected
@@ -107,19 +95,16 @@ type Options struct {
 	Retention time.Duration
 	// Grace holds sketches past the retention cutoff.
 	//
-	// The two stores round the window differently and cannot be made to
-	// agree: the TSDB drops a whole block once its *newest* sample is older
-	// than retention, so a sample survives for up to one block range past
-	// the cutoff, while a sketch is a single key that goes exactly on it.
-	// Whichever way that gap falls, one store outlives the other — the only
-	// choice is which.
+	// The two stores round the window differently and cannot be made to agree: the TSDB drops a
+	// whole block once its *newest* sample is older than retention, so a sample survives for up to
+	// one block range past the cutoff, while a sketch is a single key that goes exactly on it.
+	// Whichever way that gap falls, one store outlives the other — the only choice is which.
 	//
-	// Sketches outliving counts is the harmless direction. A sketch is only
-	// ever reached through its `<metric>.count` series, so one whose count
-	// is gone is invisible: it costs disk until the next sweep and nothing
-	// else. The other way round is a visible wrong answer — the count chart
-	// draws a line and p95 returns null over the same minutes. So set this
-	// to the TSDB's block range and let the sketches lag.
+	// Sketches outliving counts is the harmless direction. A sketch is only ever reached through
+	// its `<metric>.count` series, so one whose count is gone is invisible: it costs disk until the
+	// next sweep and nothing else. The other way round is a visible wrong answer — the count chart
+	// draws a line and p95 returns null over the same minutes. So set this to the TSDB's block
+	// range and let the sketches lag.
 	Grace time.Duration
 	// DeferSync leaves the fsync out of Append: Append returns once the sketches are written to
 	// Pebble's WAL, and Sync makes everything appended before the call durable. It is for a
@@ -134,16 +119,9 @@ type Options struct {
 	Registry *selfmetrics.Registry
 }
 
-// Store keeps one DDSketch per series per bucket in Pebble.
-//
-// Why a separate store at all: a sketch is a kilobyte of buckets, not a
-// float64, so the TSDB's chunk encoding — which exists to spend a handful of
-// bits on a sample whose value barely moved — has nothing to offer it. What
-// the two do share is *identity*: a sketch series is selected through the
-// TSDB's index like any other, by way of the `<metric>.count` series the
-// intake writes beside every sketch. See docs/adr/ADR-0015.
-//
-// Safe for concurrent use.
+// Store keeps one DDSketch per series per bucket in Pebble, apart from the TSDB, whose chunk
+// encoding has nothing to offer a kilobyte of buckets. A series is selected through the TSDB's
+// index, by its `<metric>.count` (ADR-0015). Safe for concurrent use.
 type Store struct {
 	db        *pebbledir.DB
 	deferSync bool
@@ -152,26 +130,23 @@ type Store struct {
 	clock     clock.Clock
 	log       *slog.Logger
 
-	// sweepMu keeps Truncate away from in-flight appends. Retention decides
-	// a series is empty, then deletes its index entry; an append that lands
-	// between those two steps writes points and — finding the id already
-	// known — does not rewrite the index entry that is about to be deleted.
-	// The series is then points with no index, which no later sweep finds.
-	// Appends hold it shared, so they still run concurrently with each other.
+	// sweepMu keeps Truncate away from in-flight appends. Retention decides a series is empty, then
+	// deletes its index entry; an append that lands between those two steps writes points and —
+	// finding the id already known — does not rewrite the index entry that is about to be deleted.
+	// The series is then points with no index, which no later sweep finds. Appends hold it shared,
+	// so they still run concurrently with each other.
 	sweepMu sync.RWMutex
 
-	// mu guards ids, the canonical key of every series the store holds. It
-	// is loaded at Open and is what retention sweeps and what collisions are
-	// detected against. Never taken while holding sweepMu's write lock for
-	// anything but a map operation.
+	// mu guards ids, the canonical key of every series the store holds. It is loaded at Open and is
+	// what retention sweeps and what collisions are detected against. Never taken while holding
+	// sweepMu's write lock for anything but a map operation.
 	mu  sync.RWMutex
 	ids map[uint64]string
 
 	closeOnce sync.Once
-	// closed is read by Stats, which outlives the store: the gauges built on
-	// it stay registered on the server's registry, and Pebble panics on any
-	// operation after Close. A scrape arriving during shutdown must get a
-	// number, not take the process down with it.
+	// closed is read by Stats, which outlives the store: the gauges built on it stay registered on
+	// the server's registry, and Pebble panics on any operation after Close. A scrape arriving
+	// during shutdown must get a number, not take the process down with it.
 	closed atomic.Bool
 
 	appended, rejected, collisions *selfmetrics.Counter
@@ -220,9 +195,8 @@ func Open(opts Options) (*Store, error) {
 	return s, nil
 }
 
-// loadIDs reads the series keyspace into memory. It is one entry per series,
-// not per point, so it stays small enough to hold: a hundred thousand series
-// is a few megabytes.
+// loadIDs reads the series keyspace into memory. It is one entry per series, not per point, so it
+// stays small enough to hold: a hundred thousand series is a few megabytes.
 func loadIDs(db *pebble.DB) (ids map[uint64]string, err error) {
 	ids = map[uint64]string{}
 	it, err := db.NewIter(&pebble.IterOptions{
@@ -251,10 +225,8 @@ func pointKey(id uint64, tsSec int64) []byte {
 	return k
 }
 
-// seriesEnd is the exclusive upper bound covering every point of one series.
-// It is a point key with the highest timestamp plus a trailing byte, which
-// sorts after every 13-byte key with the same id — and unlike "the next id"
-// it cannot overflow at the top of the keyspace.
+// seriesEnd is the exclusive upper bound of one series' points: the highest timestamp and a
+// trailing byte. "The next id" would overflow at the top of the keyspace.
 func seriesEnd(id uint64) []byte {
 	return append(pointKey(id, MaxTimestamp), 0xff)
 }
@@ -334,14 +306,8 @@ func (s *Store) append(ctx context.Context, entries []Entry) (res AppendResult, 
 	return res, nil
 }
 
-// encodePoints turns one series' points into the keys and values they will
-// be written under, or fails without having written anything.
-//
-// Encoding first and writing second is the whole point. A loop that wrote as
-// it encoded would leave the points before a failure committed with the rest
-// of the batch while its caller skipped the series-index entry — points no
-// sweep would ever find, because retention walks the index. Nothing is
-// half-written if nothing is written until everything is encoded.
+// encodePoints encodes all of a series' points before any is written. A failure half-way would
+// otherwise leave points without an index entry, which no sweep would find.
 func encodePoints(id uint64, points []Point) ([]keyValue, error) {
 	out := make([]keyValue, 0, len(points))
 	for _, p := range points {
@@ -361,20 +327,14 @@ func encodePoints(id uint64, points []Point) ([]keyValue, error) {
 	return out, nil
 }
 
-// keyValue is one encoded point, ready to write.
-//
-// A point replaces the point already in its bucket, which is what makes the
-// agent's at-least-once delivery safe: a redelivered payload writes the same
-// bytes again. It is also why the intake writes the `.count` scalar first and
-// stores sketches only for the buckets the TSDB accepted — the TSDB is
-// append-only, so letting it rule on ordering keeps one decision, not two.
+// keyValue is one encoded point. It replaces the point in its bucket, which makes a redelivery
+// harmless.
 type keyValue struct {
 	key, value []byte
 }
 
-// claim returns the id for ref, refusing one that another series already
-// holds. newIDs carries the claims made earlier in the same batch, which are
-// not in s.ids yet.
+// claim returns the id for ref, refusing one that another series already holds. newIDs carries the
+// claims made earlier in the same batch, which are not in s.ids yet.
 func (s *Store) claim(ref tsdb.SeriesRef, newIDs map[uint64]string) (uint64, error) {
 	if err := ref.Validate(); err != nil {
 		return 0, err
@@ -399,13 +359,8 @@ func (s *Store) known(id uint64) string {
 	return s.ids[id]
 }
 
-// Read returns one series' sketches in [fromMs, toMs], ascending by time.
-// Both bounds are inclusive, as they are for [tsdb.MetricStore.Select].
-//
-// It materializes the whole window, so it is for callers that know the window
-// is small — tests, and anything holding a handful of buckets. The query path
-// uses [Store.ReadEach], because a year of one series is three million
-// sketches and this would hold all of them at once.
+// Read returns one series' sketches in [fromMs, toMs], both inclusive, by time. It holds them all,
+// so it is for small windows; the query path uses [Store.ReadEach].
 func (s *Store) Read(ctx context.Context, ref tsdb.SeriesRef, fromMs, toMs int64) ([]Point, error) {
 	var out []Point
 	err := s.ReadEach(ctx, ref, fromMs, toMs, func(p Point) error {
@@ -415,15 +370,9 @@ func (s *Store) Read(ctx context.Context, ref tsdb.SeriesRef, fromMs, toMs int64
 	return out, err
 }
 
-// ReadEach calls fn with each of one series' sketches in [fromMs, toMs],
-// ascending by time, and stops early if fn returns an error.
-//
-// Streaming rather than returning a slice, because nothing bounds how many
-// points a window holds. A query may cover a year, agents flush every ten
-// seconds, and the query layer's own limit is on output *buckets*, not on
-// stored points — so a single series can be three million sketches. Folding
-// each one into its bucket as it arrives costs the buckets; collecting them
-// first costs the window.
+// ReadEach calls fn with each of one series' sketches in [fromMs, toMs], by time, and stops if fn
+// returns an error. It streams, because nothing bounds a window: a year of one series is three
+// million sketches.
 func (s *Store) ReadEach(ctx context.Context, ref tsdb.SeriesRef, fromMs, toMs int64, fn func(Point) error) error {
 	// An abandoned read (pebbledir.Do) must not call fn after this returns.
 	var mu sync.Mutex
@@ -495,13 +444,8 @@ func clampSeconds(ms int64) int64 {
 	return min(ms/1000, MaxTimestamp)
 }
 
-// Truncate deletes every sketch older than beforeMs and forgets series left
-// with nothing. It returns how many series were dropped entirely.
-//
-// One DeleteRange per series rather than one scan of everything: the key
-// orders by series first and time second, so "older than t" is not a range —
-// it is one range per series, and a store with a hundred thousand series
-// issues a hundred thousand tiny tombstones rather than reading every point.
+// Truncate deletes every sketch older than beforeMs and forgets the series left with none, whose
+// number it returns. One DeleteRange per series, because the key orders by series before time.
 func (s *Store) Truncate(ctx context.Context, beforeMs int64) (droppedSeries int, err error) {
 	if err := errors.Join(ctx.Err(), s.db.Broken()); err != nil {
 		return 0, err
@@ -606,13 +550,9 @@ func (s *Store) Stats() Stats {
 	return Stats{Series: series, DiskBytes: bytes}
 }
 
-// Backup writes a consistent copy of the store into dst, which must not exist,
-// while the store keeps serving. The log is flushed first (WithFlushedWAL), so
-// a write that was acknowledged without an fsync is in the copy too. Pebble's checkpoint hard-links the immutable
-// SSTables (copying across filesystems) and copies the write-ahead log and
-// manifest at one instant, which is the one thing a plain file copy of a live
-// Pebble directory cannot do: its background compactions rewrite files while a
-// copy runs.
+// Backup writes a consistent copy into dst, which must not exist, while the store keeps serving.
+// The log is flushed first, so a write acknowledged without an fsync is in the copy too. A plain
+// copy of a live Pebble directory would not be consistent.
 func (s *Store) Backup(dst string) error {
 	if s.closed.Load() {
 		return errors.New("sketchstore: backup of a closed store")
@@ -647,12 +587,9 @@ func (s *Store) Broken() error { return s.db.Broken() }
 // owns durability, and a test of how the server opened its stores, can ask.
 func (s *Store) DeferSync() bool { return s.deferSync }
 
-// Sync makes every sketch appended before the call durable: one fsync of Pebble's WAL, however
-// many Appends it covers. It is what a DeferSync store owes its caller before the caller forgets
-// the batch; for any other store it is a redundant fsync.
-//
-// It writes an empty marker record with the Sync option. Pebble's WAL is one ordered file, so
-// the fsync that makes the marker durable makes everything before it durable too.
+// Sync makes every sketch appended before the call durable. It fsyncs an empty marker record:
+// Pebble's WAL is one ordered file, so everything before the marker is durable too. A DeferSync
+// store needs it before the caller forgets the batch.
 func (s *Store) Sync() error {
 	if s.closed.Load() {
 		return errors.New("sketchstore: closed")

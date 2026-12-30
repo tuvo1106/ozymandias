@@ -17,9 +17,8 @@ const (
 	MaxDecompressedBytes = 16 << 20
 	// MaxSeriesPerRequest bounds one /v1/series body; the forwarder splits.
 	MaxSeriesPerRequest = 5000
-	// MaxFutureSkew is how far ahead of the receiver's clock a point may be.
-	// Beyond that it is a clock bug, and accepting it would pin a series'
-	// "latest" value in the future.
+	// MaxFutureSkew is how far ahead of the receiver's clock a point may be. Beyond that it is a
+	// clock bug, and accepting it would pin a series' "latest" value in the future.
 	MaxFutureSkew = 10 * time.Minute
 
 	HeaderAgentVersion = "X-Ozy-Agent-Version"
@@ -136,14 +135,9 @@ func (r Rejection) String() string {
 	return fmt.Sprintf("series[%d] %q: %s", r.Index, r.Metric, r.Reason)
 }
 
-// DecodeSeries parses a /v1/series body and validates each series on its own
-// (§C): the valid ones come back with canonical (sorted, de-duplicated) tags,
-// the invalid ones as rejections. The error is reserved for a body that is
-// not a series payload at all — the only case where a 400 is the right answer.
-//
-// The unit of rejection is the series, not the point: a series with one bad
-// point is refused whole. Agents send one or a few points per series, and a
-// rule this simple is easy for any third-party sender to predict.
+// DecodeSeries parses a /v1/series body and validates each series on its own (§C): the valid ones
+// with canonical tags, the others as rejections. A series with one bad point is refused whole. The
+// error means the body is not a series payload at all.
 func DecodeSeries(body []byte, opts DecodeOptions) ([]Series, []Rejection, error) {
 	var raw struct {
 		Series []json.RawMessage `json:"series"`

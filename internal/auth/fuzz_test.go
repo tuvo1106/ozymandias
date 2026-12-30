@@ -5,10 +5,8 @@ import (
 	"testing"
 )
 
-// FuzzIngest_OnlyTheRealKeyIsAdmitted: the X-Ozy-Key header is the one thing an unauthenticated client controls
-// that decides whether its request is let in. Whatever it holds, only the exact key gets through, and
-// anything else is a 401, not a panic or a 500. (net/http trims spaces around a header value on the
-// wire; these requests skip the wire, so the value arrives as given.)
+// The X-Ozy-Key header is the one thing an
+// unauthenticated client controls that decides whether its request is let in.
 func FuzzIngest_OnlyTheRealKeyIsAdmitted(f *testing.F) {
 	for _, s := range []string{"", "ozy_", "ozy_wrong", "KEY", "KEY ", " KEY", "KEYKEY", "\x00", "KEY\x00", "Bearer KEY", "\xff\xfe"} {
 		f.Add(s)

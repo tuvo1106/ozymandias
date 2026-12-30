@@ -82,11 +82,8 @@ func IsPermanent(err error) bool {
 	return errors.As(err, &p)
 }
 
-// postJSON is the shared HTTP delivery: POST body, 2xx is success, 429 and 5xx
-// are worth retrying, any other status is permanent.
-//
-// The response body is read (at most 1 KiB) only to put it in the error: a
-// Discord 400 says which field it disliked, which is the whole diagnosis.
+// postJSON delivers over HTTP: 2xx is success, 429 and 5xx are worth retrying, anything else
+// is permanent. The error carries up to 1 KiB of the answer.
 func postJSON(ctx context.Context, client *http.Client, url string, headers map[string]string, body any) error {
 	b, err := json.Marshal(body)
 	if err != nil {
@@ -186,8 +183,7 @@ type discordEmbed struct {
 type discordBody struct {
 	Username string         `json:"username"`
 	Embeds   []discordEmbed `json:"embeds"`
-	// AllowedMentions is empty: a message template is not a way to @everyone
-	// a Discord server.
+	// AllowedMentions is empty: a message template is not a way to @everyone a Discord server.
 	AllowedMentions struct {
 		Parse []string `json:"parse"`
 	} `json:"allowed_mentions"`
@@ -245,10 +241,9 @@ func (l *Log) Notify(_ context.Context, n Notification) error {
 	return nil
 }
 
-// Broken is a notifier that could not be built — its secret's environment
-// variable is unset, say. It is kept rather than dropped so that a message
-// mentioning it records a notify_failed event with the reason, where a dropped
-// one would be a notification that silently went nowhere.
+// Broken is a notifier that could not be built — its secret's environment variable is unset, say.
+// It is kept rather than dropped so that a message mentioning it records a notify_failed event with
+// the reason, where a dropped one would be a notification that silently went nowhere.
 type Broken struct{ Reason error }
 
 // Notify implements Notifier.

@@ -11,8 +11,7 @@ import (
 )
 
 // powerCut returns what a store holds after the power fails: Pebble's filesystem keeps only
-// what was fsynced, so a write that was never synced is gone. It is the test the ordering of
-// the queue consumer's commit rests on: a store that has not synced has not made anything safe.
+// what was fsynced, so a write that was never synced is gone.
 func powerCut(t *testing.T, fs *vfs.MemFS, s *Store, o Options) *Store {
 	t.Helper()
 	fs.SetIgnoreSyncs(true) // from here on nothing reaches the "disk"

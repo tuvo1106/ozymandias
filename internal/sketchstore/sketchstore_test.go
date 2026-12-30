@@ -37,8 +37,7 @@ func ref(metric string, tags ...string) tsdb.SeriesRef {
 	return tsdb.NewSeriesRef(metric, tags)
 }
 
-// sketchOf builds a sketch over values, failing the test rather than the
-// caller's line of sight.
+// sketchOf builds a sketch over values, failing the test rather than the caller's line of sight.
 func sketchOf(t *testing.T, values ...float64) *sketch.Sketch {
 	t.Helper()
 	s := sketch.NewDefault()
@@ -132,9 +131,7 @@ func TestStore_ReadIsInclusiveAndOrdered(t *testing.T) {
 	}
 }
 
-// A redelivered payload must not double-count. The agent retries until ozyd
-// acknowledges, so the same bucket arrives twice whenever an acknowledgement
-// is lost, and a store that merged would turn every retry into inflation.
+// A redelivered payload must not double-count.
 func TestStore_AppendingTheSameBucketTwiceReplaces(t *testing.T) {
 	s := open(t, Options{})
 	r := ref("d", "k:v")
@@ -192,9 +189,7 @@ func TestStore_SurvivesAReopen(t *testing.T) {
 	assertSameSketch(t, got[0].Sketch, orig)
 }
 
-// Two series that hash alike would otherwise share a percentile. The store
-// keeps the canonical key beside the id so it can tell, and says which series
-// it refused.
+// Two series that hash alike would otherwise share a percentile.
 func TestStore_RejectsAnIDCollision(t *testing.T) {
 	s := open(t, Options{})
 	held := ref("d", "k:v")
@@ -427,9 +422,8 @@ func TestStore_RespectsContextCancellation(t *testing.T) {
 	}
 }
 
-// A data directory that cannot be opened is a startup failure, not a first-
-// write failure: an operator finds out when they start the process, which is
-// when they are looking.
+// A data directory that cannot be opened is a startup failure, not a first- write failure: an
+// operator finds out when they start the process, which is when they are looking.
 func TestStore_OpenFailsLoudlyOnAnUnusableDir(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "not-a-dir")
 	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
@@ -457,9 +451,8 @@ func TestStore_ReadsClampToTheKeyRange(t *testing.T) {
 	}
 }
 
-// A point at the very top of the key range is still readable: the upper bound
-// of a whole-series scan cannot be "the next timestamp", because there isn't
-// one.
+// A point at the very top of the key range is still readable: the upper bound of a
+// whole-series scan cannot be "the next timestamp", because there isn't one.
 func TestStore_ThePointAtTheTopOfTheKeyRange(t *testing.T) {
 	s := open(t, Options{})
 	r := ref("d", "k:v")
@@ -474,9 +467,7 @@ func TestStore_ThePointAtTheTopOfTheKeyRange(t *testing.T) {
 	}
 }
 
-// Keys come off the same disk the values do. A key of the wrong length means
-// something wrote bytes this store did not, and reading past it would hand
-// the query layer a timestamp assembled from whatever followed.
+// Keys come off the same disk the values do.
 func TestStore_RejectsMalformedKeys(t *testing.T) {
 	t.Run("in the point keyspace", func(t *testing.T) {
 		s := open(t, Options{})
@@ -535,10 +526,8 @@ func TestStore_SweepHonoursGrace(t *testing.T) {
 	}
 }
 
-// ReadEach exists so a query over a long window does not hold every sketch it
-// touches in memory at once. Nothing about the returned values can show that,
-// so what is pinned here is the observable half: the callback sees each point
-// as it is read, and stopping stops the read.
+// ReadEach exists so a query over a long window does not hold every sketch it touches in
+// memory at once.
 func TestStore_ReadEachStreamsAndStopsEarly(t *testing.T) {
 	s := open(t, Options{})
 	r := ref("d", "k:v")
@@ -568,9 +557,7 @@ func TestStore_ReadEachStreamsAndStopsEarly(t *testing.T) {
 	}
 }
 
-// Stats is read by the /metrics handler, which has no idea whether shutdown
-// has run. Pebble panics on a closed DB, so a shutdown racing a scrape would
-// take the process down on the way out.
+// Stats is read by the /metrics handler, which has no idea whether shutdown has run.
 func TestStore_StatsAfterClose(t *testing.T) {
 	s, err := Open(Options{Dir: t.TempDir()})
 	if err != nil {
@@ -585,9 +572,7 @@ func TestStore_StatsAfterClose(t *testing.T) {
 	}
 }
 
-// Retention decides a series is empty and then deletes its index entry. An
-// append landing in between would leave live points that no later sweep can
-// find, because a sweep walks the index. Run under -race.
+// Retention decides a series is empty and then deletes its index entry.
 func TestStore_SweepingWhileAppending(t *testing.T) {
 	clk := testutil.NewFakeClock(time.Unix(10_000, 0))
 	s := open(t, Options{Clock: clk, Retention: time.Hour})
@@ -635,10 +620,7 @@ func TestStore_SweepingWhileAppending(t *testing.T) {
 	}
 }
 
-// A point that cannot be encoded fails the whole series rather than writing
-// the ones before it. A half-written series is worse than a rejected one: the
-// caller is told nothing landed, so nothing retries, and the keys that did
-// land are outside the window the intake believes it wrote.
+// A point that cannot be encoded fails the whole series rather than writing the ones before it.
 func TestStore_ABadPointWritesNoneOfItsSeries(t *testing.T) {
 	s := open(t, Options{})
 	r := ref("d", "k:v")

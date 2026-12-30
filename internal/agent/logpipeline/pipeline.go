@@ -10,11 +10,10 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// DefaultRateLimit is the lines per second a source may emit when rate_limit is
-// not set: none. A limit drops the excess for good, and the limiter is driven
-// by the poll's clock, so a backlog read after an ozyd outage (many seconds of
-// lines in one poll) would look like a storm and be mostly dropped although the
-// app never exceeded its rate. A limit is therefore opt-in, for a source known
+// DefaultRateLimit is the lines per second a source may emit when rate_limit is not set: none. A
+// limit drops the excess for good, and the limiter is driven by the poll's clock, so a backlog read
+// after an ozyd outage (many seconds of lines in one poll) would look like a storm and be mostly
+// dropped although the app never exceeded its rate. A limit is therefore opt-in, for a source known
 // to be able to flood.
 const DefaultRateLimit = 0
 
@@ -85,9 +84,8 @@ func (t *Totals) Stats() Stats {
 	}
 }
 
-// Pipeline turns lines into logs: exclude, rate-limit, parse, remap, redact.
-// It is safe for use by one goroutine at a time (a source's tailer); the
-// counters can be read from any.
+// Pipeline turns lines into logs: exclude, rate-limit, parse, remap, redact. It is safe for use by
+// one goroutine at a time (a source's tailer); the counters can be read from any.
 type Pipeline struct {
 	source  string
 	parsers []parser
@@ -178,8 +176,7 @@ func (p *Pipeline) Process(line string, m Meta) []wire.Log {
 	return []wire.Log{p.finish(pr.fields, m, ok)}
 }
 
-// Flush emits the Rails requests that have been open too long. The tailer
-// calls it on its tick.
+// Flush emits the Rails requests that have been open too long. The tailer calls it on its tick.
 func (p *Pipeline) Flush(now time.Time) []wire.Log {
 	if p.rails == nil {
 		return nil
@@ -329,8 +326,7 @@ func takeTrace(fields map[string]any, l *wire.Log) {
 	}
 }
 
-// numberOrNumeric reports whether v is a number (or a numeric string a grok
-// pattern left as text).
+// numberOrNumeric reports whether v is a number (or a numeric string a grok pattern left as text).
 func numberOrNumeric(v any) (float64, bool) {
 	switch v := v.(type) {
 	case int64:

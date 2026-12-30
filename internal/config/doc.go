@@ -1,6 +1,5 @@
-// Package config loads ozymandias's YAML configuration and defines the
-// ozyd server's settings. The agent's settings live in
-// internal/agent/config and use the same loader.
+// Package config loads ozymandias's YAML configuration and defines the ozyd server's settings. The
+// agent's settings live in internal/agent/config and use the same loader.
 //
 // A setting's value is decided in layers, each overriding the last:
 //

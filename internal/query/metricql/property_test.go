@@ -8,15 +8,8 @@ import (
 	"pgregory.net/rapid"
 )
 
-// The round trip is the property that makes the printer trustworthy: the
-// canonical text of a query means exactly the query it was printed from.
-// Everything downstream leans on it — the API echoes a normalized "query",
-// dashboards are diffed as text, and the fuzz target below compares a parse
-// against a re-parse rather than against an expectation written by hand.
-//
-// Generating ASTs rather than text is what makes it a real test: a generator
-// of text can only produce queries someone thought to write, while this one
-// produces trees the parser would have to be wrong to reject.
+// The round trip is the property that makes the printer trustworthy: the canonical text of a
+// query means exactly the query it was printed from.
 func TestProperty_PrintThenParseIsIdentity(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		want := nodeGen(0).Draw(t, "ast")
@@ -53,10 +46,9 @@ func TestProperty_PrintingIsIdempotentOverText(t *testing.T) {
 	})
 }
 
-// nodeGen draws an expression. depth bounds the recursion well inside
-// MaxDepth so that a generated tree is always one the parser accepts — the
-// property under test is the round trip, not the depth limit, which has its
-// own test.
+// nodeGen draws an expression. depth bounds the recursion well inside MaxDepth so that a
+// generated tree is always one the parser accepts — the property under test is the round trip,
+// not the depth limit, which has its own test.
 func nodeGen(depth int) *rapid.Generator[Node] {
 	return rapid.Custom(func(t *rapid.T) Node {
 		kind := 0

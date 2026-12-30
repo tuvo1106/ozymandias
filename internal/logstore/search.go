@@ -49,12 +49,10 @@ type SearchOpts struct {
 // SearchResult is a page of logs.
 type SearchResult struct {
 	Logs []wire.Log
-	// Cursor continues the search after the last log returned; empty when
-	// there is nothing more.
+	// Cursor continues the search after the last log returned; empty when there is nothing more.
 	Cursor string
-	// Truncated means the scan budget ran out. What came back is still a
-	// correct prefix in the requested order, and Cursor continues from it, but
-	// logs further along were not examined.
+	// Truncated means the scan budget ran out. What came back is still a correct prefix in the
+	// requested order, and Cursor continues from it, but logs further along were not examined.
 	Truncated bool
 	Stats     Stats
 }
@@ -218,11 +216,8 @@ func (c fileCache) close() {
 	}
 }
 
-// ruledOut reports whether the run's block certainly holds no log matching its
-// query, by its bloom filter. It reads only the filter (a few KiB), never the
-// block. Anything doubtful (no filter, a filter that fails its checksum, a file
-// that cannot be read) answers false: the block is then read, which is slower
-// and always correct.
+// ruledOut reports whether the run's block certainly holds no match, by its bloom filter
+// alone. Anything doubtful answers false.
 func (r *run) ruledOut(files fileCache) bool {
 	if !r.isBlock || r.need.None() {
 		return false
@@ -235,9 +230,8 @@ func (r *run) ruledOut(files fileCache) bool {
 	return ok && !b.mayMatch(r.need)
 }
 
-// load returns a run's entries. A block that has been deleted since the
-// snapshot (retention) loads as nothing, not an error: the logs it held are
-// gone, which is what retention means.
+// load returns a run's entries. A block that has been deleted since the snapshot (retention) loads
+// as nothing, not an error: the logs it held are gone, which is what retention means.
 func (r *run) load(files fileCache) ([]rawEntry, error) {
 	if !r.isBlock {
 		return r.entries, nil
@@ -252,14 +246,9 @@ func (r *run) load(files fileCache) ([]rawEntry, error) {
 	return readBlock(f, r.meta)
 }
 
-// Search returns the logs matching q in [from, to] (unix ms, both ends
-// inclusive), newest first by default, a page at a time.
-//
-// The index selects streams, then a lazy merge reads only the blocks whose
-// time range could still contribute to the next log in order: each block is
-// decoded when the merge reaches its newest (or oldest) timestamp, so a
-// newest-first search for 100 lines decodes a few blocks of the newest
-// streams, not the week.
+// Search returns the logs matching q in [from, to] (unix ms, inclusive), newest first by default, a
+// page at a time. The index picks the streams, and a lazy merge decodes a block only when it could
+// hold the next log.
 func (s *Store) Search(ctx context.Context, q logql.Node, from, to int64, opts SearchOpts) (*SearchResult, error) {
 	limit := opts.Limit
 	if limit <= 0 {

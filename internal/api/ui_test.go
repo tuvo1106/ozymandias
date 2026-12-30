@@ -51,8 +51,7 @@ func TestUI_FallsBackToIndexForClientRoutes(t *testing.T) {
 	}
 }
 
-// A stale page asking for an old asset hash must get a 404, not HTML
-// masquerading as JavaScript.
+// A stale page asking for an old asset hash must get a 404, not HTML masquerading as JavaScript.
 func TestUI_MissingAssetIsNotFound(t *testing.T) {
 	for _, p := range []string{"/assets/app-old999.js", "/assets/sub"} {
 		if rec := serve(UI(built), p); rec.Code != http.StatusNotFound {

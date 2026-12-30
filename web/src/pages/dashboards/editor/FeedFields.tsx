@@ -1,7 +1,6 @@
 /**
- * The inputs for the widgets that draw from their own API: a monitor
- * summary's filter, an alert value's monitor, a service summary's
- * environment. Which one shows is the type's `feed` rule.
+ * The inputs for the widgets that draw from their own API: a monitor summary's filter, an alert
+ * value's monitor, a service summary's environment. Which one shows is the type's `feed` rule.
  */
 import type { MonitorStatusName, MonitorSummaryFilter, Widget } from "../../../lib/dashboard";
 import type { TypeRules } from "../../../lib/dashboardEditor";

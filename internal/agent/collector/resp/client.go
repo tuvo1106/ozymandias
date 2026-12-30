@@ -44,11 +44,10 @@ type Conn struct {
 	broken error
 }
 
-// Dial connects to addr — "host:port", or a path starting with "/" for a
-// unix socket — then authenticates and selects the database as opts say.
-// A failure at any step closes the connection, and an AUTH refusal comes
-// back as a [*ServerError] (Code WRONGPASS, NOAUTH, …) so the check can tell
-// a wrong password from an unreachable server.
+// Dial connects to addr — "host:port", or a path starting with "/" for a unix socket — then
+// authenticates and selects the database as opts say. A failure at any step closes the connection,
+// and an AUTH refusal comes back as a [*ServerError] (Code WRONGPASS, NOAUTH, …) so the check can
+// tell a wrong password from an unreachable server.
 func Dial(ctx context.Context, addr string, opts Options) (*Conn, error) {
 	if opts.Timeout <= 0 {
 		opts.Timeout = 5 * time.Second
@@ -84,14 +83,11 @@ func Dial(ctx context.Context, addr string, opts Options) (*Conn, error) {
 	return c, nil
 }
 
-// Do sends one command and reads its reply. An error reply returns the value
-// and a [*ServerError]; the connection stays usable. Any other error — I/O, a
-// deadline, [ErrProtocol], [ErrTooLarge] — breaks the connection, because
-// the reply stream is no longer in step with the requests, and every later
-// Do returns [ErrClosed].
+// Do sends one command and reads its reply. A [*ServerError] leaves the connection usable. Any
+// other error breaks it, because replies no longer match requests, and every later Do returns
+// [ErrClosed].
 //
-// The deadline is the context's or Timeout from now, whichever is earlier;
-// cancelling ctx interrupts a blocked read or write at once.
+// The deadline is ctx's or Timeout from now, whichever is earlier.
 func (c *Conn) Do(ctx context.Context, args ...string) (Value, error) {
 	if len(args) == 0 {
 		return Value{}, errors.New("resp: empty command")
@@ -126,11 +122,8 @@ func (c *Conn) Do(ctx context.Context, args ...string) (Value, error) {
 	return v, v.Err()
 }
 
-// ctxErr prefers the context's error when the context is why the I/O failed,
-// so a caller sees context.Canceled or DeadlineExceeded rather than an i/o
-// timeout it never set. The socket deadline is the context's own deadline,
-// and the socket can notice it before the context's timer has fired, so a
-// timeout at or after that deadline counts too.
+// ctxErr prefers the context's error when the context is why the I/O failed. The socket can
+// notice the shared deadline first, so a timeout at or after it counts too.
 func (c *Conn) ctxErr(ctx context.Context, err error) error {
 	if cerr := ctx.Err(); cerr != nil {
 		return fmt.Errorf("%w (%w)", cerr, err)
@@ -148,9 +141,8 @@ func (c *Conn) breakWith(err error) error {
 	return err
 }
 
-// Info runs INFO for the given sections (none means the server's default
-// set) and parses the reply. A server answering with anything other than a
-// string is a protocol error.
+// Info runs INFO for the given sections (none means the server's default set) and parses the reply.
+// A server answering with anything other than a string is a protocol error.
 func (c *Conn) Info(ctx context.Context, sections ...string) (Info, error) {
 	v, err := c.Do(ctx, append([]string{"INFO"}, sections...)...)
 	if err != nil {

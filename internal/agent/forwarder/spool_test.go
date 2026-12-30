@@ -124,8 +124,7 @@ func (e *spoolEnv) gauge(name string) float64 {
 // while the disk has room, and what arrives is oldest first.
 func TestForwarder_OverflowSpillsToDiskAndDeliversInOrder(t *testing.T) {
 	e := newSpoolEnv(t)
-	f := e.forwarder(t, t.TempDir(), 400)
-	defer func() { _ = f.Shutdown(context.Background()) }()
+	f := e.unstarted(t.TempDir(), 400) // nothing spills while the oldest payload is in flight
 	const n = 12
 	for i := range n {
 		f.Submit(one(fmt.Sprintf("s%02d", i)))
@@ -137,6 +136,8 @@ func TestForwarder_OverflowSpillsToDiskAndDeliversInOrder(t *testing.T) {
 		t.Fatal("nothing spilled: the memory cap was never reached, so this tests nothing")
 	}
 	e.in.up.Store(true)
+	f.Start()
+	defer func() { _ = f.Shutdown(context.Background()) }()
 	e.drain(t, n)
 	for i, got := range e.in.got() {
 		if want := fmt.Sprintf("/v1/series s%02d", i); got != want {

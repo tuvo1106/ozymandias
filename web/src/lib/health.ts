@@ -1,7 +1,6 @@
 /**
- * Client for ozyd's `GET /healthz` (docs/api.md), plus the formatting the
- * UI needs to show it. Pure functions take their dependencies (fetch) as
- * arguments so they are testable without a server.
+ * Client for ozyd's `GET /healthz` (docs/api.md), plus the formatting the UI needs to show it. Pure
+ * functions take their dependencies (fetch) as arguments so they are testable without a server.
  */
 
 /** The /healthz response body. */
@@ -13,9 +12,8 @@ export interface Health {
 }
 
 /**
- * Fetches and validates /healthz. Throws with a readable message on network
- * failure, a non-2xx status or a body that isn't a health document — the
- * caller shows that message as-is.
+ * Fetches and validates /healthz. Throws with a readable message on network failure, a non-2xx
+ * status or a body that isn't a health document — the caller shows that message as-is.
  */
 export async function fetchHealth(fetchImpl: typeof fetch = fetch, signal?: AbortSignal): Promise<Health> {
   let res: Response;

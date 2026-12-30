@@ -1,16 +1,9 @@
 #!/usr/bin/env bash
-# Runs the Go test suite with the race detector and coverage, then enforces
-# the coverage gates from docs/plan/testing.md §1:
+# Runs the Go tests with the race detector, then enforces the coverage gates of docs/plan/testing.md
+# §1: the module's total, and minimums for the critical packages in scripts/coverage-thresholds.txt.
+# A package without statements is skipped.
 #
-#   * TOTAL      — whole module, excluding cmd/*/main.go (pure wiring).
-#   * per-package minimums for the critical packages, read from
-#     scripts/coverage-thresholds.txt.
-#
-# A package with no statements yet (a doc.go-only stub) has nothing to cover
-# and is skipped; a package with statements but no tests reports 0% and fails
-# any gate that applies to it — which is the point.
-#
-# Usage: scripts/check-coverage.sh        (env: COVERPROFILE=coverage.out)
+# Usage: scripts/check-coverage.sh   (env: COVERPROFILE=coverage.out)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -21,12 +14,8 @@ testlog=$(mktemp)
 filtered=$(mktemp)
 trap 'rm -f "$testlog" "$filtered"' EXIT
 
-# -timeout: the default is 10 minutes per package, and internal/tsdb/db is a
-# whole-database package whose crash loop, stress test and 40 MiB log-roll
-# recovery tests cost ~5 minutes under -race on a fast SSD. A 2-core CI runner
-# with a slower disk took 600.06s and was killed mid-run by a budget nobody had
-# thought about. Raise it rather than shrink the tests: the size is what lets
-# them reach the bugs (docs/notes/M2.md).
+# internal/tsdb/db takes about 5 minutes under -race on a fast SSD, and over 10, go test's default
+# limit, on a CI runner. Its size is what finds the bugs: raise this, do not shrink the tests.
 go test -race -timeout 25m -covermode=atomic -coverprofile="$profile" ./... | tee "$testlog"
 
 fail=0

@@ -1,25 +1,8 @@
 /**
- * A dashboard view's state and its URL encoding.
+ * A dashboard view's state and its URL encoding; the URL is the only copy.
  *
- * Same rule as the explorer (docs/plan/ui.md §1): the URL is the only copy, so
- * reload, back/forward and a pasted link all show the same thing. What a
- * dashboard adds over the explorer is the **variable bar** — one selector per
- * `template_vars` entry — and its encoding has to survive a definition that
- * changes underneath a saved link.
- *
- * Variables are spelled `var.<name>=<value>` to match the query API's own
- * parameters, and a *missing* parameter is not the same as an empty one:
- *
- *   - absent → the variable's `default` from the definition;
- *   - `var.env=` (empty) → explicitly every value, which resolves to no
- *     filter at all and is what clearing a selector means;
- *   - `var.env=prod` → that one value.
- *
- * The distinction matters because "I cleared this" and "I have not chosen"
- * differ once a definition ships a default: without it, clearing a selector
- * would snap back to the default on the next render and the selector would be
- * unusable. The explorer has the same shape of bug in its `live` flag, which
- * is why that one is `live=0` rather than an absent parameter.
+ * A variable is `var.<name>=<value>`. Absent means the definition's default, and empty means every
+ * value: otherwise clearing a selector would snap back to the default.
  */
 import type { TemplateVar } from "./dashboard";
 import { isRangePreset, type RangePreset, type TimeRange } from "./timeRange";
@@ -65,14 +48,8 @@ function parseRange(params: URLSearchParams): TimeRange {
 }
 
 /**
- * Reads view state from URL search params. Anything malformed falls back to
- * the default for that field alone, so a stale link degrades rather than
- * fails.
- *
- * Variable names are lower-cased, because the lexer lower-cases a `$name` as
- * it reads one and the API lower-cases `var.<name>` to match — so `var.Env`
- * and `var.env` are one variable at every layer, and a link that shouts still
- * works.
+ * Reads view state from the URL. A malformed field falls back to its default. Variable names are
+ * lower-cased, as the lexer does.
  */
 export function parseViewState(params: URLSearchParams): DashboardViewState {
   const vars: Record<string, string> = {};
@@ -85,9 +62,8 @@ export function parseViewState(params: URLSearchParams): DashboardViewState {
 }
 
 /**
- * Writes view state as search params, omitting anything at its default so an
- * ordinary link stays short. An explicitly-cleared variable is *not* omitted:
- * that is the case the empty value exists to express.
+ * Writes view state as search params without the defaults. A cleared variable is kept: the empty
+ * value says so.
  */
 export function serializeViewState(state: DashboardViewState): URLSearchParams {
   const params = new URLSearchParams();
@@ -109,14 +85,8 @@ function isViewStateKey(key: string): boolean {
 }
 
 /**
- * `params` with its view state replaced by `state`, and every other
- * parameter kept as it was.
- *
- * For a page whose query string holds more than the view — the editor's
- * `?copy=` seed, say — where writing [[serializeViewState]]'s output
- * wholesale would drop the rest. It removes what it owns rather than keeping
- * a list of what it does not, so a parameter a page adds later survives a
- * time-range change without anyone remembering to list it here.
+ * `params` with its view state replaced and every other parameter kept, such as the editor's
+ * `?copy=`.
  */
 export function withViewState(params: URLSearchParams, state: DashboardViewState): URLSearchParams {
   const next = new URLSearchParams();
@@ -126,12 +96,8 @@ export function withViewState(params: URLSearchParams, state: DashboardViewState
 }
 
 /**
- * The value a selector should show: the URL's choice if there is one, else
- * the definition's default, else "all".
- *
- * "*" and "" both mean every value in a definition, and the UI has one way of
- * saying that — the empty string — so the two collapse here rather than
- * everywhere downstream.
+ * The value a selector shows: the URL's, else the default, else all. A definition's "*" and "" both
+ * become "".
  */
 export function selectedValue(v: TemplateVar, state: DashboardViewState): string {
   const chosen = state.vars[v.name.toLowerCase()];
@@ -141,13 +107,8 @@ export function selectedValue(v: TemplateVar, state: DashboardViewState): string
 }
 
 /**
- * Binds every declared variable for `/api/v1/query/batch`.
- *
- * Each name maps to zero or more `key:value` tags: zero means "every value",
- * which the evaluator turns into no filter and a warning rather than an
- * error. Every *declared* variable is bound even when it resolves to nothing,
- * because an unbound `$var` is an error — the evaluator refuses it rather
- * than silently widening the query, which is the wrong answer people believe.
+ * Binds every declared variable to `key:value` tags. None means every value; an unbound `$var` is
+ * an error on the server, so each is bound even when empty.
  */
 export function bindVars(vars: readonly TemplateVar[] | undefined, state: DashboardViewState): Record<string, string[]> {
   const out: Record<string, string[]> = {};

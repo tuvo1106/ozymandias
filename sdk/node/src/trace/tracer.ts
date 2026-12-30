@@ -1,39 +1,18 @@
 /**
- * The tracer: spans, in-process context, the per-trace buffer and head
- * sampling. M5 spec section 1 is the contract; this header is the mental model.
+ * The tracer: spans, in-process context, the per-trace buffer and head sampling.
  *
- * ```
- *   trace("a") ─ als.run ─► span a (local root, buffer B, priority decided here)
- *                              └─ trace("b") ─► span b (buffer B)
- *   finish b ──► B.finished=[b]
- *   finish a ──► root finished: chunk [b, a] ──► writer queue ──► agent
- *   finish c (detached, after a) ──► late chunk [c] ──► writer queue
- * ```
+ * trace("a")          span a: local root, buffer B, priority decided here
+ *   trace("b")        span b: buffer B
+ *   finish b          B.finished = [b]
+ * finish a            chunk [b, a] -> writer queue -> agent
+ * finish c (late)     chunk [c]    -> writer queue
  *
- * Design choices, each with the alternative it rejects:
- *
- * - **`AsyncLocalStorage` holds the active span.** It survives `await` and
- *   timers without the app passing anything around. The alternative, an
- *   explicit context argument, would force every call site in the host app to
- *   change, which is what auto-instrumentation exists to avoid.
- * - **The buffer holds only finished spans.** An unfinished span (an abandoned
- *   `startSpan`) is garbage-collected with its trace instead of pinning the
- *   buffer; the trace simply lacks that span.
- * - **Sampling is decided once, at the local root, from the trace id** (see
- *   {@link sampleKeep}), and is *not* a reason to skip work: an unsampled trace
- *   is still built and sent with priority 0, because the agent computes
- *   request/error/latency statistics from every span before it samples.
- * - **`start` is wall-clock, `duration` is monotonic.** A wall clock can step
- *   backwards mid-span; `process.hrtime` cannot. The start is derived from one
- *   (wall, hrtime) anchor so microsecond resolution is real, and the anchor is
- *   re-taken when the two clocks disagree by more than a second (laptop sleep:
- *   the monotonic clock pauses, the wall clock does not).
- * - **Nothing here may break the host.** Span bookkeeping is wrapped; the
- *   caller's function runs whatever happens, and its own exception is
- *   re-thrown unchanged.
- *
- * Process-wide state (the runtime, the ALS) lives on the shared global state
- * so two copies of this module in one process cooperate.
+ * - The buffer holds only finished spans, so an abandoned one is garbage-collected.
+ * - An unsampled trace is still built and sent, with priority 0: the agent computes statistics from
+ *   every span before it samples.
+ * - `start` is wall-clock and `duration` monotonic, from one anchor that is re-taken when the
+ *   clocks disagree by over a second (laptop sleep).
+ * - Nothing here may break the host: its function runs whatever happens, and its error is rethrown.
  *
  * @module
  */
@@ -168,11 +147,7 @@ let poolPos = 0;
 /** Test seam: replaces the entropy source. */
 let entropy: (n: number) => Buffer = randomBytes;
 
-/**
- * Overrides the random source (tests only), and resets the pool.
- *
- * @param source - a function returning `n` bytes, or undefined to restore.
- */
+/** Overrides the random source, for tests; undefined restores it. */
 export function setEntropyForTest(source?: (n: number) => Buffer): void {
   entropy = source ?? randomBytes;
   pool = Buffer.alloc(0);
@@ -180,12 +155,8 @@ export function setEntropyForTest(source?: (n: number) => Buffer): void {
 }
 
 /**
- * Returns `bytes` random bytes as lowercase hex, never all zero. Entropy comes
- * from `crypto.randomBytes` in 4 KiB pools: one syscall-backed call per ~250
- * spans instead of one per span, which dominated the per-span cost.
- *
- * @param bytes - 16 for a trace id, 8 for a span id.
- * @returns `2 * bytes` hex characters.
+ * `bytes` random bytes as lowercase hex, never all zero, from 4 KiB pools: a call to
+ * `crypto.randomBytes` per span dominated its cost.
  */
 export function newId(bytes: number): string {
   for (;;) {
@@ -376,10 +347,8 @@ class SpanImpl implements Span {
 }
 
 /**
- * Applies the buffer rules: the local root's finish flushes the chunk; a span
- * finishing after its root goes out as a late chunk at once; and a trace that
- * has accumulated {@link PARTIAL_FLUSH_SPANS} finished spans flushes them
- * without waiting, so one long trace cannot hold unbounded memory.
+ * The local root's finish flushes the chunk, a later span goes out at once, and {@link
+ * PARTIAL_FLUSH_SPANS} finished spans flush early, which bounds one long trace's memory.
  */
 function onFinish(buf: TraceBuffer, wire: WireSpan, isLocalRoot: boolean): void {
   buf.runtime.spans++;
@@ -443,16 +412,13 @@ export interface Scope {
 }
 
 /**
- * The public tracer API. Every method is non-throwing; with tracing disabled
- * (no agent host, or `OZY_TRACE_ENABLED=false`) spans are inert, but the
- * callbacks still run, because instrumenting an app must never change what it
- * does.
+ * The public tracer API. Every method is non-throwing. With tracing disabled spans are inert, but
+ * callbacks still run.
  */
 export interface Tracer {
   /**
-   * Runs `fn` inside a new span (a child of the active span, or a new trace
-   * root) and finishes the span when `fn` returns or its promise settles. A
-   * thrown or rejected error marks the span and is re-thrown unchanged.
+   * Runs `fn` inside a new span, which finishes when `fn` returns or its promise settles. An error
+   * marks the span and is rethrown unchanged.
    */
   trace<T>(name: string, fn: (span: Span) => T): T;
   /** As above with options. */
@@ -627,12 +593,8 @@ export const tracer: Tracer = {
 // ---- init wiring ----------------------------------------------------------
 
 /**
- * Installs (or, with `config.traceEnabled` false, removes) the tracer runtime.
- * Called by `init()`; the previous writer is flushed in the background.
- *
- * @param config - the resolved SDK configuration.
- * @param sdkVersion - reported in the `tracer` field of every payload.
- * @param log - debug sink.
+ * Installs the tracer runtime, or removes it if tracing is off. The previous writer is flushed in
+ * the background.
  */
 export function configureTracer(config: ResolvedConfig, sdkVersion: string, log?: (m: string) => void): void {
   const state = globalState();

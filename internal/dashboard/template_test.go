@@ -54,10 +54,8 @@ func TestInstantiate_BindsTheServiceVariable(t *testing.T) {
 	}
 }
 
-// The bug a shallow copy would have: TemplateVars is a slice, so an instance
-// made from *d shares its backing array and binding in place edits the
-// template every later instance is made from. Two instances would then both
-// name whichever service was asked for last.
+// The bug a shallow copy would have: TemplateVars is a slice, so an instance made from *d shares
+// its backing array and binding in place edits the template every later instance is made from.
 func TestInstantiate_DoesNotEditTheTemplate(t *testing.T) {
 	d := template()
 	first, err := d.Instantiate("checkout")
@@ -275,15 +273,8 @@ func TestMetrics_AnUnparseableQueryIsAnError(t *testing.T) {
 	}
 }
 
-// The title invariant, swept over every length that can matter: inside the byte
-// limit, still valid UTF-8, and still naming the service as far as the limit
-// allows.
-//
-// A sweep rather than a property test: rapid biases toward small values, and
-// over 100 runs its longest title was 45 bytes against a 200-byte limit, so the
-// truncation branch never ran. The region where anything is cut is small enough
-// to enumerate. Four rune widths, because the bug this guards is byte arithmetic
-// on a string measured in runes.
+// The title invariant, swept over every length that can matter: inside the byte limit, still
+// valid UTF-8, and still naming the service as far as the limit allows.
 func TestInstanceTitle_StaysWithinTheLimitAndKeepsTheName(t *testing.T) {
 	for _, pad := range []rune{'a', 'é', 'ᚠ', '😀'} {
 		w := utf8.RuneLen(pad)
@@ -316,10 +307,8 @@ func TestInstanceTitle_StaysWithinTheLimitAndKeepsTheName(t *testing.T) {
 	}
 }
 
-// The description is inherited verbatim, which is a decision: it says what the
-// dashboard shows and that is the same for every instance. The consequence is
-// that a template's description is read by somebody looking at one service, so
-// it must not talk about templating.
+// The description is inherited verbatim, which is a decision: it says what the dashboard shows
+// and that is the same for every instance.
 func TestInstantiate_TheDescriptionIsInheritedAndIsAboutTheContent(t *testing.T) {
 	d := template()
 	d.Description = "what this shows"
@@ -332,9 +321,8 @@ func TestInstantiate_TheDescriptionIsInheritedAndIsAboutTheContent(t *testing.T)
 	}
 }
 
-// A negative n is "nothing fits", not a panic: `len(s) <= n` does not catch one
-// and `s[:n]` would take the whole package down. No caller passes one today,
-// which is exactly when a helper stops holding on its own.
+// A negative n is "nothing fits", not a panic: `len(s) <= n` does not catch one and `s[:n]`
+// would take the whole package down.
 func TestTruncate_ANegativeLengthIsNotAPanic(t *testing.T) {
 	for _, tc := range []struct {
 		s string

@@ -386,16 +386,8 @@ func TestBlock_DeleteIsCrashSafe(t *testing.T) {
 	}
 }
 
-// TestBlock_ADeletionStoppedAnywhereIsFinishedAtStartup stops a deletion after
-// each of its unlinks in turn, standing in for a crash there, and runs what
-// startup runs. Every stopping point must leave a directory startup clears,
-// never a block it fails to open.
-//
-// The sweep can only reach the one order os.ReadDir gives the rest (sorted by
-// name), so the ordering that makes any order safe is pinned directly as well:
-// meta.json is the first unlink, and the directory is fsynced after it and
-// before any other. The fsync is what keeps that order on disk after a power
-// cut, which no test here can cause.
+// TestBlock_ADeletionStoppedAnywhereIsFinishedAtStartup stops a deletion after each of its
+// unlinks in turn, standing in for a crash there, and runs what startup runs.
 func TestBlock_ADeletionStoppedAnywhereIsFinishedAtStartup(t *testing.T) {
 	errCrash := errors.New("crash")
 	for stopAfter := 0; ; stopAfter++ {
@@ -449,11 +441,7 @@ func TestBlock_ADeletionStoppedAnywhereIsFinishedAtStartup(t *testing.T) {
 	}
 }
 
-// TestBlock_ADeletionKeepsGoingPastAnEntryItCannotRemove: one entry that will
-// not go does not leave the others behind, as with os.RemoveAll. The tombstone
-// stays with it: a directory with files, no meta.json and no tombstone reads as
-// a damaged block (and is quarantined), so the mark that says "this is a
-// deletion" must outlive every file it is about. The next start finishes the job.
+// One entry that will not go does not leave the others behind, as with os.RemoveAll.
 func TestBlock_ADeletionKeepsGoingPastAnEntryItCannotRemove(t *testing.T) {
 	parent, b, _ := writeFixture(t, 2)
 	dir := b.Dir()

@@ -72,8 +72,7 @@ func TestMetricsCardinality_LimitCutsAfterRanking(t *testing.T) {
 	}
 }
 
-// Most values first: the key with the most values is the likely reason a
-// metric is high.
+// Most values first: the key with the most values is the likely reason a metric is high.
 func TestTagsCardinality_MostValuesFirst(t *testing.T) {
 	h := cardinalityAPI(t, map[string]int{"m": 3}, "env:prod", "canary")
 	code, out := get(t, h, "/api/v1/tags/cardinality?metric=m")

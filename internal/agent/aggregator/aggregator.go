@@ -42,9 +42,8 @@ type Sample struct {
 	// Sketch, for a Distribution, holds many observations at once, in place of
 	// Value and SampleRate. Its alpha has to be the aggregator's. It is only read.
 	Sketch *sketch.Sketch
-	// SampleRate is the client's sampling rate in (0,1]; 0 means 1. A
-	// counter's value is scaled by 1/rate, so "1 of every 10 events was
-	// sent" still sums to the true count.
+	// SampleRate is the client's sampling rate in (0,1]; 0 means 1. A counter's value is scaled by
+	// 1/rate, so "1 of every 10 events was sent" still sums to the true count.
 	SampleRate float64
 	Tags       []string
 	// OverrideAgentTags leaves out each agent tag whose key the sample has too, for
@@ -55,26 +54,23 @@ type Sample struct {
 	Timestamp int64
 }
 
-// TimestampTolerance bounds how far a client-supplied |T may be from the
-// agent's clock and still be trusted. Beyond it, the client's clock is
-// presumed wrong and receive time wins.
+// TimestampTolerance bounds how far a client-supplied |T may be from the agent's clock and still be
+// trusted. Beyond it, the client's clock is presumed wrong and receive time wins.
 const TimestampTolerance = 60 * time.Second
 
 // Options configures an Aggregator. Zero values get the documented defaults.
 type Options struct {
-	// Started is when the agent process started. No point is stamped in the
-	// bucket it started in, or any earlier: the agent before this one (a restart)
-	// may have written that bucket in its final flush, and the store
-	// refuses a second point at a timestamp it has. Samples from the first
-	// partial bucket are counted in the next instead — seconds late rather
-	// than refused (ADR-0029). Zero means no such floor.
+	// Started is when the agent process started. No point is stamped in the bucket it started in,
+	// or any earlier: the agent before this one (a restart) may have written that bucket in its
+	// final flush, and the store refuses a second point at a timestamp it has. Samples from the
+	// first partial bucket are counted in the next instead — seconds late rather than refused
+	// (ADR-0029). Zero means no such floor.
 	Started  time.Time
 	Clock    clock.Clock           // default clock.Real()
 	Registry *selfmetrics.Registry // default: a new registry
-	// HostTag ("host:<name>", as config.ResolveHostname returns it) is added
-	// to every context that doesn't carry a host tag. Resolved once by the
-	// caller rather than normalized again here, so the agent's self-metrics
-	// and its forwarded data cannot disagree about the rule.
+	// HostTag ("host:<name>", as config.ResolveHostname returns it) is added to every context that
+	// doesn't carry a host tag. Resolved once by the caller rather than normalized again here, so
+	// the agent's self-metrics and its forwarded data cannot disagree about the rule.
 	HostTag string
 	// Tags (agent-level, e.g. env:dev) are added to every context. They are
 	// normalized like any other tag; invalid ones are dropped.
@@ -84,15 +80,13 @@ type Options struct {
 	// ContextExpiry is how long an idle context is remembered (and, for a
 	// counter, zero-filled). Default 5m.
 	ContextExpiry time.Duration
-	// HistogramMaxSamples caps the values kept per histogram context per
-	// bucket; beyond it the kept values are a uniform reservoir sample.
-	// Default 10000.
+	// HistogramMaxSamples caps the values kept per histogram context per bucket; beyond it the kept
+	// values are a uniform reservoir sample. Default 10000.
 	HistogramMaxSamples int
-	// Alpha is the relative accuracy of the sketches a distribution builds.
-	// Default sketch.DefaultAlpha (1%). It travels to ozyd with every
-	// sketch, so changing it does not silently reinterpret what is already
-	// stored — but two agents reporting one metric at different alphas
-	// cannot be merged, so it is a fleet-wide setting in practice.
+	// Alpha is the relative accuracy of the sketches a distribution builds. Default
+	// sketch.DefaultAlpha (1%). It travels to ozyd with every sketch, so changing it does not
+	// silently reinterpret what is already stored — but two agents reporting one metric at
+	// different alphas cannot be merged, so it is a fleet-wide setting in practice.
 	Alpha float64
 	// Shards spreads contexts over independently locked maps. Default 16.
 	Shards int
@@ -139,24 +133,21 @@ type shard struct {
 	contexts map[string]*aggContext
 }
 
-// aggContext is one series identity (kind + name + tag set) and its open
-// buckets.
+// aggContext is one series identity (kind + name + tag set) and its open buckets.
 type aggContext struct {
 	name     string
 	tags     []string
 	kind     Kind
 	buckets  map[int64]*bucket // by bucket start, unix seconds
 	lastSeen int64             // receive time of the latest sample, unix seconds
-	// next is the first bucket a counter has not emitted yet — the zero-fill
-	// cursor — and lastData the start of the last bucket that had data.
-	// Zeros are filled only within the expiry after lastData. Unused for
-	// other kinds.
+	// next is the first bucket a counter has not emitted yet — the zero-fill cursor — and lastData
+	// the start of the last bucket that had data. Zeros are filled only within the expiry after
+	// lastData. Unused for other kinds.
 	next, lastData int64
 }
 
-// bucket accumulates one context's samples for one interval. Only the fields
-// for the context's kind are used; one struct keeps the hot path free of
-// interfaces and type switches on allocation.
+// bucket accumulates one context's samples for one interval. Only the fields for the context's kind
+// are used; one struct keeps the hot path free of interfaces and type switches on allocation.
 type bucket struct {
 	sum     float64 // counter: Σ value/rate. histogram: Σ value
 	last    float64 // gauge
@@ -330,10 +321,8 @@ func (a *Aggregator) update(kind Kind, b *bucket, s Sample, rate float64) {
 	}
 }
 
-// contextTags normalizes a sample's tags, adds the agent's tags and host, and
-// returns the canonical set. The host tag is added only when the sample has
-// no host of its own: a client reporting on behalf of another machine (a
-// cron script, a proxy) knows better than the agent does.
+// contextTags returns a sample's canonical tags. A sample's own host wins over the agent's: it
+// may report for another machine.
 func (a *Aggregator) contextTags(raw []string, override bool) []string {
 	tags := make([]string, 0, len(raw)+len(a.agentTags)+1)
 	for _, t := range raw {
@@ -370,17 +359,9 @@ func contextKey(kind Kind, name string, tags []string) string {
 	return b.String()
 }
 
-// Flush emits every bucket that has closed by now (end <= now) and forgets
-// contexts idle for longer than the expiry. With final set it also emits the
-// open buckets — used once, at shutdown, when there is no later flush to wait
-// for. A restarted agent does not write that bucket again: it stamps
-// nothing before its first whole bucket (Options.Started). No bucket that
-// starts after now is emitted even then: the next agent's first bucket is
-// the one after the second it starts in, which can be any bucket after now,
-// and it would be refused a second point there. Such buckets hold the
-// samples of an agent stopped within its first interval (moved forward to
-// its floor) or from a client clock running fast; losing them at shutdown
-// is the cost of never having a point refused (ADR-0029).
+// Flush emits every bucket that has closed by now and forgets idle contexts. final, for shutdown,
+// also emits the open ones, but none that starts after now: the next agent may write that bucket,
+// and the store would refuse its point (ADR-0029).
 func (a *Aggregator) Flush(now time.Time, final bool) ([]wire.Series, []wire.SketchSeries) {
 	began := time.Now()
 	nowS := now.Unix()
@@ -477,12 +458,8 @@ func (a *Aggregator) flushContext(out []wire.Series, sketches []wire.SketchSerie
 	return append(out, e.series()...), append(sketches, e.sketchSeries()...)
 }
 
-// flushCounter walks the zero-fill cursor up to cutoff: a closed bucket with
-// data emits its sum, and one without emits 0 if it is within the expiry of
-// the last bucket that had data. Zero, not a gap, because "no errors this interval" and "no
-// data" are different facts, and a monitor on error count needs to tell them
-// apart. Gauges are never zero-filled: a gauge's absence means "unknown", and
-// inventing a value would be a lie.
+// flushCounter emits closed buckets up to cutoff, and 0 for empty ones until the expiry: a
+// monitor on errors must tell "none" from "no data". Gauges are never zero-filled.
 func (a *Aggregator) flushCounter(out []wire.Series, c *aggContext, cutoff int64, starts []int64) []wire.Series {
 	e := emitter{c: c, interval: a.interval}
 	s, i := c.next, 0
@@ -527,10 +504,6 @@ type emitter struct {
 	sketch   *wire.SketchSeries
 }
 
-// addSketch files one bucket's sketch. A distribution emits no derived
-// series of its own: count, sum, min and max ride inside the sketch, and
-// ozyd writes them as .count/.sum/.min/.max so that one place decides what
-// they are called.
 func (e *emitter) addSketch(ts int64, s *sketch.Sketch) {
 	if e.sketch == nil {
 		e.sketch = &wire.SketchSeries{Metric: e.c.name, Tags: e.c.tags, Interval: e.interval}
@@ -574,12 +547,9 @@ func (e *emitter) series() []wire.Series {
 	return out
 }
 
-// Run flushes on every bucket boundary until ctx ends, handing each flush to
-// sink — even an empty one, so the sink can add series of its own (the
-// agent's self-metrics) on the same cadence — then does a final flush of
-// the open buckets. It checks the clock once a second rather than ticking
-// once per interval: a ticker started at an arbitrary phase would delay
-// every bucket by up to a whole interval.
+// Run flushes on every bucket boundary until ctx ends, then once more with final. Every flush goes
+// to sink, even an empty one, so that the self-metrics keep the same cadence. It polls the clock
+// each second: a ticker with an arbitrary phase would delay every bucket.
 func (a *Aggregator) Run(ctx context.Context, sink func([]wire.Series, []wire.SketchSeries)) {
 	t := a.clock.NewTicker(time.Second)
 	defer t.Stop()
@@ -603,9 +573,8 @@ func (a *Aggregator) Run(ctx context.Context, sink func([]wire.Series, []wire.Sk
 // Contexts returns the number of live contexts.
 func (a *Aggregator) Contexts() int { return int(a.nContexts.Load()) }
 
-// percentile is nearest-rank on sorted values: the smallest value with at
-// least p of the data at or below it. Chosen over interpolation because it
-// always returns a value that was actually observed.
+// percentile is nearest-rank on sorted values: the smallest value with at least p of the data at or
+// below it. Chosen over interpolation because it always returns a value that was actually observed.
 func percentile(sorted []float64, p float64) float64 {
 	if len(sorted) == 0 {
 		return math.NaN()

@@ -12,10 +12,9 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// rangeStore serves each series' samples for the window by slicing, not
-// copying, so that what BenchmarkQueryLatency times is the evaluator reading
-// points and not a test double allocating them. [memStore] copies on every
-// Select, which at a week of ten-second points per series would dominate.
+// rangeStore serves each series' samples for the window by slicing, not copying, so that what
+// BenchmarkQueryLatency times is the evaluator reading points and not a test double allocating
+// them.
 type rangeStore struct {
 	tsdb.MetricStore
 	series []tsdb.SeriesSamples
@@ -36,28 +35,12 @@ func (r *rangeStore) Select(_ context.Context, sel tsdb.Selector, from, to int64
 	return tsdb.NewSliceSet(out), nil
 }
 
-// BenchmarkQueryLatency is the plan's L12: how long the evaluator takes to
-// answer the canonical widget query, `sum … by {route}.as_rate()`, as the window
-// grows (1 hour, 1 day, 7 days) and as the selection grows (10, 100, 1000
-// series, which is the per-node limit).
-//
-// Every series holds one point per ten seconds across the whole window, which is
-// the agent's flush rate, each with its own array, so that nothing is shared in
-// cache that a real store would not share. Two things are held fixed so that
-// each axis moves one thing: the grid is 180 buckets in every cell (an explicit
-// interval of window/180, all multiples of the agent's 10 s flush), and the
-// query always has 10 groups. What still varies with the series count, by
-// construction, is the series per group (1, 10, 100): that is what a larger
-// selection means.
-//
-// What it does not measure: the storage read path. A real [tsdb.MetricStore]
-// decodes sealed blocks on the way, and that cost has its own benchmarks in
-// the tsdb package. These numbers are the evaluator's share of a query, and the
-// floor under a real one. The 7d window holds about 1 GB of samples for its 1000
-// series, so it is skipped under -short.
+// BenchmarkQueryLatency times the canonical widget query as the window and the selection grow
+// (L12), with 180 buckets and 10 groups in every cell. It leaves out the storage read path, which
+// the tsdb package benchmarks. The 7d window holds about 1 GB, so it is skipped under -short.
 //
 // Run: go test -run '^$' -bench QueryLatency -benchmem -benchtime 5x
-// ./internal/query/metricql/eval/. Recorded results are in docs/notes/M3.md.
+// ./internal/query/metricql/eval/
 func BenchmarkQueryLatency(b *testing.B) {
 	const (
 		stepMs  = 10_000

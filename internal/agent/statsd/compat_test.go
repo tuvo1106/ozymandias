@@ -13,17 +13,8 @@ import (
 
 var update = flag.Bool("update", false, "rewrite the .golden interpretations")
 
-// The compatibility captures are what real extended StatsD clients actually put on
-// the wire (pkg/wire/testdata/statsd-compat/, refreshed by
-// scripts/capture-statsd-compat.sh). Our reading of the spec is not the
-// contract — their output is, because those are the clients an instrumented
-// app will reach for.
-//
-// The .golden file next to each capture records how we *interpret* every line.
-// A diff there is the interesting event: it means a client changed its output
-// or we changed our parsing, and either way somebody should look. Asserting
-// only "it parses" would miss the failures that matter, like a container id
-// silently becoming a tag.
+// The compatibility captures are what real extended StatsD clients actually put on the wire
+// (pkg/wire/testdata/statsd-compat/, refreshed by scripts/capture-statsd-compat.sh).
 func TestParse_ThirdPartyClientCaptures(t *testing.T) {
 	dir := filepath.Join("..", "..", "..", "pkg", "wire", "testdata", "statsd-compat")
 	captures, err := filepath.Glob(filepath.Join(dir, "*.txt"))
@@ -143,8 +134,7 @@ func compareGolden(t *testing.T, path, got string) {
 	}
 }
 
-// The multi-line datagram in every capture is the batching an SDK does. The
-// server splits on newlines, so it has to survive the real thing.
+// The multi-line datagram in every capture is the batching an SDK does.
 func TestLines_BatchedCaptureDatagram(t *testing.T) {
 	batch := "app.batched:1|c|#i:0\napp.batched:1|c|#i:1\napp.batched:1|c|#i:2\napp.batched:1|c|#i:3"
 	var n int

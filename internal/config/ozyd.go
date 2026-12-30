@@ -12,14 +12,12 @@ import (
 	"time"
 )
 
-// EnvPrefixOzyd prefixes every ozyd environment override, e.g.
-// OZY_HTTP_ADDR.
+// EnvPrefixOzyd prefixes every ozyd environment override, e.g. OZY_HTTP_ADDR.
 const EnvPrefixOzyd = "OZY_"
 
 // HTTP configures a binary's HTTP listener. Shared by ozyd and the agent.
 type HTTP struct {
-	// Addr is the listen address, host:port. An empty host means all
-	// interfaces.
+	// Addr is the listen address, host:port. An empty host means all interfaces.
 	Addr string `yaml:"addr"`
 	// ShutdownTimeout bounds graceful shutdown: in-flight requests get this
 	// long to finish after SIGTERM before connections are cut.
@@ -77,35 +75,30 @@ func (l Log) Validate() error {
 	return errors.Join(errs...)
 }
 
-// Provisioning lists where dashboards and monitors-as-code are read from
-// (M3/M6). Several directories are allowed so an app can mount its own
-// alongside ozymandias's.
+// Provisioning lists where dashboards and monitors-as-code are read from (M3/M6). Several
+// directories are allowed so an app can mount its own alongside ozymandias's.
 type Provisioning struct {
 	// Paths are dashboard directories.
 	Paths []string `yaml:"paths"`
-	// MonitorPaths are monitor directories. Separate from Paths because a
-	// provisioner reads every *.json in its directories as its own kind, and
-	// a monitor read as a dashboard is one skipped file and one error line on
-	// every startup.
+	// MonitorPaths are monitor directories. Separate from Paths because a provisioner reads every
+	// *.json in its directories as its own kind, and a monitor read as a dashboard is one skipped
+	// file and one error line on every startup.
 	MonitorPaths []string `yaml:"monitor_paths"`
 }
 
 // Storage configures the metric store.
 type Storage struct {
-	// MetricStore selects the engine: "tsdb" (the real one) or "naive" (the
-	// SQLite reference implementation, kept as a differential-test oracle and
-	// an escape hatch).
+	// MetricStore selects the engine: "tsdb" (the real one) or "naive" (the SQLite reference
+	// implementation, kept as a differential-test oracle and an escape hatch).
 	MetricStore string `yaml:"metric_store"`
 	// BlockRange is how much time one on-disk block covers. Larger blocks mean
 	// fewer files and better compression; smaller ones mean retention can free
 	// disk sooner, since a block is deleted whole or not at all.
 	BlockRange time.Duration `yaml:"block_range"`
-	// Retention deletes blocks whose newest sample is older than this.
-	// Negative keeps everything. Zero is rejected rather than given a
-	// meaning: max_bytes two fields down uses zero for "no cap", so zero here
-	// reads as "off". Taken as unset instead, it would become the 15-day
-	// default and quietly delete data from a config that looks like it had
-	// turned deletion off.
+	// Retention deletes blocks whose newest sample is older than this. Negative keeps everything.
+	// Zero is rejected rather than given a meaning: max_bytes two fields down uses zero for "no
+	// cap", so zero here reads as "off". Taken as unset instead, it would become the 15-day default
+	// and quietly delete data from a config that looks like it had turned deletion off.
 	Retention time.Duration `yaml:"retention"`
 	// MaxBytes caps total size on disk, deleting the oldest blocks when
 	// exceeded. Zero means no cap. It is a backstop against a full disk, not a
@@ -117,14 +110,12 @@ type Storage struct {
 	MaxSeriesPerMetric int `yaml:"max_series_per_metric"`
 	// MaxBlockRange caps how wide a compacted block may become.
 	MaxBlockRange time.Duration `yaml:"max_block_range"`
-	// WALSyncOnAppend makes the metric log durable before the data is let go of.
-	// In direct mode that is before an intake request is acknowledged: every
-	// Append fsyncs. In queued mode it is before the consumer commits the
-	// batch's queue offset: Append does not, and the consumer fsyncs once per
-	// batch of up to 64 records (ADR-0063). Either way on means a crash loses
-	// nothing that was acknowledged; off trades a WALSyncInterval-wide window of
-	// exposure for throughput, and in queued mode nothing is synced before the
-	// commit.
+	// WALSyncOnAppend makes the metric log durable before the data is let go of. In direct mode
+	// that is before an intake request is acknowledged: every Append fsyncs. In queued mode it is
+	// before the consumer commits the batch's queue offset: Append does not, and the consumer
+	// fsyncs once per batch of up to 64 records (ADR-0063). Either way on means a crash loses
+	// nothing that was acknowledged; off trades a WALSyncInterval-wide window of exposure for
+	// throughput, and in queued mode nothing is synced before the commit.
 	WALSyncOnAppend bool `yaml:"wal_sync_on_append"`
 	// WALSyncInterval is the group-commit period when WALSyncOnAppend is off.
 	WALSyncInterval time.Duration `yaml:"wal_sync_interval"`
@@ -194,9 +185,8 @@ func (l Logs) Validate() error {
 
 // Traces configures the trace store.
 type Traces struct {
-	// Retention is how long a trace is kept, counted from the hour it was first
-	// seen. Negative keeps everything; zero is rejected for the reason
-	// storage.retention's is.
+	// Retention is how long a trace is kept, counted from the hour it was first seen. Negative
+	// keeps everything; zero is rejected for the reason storage.retention's is.
 	Retention time.Duration `yaml:"retention"`
 	// NoSync skips fsync: a crash can lose acknowledged spans. For benchmarks
 	// and throwaway dev stacks only.
@@ -231,9 +221,8 @@ type Pipeline struct {
 
 // Queue configures the intake queue (internal/queue), one topic per signal.
 type Queue struct {
-	// MaxBytes caps each topic on disk; past it intake refuses with 429
-	// rather than dropping what it already acknowledged. Zero is the queue's
-	// default (2 GiB).
+	// MaxBytes caps each topic on disk; past it intake refuses with 429 rather than dropping what
+	// it already acknowledged. Zero is the queue's default (2 GiB).
 	MaxBytes int64 `yaml:"max_bytes"`
 	// SyncInterval is the group-commit window: how long a topic waits after
 	// the first unsynced record before fsyncing. Zero is the queue's default;
@@ -271,10 +260,9 @@ type Query struct {
 // root the endpoint does not exist, because an endpoint that writes a tree of
 // files wherever a request names is not one to leave open.
 type Backup struct {
-	// Root is the directory backups are made under, one subdirectory per backup.
-	// It must be an absolute path outside data_dir, and should be on another
-	// volume if the backup is to survive the loss of the disk (a backup of hard
-	// links is not that). Empty turns the endpoint off.
+	// Root is the directory backups are made under, one subdirectory per backup. It must be an
+	// absolute path outside data_dir, and should be on another volume if the backup is to survive
+	// the loss of the disk (a backup of hard links is not that). Empty turns the endpoint off.
 	Root string `yaml:"root"`
 }
 
@@ -322,8 +310,7 @@ type Auth struct {
 	SessionTTL time.Duration `yaml:"session_ttl"`
 	// SecureCookie sets the session cookie's Secure flag: turn it on behind TLS.
 	SecureCookie bool `yaml:"secure_cookie"`
-	// Defaults are the limits a key gets for each field it leaves at zero. Zero
-	// here is unlimited.
+	// Defaults are the limits a key gets for each field it leaves at zero. Zero here is unlimited.
 	Defaults AuthLimits `yaml:"defaults"`
 }
 
@@ -399,9 +386,8 @@ func (m Monitors) Validate() error {
 // Notifier is one entry under `notifiers:`, named by its key; a monitor's
 // message selects it with @name.
 //
-// Secrets are never values here, only the names of environment variables
-// that hold them (the *_env fields). The config file is committed and printed;
-// the environment is neither.
+// Secrets are never values here, only the names of environment variables that hold them (the *_env
+// fields). The config file is committed and printed; the environment is neither.
 type Notifier struct {
 	// Type is webhook, discord, email or log.
 	Type string `yaml:"type"`
@@ -433,10 +419,8 @@ type SMTP struct {
 
 var notifierName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
-// validateNotifiers checks each notifier's shape. It does not read the
-// environment: a missing secret is reported when the notifier is built, as a
-// notifier that fails every delivery with that reason, rather than as a server
-// that will not start.
+// validateNotifiers checks each notifier's shape. A missing secret is not an error here: that
+// notifier fails its deliveries, and the server still starts.
 func validateNotifiers(ns map[string]Notifier) error {
 	var errs []error
 	bad := func(name, format string, a ...any) {
@@ -483,13 +467,11 @@ func validateNotifiers(ns map[string]Notifier) error {
 type Ozyd struct {
 	HTTP    HTTP   `yaml:"http"`
 	DataDir string `yaml:"data_dir"`
-	// Hostname is the host tag on ozyd's own metrics. Empty means the OS
-	// hostname, which is the wrong answer twice over: in a container it is
-	// the container id, new on every recreate, so each restart would add a
-	// host value and a copy of every self-metric series; and on macOS it is
-	// "name.local" (or a DHCP name) where the agent, given
-	// scripts/hostname.sh, says "name", so the two would not agree.
-	// Deployments set it from the same value as the agent's hostname
+	// Hostname is the host tag on ozyd's own metrics. Empty means the OS hostname, which is the
+	// wrong answer twice over: in a container it is the container id, new on every recreate, so
+	// each restart would add a host value and a copy of every self-metric series; and on macOS it
+	// is "name.local" (or a DHCP name) where the agent, given scripts/hostname.sh, says "name", so
+	// the two would not agree. Deployments set it from the same value as the agent's hostname
 	// (OZY_HOSTNAME).
 	Hostname     string       `yaml:"hostname"`
 	Log          Log          `yaml:"log"`
@@ -553,8 +535,7 @@ func (c *Ozyd) Validate() error {
 	return errors.Join(errs...)
 }
 
-// LoadOzyd loads the server config from path (empty: defaults only) and
-// the OZY_* environment.
+// LoadOzyd loads the server config from path (empty: defaults only) and the OZY_* environment.
 func LoadOzyd(path string, environ []string) (Ozyd, []string, error) {
 	cfg := DefaultOzyd()
 	warnings, err := Load(&cfg, Options{Path: path, EnvPrefix: EnvPrefixOzyd, Environ: environ})

@@ -68,9 +68,7 @@ func TestNameCap_ConcurrentAdmitsNeverExceedTheLimit(t *testing.T) {
 	}
 }
 
-// What the cap is for: the tags a container gets. A folded container is one
-// thing, so it loses its container_id exactly as a rewritten one does, and a
-// rewritten name does not use a slot (the rule already said "one thing").
+// What the cap is for: the tags a container gets.
 func TestTagger_CapFoldsOverflowNamesAndDropsTheirID(t *testing.T) {
 	tg := tagger{
 		rewrites: []Rewrite{{Match: regexp.MustCompile(`^judge-.*`), Replace: "judge"}},
@@ -98,9 +96,8 @@ func TestTagger_CapFoldsOverflowNamesAndDropsTheirID(t *testing.T) {
 	}
 }
 
-// The claim "a rewritten name does not use a slot", pinned from the other
-// side: a rewritten container seen first must leave the one slot free, and an
-// empty name must too.
+// The claim "a rewritten name does not use a slot", pinned from the other side: a rewritten
+// container seen first must leave the one slot free, and an empty name must too.
 func TestTagger_RewrittenAndEmptyNamesLeaveTheSlotFree(t *testing.T) {
 	tg := tagger{
 		rewrites: []Rewrite{{Match: regexp.MustCompile(`^judge-.*`), Replace: "judge"}},

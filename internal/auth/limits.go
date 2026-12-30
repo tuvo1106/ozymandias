@@ -61,9 +61,8 @@ type bucket struct {
 	at       time.Time
 }
 
-// newBucket returns a full bucket, or nil for rate 0 (unlimited). capacity is
-// at least minCap: a bucket smaller than the largest single request could never
-// admit it, however long it waited.
+// newBucket returns a full bucket, or nil for rate 0 (unlimited). capacity is at least minCap: a
+// bucket smaller than the largest single request could never admit it, however long it waited.
 func newBucket(rate, minCap float64, now time.Time) *bucket {
 	if rate <= 0 {
 		return nil
@@ -72,10 +71,8 @@ func newBucket(rate, minCap float64, now time.Time) *bucket {
 	return &bucket{rate: rate, capacity: c, tokens: c, at: now}
 }
 
-// take removes n tokens if they are there. If not it removes none and says how
-// long until they would be. A nil bucket always admits. n beyond capacity is
-// clamped to it, so a request bigger than the burst waits for a full bucket
-// instead of for ever.
+// take removes n tokens, or none and says how long until they would be there. A nil bucket
+// always admits. n is clamped to the capacity, or a big request would wait for ever.
 func (b *bucket) take(n float64, now time.Time) (bool, time.Duration) {
 	if b == nil {
 		return true, 0

@@ -14,22 +14,11 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// maxBodyBytes bounds a POSTed query. POST exists because a generated
-// dashboard query outgrows a URL, not because it should be able to outgrow
-// memory; metricql's own limit is 8 KiB and this leaves room for the window
-// and the variables around it.
+// maxBodyBytes bounds a POSTed query: metricql's 8 KiB, and room for the window and variables.
 const maxBodyBytes = 64 << 10
 
-// readBody decodes a JSON request body, strictly.
-//
-// http.MaxBytesReader rather than io.LimitReader: the latter truncates in
-// silence, so a body one byte over the limit is reported as malformed JSON —
-// "unexpected EOF" — and the caller goes looking for a missing brace that was
-// there all along. MaxBytesReader names the real problem.
-//
-// DisallowUnknownFields catches a misspelled field instead of ignoring it, and
-// the trailing-content check catches two JSON objects sent as one body, which
-// would otherwise silently use the first and discard the rest.
+// readBody decodes a JSON body strictly. MaxBytesReader and not LimitReader, which truncates
+// in silence and is then reported as malformed JSON.
 func readBody(w http.ResponseWriter, r *http.Request, into any) error {
 	return readBodyLimit(w, r, maxBodyBytes, into)
 }
@@ -52,29 +41,21 @@ func readBodyLimit(w http.ResponseWriter, r *http.Request, limit int64, into any
 	return nil
 }
 
-// queryRequest is what both verbs and both spellings of a query come down to.
-//
-// A caller sends either `q`, the query language, or the structured parameters
-// M1 defined — never both, because a request that says two things needs
-// somebody to decide which one it meant, and that somebody should be the
-// caller rather than this file.
+// queryRequest is a query from either verb: `q`, or the structured parameters, never both.
 type queryRequest struct {
-	// querySpec is embedded rather than named so that the JSON shape is
-	// unchanged — an anonymous struct's fields are flattened by encoding/json —
-	// while a batch entry, which has a query and no window of its own, can be
-	// the same type and reuse the same translation instead of a second copy of
-	// it that drifts.
+	// querySpec is embedded rather than named so that the JSON shape is unchanged — an anonymous
+	// struct's fields are flattened by encoding/json — while a batch entry, which has a query and
+	// no window of its own, can be the same type and reuse the same translation instead of a second
+	// copy of it that drifts.
 	querySpec
 
-	// From and To are pointers so that the JSON path can tell an explicit 0
-	// — the epoch, which the window rules allow — from a field that was not
-	// sent. The query string distinguishes them already ("" versus "0"), and
-	// two spellings of one request should not disagree about what `0` means.
-	// [queryRequest.window] resolves both to plain seconds.
+	// From and To are pointers so that the JSON path can tell an explicit 0 — the epoch, which the
+	// window rules allow — from a field that was not sent. The query string distinguishes them
+	// already ("" versus "0"), and two spellings of one request should not disagree about what `0`
+	// means. [queryRequest.window] resolves both to plain seconds.
 	From *int64 `json:"from"`
 	To   *int64 `json:"to"`
-	// Interval needs no pointer: zero already means "you choose", both here
-	// and in eval.Request.
+	// Interval needs no pointer: zero already means "you choose", both here and in eval.Request.
 	Interval int64 `json:"interval"`
 
 	// Vars binds the query's `$name` template variables, each to zero or more
@@ -82,9 +63,8 @@ type queryRequest struct {
 	Vars map[string][]string `json:"vars"`
 }
 
-// querySpec is the two spellings of one query: the query language, or the M1
-// structured parameters. It is what a batch entry is, and what a single request
-// carries alongside its window.
+// querySpec is the two spellings of one query: the query language, or the M1 structured parameters.
+// It is what a batch entry is, and what a single request carries alongside its window.
 type querySpec struct {
 	Q string `json:"q"`
 
@@ -229,26 +209,13 @@ func (m *Metrics) query(w http.ResponseWriter, r *http.Request) {
 	}{"ok", expr.String(), res})
 }
 
-// statusFor decides whose fault a failed evaluation was.
-//
-// The evaluator marks the refusals that are about the query itself — a
-// percentile of a gauge, an unbound variable, more series than the limit
-// allows — by wrapping [eval.ErrBadQuery]. Those are 400s, and their message
-// is written to be shown to whoever typed the query. A deadline is a 503: the
-// server ran out of time rather than the caller asking for the impossible.
-// Everything left is a store failure, which is ours, so it is a 500 and the
-// body says nothing useful on purpose.
-// statusClientClosedRequest is nginx's 499. Go has no constant for it because
-// it is not in any RFC, but it is what every log aggregator already knows to
-// treat as "the client left" rather than as a server error, and no 4xx that is
-// in an RFC says that.
+// statusClientClosedRequest is nginx's 499, which log aggregators already read as "the client
+// left".
 const statusClientClosedRequest = 499
 
-// statusFor deliberately does not recognise context.Canceled. Whether a
-// cancellation means "the caller hung up" depends on whose context was
-// cancelled, which is something only the handler can see; a store that
-// cancelled its own work while the request is still live has failed, and
-// reporting that as the client's departure would hide it.
+// statusFor decides whose fault a failed evaluation was: 400 for the query's
+// (eval.ErrBadQuery), 503 for a deadline, else 500. It does not recognize context.Canceled:
+// only the handler knows whether the client hung up or a store gave up.
 func statusFor(err error) int {
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
@@ -260,10 +227,8 @@ func statusFor(err error) int {
 	}
 }
 
-// validate handles POST /api/v1/query/validate: does this parse, and if not,
-// where. It answers 200 either way — the request is well formed whatever the
-// query in it turns out to be — because it exists for an editor that calls it
-// on every keystroke and wants a column to underline, not an exception.
+// validate handles POST /api/v1/query/validate. It answers 200 either way, for an editor that
+// asks on every keystroke.
 func (m *Metrics) validate(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Q string `json:"q"`
@@ -308,24 +273,12 @@ func (q *querySpec) expression() (string, []string, error) {
 	return structuredExpression(q)
 }
 
-// aggs is the set the structured `agg` parameter accepts. It is a list rather
-// than a call into the parser because the value is interpolated into text
-// below: anything not on this list must not reach the query string, or an
-// `agg` of `x{*}} + sum:secrets{*` would be a query of the caller's choosing
-// rather than the one the parameters describe.
-// aggs is the allowlist for the M1 structured `agg=` parameter. It carries
-// `dist` because /api/v1/query/sketch accepts the same structured spelling as
-// every other query endpoint — leaving it out made `?metric=lat&agg=dist`
-// unreachable there while the docs promised it worked.
+// aggs is the allowlist for the structured `agg` parameter, which is interpolated into query
+// text: `x{*}} + sum:secrets{*` must not reach it.
 var aggs = []string{"avg", "sum", "min", "max", "count", "dist", "p50", "p75", "p90", "p95", "p99"}
 
-// structuredExpression writes the M1 parameters as a query.
-//
-// Every piece is validated before it is interpolated, for the reason above:
-// this function builds a program out of strings the caller supplied. The
-// validation is deliberately the same rules the parser would apply, so the
-// only queries this can produce are ones the caller could have written by
-// hand.
+// structuredExpression writes the structured parameters as a query. Every piece is validated
+// before it is interpolated, by the parser's own rules.
 func structuredExpression(q *querySpec) (string, []string, error) {
 	agg := q.Agg
 	if agg == "" {

@@ -12,22 +12,13 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb"
 )
 
-// syncPlan says which stores leave their fsync out of Append because a queue consumer syncs
-// them before it commits an offset (ADR-0063).
-//
-// It is one decision with two readers: the code that opens each store reads it to open the store
-// deferred, and syncers reads it to tell the consumers what to sync. A store opened deferred and
-// left off the consumers' list would acknowledge nothing durable and say nothing, so neither
-// reader decides on its own.
+// syncPlan says which stores leave their fsync to a queue consumer, which syncs them before it
+// commits (ADR-0063). Opening a store and syncing it both read this: deferred but not on the
+// consumers' list, a store would never be durable.
 type syncPlan struct{ tsdb, sketches, logs, traces bool }
 
-// planSync is all false in direct mode, where Append is what a 202 waits for and must keep
-// syncing; and for a store whose operator turned its durability off.
-//
-// wal_sync_on_append: false is the operator choosing a bounded window of loss for the metric
-// WAL (see docs/benchmarks.md): in queued mode that keeps its meaning, and nothing syncs the
-// TSDB before the commit. The log and trace stores have no window to choose, only no_sync, which
-// gives up the fsync altogether; the sketch store always syncs.
+// planSync is all false in direct mode, where a 202 waits for Append's fsync, and for a store
+// whose operator turned durability off (wal_sync_on_append, no_sync).
 func planSync(cfg config.Ozyd) syncPlan {
 	if cfg.Pipeline.Mode != config.PipelineQueued {
 		return syncPlan{}

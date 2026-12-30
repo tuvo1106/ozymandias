@@ -104,9 +104,8 @@ type lexer struct {
 	pos int
 }
 
-// whitespace is what separates tokens, and — because [lexer.nextValue] trims
-// it — what a tag value may not begin or end with. One definition, so the two
-// cannot drift apart.
+// whitespace is what separates tokens, and — because [lexer.nextValue] trims it — what a tag value
+// may not begin or end with. One definition, so the two cannot drift apart.
 const whitespace = " \t\n\r"
 
 func (l *lexer) skipSpace() {
@@ -144,12 +143,8 @@ func (l *lexer) next() (token, error) {
 	return token{}, errAt(start, "unexpected character %s", strconv.QuoteRune(rune(c)))
 }
 
-// nextKey scans a tag key, and anything that is not one the ordinary way.
-//
-// Key mode exists because a tag key may contain '-' and '/', which are
-// operators everywhere else. Falling through to next for a non-key byte is
-// what lets one mode serve the whole inside of a filter: '!', '*', '$name',
-// '}' and ',' all still come out as themselves.
+// nextKey scans a tag key, which may contain '-' and '/', operators everywhere else. Any other
+// byte is lexed the ordinary way.
 func (l *lexer) nextKey() (token, error) {
 	l.skipSpace()
 	start := l.pos
@@ -163,28 +158,11 @@ func (l *lexer) nextKey() (token, error) {
 	return token{kind: tokKey, text: strings.ToLower(l.src[start:l.pos]), pos: start}, nil
 }
 
-// nextValue scans a tag value: every byte up to the first one in stop.
+// nextValue scans a tag value: every byte up to the first one in stop, trimmed.
 //
-// A value is free text — `route:/api/items`, `url:http://x`, `version:1.2-rc*`
-// — so it has no lexical structure to speak of and is delimited only by what
-// follows it. Surrounding whitespace is trimmed, so `a, b` inside an IN list is
-// the two values a and b.
-//
-// "Whitespace" here has to mean exactly what it means between tokens, newlines
-// and carriage returns included, or a filter written across two lines — which
-// the grammar allows and a long query invites — ends its value with a newline
-// and is rejected for containing one. A stray '\r' is worse: no rule forbids
-// it inside a tag, so the matcher would be accepted, printed back faithfully,
-// and never match anything.
-//
-// A value therefore cannot contain ',', '{', '}' or, in a list, ')'. The
-// comma is the wire format's own tag separator so no stored tag has one
-// either; the braces are given up deliberately. Without them, forgetting the
-// closing brace — `{service:api by {route}` — makes " by {route" part of the
-// value and the whole query parses, wrong and silent. Stopping at a brace
-// turns the commonest typo in the language into an error at the right place,
-// and a tag value containing one is not a thing anybody writes.
-// docs/query-language.md records this as the limit it is.
+// Trimming covers newlines and '\r', or a filter on two lines would match nothing. A value
+// cannot contain a brace, so that `{service:api by {route}` is an error and not one long value
+// (docs/query-language.md).
 func (l *lexer) nextValue(stop string) token {
 	l.skipSpace()
 	start := l.pos
@@ -195,10 +173,8 @@ func (l *lexer) nextValue(stop string) token {
 	return token{kind: tokValue, text: text, pos: start}
 }
 
-// number scans an unsigned decimal, with an optional fraction and exponent.
-// A '.' is only part of the number when a digit follows it, so `3.` is the
-// number 3 followed by a modifier dot that will fail to parse — a better
-// error than "malformed number".
+// number scans an unsigned decimal. A '.' belongs to it only when a digit follows: `3.` is 3
+// and a modifier's dot.
 func (l *lexer) number(start int) (token, error) {
 	for l.pos < len(l.src) && isDigit(l.src[l.pos]) {
 		l.pos++
@@ -248,9 +224,8 @@ func (l *lexer) variable(start int) (token, error) {
 	return token{kind: tokVar, text: strings.ToLower(l.src[from:l.pos]), pos: start}, nil
 }
 
-// quoted scans a double-quoted string with \\ and \" escapes. It is the one
-// place the language has quoting at all, for the string arguments of
-// functions like top(…, "mean", "desc").
+// quoted scans a double-quoted string with \\ and \" escapes. It is the one place the language has
+// quoting at all, for the string arguments of functions like top(…, "mean", "desc").
 func (l *lexer) quoted(start int) (token, error) {
 	l.pos++
 	var b strings.Builder
@@ -283,8 +258,7 @@ func (l *lexer) quoted(start int) (token, error) {
 func isLetter(c byte) bool { return ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z') }
 func isDigit(c byte) bool  { return '0' <= c && c <= '9' }
 
-// isNameChar is the metric-name and identifier alphabet, matching
-// pkg/wire.ValidMetricName.
+// isNameChar is the metric-name and identifier alphabet, matching pkg/wire.ValidMetricName.
 func isNameChar(c byte) bool { return isLetter(c) || isDigit(c) || c == '_' || c == '.' }
 
 // isKeyChar is the tag-key alphabet, matching pkg/wire's, plus upper case

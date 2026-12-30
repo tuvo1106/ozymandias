@@ -16,9 +16,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb/wal"
 )
 
-// Defaults, from the M7 spec except DefaultSyncInterval: the spec's 5 ms lost
-// to 1 ms on Linux at every concurrency above one producer (docs/notes/M7.md,
-// docs/adr/0056).
+// Defaults, from the M7 spec except DefaultSyncInterval: the spec's 5 ms lost to 1 ms on Linux at
+// every concurrency above one producer (docs/notes/M7.md, docs/adr/0056).
 const (
 	DefaultSegmentSize  = 32 << 20
 	DefaultMaxBytes     = 2 << 30
@@ -37,8 +36,7 @@ var (
 
 var consumerName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 
-// Options configure a topic. Dir is required; zero values elsewhere take the
-// defaults above.
+// Options configure a topic. Dir is required; zero values elsewhere take the defaults above.
 type Options struct {
 	// Dir is the topic's directory. Created if missing.
 	Dir string
@@ -109,9 +107,8 @@ type Topic struct {
 	closed   bool
 	// retainErr is the last retention pass's failure, nil once one succeeds.
 	retainErr error
-	// committed holds every consumer's committed next-offset: the ones
-	// registered in this process and the ones found on disk at Open that have
-	// not registered yet. Both hold back retention.
+	// committed holds every consumer's committed next-offset: the ones registered in this process
+	// and the ones found on disk at Open that have not registered yet. Both hold back retention.
 	committed map[string]uint64
 	active    map[string]bool
 
@@ -123,16 +120,10 @@ type Topic struct {
 	done chan struct{}
 }
 
-// Open opens or creates the topic in opts.Dir, recovering from a crash: every
-// record is read once to rebuild the segment index, the torn tail of the last
-// segment is cut (it was never acknowledged), the offsets of every consumer
-// that has ever committed are loaded, and the newest segment is fsynced
-// before anything in it is offered to a consumer.
-//
-// Reading the whole topic at startup costs time proportional to its size;
-// that is the price of not keeping a separate index file that could itself
-// disagree with the segments. A topic is normally near-empty (consumers keep
-// up), so the cost is paid in full only after a long store outage.
+// Open opens or creates the topic in opts.Dir. It reads every record once to rebuild the index,
+// cuts a torn tail, which was never acknowledged, and fsyncs the newest segment before offering
+// anything to a consumer. The read takes time in proportion to the backlog, which is normally near
+// empty.
 func Open(opts Options) (*Topic, error) {
 	if opts.Dir == "" {
 		return nil, errors.New("queue: Dir is required")
@@ -244,17 +235,9 @@ func Open(opts Options) (*Topic, error) {
 	return t, nil
 }
 
-// scan is recovery: it reads the topic once, cuts a torn tail off the newest
-// segment, and returns the segment index and one past the last offset.
-//
-// It does Repair's job itself rather than calling it, because Repair is a
-// full read of its own and a topic after a long store outage can be
-// gigabytes: reading it twice at the moment ozyd is trying to come back is
-// the wrong place to spend the time. Only the 16-byte record header is
-// decoded; payloads are not copied.
-//
-// Offsets must run consecutively across the whole topic, and segment numbers
-// too; a gap or a step back is a topic this code did not write.
+// scan is recovery: it reads the topic once, cuts a torn tail off the newest segment, and
+// returns the segments and the next offset. Not wal.Repair, which would read gigabytes a
+// second time. A gap in offsets or segment numbers is an error.
 func scan(dir string) ([]segInfo, uint64, error) {
 	r, err := wal.NewReader(dir)
 	if err != nil {
@@ -362,10 +345,9 @@ func loadOffsets(dir string) (map[string]uint64, error) {
 
 // Produce appends payload and returns its offset once it is durable.
 //
-// If ctx ends first, Produce returns ctx.Err() — but the record is already
-// written and will still be synced and delivered. A caller that retries
-// after a cancelled Produce therefore produces a duplicate, which is the
-// at-least-once contract the consumers are built for, not a bug to avoid.
+// If ctx ends first, Produce returns ctx.Err() — but the record is already written and will still
+// be synced and delivered. A caller that retries after a cancelled Produce therefore produces a
+// duplicate, which is the at-least-once contract the consumers are built for, not a bug to avoid.
 func (t *Topic) Produce(ctx context.Context, payload []byte) (uint64, error) {
 	if len(payload) > MaxPayload {
 		return 0, fmt.Errorf("queue: payload of %d bytes exceeds the %d limit", len(payload), MaxPayload)
@@ -448,8 +430,7 @@ func (t *Topic) Produce(ctx context.Context, payload []byte) (uint64, error) {
 	}
 }
 
-// syncLoop is the group committer: the topic's one background goroutine,
-// stopped by Close.
+// syncLoop is the group committer: the topic's one background goroutine, stopped by Close.
 func (t *Topic) syncLoop() {
 	defer close(t.done)
 	for {
@@ -488,17 +469,11 @@ func (t *Topic) overSyncBytes() bool {
 	return t.unsynced >= t.syncBytes
 }
 
-// syncOnce fsyncs everything appended so far and releases its waiters.
+// syncOnce fsyncs everything appended so far and releases its waiters. It runs outside mu, so
+// that the next batch gathers meanwhile.
 //
-// The fsync runs outside mu, so producers keep appending — into the next
-// generation — while it is in flight. That overlap is what makes group commit
-// pay: the next batch is accumulating while this one is being made durable.
-//
-// A failed fsync stops the topic for good. After a failed fsync Linux may
-// have already dropped the dirty pages, so a retry can report success for
-// data that never reached the disk (the 2018 "fsyncgate" finding that made
-// Postgres panic on fsync failure). The only honest recovery is a restart,
-// which re-reads what is actually on disk.
+// A failed fsync stops the topic for good: Linux may have dropped the dirty pages, and a retry
+// would report success for data that is not on disk.
 func (t *Topic) syncOnce() {
 	t.mu.Lock()
 	if t.unsynced == 0 || t.broken != nil {
@@ -545,13 +520,9 @@ func (t *Topic) breakLocked(cause error) error {
 	return t.broken
 }
 
-// Consumer registers (or re-attaches) the consumer called name. A consumer
-// that has committed before resumes from its committed offset; a new one
-// starts at the oldest record still retained, and its offset file is written
-// at once so that it holds back retention from then on, across restarts too.
-//
-// Consumers are expected to register at startup, before anyone commits: a
-// consumer added later starts wherever retention has got to.
+// Consumer registers the consumer called name, or re-attaches it at its committed offset. A new one
+// starts at the oldest record retained and holds back retention from then on, so register every
+// consumer at startup, before anyone commits.
 func (t *Topic) Consumer(name string) (*Consumer, error) {
 	if !consumerName.MatchString(name) {
 		return nil, fmt.Errorf("queue: consumer name %q must match %s", name, consumerName)
@@ -594,17 +565,9 @@ func (t *Topic) Consumer(name string) (*Consumer, error) {
 	return c, nil
 }
 
-// retain deletes every segment whose records all sit below every consumer's
-// committed offset. With no consumers it deletes nothing: an unread record
-// is never garbage.
-//
-// A failure is recorded (Stats.RetentionErr) rather than returned, because
-// its caller is Commit, whose own work — the offset file — is already
-// durable by then: reporting the commit as failed would invite the caller
-// to redo it. Whatever happened, the index is reconciled with the files
-// actually left on disk, so a partial failure cannot leave it listing a
-// segment that is gone (a parked consumer would then report it missing)
-// or charging deleted bytes against the cap.
+// retain deletes the segments below every consumer's committed offset, and none without
+// consumers. A failure is recorded and not returned: the Commit that called it is already
+// durable. The index is always reconciled with the files left.
 func (t *Topic) retain() {
 	t.retMu.Lock()
 	defer t.retMu.Unlock()
@@ -659,17 +622,9 @@ func (t *Topic) retain() {
 	}
 }
 
-// Backup writes a consistent copy of the topic into dst, which must be empty or
-// absent, while producers and consumers carry on.
-//
-// The cut is taken with appends held off: the log is made durable and each
-// segment's size noted, then appends resume while the segments are copied to
-// those sizes. The consumers' committed offsets are written from what they were
-// at the cut, not copied later from their files: a consumer that commits while
-// the copy runs would otherwise leave an offset past the records the copy holds,
-// and a topic whose consumer offset names a record that is not there does not
-// open. Retention is held off for the duration, so no segment the copy needs is
-// deleted from under it (a Commit waits for it, and retries nothing).
+// Backup writes a consistent copy of the topic into dst, which must be empty or absent, while
+// producers and consumers carry on. The sizes and the committed offsets are both taken at one cut,
+// because an offset past the copied records would not open. Retention waits until the copy is done.
 func (t *Topic) Backup(dst string) error {
 	t.retMu.Lock()
 	defer t.retMu.Unlock()

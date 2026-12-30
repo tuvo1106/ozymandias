@@ -22,10 +22,9 @@ CREATE TABLE IF NOT EXISTS metric_meta (
 ) WITHOUT ROWID;
 `
 
-// Metric is what ozyd knows about a metric name. A metric's type is
-// fixed the first time it is seen: the query layer needs it to aggregate over
-// time correctly (a count sums, a gauge averages), and a name whose type
-// flips between reports would make every past query ambiguous.
+// Metric is what ozyd knows about a metric name. A metric's type is fixed the first time it is
+// seen: the query layer needs it to aggregate over time correctly (a count sums, a gauge averages),
+// and a name whose type flips between reports would make every past query ambiguous.
 type Metric struct {
 	Name      string
 	Type      wire.Kind
@@ -42,12 +41,11 @@ var ErrTypeConflict = errors.New("metric type conflict")
 type DB struct {
 	db *sql.DB
 
-	// txMu serializes this process's write transactions. SQLite has one
-	// writer; two deferred transactions that both read and then try to
-	// write make one of them fail with SQLITE_BUSY at once, without the
-	// busy timeout ever being consulted (it would deadlock otherwise). With
-	// monitor workers committing concurrently that was a few lost
-	// evaluations in every two hundred, so transactions queue here instead.
+	// txMu serializes this process's write transactions. SQLite has one writer; two deferred
+	// transactions that both read and then try to write make one of them fail with SQLITE_BUSY at
+	// once, without the busy timeout ever being consulted (it would deadlock otherwise). With
+	// monitor workers committing concurrently that was a few lost evaluations in every two hundred,
+	// so transactions queue here instead.
 	txMu sync.Mutex
 
 	mu      sync.RWMutex
@@ -90,10 +88,9 @@ func (d *DB) load() error {
 	return rows.Err()
 }
 
-// Observe records that metric arrived with this type and interval. The first
-// sighting is stored; a later one with the same type is a no-op, and one
-// with a different type returns ErrTypeConflict (the series is rejected).
-// A changed interval for the same type is accepted and ignored: the flush
+// Observe records that metric arrived with this type and interval. The first sighting is stored; a
+// later one with the same type is a no-op, and one with a different type returns ErrTypeConflict
+// (the series is rejected). A changed interval for the same type is accepted and ignored: the flush
 // interval is agent configuration, and changing it isn't a new metric.
 func (d *DB) Observe(ctx context.Context, metric string, kind wire.Kind, interval int64, now time.Time) error {
 	d.mu.RLock()

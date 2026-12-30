@@ -55,9 +55,8 @@ export const KEYS_ITEM: NavItem = {
 };
 
 /**
- * Returns the section a pathname belongs to, or undefined for paths outside
- * every section. Matches whole path segments: "/logs/x" is in Logs,
- * "/logsearch" is not.
+ * Returns the section a pathname belongs to, or undefined for paths outside every section. Matches
+ * whole path segments: "/logs/x" is in Logs, "/logsearch" is not.
  */
 export function findNavItem(pathname: string): NavItem | undefined {
   return NAV_ITEMS.find((item) => pathname === item.path || pathname.startsWith(item.path + "/"));

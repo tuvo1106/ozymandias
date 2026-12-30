@@ -9,20 +9,14 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// The wire's bucket cap and the store's have to be the same number. They are
-// declared separately — pkg/wire is the public protocol surface and must not
-// import an internal package — so nothing but this test stops them drifting,
-// and drift means either a payload the store silently collapses or a limit
-// that rejects what an agent legitimately sends.
+// The wire's bucket cap and the store's have to be the same number.
 func TestWire_BucketCapsAgree(t *testing.T) {
 	if wire.MaxBinsPerSketch != MaxBins {
 		t.Fatalf("wire.MaxBinsPerSketch = %d, sketch.MaxBins = %d", wire.MaxBinsPerSketch, MaxBins)
 	}
 }
 
-// A sketch that goes out on the wire and comes back must answer every
-// question identically. Anything less and a percentile depends on whether the
-// query hit the agent that built the sketch or the server that received it.
+// A sketch that goes out on the wire and comes back must answer every question identically.
 func TestProperty_WireRoundTripPreservesEverything(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		values := rapid.SliceOfN(genValue(), 1, 200).Draw(t, "values")
@@ -51,10 +45,8 @@ func TestProperty_WireRoundTripPreservesEverything(t *testing.T) {
 	})
 }
 
-// An empty sketch is the one place the aggregates are not real numbers: min
-// and max are the ±Inf sentinels, which JSON cannot write. They travel as
-// zeros and have to come back as sentinels, or the first value added after
-// the round trip is compared against 0 and the min is wrong forever.
+// An empty sketch is the one place the aggregates are not real numbers: min and max are the
+// ±Inf sentinels, which JSON cannot write.
 func TestWire_AnEmptySketchKeepsItsSentinels(t *testing.T) {
 	w := NewDefault().ToWire()
 	if w.Min != 0 || w.Max != 0 {
@@ -86,9 +78,8 @@ func TestWire_BinsAreAlwaysAnArray(t *testing.T) {
 	}
 }
 
-// FromWire is a decoder entry point: it is handed a struct built from another
-// process's bytes, and must refuse anything the store cannot hold rather than
-// panicking on it.
+// FromWire is a decoder entry point: it is handed a struct built from another process's bytes,
+// and must refuse anything the store cannot hold rather than panicking on it.
 func TestWire_FromWireRejectsCorruptPayloads(t *testing.T) {
 	for _, tc := range []struct {
 		name string

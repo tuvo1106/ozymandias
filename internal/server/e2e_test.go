@@ -16,10 +16,7 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/testutil"
 )
 
-// L8: the tracer bullet in one process. A statsd datagram goes into a real
-// agent over UDP; a fake-clock advance makes the agent flush; the forwarder
-// POSTs to a real ozyd; the query API returns the value. Every layer is
-// the production code — only the clock and the ports are the test's.
+// L8: the tracer bullet in one process.
 func TestEndToEnd_StatsdToQuery(t *testing.T) {
 	clk := testutil.NewFakeClock(time.Unix(1789999999, 0))
 

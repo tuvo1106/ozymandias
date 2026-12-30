@@ -1,13 +1,7 @@
 /**
- * The pure parts of the trace wire protocol (docs/wire-protocol.md §B): span
- * shape, limits, head sampling, the path normalizer and propagation parsing.
- *
- * Everything here is a port of `pkg/wire/traces.go` and is checked against the
- * same vectors the Go and Python suites load (`pkg/wire/testdata/traces/`).
- * The reason these live in one module with no I/O is exactly that: a decision
- * (keep this trace? what is this route called?) that two services make
- * differently is a bug no single service can see, so the functions are small,
- * pure and pinned by shared data instead of by shared code.
+ * The pure parts of the trace wire protocol (docs/wire-protocol.md §B): span shape, limits, head
+ * sampling, path normalizing and propagation. A port of `pkg/wire/traces.go`, checked against the
+ * same vectors as Go and Python: services that decide differently make a bug no single one can see.
  *
  * @module
  */
@@ -53,19 +47,9 @@ const TWO_POW_64 = 2 ** 64;
 const LOWER_HEX = /^[0-9a-f]+$/;
 
 /**
- * The head-sampling decision for a trace at `rate`: keep when
- * `(low64(trace_id) * 1111111111111111111 mod 2^64) < rate * 2^64`.
- *
- * It is a pure function of `(traceId, rate)`, so every service in a trace,
- * whatever its language, reaches the same verdict without talking to the
- * others. BigInt is what makes the 64-bit wrap-around exact; doing this in
- * doubles would silently lose the low bits and disagree with Go and Python
- * on some ids. `rate * 2^64` is exact in a double (a power-of-two scaling),
- * and is floored to match Go's truncating `uint64()` conversion.
- *
- * @param traceId - 32 lowercase hex characters; anything else never keeps.
- * @param rate - in [0, 1]; `<= 0` (or NaN) never keeps, `>= 1` always does.
- * @returns whether the trace is kept.
+ * Whether to keep a trace at `rate`: `(low64(trace_id) * 1111111111111111111 mod 2^64) < rate *
+ * 2^64`, so that every service reaches the same verdict. BigInt, because doubles would lose the low
+ * bits and disagree with Go and Python on some ids.
  */
 export function sampleKeep(traceId: string, rate: number): boolean {
   if (!(rate > 0)) return false;
@@ -119,13 +103,8 @@ function isIDSegment(s: string): boolean {
 }
 
 /**
- * Turns a URL path into a low-cardinality route resource (§B "Path
- * normalizer"): all-digit, UUID, 12+ hex and nanoid-like segments become
- * `:id`, the query and fragment are dropped, and at most 8 segments survive.
- * Identical to `wire.NormalizePath`: a route has one spelling in every service.
- *
- * @param path - a raw path, possibly with `?query` or `#fragment`.
- * @returns the normalized path, `"/"` for an empty one.
+ * Turns a URL path into a low-cardinality route (§B): ids become `:id`, the query and fragment go,
+ * and at most 8 segments stay. Identical to `wire.NormalizePath`.
  */
 export function normalizePath(path: string): string {
   const cut = path.search(/[?#]/);
@@ -160,14 +139,8 @@ function validId(id: string, len: number): boolean {
 }
 
 /**
- * Reads the three propagation header values (§B). Anything malformed (wrong
- * length, a zero id, a priority outside -1..2) yields `null`: the receiver
- * starts a fresh trace rather than continuing a corrupt one. Never throws.
- *
- * @param traceId - raw `x-ozy-trace-id` value.
- * @param parentId - raw `x-ozy-parent-id` value.
- * @param priority - raw `x-ozy-sampling-priority` value, absent meaning keep.
- * @returns the parsed context, or null.
+ * Reads the three propagation headers (§B). Anything malformed is null: the receiver starts a new
+ * trace rather than continue a corrupt one. Never throws.
  */
 export function parsePropagation(traceId: unknown, parentId: unknown, priority: unknown): ParsedPropagation | null {
   if (typeof traceId !== "string" || typeof parentId !== "string") return null;
@@ -188,13 +161,9 @@ export function parsePropagation(traceId: unknown, parentId: unknown, priority: 
 const TRACEPARENT = /^([0-9a-f]{2})-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}(-.*)?$/;
 
 /**
- * Reads W3C `traceparent` and `tracestate`. The priority is null unless one of
- * our SDKs put it in `tracestate`. The sampled flag is not used in its place:
- * proxies commonly send it unset, and believing them would drop every trace.
- *
- * @param header - raw `traceparent` value.
- * @param state - raw `tracestate` value.
- * @returns the caller's span, or null for a malformed header.
+ * Reads W3C `traceparent` and `tracestate`; null if malformed. The priority is null unless one of
+ * our SDKs put it in `tracestate`. The sampled flag is not used in its place: proxies commonly send
+ * it unset, and believing them would drop every trace.
  */
 export function parseTraceparent(header: unknown, state: unknown): { traceId: string; parentId: string; priority: number | null } | null {
   const m = typeof header === "string" ? TRACEPARENT.exec(header.trim()) : null;
@@ -212,15 +181,7 @@ function tracestatePriority(state: string): number | null {
   return field ? Math.max(Number(field.slice(2)), 0) : null;
 }
 
-/**
- * Cuts `s` to at most `n` UTF-8 bytes without splitting a code point, as
- * `truncRunes` does in Go. The fast path (`s.length * 3 <= n` cannot exceed
- * the limit) avoids encoding most strings at all.
- *
- * @param s - the string.
- * @param n - byte limit.
- * @returns `s` or its longest prefix within `n` bytes.
- */
+/** Cuts `s` to at most `n` UTF-8 bytes without splitting a code point. */
 export function truncBytes(s: string, n: number): string {
   if (s.length * 3 <= n) return s;
   const buf = Buffer.from(s, "utf8");
@@ -246,18 +207,8 @@ function limitRecord<V>(src: Record<string, V>, maxEntries: number, fix: (v: V) 
 }
 
 /**
- * Applies, in the SDK, every rule `wire.NormalizeSpan` / `ValidateSpan` would
- * apply in the agent, so the SDK never sends a span the agent would refuse
- * whole. Mutates and returns `sp`. Refusal rules that cannot arise from the
- * tracer's own construction (ids, start) are not re-checked; the ones driven
- * by user input (service, name, error, non-finite metrics, sizes) are.
- *
- * Over-long `service` and `name` are truncated rather than refused: losing the
- * tail of a name beats losing the span. Surplus entries are dropped in sorted
- * key order, the agent's order, so the same span always trims the same way.
- *
- * @param sp - the span to normalize.
- * @returns the same span.
+ * Applies the agent's rules for a span here, in place, so that the agent never refuses one whole.
+ * Over-long names are cut, and surplus entries dropped in sorted key order, as the agent does.
  */
 export function normalizeWireSpan(sp: WireSpan): WireSpan {
   if (!SPAN_TYPES.has(sp.type)) sp.type = "custom";

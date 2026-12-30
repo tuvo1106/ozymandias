@@ -1,14 +1,6 @@
 /**
- * TanStack Query hooks for the dashboard pages.
- *
- * Same key discipline as useMetricsApi.ts: a key holds *what is being asked*,
- * never a resolved timestamp, so a relative range re-resolves against the
- * clock on every refetch instead of re-requesting the same frozen hour.
- *
- * The batch is issued as several queries rather than one, because a dashboard
- * can hold more queries than a batch may carry. They run in parallel and each
- * chunk is its own cache entry, so a dashboard that grows past a chunk
- * boundary does not invalidate the chunks before it.
+ * TanStack Query hooks for the dashboard pages. A key holds what is being asked, never a resolved
+ * timestamp, so that a relative range moves with the clock.
  */
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useMemo } from "react";
@@ -86,9 +78,8 @@ export interface SketchState {
   asked: string;
   data?: SketchResponse;
   /**
-   * The server's own sentence. A string rather than an Error because a widget
-   * draws a message and nothing else, and `/api/v1/query/sketch` answers a bad
-   * query with a 400 whose body explains it.
+   * The server's own sentence. A string rather than an Error because a widget draws a message and
+   * nothing else, and `/api/v1/query/sketch` answers a bad query with a 400 whose body explains it.
    */
   error?: string;
 }
@@ -101,9 +92,8 @@ export interface DashboardData {
   sketches: Map<string, SketchState>;
 
   /**
-   * True while the answer on screen belongs to a *previous* window or variable
-   * binding. Not set by a background auto-refresh, which asks the same
-   * question again and whose answer nobody is waiting for.
+   * True while the answer on screen belongs to a previous window or variable binding. Not set by an
+   * auto-refresh.
    */
   isRefreshing: boolean;
   /** Set when a request failed — a widget-level failure is in its result. */
@@ -115,26 +105,11 @@ export interface DashboardData {
 /**
  * Runs a dashboard's queries and hands each widget its own answers.
  *
- * **One cache entry for the whole dashboard, not one per chunk.** The chunks
- * only exist because a batch carries at most 50 queries; they were never
- * independently cacheable, since every chunk's key already contains
- * [[requestsKey]] — every query on the page — so editing one query invalidated
- * all of them anyway. Issuing them as one `useQuery` costs nothing and buys
- * the thing `useQueries` does not give: measured against 5.103.1,
- * `placeholderData: keepPreviousData` keeps data across a key change for
- * `useQuery` and **not** for `useQueries`, where the result comes back pending
- * with no data and `isPlaceholderData` false. Without it every widget on the
- * page blanks the moment the time range or a variable changes — the flicker
- * the option was there to prevent, quietly not happening.
+ * One `useQuery` for all chunks, not `useQueries`: only there does `keepPreviousData` survive a key
+ * change (measured with 5.103.1), and without it every widget blanks when the range changes.
  *
- * The chunks still run in parallel, and one that fails does not take the
- * others with it: `allSettled`, not `all`, for the same reason a batch reports
- * per query (ADR-0017). Only a dashboard whose every chunk failed has nothing
- * to draw, and that is the case that throws.
- *
- * Whether a *query* failed is not this hook's business: `/api/v1/query/batch`
- * answers 200 with a per-query status and a widget renders its own error.
- * `error` here is about the request.
+ * A failed chunk does not take the others with it. `error` is set only when all failed; a failed
+ * query is in its own widget's result (ADR-0017).
  */
 export function useDashboardData(
   requests: DashboardRequests,
@@ -222,21 +197,8 @@ export function useDashboardData(
 }
 
 /**
- * Runs every heatmap's `dist:` query.
- *
- * One request per heatmap, because the endpoint answers one query — there is
- * no batch for distributions, and there should not be: two of them are a
- * hundred times the payload of two lines, so the saving a batch exists for
- * (one selection shared, ADR-0018) is dwarfed by what it would carry. They are
- * gathered under one `useQuery` for the reason the batch is: that is where
- * `keepPreviousData` works, so a heatmap does not blank on every change of
- * window.
- *
- * A failure is kept per widget rather than raised, because a `dist:` on a
- * metric that is not a distribution is a 400 about *that widget* and must not
- * blank the eleven beside it (ADR-0017) — which is what `allSettled` is for.
- * Unlike the batch, one heatmap's failure *is* a whole request failing, so
- * there is no per-query status to read it out of.
+ * Runs every heatmap's `dist:` query, one request each, under one `useQuery` for the reason in
+ * [[useDashboardData]]. A failure is kept per widget: it must not blank the others.
  */
 export function useDashboardSketches(
   heatmaps: DashboardRequests["heatmaps"],
@@ -295,14 +257,8 @@ const EMPTY_SKETCHES: Map<string, SketchState> = new Map();
 /** Where the dashboard id sits in both query keys above. */
 const ID_IN_KEY = 2;
 /**
- * The values a template variable's tag takes, for one selector.
- *
- * Falls back to `<metric>.count` when the metric itself has no such tag.
- * A distribution's tags live on its `.count` series — its own name addresses
- * sketches, which carry no tag index (wire protocol §D) — so a dashboard whose
- * first metric is a latency distribution would otherwise offer an empty
- * dropdown. The fallback only costs a second request in the case where the
- * first came back empty, which is also the only case where it can help.
+ * The values a template variable's tag takes. Falls back to `<metric>.count`, which carries a
+ * distribution's tags (wire protocol §D).
  */
 export function useVariableValues(metric: string, tag: string): string[] {
   const direct = useQuery({

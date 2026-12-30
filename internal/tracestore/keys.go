@@ -37,9 +37,8 @@ func invert(ts int64) uint64 { return ^uint64(ts) }
 
 func uninvert(u uint64) int64 { return int64(^u) }
 
-// clean removes the one byte the key layout reserves as a separator. env and
-// service come from an app; a NUL in one must not be able to shift where the
-// other begins.
+// clean removes the one byte the key layout reserves as a separator. env and service come from an
+// app; a NUL in one must not be able to shift where the other begins.
 func clean(s string) string {
 	if strings.IndexByte(s, 0) < 0 {
 		return s
@@ -55,15 +54,9 @@ func decodeID(s string, n int) ([]byte, bool) {
 	return b, err == nil
 }
 
-// resourceHash is the 8-byte name of a resource in the 'r' index. It is not
-// trusted to be unique: a collision makes the search read a few extra entries,
-// and the reader compares the resource itself before returning one.
-//
-// It hashes the lower-cased resource, so a resource filter ignores case. That is
-// deliberate: the request statistics are metrics, whose tags are lower-cased, so
-// the resource a service page shows (and links back with) is "get /items/:id"
-// while the span says "GET /items/:id". An exact-case filter would make that
-// link find nothing.
+// resourceHash is the 8-byte name of a resource in the 'r' index. Collisions are possible, so
+// the reader compares the resource itself. It hashes the lowercased text, because metric tags
+// are lowercased and service pages link with them.
 func resourceHash(resource string) [8]byte {
 	h := fnv.New64a()
 	_, _ = h.Write([]byte(strings.ToLower(resource)))

@@ -17,9 +17,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb/head"
 )
 
-// stressSeconds is how long TestDB_Stress runs. The default keeps `make ci`
-// honest without making it slow; the 30s of the test plan is
-// OZY_STRESS_SECONDS=30, which is what the M2 notes report.
+// stressSeconds is how long TestDB_Stress runs. The default keeps `make ci` honest without making
+// it slow; the 30s of the test plan is OZY_STRESS_SECONDS=30, which is what the M2 notes report.
 func stressSeconds(t *testing.T) time.Duration {
 	if v := os.Getenv("OZY_STRESS_SECONDS"); v != "" {
 		n, err := strconv.Atoi(v)
@@ -31,20 +30,8 @@ func stressSeconds(t *testing.T) time.Duration {
 	return 5 * time.Second
 }
 
-// TestDB_Stress runs everything at once: 16 appenders, 4 selectors, and a
-// goroutine cutting and compacting blocks underneath them.
-//
-// Every other test in this package holds one thing still to look at another.
-// This one holds nothing still. It is meant to be run under -race, where it is
-// the only test that can catch a lock ordering mistake between the head's
-// stripes, the block list and the compaction swap — the three places a reader
-// and a writer can meet.
-//
-// Each sample carries its own timestamp as its value, so a selector can check
-// any sample it sees in isolation, without knowing what else was written. The
-// count is checked at the end: exactly as many samples must be readable as
-// were acknowledged, which no amount of cutting, merging or reopening may
-// change.
+// TestDB_Stress runs everything at once: 16 appenders, 4 selectors, and a goroutine cutting
+// and compacting blocks underneath them.
 func TestDB_Stress(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs for seconds on purpose")
@@ -200,8 +187,7 @@ func TestDB_Stress(t *testing.T) {
 		stressSeconds(t), total, series, len(db.Blocks()), oob.Load())
 }
 
-// readAndCheck runs one query and validates every sample it returns on its
-// own terms. It reports whether to keep going.
+// readAndCheck runs one query and validates every sample it returns on its own terms.
 func readAndCheck(t *testing.T, db *DB, sel tsdb.Selector, from, to int64) bool {
 	t.Helper()
 	set, err := db.Select(ctx, sel, from, to)

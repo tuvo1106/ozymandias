@@ -10,9 +10,8 @@ export interface SparklineProps {
 }
 
 /**
- * A tiny trend line with no axes: shape only, the table carries the numbers.
- * Fewer than two points is drawn as a dash, not a flat line at zero: a flat
- * line claims "traffic was steady", a dash says "nothing to show".
+ * A tiny trend line without axes. Fewer than two points is a dash: a flat line would claim steady
+ * traffic.
  */
 export function Sparkline({ values, width = 96, height = 22, label }: SparklineProps) {
   const points = sparkPoints(values, width, height);

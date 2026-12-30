@@ -1,26 +1,10 @@
 /**
- * Asking ozyd whether a query parses, and turning the answer into something
- * the editor can underline.
+ * Asking ozyd whether a query parses, for the editor to underline.
  *
- * `POST /api/v1/query/validate` answers 200 whether or not the query parses —
- * the request is well formed either way — with `{ok:true, query}` or
- * `{ok:false, error:{msg, col}}`. Three things make that less simple than it
- * looks, and each is a way to draw a wrong underline or a false tick:
- *
- *   - **`col` counts bytes, and a JavaScript string counts UTF-16 units.**
- *     `service:café` puts every column after the `é` one off, which is an
- *     underline under the wrong character: the error message is right and the
- *     picture contradicts it. [[byteColumnToIndex]] converts, and says so
- *     when the column lands somewhere no character is.
- *   - **An answer is for the text that was asked**, and the editor has moved
- *     on by the time it lands. An underline at column 14 drawn onto text the
- *     author has since changed points at a character that did nothing wrong.
- *     [[validationState]] checks the text an answer belongs to before it
- *     shows anything.
- *   - **"Could not ask" is not "invalid" and not "valid".** A failed request
- *     and an answer this build cannot read each get their own state: showing
- *     either as a tick tells the author a query is fine when nobody checked
- *     it, and showing either as an error blames the query for the network.
+ * - `col` counts bytes and a JavaScript string UTF-16 units; [[byteColumnToIndex]] converts.
+ * - An answer is only for the text that was asked, and the editor may have moved on
+ *   ([[validationState]]).
+ * - "Could not ask" is neither valid nor invalid, and has its own state.
  */
 import { ApiError, postJSON } from "./metricsApi";
 
@@ -40,9 +24,7 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 }
 
 /**
- * Reads a validate response. Total: anything that is not exactly one of the
- * two documented shapes is `unrecognised` rather than a guess, because both
- * guesses available are wrong in a way the author would act on.
+ * Reads a validate response. Anything but the two documented shapes is `unrecognised`, not a guess.
  */
 export function readValidation(body: unknown): ValidationAnswer {
   if (!isRecord(body)) return { kind: "unrecognised" };
@@ -82,14 +64,8 @@ function utf8Length(codePoint: number): number {
 }
 
 /**
- * The string index of a 1-based byte column, or undefined when the column is
- * not at the start of a character in `text`.
- *
- * One past the end is a real answer — "expected '}' but found the end of the
- * query" points there — and is returned as `text.length`. Anything else that
- * does not land on a character boundary (inside a multi-byte character, before
- * the start, past the end) is undefined, because the only alternative is to
- * underline a nearby character and let the reader believe it is the culprit.
+ * The string index of a 1-based byte column; one past the end is `text.length`. Undefined if it is
+ * not the start of a character: underlining a neighbour would blame the wrong one.
  */
 export function byteColumnToIndex(
   text: string,
@@ -132,9 +108,8 @@ export type ValidationState =
   | { kind: "checking" }
   | { kind: "ok"; canonical: string }
   /**
-   * It does not parse. `index` is where to underline, or undefined when the
-   * column ozyd named is not a character of this text — the message still
-   * shows, the underline does not.
+   * It does not parse. `index` is where to underline, or undefined when the column ozyd named is
+   * not a character of this text — the message still shows, the underline does not.
    */
   | { kind: "invalid"; msg: string; col: number; index: number | undefined }
   /** ozyd answered, and this build cannot read what it said. */
@@ -150,15 +125,7 @@ export interface AskedValidation {
   error?: Error | null;
 }
 
-/**
- * What to show for `text`, given the last thing ozyd said and which text it
- * said it about.
- *
- * The answer is used only when it is about *this* text. The comparison is
- * exact rather than trimmed: `sum:x{a:b by {k}` and the same with one more
- * character typed have their errors in different places, and an underline is
- * only as good as the text it was computed against.
- */
+/** What to show for `text`, given ozyd's last answer and the exact text it was about. */
 export function validationState(
   text: string,
   last: AskedValidation | undefined,

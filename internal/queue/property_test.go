@@ -15,25 +15,10 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb/wal"
 )
 
-// TestProperty_ConsumedSequenceIsTheProducedSequence is M7's L2 property for
-// the queue: for any interleaving of produce, poll, commit and restart, every
-// consumer reads exactly the records that reached the log, in order, resuming
-// after each restart at its committed offset — no gap, no reordering, and no
-// redelivery of anything it committed.
-//
-// What a "crash" is here, precisely: the topic is closed (so its own final
-// sync runs), then the directory is given what a killed process can leave
-// behind — a whole record written but never acknowledged, a torn record
-// after it, a torn offset-file commit — in any combination. What it does not
-// model is a power cut dropping unsynced pages; an in-process test cannot
-// drop the page cache. The fsync ordering is pinned instead by the
-// fault-injection tests (TestProduce_DoesNotReturnBeforeTheFsync,
-// TestOpen_SyncsRecoveredRecordsBeforeServingThem and their neighbours).
-//
-// The model is two integers per consumer (cursor, committed) over a list of
-// acknowledged payloads, so every Poll's result is checked exactly, not just
-// for being plausible. Segments are tiny so that rolls and retention happen
-// constantly.
+// TestProperty_ConsumedSequenceIsTheProducedSequence is M7's L2 property for the queue: for
+// any interleaving of produce, poll, commit and restart, every consumer reads exactly the
+// records that reached the log, in order, resuming after each restart at its committed offset
+// — no gap, no reordering, and no redelivery of anything it committed.
 func TestProperty_ConsumedSequenceIsTheProducedSequence(t *testing.T) {
 	rapid.Check(t, func(rt *rapid.T) {
 		dir := t.TempDir()
@@ -205,10 +190,8 @@ func appendTornRT(rt *rapid.T, dir string, rec wal.Record, keep int) {
 	}
 }
 
-// TestConcurrent_ProduceConsumeRetain is the L6 case: many producers, two
-// consumers committing as they go, segments rolling and being retired under
-// them, all under -race. Each consumer must see every offset exactly once and
-// in order, with the payload its producer sent.
+// TestConcurrent_ProduceConsumeRetain is the L6 case: many producers, two consumers committing
+// as they go, segments rolling and being retired under them, all under -race.
 func TestConcurrent_ProduceConsumeRetain(t *testing.T) {
 	testutil.CheckGoroutines(t)
 	tp, err := Open(Options{Dir: t.TempDir(), SegmentSize: 512, SyncInterval: time.Millisecond})

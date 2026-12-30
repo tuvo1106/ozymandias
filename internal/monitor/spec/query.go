@@ -14,9 +14,8 @@ import (
 
 // Bounds on a monitor's window.
 const (
-	// MinWindow is the shortest window: one agent flush is ten seconds, so a
-	// window shorter than a minute holds a handful of points at most and a
-	// monitor over it alerts on noise.
+	// MinWindow is the shortest window: one agent flush is ten seconds, so a window shorter than a
+	// minute holds a handful of points at most and a monitor over it alerts on noise.
 	MinWindow = time.Minute
 	// MaxWindow bounds what one evaluation reads. A monitor runs every thirty
 	// seconds forever; a window of a week would re-read a week of data twice a
@@ -63,8 +62,7 @@ func (o Op) Above() bool { return o == OpGT || o == OpGE }
 // Below reports whether the op alerts on low values.
 func (o Op) Below() bool { return o == OpLT || o == OpLE }
 
-// TimeAgg reduces a group's points over the window to the one value compared
-// against thresholds.
+// TimeAgg reduces a group's points over the window to the one value compared against thresholds.
 type TimeAgg string
 
 // The time aggregations.
@@ -74,9 +72,8 @@ const (
 	AggMin  TimeAgg = "min"
 	AggMax  TimeAgg = "max"
 	AggLast TimeAgg = "last"
-	// AggPctNonNull is the percentage of the window's buckets that hold a
-	// value. It is how "this heartbeat is flaky" is written, as opposed to
-	// "this heartbeat stopped" (no data).
+	// AggPctNonNull is the percentage of the window's buckets that hold a value. It is how "this
+	// heartbeat is flaky" is written, as opposed to "this heartbeat stopped" (no data).
 	AggPctNonNull TimeAgg = "pct_nonnull"
 )
 
@@ -107,17 +104,14 @@ type LogQuery struct {
 	// Filter is the logql text, unquoted; Expr is it parsed.
 	Filter string
 	Expr   logql.Node
-	// By is the one field counts are split by; "" for one count. One key and
-	// not several because the log store's histogram groups by one field, and
-	// a monitor that silently grouped by the first of three would be wrong in
-	// a way nobody could see.
+	// By is the one field counts are split by; "" for one count. One key and not several because
+	// the log store's histogram groups by one field, and a monitor that silently grouped by the
+	// first of three would be wrong in a way nobody could see.
 	By string
 }
 
-// tail matches the comparison at the end of a query. Anchored at the end
-// because the number is the one thing that cannot appear inside a metricql
-// tag value unquoted *and* end the string: reading from the right means a '>'
-// inside `{route:/a>b}` is never mistaken for the comparison.
+// tail matches the comparison at the end of a query. Anchored there so that a '>' inside
+// `{route:/a>b}` is not mistaken for it.
 var tail = regexp.MustCompile(`\s*(>=|<=|==|!=|>|<)\s*([-+]?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?)\s*$`)
 
 // metricHead matches `avg(last_5m):`.
@@ -125,10 +119,9 @@ var metricHead = regexp.MustCompile(`^\s*([a-z_]+)\(last_([0-9]+)([mh])\):`)
 
 // ParseQuery parses a monitor query.
 //
-// The grammar is in docs/query-language.md#monitors. It is two languages
-// wrapped in a little of a third: the metricql or logql inside is parsed by
-// its own parser, so a monitor accepts exactly what a dashboard does and
-// reports the same errors.
+// The grammar is in docs/query-language.md#monitors. It is two languages wrapped in a little of a
+// third: the metricql or logql inside is parsed by its own parser, so a monitor accepts exactly
+// what a dashboard does and reports the same errors.
 func ParseQuery(q string) (Query, error) {
 	if len(q) > 4096 {
 		return Query{}, fmt.Errorf("query is %d bytes; the limit is 4096", len(q))
@@ -179,13 +172,9 @@ func ParseQuery(q string) (Query, error) {
 	return out, nil
 }
 
-// checkRollups requires an explicit `.rollup(_, seconds)` to be a step the
-// evaluation grid can use: one that divides the window (or the window would
-// hold a partial bucket, or none: a 3600 s step over a 5m window reads
-// nothing and never alerts) and divides a day (the store floors buckets to
-// multiples of the step since the epoch, and the window is aligned the same
-// way only when the step divides a day). Every rollup in an arithmetic
-// expression must agree, since the evaluation has one grid.
+// checkRollups requires an explicit `.rollup(_, seconds)` to divide the window and a day, or
+// its buckets do not line up with the store's: a 3600 s step over 5m reads nothing and never
+// alerts. All rollups in an expression must agree.
 func checkRollups(expr metricql.Node, window time.Duration) error {
 	var steps []int64
 	metricql.Walk(expr, func(n metricql.Node) {
@@ -242,11 +231,8 @@ func window(n, unit string) (time.Duration, error) {
 	return d, nil
 }
 
-// parseLogQuery reads `logs("…").rollup("count")[.by("key")].last("N")`.
-//
-// A hand-written cursor rather than a regular expression, because the first
-// argument is a quoted string that may itself contain `").rollup("`, and a
-// cursor that unquotes with strconv knows where the string ends.
+// parseLogQuery reads `logs("…").rollup("count")[.by("key")].last("N")`. By hand, because the
+// quoted argument may itself contain `").rollup("`.
 func parseLogQuery(body string) (*LogQuery, time.Duration, error) {
 	c := &cursor{s: body}
 	if !c.lit("logs(") {
@@ -314,8 +300,7 @@ func parseLogQuery(body string) (*LogQuery, time.Duration, error) {
 	return lq, window, nil
 }
 
-// validLogGroup accepts what the log store can group by: a reserved label or
-// an @attribute.
+// validLogGroup accepts what the log store can group by: a reserved label or an @attribute.
 func validLogGroup(by string) error {
 	if strings.HasPrefix(by, "@") && len(by) > 1 {
 		return nil

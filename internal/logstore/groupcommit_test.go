@@ -118,9 +118,7 @@ func TestGroupCommit_AnAppendCanWriteWhileAnotherWaitsForItsFsync(t *testing.T) 
 	}
 }
 
-// A retry of a batch whose fsync failed finds every log already in the head. It must still be refused:
-// answering nil because there was nothing new to write would tell the sender "stored" for logs that
-// were never synced.
+// A retry of a batch whose fsync failed finds every log already in the head.
 func TestGroupCommit_ARetryAfterAFailedFsyncIsNotAcknowledged(t *testing.T) {
 	var failing atomic.Bool
 	s, _ := openStore(t, t.TempDir(), func(o *Options) {

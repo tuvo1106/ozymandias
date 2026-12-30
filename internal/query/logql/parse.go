@@ -21,15 +21,9 @@ type Error struct {
 
 func (e *Error) Error() string { return fmt.Sprintf("col %d: %s", e.Col, e.Msg) }
 
-// Parse parses a log search. The empty query (or only spaces) is valid and
-// returns a nil Node: it matches every log.
-//
-// The grammar is context-sensitive, so there is no separate lexer. `a:b` is a
-// key-value term only when `a` is a reserved key; `-` negates only at the
-// start of a term; `>`, `<` and `[` mean "comparison" only right after
-// `@path:`. A scanner that did not know where it was would have to quote far
-// more than anyone wants to type. What it costs is that every such rule has
-// to be said in one place, here.
+// Parse parses a log search. An empty query returns a nil Node, which matches every log. There is
+// no separate lexer, because the grammar is context-sensitive: `-` negates only at the start of a
+// term, and `>` compares only right after `@path:`.
 func Parse(q string) (Node, error) {
 	p := &parser{s: q}
 	p.skipSpace()

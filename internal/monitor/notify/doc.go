@@ -1,6 +1,5 @@
-// Package notify delivers monitor notifications (webhook, Discord, email, log)
-// with retries, off the evaluation path so a slow notifier never delays
-// alerting.
+// Package notify delivers monitor notifications (webhook, Discord, email, log) with retries, off
+// the evaluation path so a slow notifier never delays alerting.
 //
 // # Alerting needs its own reliability story
 //
@@ -21,8 +20,7 @@
 //     become valid by waiting. The outcome is an event on the monitor
 //     (notify_ok, notify_failed) that the UI shows next to the transition.
 //
-// Secrets — a Discord webhook URL is itself a credential — come only from
-// environment variables named in the config, are never stored in SQLite, never
-// returned by the API ([Info] carries a name and a type), and are scrubbed from
-// delivery errors before those become events.
+// Secrets — a Discord webhook URL is itself a credential — come only from environment variables
+// named in the config, are never stored in SQLite, never returned by the API ([Info] carries a name
+// and a type), and are scrubbed from delivery errors before those become events.
 package notify

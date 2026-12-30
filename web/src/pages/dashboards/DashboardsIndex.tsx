@@ -1,11 +1,6 @@
 /**
- * The dashboard picker: everything stored, and every service a template covers.
- *
- * Two lists rather than one, because the two are different kinds of thing. A
- * stored dashboard is a document somebody wrote and can edit; a service
- * dashboard is a template instantiated for a name discovered in the data, and
- * there is no row behind it to open. Merging them would mean explaining why
- * half the list cannot be deleted.
+ * The dashboard picker. Two lists: stored dashboards, which can be edited, and services a template
+ * covers, which have no row behind them.
  */
 import { Panel } from "../../ui/Panel";
 import { Link } from "react-router";

@@ -8,10 +8,8 @@ import { TimeRangePicker } from "../metrics/TimeRangePicker";
 export const BTN = "rounded-md border border-edge bg-panel px-2 py-1 hover:bg-raised aria-pressed:border-accent aria-pressed:bg-accent/10";
 
 /**
- * The APM view state, read from and written to the URL. `update` merges a
- * patch and pushes a history entry, so the back button undoes a filter.
- * The trace view does not use it: its URL holds the selected span and tab,
- * not a search.
+ * The APM view state in the URL. `update` pushes a history entry, so the back button undoes a
+ * filter.
  */
 export function useApmState(): { state: ApmState; update: (patch: Partial<ApmState>) => void; params: URLSearchParams } {
   const [params, setParams] = useSearchParams();
@@ -38,11 +36,7 @@ export interface ApmHeaderProps {
   children?: ReactNode;
 }
 
-/**
- * The strip every APM page starts with: its title, the section tabs, the env
- * filter and the time range. Tabs carry env and range along, so moving from
- * the service list to the map keeps the question the same.
- */
+/** The strip every APM page starts with. The tabs carry env and range along. */
 export function ApmHeader({ title, state, update, children }: ApmHeaderProps) {
   const search = scopeSearch(state);
   return (

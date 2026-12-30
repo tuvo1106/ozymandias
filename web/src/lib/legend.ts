@@ -1,10 +1,6 @@
 /**
- * What a chart's legend says: a short name for each line, its colour, and the
- * numbers beside it.
- *
- * A line's full label is its whole query, and in a chart of one metric by
- * route every label repeats everything but the route. The legend keeps what
- * tells the lines apart; the full label stays in the tooltip.
+ * What a chart's legend says: a short name for each line, its colour and its numbers. It keeps what
+ * tells the lines apart; the full label is in the tooltip.
  */
 import { formatValue, OVERFLOW_COLOR, seriesColor, seriesLabel } from "./chartData";
 
@@ -24,9 +20,8 @@ function tellingKeys(lines: readonly LegendLine[]): string[] {
 }
 
 /**
- * A short name per line; empty for a lone line without tags or a name, where
- * there is nothing to tell apart. If two short names come out equal, every line
- * without a name of its own gets its full label: a legend with two identical entries identifies neither.
+ * A short name per line, empty for a lone line without tags. If two come out equal, lines without a
+ * name of their own get their full label.
  */
 export function shortNames(lines: readonly LegendLine[]): string[] {
   const keys = tellingKeys(lines);
@@ -63,9 +58,8 @@ export function statusTagColor(key: string, value: string): string | undefined {
 export type ColorMap = ReadonlyMap<string, ReadonlyMap<string, number>>;
 
 /**
- * Gives each tag value one colour for a whole dashboard, in the order the
- * charts are read, so `/api/orders` looks the same in every chart. Only charts
- * split by one tag take part; a line with several tags has no one value to go by.
+ * Gives each tag value one colour for a whole dashboard, in reading order. Only charts split by one
+ * tag take part.
  */
 export function assignColors(charts: readonly (readonly LegendLine[])[]): ColorMap {
   const out = new Map<string, Map<string, number>>();
@@ -85,9 +79,8 @@ export function assignColors(charts: readonly (readonly LegendLine[])[]): ColorM
 }
 
 /**
- * A colour per line: a status its own (a query named "5xx" counts as one), any
- * other tag value the dashboard's, and grey for the line without the tag.
- * Falls back to the line's position when that would draw two lines alike.
+ * A colour per line: a status its own, another tag value the dashboard's, grey without the tag.
+ * Falls back to position when two would be alike.
  */
 export function lineColors(lines: readonly LegendLine[], map?: ColorMap): string[] {
   const byPosition = lines.map((_, i) => seriesColor(i));
@@ -131,9 +124,8 @@ const BYTES: [number, string][] = [
 ];
 
 /**
- * A value with its unit, scaled for the units with a natural ladder (time,
- * bytes). A rate shows as `/s`; a unit that is a noun ("jobs") is left to the
- * chart's title, where it is said once.
+ * A value with its unit, scaled for the units with a natural ladder (time, bytes). A rate shows as
+ * `/s`; a unit that is a noun ("jobs") is left to the chart's title, where it is said once.
  */
 export function formatUnit(v: number | null | undefined, unit?: string): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return "—";
@@ -178,9 +170,8 @@ function axisScale(max: number, step: number, unit?: string): [number, string] {
 }
 
 /**
- * Labels for a linear y axis. One scale for all of it, and as many decimals as
- * the step between ticks needs: formatted one by one, 1000 and 1002 ms would
- * both read "1 s".
+ * Labels for a linear y axis. One scale for all of it, and as many decimals as the step between
+ * ticks needs: formatted one by one, 1000 and 1002 ms would both read "1 s".
  */
 export function axisLabels(splits: readonly number[], unit?: string): string[] {
   const step = splits.length > 1 ? Math.abs(splits[1]! - splits[0]!) : Math.abs(splits[0] ?? 1) || 1;

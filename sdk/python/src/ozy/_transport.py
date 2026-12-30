@@ -1,29 +1,12 @@
 """UDP transport to the agent: lazy socket, cached DNS, errors surfaced to the caller.
 
-Why UDP: sending a datagram is a single non-blocking syscall with no
-connection state, no handshake and no back-pressure. If the agent is down,
-slow or missing, the application does not notice — the kernel drops the
-packet. That is the right failure mode for metrics, which are statistical
-and must never slow down or break the code they measure. The cost is that
-delivery is best-effort; ``statsd.stats()`` makes the losses we *can* see
-visible.
+* **Connected socket**, so that a closed agent port is reported as ``ConnectionRefusedError`` on a
+  later send.
+* **Non-blocking**: a full socket buffer drops the datagram, counted.
+* **DNS at most once per 60 s**, success or failure: ``getaddrinfo`` can block for seconds. Looking
+  it up again follows an agent whose address changed.
 
-Design points:
-
-* **Lazy.** Nothing is created until the first send, so importing and
-  initializing the SDK is free and a disabled SDK never opens a socket.
-* **Connected UDP socket.** ``connect()`` on a UDP socket does no network I/O;
-  it only fixes the peer address. The benefit is that ICMP "port unreachable"
-  replies are reported back as ``ConnectionRefusedError`` on a later send, so
-  a closed agent port shows up in the error counter instead of vanishing.
-* **Non-blocking.** A full socket buffer raises ``BlockingIOError`` instead
-  of stalling the caller; that datagram is dropped and counted.
-* **DNS at most once per 60 s.** ``getaddrinfo`` is blocking and can take
-  seconds when DNS is unhealthy, so its result — success *or* failure — is
-  cached. Re-resolving periodically still follows an agent whose address
-  changes (e.g. a container restart behind a compose service name).
-
-This class is not thread-safe on its own; the client serializes sends.
+Not thread-safe; the client serializes sends.
 """
 
 from __future__ import annotations

@@ -20,15 +20,9 @@ Vite dev server on <a href="http://localhost:9401">:9401</a>.
 The API and <a href="/healthz">/healthz</a> work either way.</p>
 </body>`
 
-// UI returns the handler for the single-page web UI in fsys (the root of a
-// Vite build: index.html plus assets/).
-//
-//   - An existing file is served as-is; files under /assets/ get a one-year
-//     immutable cache (their names contain a content hash).
-//   - Any other path gets index.html with no-cache, so client-side routes
-//     survive a reload and a new build is picked up on the next load.
-//   - If fsys has no index.html, every path gets a page explaining how to
-//     build the UI.
+// UI serves the web UI from fsys, a Vite build. Files under /assets/ are cached for a year, as
+// their names carry a content hash. Any other path gets index.html with no-cache, so that
+// client-side routes survive a reload. Without a build, every path explains how to make one.
 func UI(fsys fs.FS) http.Handler {
 	index, err := fs.ReadFile(fsys, "index.html")
 	built := err == nil

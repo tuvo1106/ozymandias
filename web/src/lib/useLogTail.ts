@@ -33,11 +33,8 @@ interface Snapshot {
 const empty = (key: string): Snapshot => ({ key, logs: [], dropped: 0, connected: false, paused: false, waiting: 0 });
 
 /**
- * Streams logs matching `q` while `enabled`. Arrivals are buffered and
- * flushed on a timer; while paused they stay in the buffer, so the list holds
- * still to be read and nothing is lost on resume. A change of `q` or of
- * `enabled` starts from nothing: a snapshot made for another key is ignored
- * rather than reset from inside an effect.
+ * Streams logs matching `q` while `enabled`. While paused, arrivals stay in the buffer, so nothing
+ * is lost on resume. A change of `q` or `enabled` starts from nothing.
  */
 export function useLogTail(q: string, enabled: boolean, make?: (url: string) => TailSource): LogTail {
   const key = enabled ? `on:${q}` : "off";

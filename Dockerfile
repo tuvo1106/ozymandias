@@ -42,10 +42,8 @@ COPY --from=build --chown=65532:65532 /out/data /data
 COPY --from=build --chown=65532:65532 /out/agent-data /var/lib/ozymandias-agent
 COPY deploy/ozyd.yaml deploy/agent.yaml /etc/ozy/
 COPY deploy/agent.d/ /etc/ozy/agent.d/
-# Dashboards-as-code are baked in rather than mounted, so the image is
-# self-contained and behaves the same in CI as on a laptop. An operator adds
-# their own by mounting a directory and listing it in OZY_PROVISIONING_PATHS,
-# which is comma-separated.
+# Baked in, so that the image is self-contained. An operator adds a directory by mounting it and
+# listing it in OZY_PROVISIONING_PATHS.
 COPY deploy/dashboards/ /etc/ozy/dashboards/
 COPY deploy/monitors/ /etc/ozy/monitors/
 ENV OZY_DATA_DIR=/data \

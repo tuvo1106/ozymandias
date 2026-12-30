@@ -1,30 +1,16 @@
 /**
- * ozymandias — Node.js SDK.
- *
- * Metrics over extended StatsD, and traces. Usage:
+ * ozymandias for Node.js: metrics over extended StatsD, and traces.
  *
  * ```ts
  * import { init, statsd } from "ozy";
- * init({ service: "checkout", env: "dev" });   // OZY_* env vars fill the rest
+ * init({ service: "checkout", env: "dev" }); // OZY_* env vars fill the rest
  * statsd.increment("http.request.count", 1, { tags: ["route:/api/items"] });
- * await statsd.timed("image.resize.duration", () => resize(buf));
  * ```
  *
- * Three guarantees shape everything in this package:
- *
- * 1. **Inert unless configured.** Without `OZY_AGENT_HOST` (or
- *    `init({agentHost})`) every call is a no-op and no socket, timer or
- *    process hook is created. Libraries and apps can ship with the SDK wired
- *    in and stay unchanged wherever no agent runs.
- * 2. **Never throws into the host.** Every public entry point catches its own
- *    failures and counts them in `statsd.stats()`. The one deliberate
- *    exception is `timed()`, which rethrows the *caller's* error unchanged —
- *    it must not swallow the app's own exceptions.
- * 3. **Never blocks.** A metric call formats a line into a buffer and
- *    returns; network I/O happens later, over UDP, fire-and-forget.
- *
- * The bytes on the wire are specified by docs/wire-protocol.md §A; the SDK is
- * a convenience on top of that protocol, not a requirement for using it.
+ * - **Inert unless configured.** Without an agent host every call is a no-op.
+ * - **Never throws into the host.** Failures are counted in `statsd.stats()`. Only `timed()`
+ *   rethrows, and only the caller's own error.
+ * - **Never blocks.** Network I/O happens later, over UDP.
  *
  * @module
  */
@@ -71,15 +57,8 @@ export { type InstrumentFetchOptions, instrumentFetch, uninstrumentFetch } from 
 export { type FormatFactory, type LogFormat, traceFormat } from "./integrations/winston.js";
 
 /**
- * Configures the SDK. Arguments win over `OZY_*` environment variables,
- * which win over defaults (see {@link InitOptions}). Calling it again replaces
- * the previous client (its buffer is flushed and its socket closed), so it is
- * safe to call from code that may run more than once.
- *
- * With no agent host configured, `init()` leaves the SDK disabled: every
- * `statsd` method is a no-op and nothing is allocated.
- *
- * @param options - service identity, global tags, agent address, tuning.
+ * Configures the SDK: arguments win over `OZY_*` variables, which win over defaults. Calling it
+ * again replaces the previous client. Without an agent host the SDK stays disabled.
  */
 export function init(options: InitOptions = {}): void {
   try {
@@ -116,8 +95,7 @@ export interface Statsd {
   /** Sets a gauge (`|g`): the agent keeps the last value per bucket. */
   gauge(name: string, value: number, opts?: MetricOptions): void;
   /**
-   * Records a histogram sample (`|h`): the agent computes avg/min/max/median/
-   * p95/count per bucket.
+   * Records a histogram sample (`|h`): the agent computes avg/min/max/median/ p95/count per bucket.
    */
   histogram(name: string, value: number, opts?: MetricOptions): void;
   /**
@@ -130,19 +108,15 @@ export interface Statsd {
   /** Counts distinct members per bucket (`|s`); numbers are sent as strings. */
   set(name: string, member: string | number, opts?: MetricOptions): void;
   /**
-   * Runs `fn`, records how long it took with {@link Statsd.timing}, and
-   * returns its result. Works for sync functions and for functions returning
-   * a promise (the time is taken when the promise settles, and the returned
-   * promise settles the same way). An error thrown or rejected by `fn` is
-   * recorded, then rethrown unchanged. Runs `fn` even when the SDK is disabled.
+   * Runs `fn`, records how long it took and returns its result; for a promise, when it settles. An
+   * error is recorded and rethrown unchanged. Runs `fn` even when the SDK is disabled.
    */
   timed<T>(name: string, fn: () => T, opts?: MetricOptions): T;
   /** Sends everything buffered now instead of waiting up to 100 ms. */
   flush(): void;
   /**
-   * Flushes and closes the socket. Resolves once buffered datagrams have been
-   * handed to the kernel (at most ~2 s); never rejects. Later metric calls are
-   * ignored until the next `init()`.
+   * Flushes and closes the socket. Resolves once buffered datagrams have been handed to the kernel
+   * (at most ~2 s); never rejects. Later metric calls are ignored until the next `init()`.
    */
   close(): Promise<void>;
   /** Counters: messages sent, datagrams sent, messages dropped, errors. */
@@ -187,9 +161,8 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
 const ZERO_STATS: StatsdStats = Object.freeze({ sent: 0, packets: 0, dropped: 0, errors: 0 });
 
 /**
- * The statsd client facade. It forwards to the client created by `init()`
- * (shared process-wide, see state.ts) and is a no-op before `init()` or when
- * the SDK is disabled.
+ * The statsd client facade. It forwards to the client created by `init()` (shared process-wide, see
+ * state.ts) and is a no-op before `init()` or when the SDK is disabled.
  */
 export const statsd: Statsd = {
   increment(name, value, opts) {

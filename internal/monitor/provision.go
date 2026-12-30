@@ -39,16 +39,9 @@ type File struct {
 	Enabled *bool `json:"enabled,omitempty"`
 }
 
-// Provision reads every *.json directly in each directory and upserts it by
-// uid, with dashboards' rules (internal/dashboard.Provision): one bad file is
-// logged and skipped, a missing directory is skipped quietly, files load in
-// sorted order so a duplicate uid resolves the same way every time.
-//
-// known lists the configured notifier names. A mention of anything else is a
-// warning, not a refusal: the file may be shared by environments with
-// different notifiers, and refusing would leave this one with no monitor at
-// all — strictly worse than a monitor whose notification for that name fails
-// with a notify_failed event saying why.
+// Provision reads every *.json in each directory and upserts it by uid, with the rules of
+// internal/dashboard.Provision. known lists the notifiers: a mention of another is a warning, since
+// refusing would leave no monitor at all.
 func Provision(ctx context.Context, store ProvisionStore, paths []string, known []string, now time.Time, log *slog.Logger) ProvisionResult {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
@@ -143,8 +136,7 @@ func provisionFile(ctx context.Context, store ProvisionStore, file string, known
 	return nil
 }
 
-// outcome records how one file went, and returns why its uid is unknown, if
-// it is.
+// outcome records how one file went, and returns why its uid is unknown, if it is.
 func outcome(file string, err error, res *ProvisionResult, log *slog.Logger) []string {
 	switch {
 	case err == nil:

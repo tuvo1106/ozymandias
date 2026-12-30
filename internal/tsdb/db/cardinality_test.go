@@ -6,11 +6,8 @@ import (
 	"time"
 )
 
-// The cardinality counts are of distinct series, and the TSDB keeps one
-// series in several places: still being written after a cut, it is in the
-// block and the head. Summing the sources' postings would count it twice —
-// which is what DB.Stats does — and on the page whose whole point is the
-// number.
+// The cardinality counts are of distinct series, and the TSDB keeps one series in several
+// places: still being written after a cut, it is in the block and the head.
 func TestDB_CardinalityCountsASeriesOnceWhereverItLives(t *testing.T) {
 	db, _, _ := open(t, Options{BlockRange: time.Minute})
 	fill(t, db, ref("m", "env:prod"), 0, 1000, 95) // crosses the cut: block and head

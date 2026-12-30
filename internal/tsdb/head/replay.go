@@ -7,17 +7,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb/wal"
 )
 
-// Replay rebuilds a head from a write-ahead log directory.
-//
-// It is the other half of the durability bargain: Append wrote the record
-// before acknowledging, and this reads it back. What it restores is exactly
-// what was acknowledged — samples logged but not yet synced may be missing,
-// and that is the promise, not a bug.
-//
-// Series ids are taken from the log rather than reassigned, so ids stay stable
-// across restarts and sample records keep pointing at the right series.
-// Samples the head would now reject (out of order, out of bounds) are counted
-// and skipped: replay is not a second chance to accept bad data.
+// Replay rebuilds a head from a log directory. Series keep the ids in the log, so that sample
+// records still point at them. Samples that the head would now refuse are counted and skipped.
 func Replay(h *Head, dir string) (Stats, error) {
 	r, err := wal.NewReader(dir)
 	if err != nil {
@@ -75,16 +66,8 @@ func Replay(h *Head, dir string) (Stats, error) {
 	return st, nil
 }
 
-// restoreSeries returns the head's series for ref, creating it with the id the
-// log recorded if it is not there yet.
-//
-// It returns the series rather than nothing because the caller has to know
-// which one this log id refers to: the same key can appear under several ids,
-// and every one of them has to resolve to the single series the head keeps for
-// that key. Bailing out on the second record would leave that id unresolvable
-// and silently drop every sample logged against it, which is the ordinary fate
-// of any series that goes quiet long enough to be cut into a block and then
-// reports again.
+// restoreSeries returns the head's series for ref, creating it with the log's id if needed. One key
+// can appear under several ids, and each must resolve to the same series, or its samples are lost.
 func (h *Head) restoreSeries(id uint64, ref tsdb.SeriesRef) *memSeries {
 	key := ref.Key()
 	sh := h.shardFor(key)

@@ -26,9 +26,8 @@ const (
 // get one from [Registry.Counter].
 type Counter struct{ v atomic.Int64 }
 
-// Add increases the counter by n. Negative n is ignored: a counter that goes
-// down would read as a reset downstream and corrupt every rate computed from
-// it.
+// Add increases the counter by n. Negative n is ignored: a counter that goes down would read as a
+// reset downstream and corrupt every rate computed from it.
 func (c *Counter) Add(n int64) {
 	if n > 0 {
 		c.v.Add(n)
@@ -61,10 +60,9 @@ type Point struct {
 	// released marks an instrument every holder has released: this is its
 	// last value, and the Reporter drops it once it has sent it.
 	released bool
-	// gen is the instrument's generation when snapshotted. A Counter or
-	// Gauge call takes a new one, so drop can tell an instrument released,
-	// taken back and released again since the snapshot — whose new
-	// increments the snapshot does not hold — from one untouched since.
+	// gen is the instrument's generation when snapshotted. A Counter or Gauge call takes a new one,
+	// so drop can tell an instrument released, taken back and released again since the snapshot —
+	// whose new increments the snapshot does not hold — from one untouched since.
 	gen uint64
 }
 
@@ -123,11 +121,10 @@ func (r *Registry) GaugeFunc(name string, fn func() float64, tags ...string) {
 	r.funcs[key(name, norm)] = &entry[func() float64]{name: name, tags: norm, inst: fn}
 }
 
-// CounterFunc registers a counter whose cumulative value fn reads at
-// snapshot time, from something that already counts (the runtime's GC
-// cycles). Like a Counter it is reported as the increase since the last
-// report, so a restart does not read as a fall. Registering the same
-// identity again replaces fn.
+// CounterFunc registers a counter whose cumulative value fn reads at snapshot time, from something
+// that already counts (the runtime's GC cycles). Like a Counter it is reported as the increase
+// since the last report, so a restart does not read as a fall. Registering the same identity again
+// replaces fn.
 func (r *Registry) CounterFunc(name string, fn func() float64, tags ...string) {
 	norm := normalizeTags(tags)
 	r.mu.Lock()
@@ -148,16 +145,9 @@ func getOrCreate[T any](m map[string]*entry[T], name string, tags []string, mk f
 	return e.inst
 }
 
-// Release gives up one hold on the counter or gauge name with tags, taken
-// by a Counter or Gauge call. Once every hold is given up, the instrument
-// is reported one last time and then removed, so a process whose
-// instruments come and go — one set per discovered check, tagged with its
-// container's name — holds only the live ones. Without it the registry, and
-// the Reporter's memory of each counter, grow with every name ever seen.
-//
-// Instruments nobody releases (almost all of them: a process-lifetime
-// counter is never given up) are unaffected. A Counter or Gauge call for a
-// released identity before its last report takes it back, value intact.
+// Release gives up one hold on a counter or gauge. After the last one the instrument is reported
+// once more and removed, or the registry would grow with every container ever seen. Asked for again
+// before that report, it keeps its value.
 func (r *Registry) Release(name string, tags ...string) {
 	k := key(name, normalizeTags(tags))
 	r.mu.Lock()
@@ -170,12 +160,9 @@ func (r *Registry) Release(name string, tags ...string) {
 	}
 }
 
-// drop removes the instrument p reported, if nobody has taken it since the
-// snapshot: still released, and the same generation (taken and released
-// again in between, it may hold increments p does not). It reports whether
-// it did. The Reporter calls it after sending
-// p, which is why removal waits for a report rather than happening at
-// Release — a counter's increments since the last report would be lost.
+// drop removes the instrument p reported, if nobody has taken it since the snapshot, and says
+// whether it did. The Reporter calls it after sending p: at Release, the last increments would
+// be lost.
 func (r *Registry) drop(p Point) bool {
 	k := key(p.Name, p.Tags)
 	r.mu.Lock()
@@ -256,10 +243,7 @@ func (r *Registry) Handler() http.Handler {
 	})
 }
 
-// normalizeTags sorts and de-duplicates tags — a tag set is a set, and
-// ["b:1","a:1"] must identify the same instrument as ["a:1","b:1"]. The same
-// rule the agent applies to every incoming metric (wire-protocol.md "Names and
-// tags").
+// normalizeTags sorts and de-duplicates tags, so that order does not make a second instrument.
 func normalizeTags(tags []string) []string {
 	out := slices.Clone(tags)
 	slices.Sort(out)
@@ -274,13 +258,8 @@ func key(name string, normTags []string) string {
 	return name + "|" + strings.Join(normTags, ",")
 }
 
-// RegisterRuntime adds the Go runtime's view of the process: goroutines, heap
-// in use, and GC cycles. They answer "is this process leaking" — a goroutine
-// count that climbs with every reconnect, a heap that never comes back down.
-//
-// Read through runtime/metrics rather than runtime.ReadMemStats, which stops
-// the world to take its snapshot; these samples are the ones the runtime
-// keeps current anyway, so reading them costs a few loads.
+// RegisterRuntime adds the Go runtime's goroutines, heap in use and GC cycles. It reads
+// runtime/metrics, since runtime.ReadMemStats stops the world.
 func RegisterRuntime(r *Registry, tags ...string) {
 	read := func(name string) func() float64 {
 		return func() float64 {

@@ -19,11 +19,10 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/clock"
 )
 
-// Source is where the collector reads the machine from. It is gopsutil's
-// API, narrowed to what is used, so tests can supply canned readings (and
-// readings no real machine will produce on demand: a counter reset, an
-// interface appearing, a partition that cannot be read). A reading the
-// platform cannot provide is an error wrapping [errors.ErrUnsupported].
+// Source is where the collector reads the machine from. It is gopsutil's API, narrowed to what is
+// used, so tests can supply canned readings (and readings no real machine will produce on demand: a
+// counter reset, an interface appearing, a partition that cannot be read). A reading the platform
+// cannot provide is an error wrapping [errors.ErrUnsupported].
 type Source interface {
 	CPUTimes(ctx context.Context) (cpu.TimesStat, error)
 	Load(ctx context.Context) (*load.AvgStat, error)
@@ -85,10 +84,9 @@ func (c *Collector) Name() string { return "host" }
 func (c *Collector) Interval() time.Duration { return c.iv }
 
 // Collect reads every group. A group that fails does not stop the others:
-// its error joins the returned one and the rest are still emitted. A group
-// the platform does not support ([errors.ErrUnsupported], e.g. disk I/O in
-// a cgo-less macOS build) is skipped silently — it is not a failure of
-// this run, and would otherwise be "logged once" forever.
+// its error joins the returned one and the rest are still emitted. A group the platform does not
+// support ([errors.ErrUnsupported], e.g. disk I/O in a cgo-less macOS build) is skipped silently —
+// it is not a failure of this run, and would otherwise be "logged once" forever.
 func (c *Collector) Collect(ctx context.Context, emit collector.Emit) error {
 	now := c.clock.Now()
 	defer c.rates.Sweep(now)
@@ -116,23 +114,14 @@ func gauge(emit collector.Emit, name string, v float64, tags ...string) {
 	emit(collector.Metric{Name: name, Kind: collector.Gauge, Value: v, Tags: tags})
 }
 
-// total is all the CPU time the kernel accounted, the denominator of every
-// percentage. It is summed here rather than taken from gopsutil's
-// TimesStat.Total, which adds
-// Guest and GuestNice: on Linux those are already inside User and Nice
-// (/proc/stat counts a guest's time twice, once as guest and once as user),
-// so Total over-counts on any host running VMs and every percentage comes out
-// low.
+// total is all the CPU time accounted. Not gopsutil's Total, which adds Guest and GuestNice
+// although Linux already counts them in User and Nice.
 func total(t cpu.TimesStat) float64 {
 	return t.User + t.Nice + t.System + t.Idle + t.Iowait + t.Irq + t.Softirq + t.Steal
 }
 
-// cpu reports how the machine's CPU time was spent since the previous run,
-// as percentages of all cores together (0–100, not 0–100×cores). The kernel
-// only offers cumulative seconds per state, so a percentage needs two
-// readings: the first run emits nothing. user includes nice (both are time
-// running user code; nice only changed its priority), and system includes
-// interrupt handling (irq, softirq), so the five add up to 100.
+// cpu reports percentages of all cores together, since the previous run. user includes nice
+// and system the interrupts, so that the five add up to 100.
 func (c *Collector) cpu(ctx context.Context, emit collector.Emit, _ time.Time) error {
 	cur, err := c.src.CPUTimes(ctx)
 	if err != nil {
@@ -168,11 +157,8 @@ func (c *Collector) load(ctx context.Context, emit collector.Emit, _ time.Time) 
 	return nil
 }
 
-// memory reports bytes. usable is what the kernel says it could give a new
-// process without swapping (MemAvailable on Linux: free plus reclaimable
-// cache), which is the number that answers "is this machine short of
-// memory" — free alone is near zero on any healthy Linux box, because unused
-// memory is used as cache.
+// memory reports bytes. usable is MemAvailable, not free, which is near zero on any healthy
+// Linux box.
 func (c *Collector) memory(ctx context.Context, emit collector.Emit, _ time.Time) error {
 	m, err := c.src.VirtualMemory(ctx)
 	if err != nil {
@@ -202,26 +188,10 @@ func (c *Collector) swap(ctx context.Context, emit collector.Emit, _ time.Time) 
 	return nil
 }
 
-// disk reports space per device: every mount whose device is a block device
-// (/dev/sda1, /dev/disk3s1), once per device at its first mount point, so a
-// sum over devices does not count a disk twice.
-//
-// "The device is under /dev/" is the whole filter, and it is deliberate. It
-// drops proc, tmpfs, overlay, devfs and autofs (their "device" is a word),
-// network mounts (host:/export), whose statfs can hang on a dead server, and
-// folders shared into a VM (virtiofs, 9p), whose "device" is the host-side
-// path — a Mac directory is not a disk of the VM, and its path would become
-// a tag value that changes with wherever the stack was started from. ZFS
-// datasets (pool/data) are dropped too; add them if a ZFS host appears.
-// gopsutil's own physical-only listing is not used because it also drops
-// bind mounts — and inside a container the real disk is only visible
-// through bind mounts (/etc/hosts, /etc/resolv.conf, the volumes): the root
-// filesystem is overlay. With it, a containerised agent reported no disks at
-// all; with this rule it reports the Docker VM's data disk, the one that
-// fills up.
-//
-// A mount that cannot be read (permission) is skipped and its error
-// returned after the rest.
+// disk reports space once per block device. A device under /dev/ is the whole filter: it drops
+// pseudo filesystems, network mounts (whose statfs can hang) and folders shared into a VM. It
+// keeps bind mounts, the only way a container sees the real disk; gopsutil's physical-only
+// listing drops them.
 func (c *Collector) disk(ctx context.Context, emit collector.Emit, _ time.Time) error {
 	parts, err := c.src.Partitions(ctx)
 	if err != nil {
@@ -281,12 +251,8 @@ func (c *Collector) disk(ctx context.Context, emit collector.Emit, _ time.Time) 
 // /dev/diskNsMsK (a snapshot of a volume).
 var apfsVolume = regexp.MustCompile(`^(/dev/disk[0-9]+)s[0-9]+(s[0-9]+)?$`)
 
-// apfsContainer maps an APFS volume to its container, /dev/diskN. On macOS
-// every volume — /, /System/Volumes/Data, Preboot, VM, Update — lives in one
-// container and reports the container's size and free space, so reporting
-// each volume would count the same disk half a dozen times in any sum over
-// devices. Only APFS is grouped: on HFS+ or FAT, diskNsM are real partitions
-// with space of their own.
+// apfsContainer maps an APFS volume to its container, /dev/diskN: every volume reports the
+// container's size and free space.
 func apfsContainer(device string) string {
 	if m := apfsVolume.FindStringSubmatch(device); m != nil {
 		return m[1]
@@ -294,17 +260,12 @@ func apfsContainer(device string) string {
 	return device
 }
 
-// virtualBlock are Linux block devices that are not disks, or are built on
-// disks that are reported themselves: loop (images, snaps), ram and zram
-// (memory), sr (optical), fd (floppy), dm (device-mapper: LVM, dm-crypt)
-// and md (software RAID). Reporting dm and md as well as the disks under
-// them would count each write twice.
+// virtualBlock are Linux block devices that are not disks, or are built on disks reported
+// themselves (dm, md), whose writes would count twice.
 var virtualBlock = regexp.MustCompile(`^(loop|ram|zram|sr|fd|dm-|md)[0-9]+$`)
 
-// partitionOf reports whether name is a partition of a whole disk that is
-// also in the set: sda1 of sda, nvme0n1p1 of nvme0n1, mmcblk0p1 of mmcblk0.
-// The kernel counts a partition's I/O on its disk too, so reporting both
-// doubles every sum.
+// partitionOf reports whether name is a partition of a disk in the set. The kernel counts its
+// I/O on the disk too.
 func partitionOf(name string, all map[string]disk.IOCountersStat) bool {
 	i := len(name)
 	for i > 0 && name[i-1] >= '0' && name[i-1] <= '9' {
@@ -351,9 +312,8 @@ func (c *Collector) io(ctx context.Context, emit collector.Emit, now time.Time) 
 	return nil
 }
 
-// net reports traffic per interface. An interface that has never moved a
-// packet is skipped, and so is one matching ExcludeInterfaces: eight series
-// each, and a Mac has a dozen virtual ones.
+// net reports traffic per interface. An interface that has never moved a packet is skipped, and so
+// is one matching ExcludeInterfaces: eight series each, and a Mac has a dozen virtual ones.
 func (c *Collector) net(ctx context.Context, emit collector.Emit, now time.Time) error {
 	ifs, err := c.src.NetIO(ctx)
 	if err != nil {
@@ -404,10 +364,8 @@ func (c *Collector) uptime(ctx context.Context, emit collector.Emit, _ time.Time
 // gopsutil is the real Source.
 type gopsutil struct{}
 
-// notImplemented is gopsutil's "not implemented yet" error. It lives in an
-// internal package, so it cannot be matched with errors.Is; its text is the
-// only handle there is, matched as a substring so that a wrapped one
-// ("iocounters: not implemented yet") still counts.
+// notImplemented is the text of gopsutil's error, which lives in an internal package and
+// cannot be matched with errors.Is.
 const notImplemented = "not implemented yet"
 
 // supported translates gopsutil's "this platform can't" into the standard

@@ -41,13 +41,11 @@ type Config struct {
 	Rename map[string]string `yaml:"rename"`
 	// ExcludeLabels are labels not turned into tags.
 	ExcludeLabels []string `yaml:"exclude_labels"`
-	// HistogramBucketsAsDistributions sends each histogram as a
-	// distribution — the interval's bucket counts spread into a DDSketch —
-	// instead of per-bucket counts, so p50:/p99: work on it as on a statsd
-	// distribution. Lossy: a value is known only to its bucket.
+	// HistogramBucketsAsDistributions sends each histogram as a distribution — the interval's
+	// bucket counts spread into a DDSketch — instead of per-bucket counts, so p50:/p99: work on it
+	// as on a statsd distribution. Lossy: a value is known only to its bucket.
 	HistogramBucketsAsDistributions bool `yaml:"histogram_buckets_as_distributions"`
-	// Timeout bounds one scrape. Default 10s; the scheduler's run timeout
-	// also applies.
+	// Timeout bounds one scrape. Default 10s; the scheduler's run timeout also applies.
 	Timeout time.Duration `yaml:"timeout"`
 	// MaxBody bounds the page, in bytes. Default 10 MiB.
 	MaxBody int64 `yaml:"max_body"`
@@ -180,13 +178,8 @@ func (e *emitter) add(m collector.Metric) {
 	e.emit(m)
 }
 
-// admit says whether a series may be tracked between scrapes: one already
-// tracked always may, a new one only while the rates, buckets and counts
-// together hold fewer than max_series. Capping only what is sent would
-// still keep a reading of every series a target serves — 150k of them for
-// a label with a request id in it — for as long as it serves them, which
-// is the growth max_series is there to stop. A series refused is counted
-// as dropped, like a metric past the cap.
+// admit says whether a series may be tracked between scrapes: one already tracked, or a new
+// one under max_series. Capping only what is sent would still keep every series in memory.
 func (c *Check) admit(tracked bool, e *emitter) bool {
 	if tracked || c.rates.Len()+len(c.buckets)+c.counts.Len() < c.cfg.MaxSeries {
 		return true
@@ -248,15 +241,8 @@ func (c *Check) name(base string) (string, bool) {
 	return base, true
 }
 
-// tags turns labels into tags, leaving out skip and the excluded ones.
-//
-// A label named host becomes exported_host. The agent lets a check's own
-// host tag stand in for its (a check that measures another machine says
-// so), but a scraped page's host is the page's word, and on most pages it
-// is not a machine: it is an HTTP Host header or a virtual host
-// (http_requests_total{host="api.example.com"}). Kept as host, it would move
-// the series off the agent's machine and merge every machine scraping such
-// a page under one name.
+// tags turns labels into tags, without skip and the excluded ones. A label named host becomes
+// exported_host: on most pages it is an HTTP Host header, not a machine.
 func (c *Check) tags(labels []om.Label, skip string) []string {
 	out := make([]string, 0, len(labels))
 	for _, l := range labels {
@@ -351,12 +337,8 @@ func (c *Check) histogram(f *om.Family, now time.Time, e *emitter) {
 	}
 }
 
-// gaugeHistogram reports a gauge histogram's buckets, gsum and gcount as
-// levels: each sample is the current state, not a running total, so there
-// is nothing to difference. It goes through the same grouping as a
-// histogram (Family.Histograms), so le="1.0" is upper_bound:1 here as
-// there — one query matches both — and a duplicate le or a missing +Inf is
-// handled the same way: the family is skipped, or the +Inf reconstructed.
+// gaugeHistogram reports buckets, gsum and gcount as levels: each sample is the current state,
+// not a running total.
 func (c *Check) gaugeHistogram(f *om.Family, e *emitter) {
 	name, ok := c.name(f.Name)
 	if !ok {
@@ -424,25 +406,9 @@ func (c *Check) summary(f *om.Family, now time.Time, e *emitter) {
 	}
 }
 
-// sumCount emits a histogram's or summary's .sum and .count as counts of
-// the interval.
-//
-// The change since the last good scrape, whatever its age: after a missed
-// scrape one point carries two intervals' observations and the missed one
-// has none. That is a count's meaning (events since the last point), and
-// as_rate divides each query bucket's sum by the bucket's width, so totals
-// and rates over any window that spans both are exact; only a 15s view
-// shows the pair as a spike beside a gap. Scaling the value to one
-// interval would instead lose the missed interval's events from every sum.
-//
-// A restart is read from the _count, which only grows, not from the _sum:
-// a histogram of negative observations (a temperature change, a clock
-// offset) has a sum that legitimately falls, and taking that fall for a
-// reset would send the whole lifetime sum as one interval's change. So a
-// fall in the count is a restart, and both increases are then the new
-// values; otherwise the sum's change is its difference, negative or not.
-// A sum with no count beside it has nothing to tell a restart by, and keeps
-// the counter rule: a fall is a restart.
+// sumCount emits .sum and .count as the change since the last good scrape, whatever its age,
+// so that totals stay exact across a missed one. A restart is read from _count: the sum of
+// negative observations may legitimately fall.
 func (c *Check) sumCount(name, key string, hasSum bool, sum float64, hasCount bool, count float64, tags []string, now time.Time, e *emitter) {
 	sumKey, countKey := key+"\x00sum", key+"\x00count"
 	var (
@@ -475,8 +441,7 @@ func (c *Check) sumCount(name, key string, hasSum bool, sum float64, hasCount bo
 	}
 }
 
-// formatBound writes a bucket bound the way the page does: +Inf, or the
-// shortest decimal.
+// formatBound writes a bucket bound the way the page does: +Inf, or the shortest decimal.
 func formatBound(ub float64) string {
 	if math.IsInf(ub, 1) {
 		return "+Inf"

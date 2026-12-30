@@ -102,10 +102,8 @@ func intakeLatency(out io.Writer, ozyd string, n int) error {
 	return nil
 }
 
-// intakeThroughput sends as fast as `workers` concurrent senders can for the duration and
-// reports what ozyd acknowledged per second. signal is "series" (each request carries
-// `batch` series of one point), "logs" (a request carries `batch` log lines) or "spans"
-// (`batch` spans, in traces of ten).
+// intakeThroughput sends with `workers` concurrent senders and reports what ozyd acknowledged
+// per second. signal is "series", "logs" or "spans", and each request carries `batch` of them.
 func intakeThroughput(out io.Writer, ozyd, signal string, workers, batch int, d time.Duration) error {
 	unit, ok := map[string]string{"series": "points", "logs": "logs", "spans": "spans"}[signal]
 	if !ok {
@@ -193,16 +191,9 @@ func intakeThroughput(out io.Writer, ozyd, signal string, workers, batch int, d 
 	return nil
 }
 
-// statsdLatency measures the whole path of a metric: a counter leaves an application as a
-// statsd packet, waits in the agent for the flush, is posted, stored, and shows up in a query.
-// It sends n packets, gap apart, each a series of its own, and times each from its send to the
-// first query that returns it.
-//
-// Most of what it reports is the agent's flush interval: a packet waits for the end of the
-// bucket it fell in, anywhere from nothing to the whole interval, and then up to a second more
-// for the agent's once-a-second check. So the packets must span several intervals, or the result
-// is where in one interval the run happened to start; and limit, the wait after the last one,
-// must be longer than an interval, or a healthy agent's packets are reported lost.
+// statsdLatency times counters from the statsd packet to the first query that returns them.
+// The packets must span several flush intervals, or the result is where in one the run
+// started; limit must be longer than an interval, or healthy packets are reported lost.
 func statsdLatency(out io.Writer, addr, ozyd string, n int, gap, limit time.Duration) error {
 	conn, err := net.Dial("udp", addr)
 	if err != nil {

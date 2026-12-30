@@ -17,9 +17,7 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// Aggregate and Facets count the same logs a search returns. Over a random
-// corpus (several days, blocks, a head) they must equal counts made directly
-// from the logs with the whole-query filter.
+// Aggregate and Facets count the same logs a search returns.
 func TestProperty_AggregateAndFacetsEqualBruteForce(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		s, _ := openStore(t, mustTemp(t))
@@ -218,8 +216,7 @@ func TestSearch_RejectsAMalformedCursor(t *testing.T) {
 	}
 }
 
-// L6: writers, searchers and flushers at once, under -race. Every log is
-// appended exactly once and every one must be there at the end, exactly once.
+// L6: writers, searchers and flushers at once, under -race.
 func TestStore_ConcurrentWritersSearchersAndFlushers(t *testing.T) {
 	s, _ := openStore(t, t.TempDir())
 	defer func() { _ = s.Close() }()

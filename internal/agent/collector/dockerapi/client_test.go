@@ -18,10 +18,8 @@ import (
 	"time"
 )
 
-// fakeDaemon serves handler on a unix socket, the way dockerd does, and
-// returns a Client pointed at it. The socket lives in a short temp dir:
-// macOS caps a unix socket path at 104 bytes, and t.TempDir's paths,
-// which include the test name, can exceed that.
+// fakeDaemon serves handler on a unix socket, the way dockerd does, and returns a Client
+// pointed at it.
 func fakeDaemon(t *testing.T, handler http.Handler, opts Options) *Client {
 	t.Helper()
 	dir, err := os.MkdirTemp("", "dk")
@@ -125,9 +123,8 @@ func TestStatsAndInspect_ContainerGone(t *testing.T) {
 	}
 }
 
-// The same race, seen live: a container stopping while the daemon takes
-// its second CPU sample gets a 200 with no body. Stats reports it as
-// unsampled; Inspect, which has no such race, still calls it an error.
+// The same race, seen live: a container stopping while the daemon takes its second CPU sample
+// gets a 200 with no body.
 func TestStats_EmptyBodyIsUnsampled(t *testing.T) {
 	mux := http.NewServeMux()
 	empty := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }
@@ -393,9 +390,8 @@ func TestFormatSince(t *testing.T) {
 	}
 }
 
-// The idle pool is as large as the caller's concurrency, so a run's
-// connections are reused rather than re-dialled; the transport-wide cap
-// matches, or it would quietly win.
+// The idle pool is as large as the caller's concurrency, so a run's connections are reused
+// rather than re-dialled; the transport-wide cap matches, or it would quietly win.
 func TestNew_IdleConnectionsFollowTheCaller(t *testing.T) {
 	for _, tc := range []struct{ set, want int }{{0, DefaultMaxIdleConns}, {32, 32}} {
 		tr := New(Options{MaxIdleConns: tc.set}).http.Transport.(*http.Transport)
@@ -462,8 +458,7 @@ func TestEvents_ADaemonThatNeverAnswers(t *testing.T) {
 	}
 }
 
-// A daemon that exits mid-stream cuts the chunked body short. That is the
-// stream ending (ErrStreamClosed, retried quietly), not a failure to log.
+// A daemon that exits mid-stream cuts the chunked body short.
 func TestEvents_ADaemonThatDiesMidStream(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /events", func(w http.ResponseWriter, _ *http.Request) {

@@ -13,10 +13,9 @@ import (
 	"github.com/oklog/ulid/v2"
 )
 
-// MetaFilename is written last, and its presence is what makes a block real.
-// A ".tmp" directory without it is the wreckage of a crashed write and is
-// deleted at startup; a finished block's directory that has lost it is damage,
-// and is quarantined; see [Write] and [OpenAll].
+// MetaFilename is written last, and its presence is what makes a block real. A ".tmp" directory
+// without it is the wreckage of a crashed write and is deleted at startup; a finished block's
+// directory that has lost it is damage, and is quarantined; see [Write] and [OpenAll].
 const MetaFilename = "meta.json"
 
 // MetaVersion is the block layout version. A reader refuses anything else
@@ -41,8 +40,7 @@ type Meta struct {
 	ResolutionS int `json:"resolution_s"`
 }
 
-// Stats are the block's contents, for `tsdb inspect` and for compaction's
-// size heuristics.
+// Stats are the block's contents, for `tsdb inspect` and for compaction's size heuristics.
 type Stats struct {
 	Series  int `json:"series"`
 	Samples int `json:"samples"`
@@ -54,29 +52,25 @@ type Compaction struct {
 	// Level is 0 for a block cut from the head, and one more than its sources
 	// for a compacted block.
 	Level int `json:"level"`
-	// Sources are the blocks merged into this one, oldest first. Empty for a
-	// level 0 block.
+	// Sources are the blocks merged into this one, oldest first. Empty for a level 0 block.
 	Sources []ulid.ULID `json:"sources,omitempty"`
 }
 
-// entropy is seeded once, at startup, and shared. It must not be derived from
-// the timestamp being encoded: that would make the id a pure function of the
-// millisecond, so two blocks cut inside the same one would get the same id and
-// the second would collide with the first's directory.
+// entropy is seeded once, at startup, and shared. It must not be derived from the timestamp being
+// encoded: that would make the id a pure function of the millisecond, so two blocks cut inside the
+// same one would get the same id and the second would collide with the first's directory.
 //
-// ulid.Monotonic gives the rest: within a millisecond it increments the
-// previous entropy instead of redrawing, so same-millisecond ids are distinct
-// *and* still sort in creation order.
+// ulid.Monotonic gives the rest: within a millisecond it increments the previous entropy instead of
+// redrawing, so same-millisecond ids are distinct *and* still sort in creation order.
 var (
 	entropyMu sync.Mutex
 	//nolint:gosec // a collision-avoidance id in one directory, not a secret
 	entropy = ulid.Monotonic(rand.New(rand.NewSource(time.Now().UnixNano())), 0)
 )
 
-// NewULID returns a block id: a lexicographically sortable ulid whose prefix is
-// the creation time in milliseconds. Sortable ids mean `ls blocks/` is in
-// creation order, and compaction can find adjacent blocks without parsing every
-// meta.json.
+// NewULID returns a block id: a lexicographically sortable ulid whose prefix is the creation time
+// in milliseconds. Sortable ids mean `ls blocks/` is in creation order, and compaction can find
+// adjacent blocks without parsing every meta.json.
 func NewULID(now time.Time) ulid.ULID {
 	entropyMu.Lock()
 	defer entropyMu.Unlock()

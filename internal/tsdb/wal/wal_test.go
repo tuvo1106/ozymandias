@@ -427,14 +427,8 @@ func TestTruncate_IsANoopWithNothingToDelete(t *testing.T) {
 	}
 }
 
-// TestTruncate_RerunAfterAnInterruptedOneKeepsItsOwnCheckpoint simulates a
-// Truncate that published its checkpoint and then died partway through
-// deleting the segments it was built from. The caller only logs that failure,
-// so the next maintenance pass recomputes the same `before` and runs again —
-// this time over the segments that survived. The rename at the end lands on
-// that existing checkpoint, so unless the second run reads it as a source,
-// every record that lived only in the already-deleted segments is gone from
-// the log and the checkpoint both: acknowledged samples in neither.
+// TestTruncate_RerunAfterAnInterruptedOneKeepsItsOwnCheckpoint simulates a Truncate that published
+// its checkpoint and then died partway through deleting the segments it was built from.
 func TestTruncate_RerunAfterAnInterruptedOneKeepsItsOwnCheckpoint(t *testing.T) {
 	dir := t.TempDir()
 	w, err := Open(Options{Dir: dir, SegmentSize: 256})
@@ -862,12 +856,8 @@ func TestRepair_LeavesAHealthyLogAlone(t *testing.T) {
 	}
 }
 
-// TestReader_DamageAwayFromTheEndOfTheLastSegmentIsCorruption covers the one
-// thing being in the last segment does not prove. A crash tears the record
-// being appended, so the damage it leaves reaches the end of the file;
-// damage with whole records written after it cannot have come from an
-// interrupted append. Treating it as a torn tail threw all of them away
-// silently — and Repair's TruncateTail then made that permanent.
+// TestReader_DamageAwayFromTheEndOfTheLastSegmentIsCorruption covers the one thing being in
+// the last segment does not prove.
 func TestReader_DamageAwayFromTheEndOfTheLastSegmentIsCorruption(t *testing.T) {
 	dir := t.TempDir()
 	want := writeLog(t, dir, 40, 1<<20) // one segment, so it is also the last
@@ -909,7 +899,7 @@ func TestReader_DamageAwayFromTheEndOfTheLastSegmentIsCorruption(t *testing.T) {
 	}
 }
 
-// TestReader_EndsAtRefusesWhatItCannotMeasure: the tail check decides whether
+// The tail check decides whether
 // to discard records, so a file it cannot stat has to answer "not a tail".
 func TestReader_EndsAtRefusesWhatItCannotMeasure(t *testing.T) {
 	if (&Reader{}).endsAt(1 << 40) {
@@ -1133,9 +1123,8 @@ func TestWAL_RollAndSyncReportIOFailures(t *testing.T) {
 	}
 }
 
-// Cut is a consistent copy point: the marks cover everything logged before it,
-// and copying each file's first Size bytes replays to exactly that, even though
-// the log goes on growing afterwards.
+// Cut is a consistent copy point: the marks cover everything logged before it, and copying each
+// file's first Size bytes replays to exactly that, even though the log goes on growing afterwards.
 func TestCut_MarksReplayToTheStateAtTheCut(t *testing.T) {
 	dir := t.TempDir()
 	w, err := Open(Options{Dir: dir, SegmentSize: 256})

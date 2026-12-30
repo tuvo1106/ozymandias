@@ -21,9 +21,8 @@ export interface LegendProps {
 }
 
 /**
- * An id per line that survives a refresh: its label, and which one of that
- * label it is, since two queries may return the same one. Not its position,
- * which changes when another line appears.
+ * An id per line that survives a refresh: its label, and which one of that label it is, since two
+ * queries may return the same one. Not its position, which changes when another line appears.
  */
 export function lineIds(labels: readonly string[]): string[] {
   const seen = new Map<string, number>();

@@ -1,18 +1,11 @@
 #!/usr/bin/env bash
-# Build both SDKs and drop the artifacts into the instrumented apps' vendor
-# directories (`make sdk-release`).
+# Builds both SDKs and puts the artifacts into the instrumented apps' vendor directories (`make
+# sdk-release`).
 #
 #   ./scripts/release-sdk.sh [app...]     # default: every app that exists
 #
-# Why vendored tarballs rather than a registry: the SDKs are pre-1.0 and these
-# SDKs are not published anywhere. A packed artifact is also the honest test —
-# it exercises the real `files` list and the built `dist/`, so a file missing
-# from the package fails here rather than inside the app. `npm link` was the
-# obvious alternative and is rejected: symlinked packages and Turbopack do not
-# get along (docs/private/integrations.md §1).
-#
-# The apps are siblings of this repo and are not required to exist; an absent
-# one is skipped, not an error.
+# A packed artifact, not `npm link`: a file missing from the package then fails here and not in the
+# app. An app that does not exist is skipped.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
@@ -43,9 +36,8 @@ WHEEL="${PY_NAME//-/_}-$PY_VERSION-py3-none-any.whl"
 [[ -f dist/$WHEEL ]] || { echo "uv build produced no dist/$WHEEL"; exit 1; }
 echo "  built dist/$WHEEL"
 
-# Default to the apps whose integration has actually landed. Vendoring into an
-# app we have not integrated yet would leave an untracked artifact sitting in
-# someone else's repo, which is not ours to do.
+# Only the apps that are integrated: anywhere else this would leave an untracked file in someone's
+# repo.
 targets=("$@")
 if [[ ${#targets[@]} -eq 0 ]]; then
   targets=(app-node)   # M1; app-python joins with its own milestone

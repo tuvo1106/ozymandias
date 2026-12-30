@@ -5,11 +5,8 @@ import (
 	"time"
 )
 
-// limiter is a token bucket: up to `rate` lines per second, with a burst of one
-// second's worth. It exists so that one runaway logger (a loop printing a
-// stack trace) cannot fill the intake and the store; the excess is dropped and
-// counted, never queued, because a backlog of noise delays the lines that
-// matter.
+// limiter is a token bucket with a burst of one second. The excess is dropped and counted,
+// never queued behind.
 type limiter struct {
 	mu     sync.Mutex
 	rate   float64 // tokens per second; <= 0 means unlimited

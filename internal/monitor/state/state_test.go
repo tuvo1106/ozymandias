@@ -52,8 +52,7 @@ func eq(t *testing.T, name string, got, want []Status) {
 	}
 }
 
-// TestTransitionTable walks every row of the spec's table, for both
-// directions.
+// TestTransitionTable walks every row of the spec's table, for both directions.
 func TestTransitionTable(t *testing.T) {
 	nan := math.NaN()
 	cases := []struct {
@@ -165,8 +164,7 @@ func TestMuteSuppressesNotifyButAdvancesState(t *testing.T) {
 	}
 }
 
-// TestRenotifyResumesFromPersistedState: a reloaded state carries
-// LastNotified, so the timer continues rather than restarting.
+// A reloaded state carries LastNotified, so the timer continues rather than restarting.
 func TestRenotifyResumesFromPersistedState(t *testing.T) {
 	cfg := Config{Levels: above, MinFailures: 1, Renotify: 10 * time.Minute}
 	g := New(t0)
@@ -207,11 +205,8 @@ func genLevels(t *rapid.T) spec.Levels {
 	return lv
 }
 
-// TestStepProperties is L2: for any value sequence,
-// (a) notifications fire only on transitions or renotify,
-// (b) the status is a pure function of (previous state, value, options) —
-//
-//	replaying the same sequence yields the same results.
+// TestStepProperties is L2: for any value sequence, (a) notifications fire only on transitions
+// or renotify, (b) the status is a pure function of (previous state, value, options) —
 func TestStepProperties(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		cfg := Config{

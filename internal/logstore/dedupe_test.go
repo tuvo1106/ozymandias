@@ -77,12 +77,8 @@ func TestAppend_RedeliveryAfterRestartIsStoredOnce(t *testing.T) {
 	}
 }
 
-// The known limit, pinned so it is a decision and not a surprise: once a
-// batch's entries have been sealed into a block the head no longer remembers
-// them, and a redelivery is stored again. Closing the window needs either a
-// per-stream memory that survives a seal and a restart, or an idempotency
-// token from the queue; neither is built (docs/notes/M7.md). If this test
-// starts failing, the window has closed — update the notes.
+// The known limit, pinned so it is a decision and not a surprise: once a batch's entries have been
+// sealed into a block the head no longer remembers them, and a redelivery is stored again.
 func TestAppend_RedeliveryAfterSealIsNotRecognized(t *testing.T) {
 	s, _ := openStore(t, t.TempDir(), dedupe)
 	defer func() { _ = s.Close() }()

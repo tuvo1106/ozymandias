@@ -8,9 +8,8 @@ import (
 	"time"
 )
 
-// TestMonitors_QueryChangeResetsStates: the reset happens in the transaction
-// that changes the query, so a scheduler that never saw the old query (a
-// restart, a monitor edited while disabled) does not inherit its groups.
+// The reset happens in the transaction that changes the query, so a scheduler that never saw the
+// old query (a restart, a monitor edited while disabled) does not inherit its groups.
 func TestMonitors_QueryChangeResetsStates(t *testing.T) {
 	ctx := context.Background()
 	d := dashDB(t)
@@ -61,8 +60,7 @@ func TestMonitors_QueryChangeResetsStates(t *testing.T) {
 	}
 }
 
-// TestMonitors_CommitRefusesDeletedOrDisabled: an evaluation that was in
-// flight when its monitor went away writes nothing, and says why.
+// An evaluation that was in flight when its monitor went away writes nothing, and says why.
 func TestMonitors_CommitRefusesDeletedOrDisabled(t *testing.T) {
 	ctx := context.Background()
 	d := dashDB(t)
@@ -108,7 +106,7 @@ func TestMonitors_CommitRefusesDeletedOrDisabled(t *testing.T) {
 	}
 }
 
-// TestMonitors_Release: releasing makes a provisioned monitor API-managed,
+// Releasing makes a provisioned monitor API-managed,
 // with an event; other monitors and unknown uids are untouched.
 func TestMonitors_Release(t *testing.T) {
 	ctx := context.Background()

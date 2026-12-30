@@ -14,9 +14,8 @@ const NODE_W = 150;
 const NODE_H = 36;
 
 /**
- * Columns by call depth: a service's column is the longest chain of callers
- * above it, so calls read left to right. Cycles (a callback) would never
- * settle, so the pass count is bounded by the node count.
+ * Columns by call depth, so that calls read left to right. The pass count is bounded, since a cycle
+ * would never settle.
  */
 export function columns(nodes: readonly string[], edges: readonly Pick<MapEdge, "parent" | "child">[]): Map<string, number> {
   const col = new Map(nodes.map((n) => [n, 0]));

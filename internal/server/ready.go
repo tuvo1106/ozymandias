@@ -23,12 +23,11 @@ import (
 //     while it is draining for a shutdown, and, the case that needs it most,
 //     after a store has stopped itself.
 //
-// That last one is why this exists. A write-ahead log whose fsync failed stops
-// for good (wal.ErrSync: the kernel may have dropped the pages, so a retry that
-// succeeds proves nothing). The store then refuses every write while the
-// process stays up and /healthz stays green. Restarting is the fix, because
-// replay is how the log is made trustworthy again, so a stopped store is the
-// one thing /readyz reports and /healthz deliberately does not.
+// That last one is why this exists. A write-ahead log whose fsync failed stops for good
+// (wal.ErrSync: the kernel may have dropped the pages, so a retry that succeeds proves nothing).
+// The store then refuses every write while the process stays up and /healthz stays green.
+// Restarting is the fix, because replay is how the log is made trustworthy again, so a stopped
+// store is the one thing /readyz reports and /healthz deliberately does not.
 
 // brokenStore is what a store with a write-ahead log can say about having stopped.
 type brokenStore interface{ Broken() error }

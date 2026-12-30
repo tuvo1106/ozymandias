@@ -33,8 +33,7 @@ func dashboardsAPI(t *testing.T) (http.Handler, *meta.DB) {
 	return mux, db
 }
 
-// send performs a request and returns the recorder plus the decoded body, if
-// there is one.
+// send performs a request and returns the recorder plus the decoded body, if there is one.
 func send(t *testing.T, h http.Handler, method, path, body string) (*httptest.ResponseRecorder, map[string]any) {
 	t.Helper()
 	var r *http.Request
@@ -109,8 +108,7 @@ func TestDashboards_TheDefinitionIsNotRewritten(t *testing.T) {
 	}
 }
 
-// The database owns id, provisioned and the timestamps. A definition that
-// happens to contain them must not be able to claim them.
+// The database owns id, provisioned and the timestamps.
 func TestDashboards_ADefinitionCannotOverwriteTheMetadata(t *testing.T) {
 	h, _ := dashboardsAPI(t)
 	sneaky := `{"title":"x","id":999,"provisioned":true,
@@ -376,16 +374,7 @@ func TestProvisionStore_Adapts(t *testing.T) {
 	}
 }
 
-// A definition that came from a file, which is to say: indented, and ending in
-// a newline.
-//
-// This is the case the whole suite missed. Every fixture above is a single-line
-// string, so the merge in storedDashboard.MarshalJSON — which splices the
-// definition's bytes between the metadata's braces — never met a trailing
-// newline, assumed the last byte was '}', and produced malformed JSON for every
-// provisioned dashboard while staying green here. It surfaced as HTTP 200 with
-// an empty body, because the encoder wrote the status line before discovering
-// the problem.
+// A definition that came from a file, which is to say: indented, and ending in a newline.
 func TestDashboards_ADefinitionFromAFileRoundTrips(t *testing.T) {
 	h, db := dashboardsAPI(t)
 	fromFile := "{\n  \"uid\": \"home\",\n  \"title\": \"Home\",\n" +
@@ -427,9 +416,7 @@ func TestDashboards_ADefinitionFromAFileRoundTrips(t *testing.T) {
 	}
 }
 
-// A stored definition that is not a JSON object must not become a 200 with an
-// unparseable body. Nothing can write one through the API — validation is in
-// the way — but a hand-edited database row should still fail loudly.
+// A stored definition that is not a JSON object must not become a 200 with an unparseable body.
 func TestDashboards_AnUnusableStoredDefinitionIs500NotAnEmpty200(t *testing.T) {
 	h, db := dashboardsAPI(t)
 	if _, _, err := db.UpsertProvisionedDashboard(context.Background(), meta.DashboardRow{
@@ -447,10 +434,7 @@ func TestDashboards_AnUnusableStoredDefinitionIs500NotAnEmpty200(t *testing.T) {
 	}
 }
 
-// An object with nothing but whitespace in it is an object with no fields. A
-// length test calls it non-empty and the merge emits a trailing comma — the
-// same mistake as assuming the last byte is '}', which is why this is a table
-// rather than one case.
+// An object with nothing but whitespace in it is an object with no fields.
 func TestDashboards_AnEmptyObjectBodyDoesNotProduceATrailingComma(t *testing.T) {
 	for _, def := range []string{`{}`, `{ }`, "{\n}", "{\n  \n}", "  {}  ", "{}\n"} {
 		t.Run(strconv.Quote(def), func(t *testing.T) {
@@ -523,21 +507,8 @@ func TestWriteJSON_AMarshalFailureIsStillAJSONResponse(t *testing.T) {
 	}
 }
 
-// The database owns id, provisioned and the timestamps, and a stored definition
-// that claims one of them is refused rather than served.
-//
-// Nothing can put those keys in a definition through the API or through
-// provisioning — dashboard.Parse refuses unknown fields — so this is a hand-edited
-// row, which is exactly the case the original comment claimed to defend against
-// and did not: it wrote the metadata first, so the definition's duplicate key came
-// second and won.
-//
-// Writing the metadata last fixes that for parsers which keep the last of two
-// duplicate keys, which is all the ones we have and none that promise it —
-// encoding/json/v2 rejects duplicate object names outright. A response whose
-// meaning depends on whose parser reads it is not worth serving, so the row is
-// refused: the id is named in `unreadable`, the reason is logged, and a direct GET
-// is a 500 with a body.
+// The database owns id, provisioned and the timestamps, and a stored definition that claims
+// one of them is refused rather than served.
 func TestDashboards_ARowClaimingTheMetadataIsRefused(t *testing.T) {
 	values := map[string]string{
 		"id":          "999",
@@ -588,9 +559,7 @@ func TestDashboards_ARowClaimingTheMetadataIsRefused(t *testing.T) {
 	}
 }
 
-// The ordering behind the refusal: the definition's fields are spliced first and
-// the metadata last. It is the second line of defence rather than the only one
-// now, but it is the thing the original code had backwards, so it stays pinned.
+// The ordering behind the refusal: the definition's fields are spliced first and the metadata last.
 func TestStoredDashboard_TheMetadataIsSplicedLast(t *testing.T) {
 	raw, err := storedDashboard{
 		ID: 1, Provisioned: true, Definition: json.RawMessage(`{"title":"x"}`),
@@ -604,9 +573,7 @@ func TestStoredDashboard_TheMetadataIsSplicedLast(t *testing.T) {
 	}
 }
 
-// reservedFields and dashboardMetadata are two statements of one fact. A column
-// added to the response without a line in the list would be claimable again by a
-// stored definition, silently, which is how this hole opened the first time.
+// reservedFields and dashboardMetadata are two statements of one fact.
 func TestReservedFieldsCoverEveryMetadataKey(t *testing.T) {
 	raw, err := json.Marshal(dashboardMetadata{})
 	if err != nil {
@@ -629,13 +596,6 @@ func TestReservedFieldsCoverEveryMetadataKey(t *testing.T) {
 }
 
 // What splicing bytes actually preserves, and what it does not.
-//
-// Pinned because the method comment claimed more than it delivered: it credited
-// the splice with keeping "the author's formatting", which encoding/json strips
-// from a custom MarshalJSON's output regardless. Key order and number fidelity are
-// the real benefits and are worth keeping; whitespace and HTML escaping are not
-// available at any price, and a comment saying otherwise should have a test
-// disagreeing with it.
 func TestStoredDashboard_WhatTheSpliceKeepsAndWhatItDoesNot(t *testing.T) {
 	pretty := "{\n  \"z\": 1,\n  \"a\": 2,\n  \"big\": 12345678901234567890,\n  \"note\": \"a <b> & c\"\n}\n"
 	raw, err := json.Marshal(storedDashboard{ID: 1, Definition: json.RawMessage(pretty)})
@@ -675,13 +635,8 @@ func TestStoredDashboard_WhatTheSpliceKeepsAndWhatItDoesNot(t *testing.T) {
 	}
 }
 
-// A stored definition that splices into something unparseable must be a 500 with
-// a body, not a 200 a client cannot read.
-//
-// Deliberately silent about *which* layer enforces that: json.Valid in
-// MarshalJSON and encoding/json's own compact pass both reject these, and this
-// test passes if either does. Naming json.Valid as "the check" here would
-// reinstate exactly the claim the method comment retracts.
+// A stored definition that splices into something unparseable must be a 500 with a body, not a
+// 200 a client cannot read.
 func TestDashboards_AnUnspliceableDefinitionIsRefusedNotServed(t *testing.T) {
 	for _, def := range []string{
 		`{"title":"x",}`,        // a trailing comma of their own
@@ -708,13 +663,8 @@ func TestDashboards_AnUnspliceableDefinitionIsRefusedNotServed(t *testing.T) {
 	}
 }
 
-// Who actually enforces valid output, pinned so that the method comment's
-// honesty survives somebody deleting the json.Valid line.
-//
-// encoding/json runs a custom MarshalJSON's bytes through compact, so invalid
-// output is a MarshalerError either way. This asserts the behaviour rather than
-// the mechanism: a dashboard that cannot be spliced must not reach a client,
-// whichever layer notices.
+// Who actually enforces valid output, pinned so that the method comment's honesty survives
+// somebody deleting the json.Valid line.
 func TestStoredDashboard_InvalidOutputCannotReachAClient(t *testing.T) {
 	bad := storedDashboard{ID: 7, Definition: json.RawMessage(`{"title":}`)}
 
@@ -736,11 +686,10 @@ func TestStoredDashboard_InvalidOutputCannotReachAClient(t *testing.T) {
 
 // One unusable row must not make every dashboard unreachable.
 //
-// The list is what a picker is built on, so encoding the slice in one call turned
-// a single hand-edited row into "nobody can open anything". Each row is
-// marshalled separately now, and the bad one is named rather than silently
-// dropped — a dashboard that exists and cannot be rendered is worth knowing
-// about.
+// The list is what a picker is built on, so encoding the slice in one call turned a single
+// hand-edited row into "nobody can open anything". Each row is marshalled separately now, and the
+// bad one is named rather than silently dropped — a dashboard that exists and cannot be rendered is
+// worth knowing about.
 func TestDashboards_OneUnreadableRowDoesNotSinkTheList(t *testing.T) {
 	h, db := dashboardsAPI(t)
 	ctx := context.Background()
@@ -785,9 +734,8 @@ func TestDashboards_OneUnreadableRowDoesNotSinkTheList(t *testing.T) {
 	}
 }
 
-// With nothing wrong, the field is an empty array rather than absent: a client
-// should be able to tell "nothing is wrong" from "your version has no such
-// field".
+// With nothing wrong, the field is an empty array rather than absent: a client should be able
+// to tell "nothing is wrong" from "your version has no such field".
 func TestDashboards_UnreadableIsAlwaysPresent(t *testing.T) {
 	h, _ := dashboardsAPI(t)
 	_, out := send(t, h, http.MethodGet, "/api/v1/dashboards", "")
@@ -857,12 +805,6 @@ func TestDashboards_AnUnencodableRowIsLoggedWithItsID(t *testing.T) {
 }
 
 // A permanently broken row must not log once per request.
-//
-// The list endpoint is what a dashboard picker polls, so an Error record per poll
-// is an unbounded stream of identical lines describing a condition that will not
-// change until somebody edits the database — and it buries everything else in the
-// log. The response's `unreadable` array is the durable signal; the log's job is to
-// say why, once.
 func TestDashboards_ABrokenRowIsLoggedOnceNotOncePerPoll(t *testing.T) {
 	db, err := meta.Open(filepath.Join(t.TempDir(), "meta.db"))
 	if err != nil {

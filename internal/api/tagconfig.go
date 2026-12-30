@@ -27,15 +27,13 @@ type TagConfigStore interface {
 	Delete(ctx context.Context, metric string) error
 }
 
-// TagConfig serves the per-metric tag allow/deny rules, the lever for a metric
-// whose series count is exploding because of one tag (see internal/tagcfg for what a
-// rule does and costs).
+// TagConfig serves the per-metric tag allow and deny rules (internal/tagcfg):
 //
-//	GET    /api/v1/metrics/tag-config                  every rule
-//	PUT    /api/v1/metrics/tag-config                  {"metric","mode":"deny|allow","keys":[...]}
-//	DELETE /api/v1/metrics/tag-config?metric=NAME      remove one
+//	GET    /api/v1/metrics/tag-config              every rule
+//	PUT    /api/v1/metrics/tag-config              {"metric","mode":"deny|allow","keys":[...]}
+//	DELETE /api/v1/metrics/tag-config?metric=NAME  remove one
 //
-// A rule takes effect on the next request. It does not touch points already stored.
+// A rule applies from the next request on, not to stored points.
 type TagConfig struct {
 	Store  TagConfigStore
 	Clock  clock.Clock

@@ -3,12 +3,11 @@
 //
 //	loadgen -scenario statsd-flood -rate 50000 -duration 60s
 //
-// statsd-flood sends extended StatsD counters over UDP at a fixed message rate,
-// batched into datagrams the way the SDKs batch them, spread over a number
-// of distinct series. With -agent it reads the agent's /debug/vars before
-// and after, and reports how many messages the agent parsed and how many it
-// dropped — the only honest way to measure a UDP pipeline, since the sender
-// never learns about loss.
+// statsd-flood sends extended StatsD counters over UDP at a fixed message rate, batched into
+// datagrams the way the SDKs batch them, spread over a number of distinct series. With -agent it
+// reads the agent's /debug/vars before and after, and reports how many messages the agent parsed
+// and how many it dropped — the only honest way to measure a UDP pipeline, since the sender never
+// learns about loss.
 package main
 
 import (

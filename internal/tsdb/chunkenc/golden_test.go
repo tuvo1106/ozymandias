@@ -11,12 +11,7 @@ import (
 
 var updateGolden = flag.Bool("update-golden", false, "rewrite the committed golden files")
 
-// goldenSamples is the fixture behind testdata/golden/chunk.bin. It is chosen
-// to exercise every branch of the encoding at once, so a change to any of them
-// changes the file: a constant stretch (one bit per sample), a shifted delta
-// that needs a bucket, a large gap, a repeated value, a negative, a denormal,
-// and a NaN — whose exact bit pattern must survive, because a decoder that
-// "helpfully" normalizes it has changed the format.
+// goldenSamples is the fixture behind testdata/golden/chunk.bin.
 var goldenSamples = []struct {
 	t int64
 	v float64
@@ -33,20 +28,9 @@ var goldenSamples = []struct {
 	{1600000940000, math.MaxFloat64},
 }
 
-// TestChunk_Golden is the promise that a chunk written by any past version of
-// this code is still readable by this one.
-//
-// Format compatibility is not something unit tests can check, because they
-// encode and decode with the same build: a change to both halves at once is
-// invisible to them and catastrophic on disk, where the bytes were written
-// months ago. The only way to test it is to commit the bytes.
-//
-// It checks both directions. The committed file must decode to the expected
-// samples — that is the compatibility guarantee. And the encoder must still
-// produce those exact bytes, which is not required for correctness but turns
-// an accidental format change into a failing test instead of a silent one.
-// Regenerate deliberately with -update-golden, and when you do, say in the
-// commit message why the format changed.
+// TestChunk_Golden is the promise that a chunk written by any past version still decodes, and
+// that the encoder still writes the same bytes. If you regenerate with -update-golden, say in
+// the commit message why the format changed.
 func TestChunk_Golden(t *testing.T) {
 	path := filepath.Join("testdata", "golden", "chunk.bin")
 

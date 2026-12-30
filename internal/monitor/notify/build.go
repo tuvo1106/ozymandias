@@ -21,11 +21,10 @@ type Info struct {
 	Problem string `json:"problem,omitempty"`
 }
 
-// Build makes the configured notifiers, resolving every *_env field through
-// getenv. A notifier whose variable is unset becomes a [Broken] one: present,
-// mentionable, and failing each delivery with a reason that names the
-// variable, so the operator finds out from the monitor's event log instead of
-// from a page that never came.
+// Build makes the configured notifiers, resolving every *_env field through getenv. A notifier
+// whose variable is unset becomes a [Broken] one: present, mentionable, and failing each delivery
+// with a reason that names the variable, so the operator finds out from the monitor's event log
+// instead of from a page that never came.
 func Build(cfgs map[string]config.Notifier, getenv func(string) string, log *slog.Logger) (map[string]Notifier, []Info) {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)

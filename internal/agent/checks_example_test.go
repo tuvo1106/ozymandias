@@ -11,8 +11,7 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/agent/collector"
 )
 
-// dirSize is a complete check: how many files are waiting in a directory. It is the worked
-// example of docs/extending.md, kept here so that it compiles and runs.
+// dirSize is a complete check: how many files are waiting in a directory.
 type dirSize struct {
 	name string
 	path string

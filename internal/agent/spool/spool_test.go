@@ -422,10 +422,8 @@ func TestSpool_ACursorThatCannotBeWrittenOnlyCostsRepeats(t *testing.T) {
 	}
 }
 
-// A failed fsync stops the spool (fsyncgate): the record that was written but
-// not synced is not indexed, nothing more is accepted, and the counts stay
-// true. Before, the next Put raised the good end over it and Peek delivered a
-// payload the caller had been told was dropped.
+// A failed fsync stops the spool (fsyncgate): the record that was written but not synced is
+// not indexed, nothing more is accepted, and the counts stay true.
 func TestSpool_AFailedFsyncStopsTheSpoolAndKeepsTheCountsTrue(t *testing.T) {
 	fail := false
 	s, err := Open(Options{Dir: t.TempDir(), SegmentSize: 1 << 20, MaxBytes: 8 << 20, Logger: quiet,
@@ -626,9 +624,8 @@ func TestSpool_HoldsIsFalseOnceTheCapDropsThePayload(t *testing.T) {
 	}
 }
 
-// BenchmarkOpen measures the startup scan: every segment is read and CRC-checked
-// to rebuild the index. Reported as MB/s of spool, so a 512 MiB spool's start-up
-// is 512 / that.
+// BenchmarkOpen measures the startup scan: every segment is read and CRC-checked to rebuild
+// the index.
 func BenchmarkOpen(b *testing.B) {
 	dir := b.TempDir()
 	s, err := Open(Options{Dir: dir, SegmentSize: 8 << 20, MaxBytes: 1 << 30, Logger: quiet})

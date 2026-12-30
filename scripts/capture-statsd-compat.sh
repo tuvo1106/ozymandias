@@ -1,25 +1,11 @@
 #!/usr/bin/env bash
-# Capture what *real* extended-StatsD clients put on the wire, into
+# Captures what real extended-StatsD clients (datadogpy and hot-shots) put on the wire, into
 # pkg/wire/testdata/statsd-compat/ (docs/plan/testing.md L7).
 #
-#   ./scripts/capture-statsd-compat.sh
+# Run by hand, since it downloads them. If a capture changes, read it as a compatibility signal and
+# do not just commit it.
 #
-# Run this by hand, not in CI: it downloads third-party clients. The goldens it
-# writes are committed, so the test suite never needs the network or the
-# clients themselves. Re-run it to refresh against newer client versions; if a
-# capture changes, that is a compatibility signal worth reading, not a file to
-# blindly re-commit.
-#
-# Why this exists: our parser's job is to accept what the ecosystem emits, and
-# the ecosystem is the ground truth for that, not our reading of the spec. The
-# two clients below are the ones an app would realistically reach for:
-# datadogpy (Datadog's official Python client) and hot-shots (the de facto Node
-# one). Both send things the spec's prose does not dwell on — a container-id
-# field, `_e{}` events, `_sc` service checks — which is exactly what we want
-# pinned.
-#
-# Everything sent here is synthetic. No capture may contain real hostnames,
-# emails, tokens or user ids (AGENTS.md).
+# Everything sent is synthetic. No capture may contain real hostnames, emails, tokens or user ids.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -40,9 +26,8 @@ import socket, sys, time
 out = open(sys.argv[1], "w")
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 s.bind(("127.0.0.1", int(sys.argv[2])))
-# Tell the shell the socket is bound. Sleeping "long enough" instead would
-# lose every datagram on a slow start or a busy port, and the capture would
-# overwrite a good golden with an empty file.
+# Says that the socket is bound: a sleep instead could lose every datagram, and overwrite a good
+# golden with an empty file.
 open(sys.argv[3], "w").close()
 s.settimeout(0.5)
 last = time.time()
@@ -80,9 +65,8 @@ capture() { # <name> <command...> — run the client with the listener up
   wait $lp
   local lines
   lines=$(grep -cv '^#' "$WORK/$name.txt" || true)
-  # Never overwrite a committed golden with nothing. An empty capture means
-  # the client or the listener failed, and the fixtures the compat tests read
-  # are worth more than this run's output.
+  # Never overwrite a committed golden with nothing. An empty capture means the client or the
+  # listener failed, and the fixtures the compat tests read are worth more than this run's output.
   if [[ ${lines:-0} -lt 1 ]]; then
     echo "captured 0 lines from $name — leaving $OUT/$name.txt untouched"
     exit 1
@@ -100,14 +84,11 @@ cat >"$WORK/emit.py" <<'PY'
 import os, random
 from datadog.dogstatsd import DogStatsd
 
-# Sample rates are applied client-side by rolling a die, so an unseeded run
-# would emit app.sampled only about half the time and the golden would churn.
-# Seed 1's first roll is below 0.5, so the line is always sent.
+# Seeded, because the client rolls a die per sample. Seed 1's first roll is below 0.5, so the line
+# is sent.
 random.seed(1)
 
-# A synthetic container id: a real one identifies a real machine. The `|c:`
-# field it produces is exactly the kind of extension our parser must ignore
-# rather than choke on.
+# A synthetic container id, since a real one identifies a machine. The parser must ignore `|c:`.
 CONTAINER = "0" * 64
 
 # disable_buffering=False would batch everything into one datagram; capture

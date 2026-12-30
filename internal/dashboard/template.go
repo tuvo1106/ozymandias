@@ -9,22 +9,9 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/query/metricql"
 )
 
-// Metrics returns the metric names this definition's queries read, sorted and
-// deduplicated.
-//
-// It exists for template instantiation, which has to answer "which services
-// would this dashboard have anything to say about?" and has only the
-// definition to answer it from — see the HTTP layer's service discovery. It is
-// the metric as *written*, not the series a query ends up selecting: a
-// distribution's tags live on its `.count` series, and which metrics are
-// distributions is something this package deliberately does not know (see the
-// package comment on not touching the data).
-//
-// An unparseable query is an error rather than a skipped one. Every stored
-// definition has been through [Dashboard.Validate], which parses every query,
-// so this can only fire on a hand-edited row — and silently dropping its
-// metrics would quietly shorten the list of services the template covers,
-// which is the kind of wrong answer nobody goes looking for.
+// Metrics returns the metric names this definition's queries read, as written, sorted and unique. A
+// query that does not parse is an error: skipping it would silently shorten the list of services a
+// template covers.
 func (d *Dashboard) Metrics() ([]string, error) {
 	var out []string
 	for i := range d.Widgets {
@@ -52,8 +39,7 @@ func (d *Dashboard) Metrics() ([]string, error) {
 // its `service` variable, which is not always "service" — a dashboard may call
 // a variable `service` while the store spells the label `service.name`.
 //
-// Empty if there is no such variable, which [Dashboard.Validate] refuses for a
-// template.
+// Empty if there is no such variable, which [Dashboard.Validate] refuses for a template.
 func (d *Dashboard) ServiceTag() string {
 	for _, v := range d.TemplateVars {
 		if strings.EqualFold(strings.TrimSpace(v.Name), TemplateVarService) {
@@ -63,43 +49,12 @@ func (d *Dashboard) ServiceTag() string {
 	return ""
 }
 
-// Instantiate returns this template bound to one service.
+// Instantiate returns this template bound to one service: the `service` variable's default is set,
+// and the queries keep their `$service`. `template` and `uid` are cleared, since an instance is
+// neither a template nor stored, and the title gains the service name.
 //
-// Binding, not rewriting. The instance is the same definition with the
-// `service` variable's default set to the service name; the queries' `$service`
-// text is untouched, and the evaluator resolves it per request as it does for
-// any other variable. Rewriting the query text would mean the instance a reader
-// sees and the query the server runs are two different strings, which is one
-// more thing that can disagree — and it would put a variable-substitution pass
-// in the one package that promises not to interpret data.
-//
-// What changes besides the default:
-//
-//   - `template` is cleared. An instance is not itself instantiable, and
-//     leaving it set would make a client that lists templates find this one.
-//   - `uid` is cleared. A uid is the identity provisioning upserts by, and
-//     nothing stores an instance — a uid on one would be a promise that
-//     `GET /api/v1/dashboards` can find it, which it cannot.
-//   - the title gains the service name, because a picker showing four
-//     identically titled dashboards is not a picker.
-//
-// The description is *not* touched, which is a decision and not an omission: it
-// describes what the dashboard shows, and that is the same for every instance.
-// It does mean a template's description is read by somebody looking at one
-// service, so it should describe the content rather than the templating — a
-// description that says "this is a template, instantiated at
-// /dashboards/service/<name>" tells the reader of an instance that they are
-// looking at a template, on the very URL it points them to. That was true of
-// the shipped template until it was reworded; docs/dashboards.md now warns
-// template authors.
-//
-// The result is a definition that passes [Dashboard.Validate] — which is worth
-// more than it sounds: it is what lets the UI offer "save a copy of this" and
-// have the copy store, and it is why the title is length-capped below rather
-// than left to overflow.
-//
-// An error means the caller asked for something incoherent: a definition that
-// is not a template, or an empty service name.
+// The result passes [Dashboard.Validate], so a copy of it can be saved. The description is kept, so
+// a template's should describe the content.
 func (d *Dashboard) Instantiate(service string) (Dashboard, error) {
 	if !d.Template {
 		return Dashboard{}, invalidf("%q is not a template, so there is nothing to instantiate", d.Title)
@@ -129,13 +84,8 @@ func (d *Dashboard) Instantiate(service string) (Dashboard, error) {
 	return out, nil
 }
 
-// instanceTitle is a template's title with the service appended, within
-// [MaxTitle].
-//
-// The service name is what distinguishes one instance from another, so it is
-// the part that survives a title too long to hold both. Only a service name
-// longer than the whole limit — which a tag value, capped at 200 bytes
-// including its key, cannot be — trims the name itself.
+// instanceTitle appends the service to a template's title, within [MaxTitle]. The service
+// survives and the title is cut, because the service tells instances apart.
 func instanceTitle(title, service string) string {
 	suffix := ": " + service
 	// A suffix that exactly fills the limit is still a title.
@@ -145,14 +95,7 @@ func instanceTitle(title, service string) string {
 	return truncate(service, MaxTitle)
 }
 
-// truncate cuts s to at most n bytes without splitting a rune. A title is
-// bounded in bytes, and half a multi-byte character is not a title.
-//
-// A negative n is "nothing fits", not a panic. Both callers already keep n at or
-// above zero, so this guards nothing today — but `len(s) <= n` does not catch a
-// negative n, `s[:n]` would panic on one, and this package's rule is no panics
-// outside main and tests. A helper that holds on its own is worth more than one
-// that holds because of what its callers happen to do.
+// truncate cuts s to at most n bytes without splitting a rune. A negative n fits nothing.
 func truncate(s string, n int) string {
 	if n <= 0 {
 		return ""

@@ -7,7 +7,6 @@ import (
 )
 
 // A chunk is written once, sample by sample, and then read back in order.
-// This is the shape of every series in the head.
 func ExampleChunk() {
 	c := chunkenc.NewChunk()
 	a, err := c.Appender()

@@ -1,36 +1,16 @@
 /**
- * The arithmetic behind dragging and resizing widgets on the twelve-column
- * grid.
+ * The arithmetic behind dragging and resizing widgets, in **cells**, never pixels: only
+ * [[cellDelta]] converts. The server's rules are applied while dragging, so a drag cannot produce a
+ * layout it refuses.
  *
- * Every function here takes and returns layouts in **cells**, never pixels:
- * the definition is in cells (docs/dashboards.md), and a drag measured in
- * pixels has exactly one place to become cells — [[cellDelta]] — so nothing
- * downstream can store a half-column.
- *
- * The rules are the server's, applied as the author drags rather than
- * refused on save: `w` and `h` at least 1, `x` and `y` not negative, and
- * `x + w` at most 12. A layout that breaks one is clamped here, so a drag can
- * never produce a definition the server would refuse for its geometry.
- *
- * **Collisions push down.** Dropping a widget onto another moves the other
- * one down, and whatever that lands on after it, rather than letting two
- * widgets share cells (CSS grid would draw them on top of each other, and the
- * one underneath is a widget nobody can click) or refusing the drop (which
- * makes rearranging a full dashboard a puzzle). Only *down*: nothing is ever
- * moved sideways or up, so a drop never rearranges the part of the dashboard
- * above the thing that moved.
+ * A drop onto another widget pushes that one down, and never sideways or up.
  */
 import { COLUMNS, type Layout, type Widget } from "./dashboard";
 
 const clamp = (v: number, lo: number, hi: number) =>
   Math.min(Math.max(Math.round(v), lo), hi);
 
-/**
- * A layout forced onto the grid: width first (1…12), then x so the widget
- * fits, then height and y. In that order because a widget wider than the
- * space to its right should move left rather than be narrowed — the author
- * chose the width, and the position is the one that was dragged.
- */
+/** A layout forced onto the grid. x yields before the width does: the author chose the width. */
 export function clampLayout(l: Layout): Layout {
   const w = clamp(l.w, 1, COLUMNS);
   return {
@@ -47,9 +27,8 @@ export function moveBy(l: Layout, dx: number, dy: number): Layout {
 }
 
 /**
- * A layout resized from its bottom-right corner by whole cells. The top-left
- * never moves, so a resize that would cross the right edge stops at it rather
- * than sliding the widget left.
+ * A layout resized from its bottom-right corner by whole cells. The top-left never moves, so a
+ * resize that would cross the right edge stops at it rather than sliding the widget left.
  */
 export function resizeBy(l: Layout, dw: number, dh: number): Layout {
   const base = clampLayout(l);
@@ -66,19 +45,9 @@ export function overlaps(a: Layout, b: Layout): boolean {
 }
 
 /**
- * The widgets with every collision resolved by moving widgets down, the
- * `fixed` one never moving.
- *
- * Widgets are placed in reading order after the fixed one, each at its own
- * `y` or just below whatever already-placed widget it would overlap, so a
- * push cascades. A dashboard that already had overlaps — an imported one, or
- * one saved by an older build — comes out without them too, which is the only
- * consistent thing to do: "no widget hides another" cannot hold for the part
- * of the grid near the drop and not for the rest.
- *
- * Returns the widgets in their original order, as new objects only where the
- * layout changed, so a definition's order (which is the author's, and what a
- * diff of the JSON shows) survives a drag.
+ * The widgets with every collision resolved by moving widgets down, `fixed` never moving. They are
+ * placed in reading order, so a push cascades. They come back in their original order, which is the
+ * author's.
  */
 export function pushDown(widgets: readonly Widget[], fixed: string | undefined): Widget[] {
   const placed: Layout[] = [];
@@ -114,22 +83,16 @@ export function pushDown(widgets: readonly Widget[], fixed: string | undefined):
 }
 
 /**
- * Rounds half away from zero. `Math.round` rounds half *up*, so -1.5 becomes
- * -1 while 1.5 becomes 2 — a drag one and a half rows up would move one row
- * and the same drag down would move two. `+ 0` turns the -0 of a small upward
- * drag into 0, which `toEqual` and a layout diff both care about.
+ * Rounds half away from zero, or a drag up and the same drag down would differ. `+ 0` turns -0 into
+ * 0.
  */
 function roundHalfAway(v: number): number {
   return Math.sign(v) * Math.round(Math.abs(v)) + 0;
 }
 
 /**
- * A pointer movement in pixels as whole cells, rounded to the nearest and
- * symmetrically — see [[roundHalfAway]].
- *
- * A column's pitch is its width plus one gap, and twelve columns have eleven
- * gaps between them — so the pitch is `(width + gap) / 12`, which is the
- * formula that makes the twelfth column land where the grid says it is.
+ * A pointer movement in pixels as whole cells. Twelve columns have eleven gaps, so the pitch is
+ * `(width + gap) / 12`.
  */
 export function cellDelta(
   dxPx: number,

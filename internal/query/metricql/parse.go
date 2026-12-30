@@ -45,12 +45,8 @@ func Parse(q string) (Node, error) {
 	return n, nil
 }
 
-// parser is a recursive-descent parser holding one token of lookahead.
-//
-// The lookahead is what makes the lexer's modes work: the parser never reads
-// ahead past a point where the mode could change, because every advance names
-// the mode the *next* token will be read in, and the parser always knows what
-// it is about to read.
+// parser is a recursive-descent parser with one token of lookahead. Every advance names the
+// lexer mode that the next token is read in.
 type parser struct {
 	lex   lexer
 	tok   token
@@ -187,9 +183,8 @@ func (p *parser) factor() (Node, error) {
 	return nil, errAt(p.tok.pos, "expected a query, a number or '(' but found %s", p.tok.describe())
 }
 
-// identifier resolves the one place the grammar needs to look past a name: a
-// query opens `agg:` and a call opens `name(`, and nothing else may start
-// with a name.
+// identifier resolves the one place the grammar needs to look past a name: a query opens `agg:` and
+// a call opens `name(`, and nothing else may start with a name.
 func (p *parser) identifier() (Node, error) {
 	name := p.tok
 	if err := p.advance(); err != nil {
@@ -252,8 +247,7 @@ func (p *parser) query(agg token) (Node, error) {
 
 // filter = "*" | matcher { "," matcher }
 //
-// The lookahead is the '{' on entry and the '}' on return, so the caller
-// decides which mode reads what follows.
+// The lookahead is the '{' on entry and the '}' on return.
 func (p *parser) filter() (Filter, error) {
 	if err := p.advanceKey(); err != nil {
 		return nil, err
@@ -364,9 +358,8 @@ func (p *parser) matcher() (Matcher, error) {
 	return m, errAt(p.tok.pos, "expected ':' or ' IN (' after the tag key %q but found %s", m.Key, p.tok.describe())
 }
 
-// checkTag holds a matcher to the same rules as a stored tag, so a filter
-// that cannot possibly match is rejected where it is written rather than
-// quietly returning nothing.
+// checkTag holds a matcher to the same rules as a stored tag, so a filter that cannot possibly
+// match is rejected where it is written rather than quietly returning nothing.
 func checkTag(key string, value token) error {
 	if !wire.ValidTag(key + ":" + value.text) {
 		return errAt(value.pos,
@@ -544,9 +537,8 @@ func (p *parser) call(name token) (Node, error) {
 	return c, p.advance()
 }
 
-// argument reads one argument and holds it to the position's kind. The kinds
-// are checked here rather than after the parse so that the error can point at
-// the argument instead of at the call.
+// argument reads one argument and holds it to the position's kind. The kinds are checked here
+// rather than after the parse so that the error can point at the argument instead of at the call.
 func (p *parser) argument(fn string, kind ArgKind, index int) (Node, error) {
 	if set := kind.values(); set != nil {
 		if p.tok.kind != tokString || !oneOf(p.tok.text, set) {

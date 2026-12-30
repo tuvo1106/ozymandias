@@ -106,7 +106,7 @@ func TestDiscordTruncates(t *testing.T) {
 	}
 }
 
-// TestEmailHeaderInjection: a monitor name carrying CRLF cannot add a header.
+// A monitor name carrying CRLF cannot add a header.
 func TestEmailHeaderInjection(t *testing.T) {
 	n := sample()
 	n.MonitorName = "x\r\nBcc: attacker@example.com"
@@ -187,7 +187,7 @@ func TestHTTPErrorsClassify(t *testing.T) {
 	}
 }
 
-// TestSecretURLNotInErrors: a Discord URL is the credential, and a
+// A Discord URL is the credential, and a
 // connection error must not print it into an event anyone can read.
 func TestSecretURLNotInErrors(t *testing.T) {
 	secret := "http://127.0.0.1:1/api/webhooks/123/SECRET-TOKEN"

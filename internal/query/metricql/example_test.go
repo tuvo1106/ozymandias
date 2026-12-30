@@ -44,10 +44,8 @@ func ExampleError() {
 	// underline column: 42
 }
 
-// Printing normalises: whatever spacing, capitalisation or redundant
-// parentheses a query was written with, two queries that mean the same thing
-// print the same. The API echoes this form, so a dashboard can be compared
-// against what the editor produced without normalising it first.
+// Printing normalises: whatever spacing, capitalisation or redundant parentheses a query was
+// written with, two queries that mean the same thing print the same.
 func ExampleNode_String() {
 	for _, src := range []string{
 		"SUM : x { Env : prod } BY { Route }",

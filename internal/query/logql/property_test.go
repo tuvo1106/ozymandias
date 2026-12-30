@@ -8,11 +8,10 @@ import (
 	"pgregory.net/rapid"
 )
 
-// The round trip is what makes the printer trustworthy (the API echoes a
-// normalized query, saved views compare as text), and generating trees rather
-// than text is what makes it a real test: the generator produces shapes the
-// parser would have to be wrong to reject, including the awkward strings that
-// force quoting.
+// The round trip is what makes the printer trustworthy (the API echoes a normalized query,
+// saved views compare as text), and generating trees rather than text is what makes it a real
+// test: the generator produces shapes the parser would have to be wrong to reject, including
+// the awkward strings that force quoting.
 func TestProperty_PrintThenParseIsIdentity(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		want := nodeGen(0).Draw(t, "ast")

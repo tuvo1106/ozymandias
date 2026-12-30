@@ -1,16 +1,7 @@
 /**
- * The monitor editor's form, and its translation to and from a definition.
- *
- * The form holds text, not numbers: an empty box means "the server's default",
- * which is different from 0, and a number input that turns "" into 0 would
- * send `renotify_interval_m: 0` for a box nobody touched. So every numeric
- * option is a string here, and only a non-empty one is sent.
- *
- * Validation here is the shallow kind only: required fields and "is this a
- * number". Whether the thresholds are on the right sides of each other, or a
- * mention names a notifier, is the server's to say (validate runs on every
- * pause in typing), because a second copy of those rules here would drift from
- * the one that decides.
+ * The monitor editor's form, and its translation to and from a definition. It holds text: an empty
+ * box is "the server's default", and turned into 0 would be sent as 0. Only required fields and
+ * numbers are checked here; the rest is the server's to say.
  */
 import type { MonitorDefinition, MonitorOptions, MonitorType, StoredMonitor } from "./monitorsApi";
 
@@ -90,10 +81,8 @@ export function formOf(m: StoredMonitor | MonitorDefinition): MonitorForm {
 export type FormResult = { ok: true; definition: MonitorDefinition } | { ok: false; errors: string[] };
 
 /**
- * The definition a form describes. The critical threshold is not a box: it is
- * the number at the end of the query, and the server refuses a
- * `thresholds.critical` that differs from it, so a second place to type it
- * could only ever be wrong.
+ * The definition a form describes. The critical threshold has no box: it is the number at the end
+ * of the query, and the server refuses any other.
  */
 export function definitionOf(f: MonitorForm): FormResult {
   const errors: string[] = [];
@@ -138,11 +127,7 @@ export function definitionOf(f: MonitorForm): FormResult {
   return { ok: true, definition };
 }
 
-/**
- * The definition the preview asks about. A blank name blocks saving, not
- * previewing: the preview is about the query, and a new monitor's page
- * should show its line before anyone has thought of a name.
- */
+/** The definition the preview asks about. A blank name blocks saving, not previewing. */
 export function previewDefinitionOf(f: MonitorForm): FormResult {
   return definitionOf({ ...f, name: f.name.trim() || "Untitled monitor" });
 }

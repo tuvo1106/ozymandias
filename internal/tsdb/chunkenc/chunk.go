@@ -7,10 +7,9 @@ import (
 	"math/bits"
 )
 
-// MaxSamplesPerChunk is where a chunk is cut. Chunks are read by replaying
-// the bitstream from the start, so the cap bounds the work an iterator does
-// to reach the last sample — and bounds how much is re-read when a query
-// touches only the tail of a chunk.
+// MaxSamplesPerChunk is where a chunk is cut. Chunks are read by replaying the bitstream from the
+// start, so the cap bounds the work an iterator does to reach the last sample — and bounds how much
+// is re-read when a query touches only the tail of a chunk.
 const MaxSamplesPerChunk = 120
 
 // headerLen is the uint16 sample count that prefixes every chunk.
@@ -33,12 +32,8 @@ func NewChunk() *Chunk {
 	return &Chunk{b: bstream{stream: make([]byte, headerLen, 64)}}
 }
 
-// FromBytes wraps an existing encoding. The slice is not copied and must not
-// be modified while the chunk is in use.
-//
-// The chunk remembers that the bytes are not its own, so that appending to it
-// — which is legal, and is how a chunk read back from disk is resumed — copies
-// first instead of writing into the caller's buffer. See [Chunk.Appender].
+// FromBytes wraps an existing encoding without copying it, so the slice must not change while the
+// chunk is in use. Appending copies it first.
 func FromBytes(b []byte) (*Chunk, error) {
 	if len(b) < headerLen {
 		return nil, fmt.Errorf("chunkenc: chunk of %d bytes is shorter than its header", len(b))
@@ -60,9 +55,8 @@ func (c *Chunk) NumSamples() int {
 // Full reports whether the chunk has reached MaxSamplesPerChunk.
 func (c *Chunk) Full() bool { return c.NumSamples() >= MaxSamplesPerChunk }
 
-// Appender adds samples to a chunk. One appender per chunk; it holds the
-// encoder state (previous timestamp, delta, value and XOR window) that the
-// next sample is encoded against.
+// Appender adds samples to a chunk. One appender per chunk; it holds the encoder state (previous
+// timestamp, delta, value and XOR window) that the next sample is encoded against.
 type Appender struct {
 	c *Chunk
 
@@ -106,17 +100,8 @@ func (c *Chunk) Appender() (*Appender, error) {
 	return a, nil
 }
 
-// own replaces a borrowed buffer with one the chunk can write to, with room to
-// grow past n bytes. A chunk that already owns its bytes is left alone, so the
-// ordinary path — a chunk this package allocated, resumed in place — costs
-// nothing.
-//
-// The whole stream is copied, not the first n bytes, and the capacity is taken
-// from whichever is larger. n is where the *payload* ends, and a chunk read
-// off a disk can be longer than that: a header claiming fewer samples than the
-// bytes behind it is one edit away from any real chunk, and sizing the new
-// buffer from n alone asks for a capacity below its own length, which panics.
-// Found by the fuzzer, in this function, the day it was written.
+// own replaces a borrowed buffer with one the chunk can write to, with room past n bytes. It
+// copies the whole stream: a damaged header can put the payload's end, n, before the buffer's.
 func (c *Chunk) own(n int) {
 	if !c.borrowed {
 		return
@@ -130,10 +115,9 @@ func (c *Chunk) own(n int) {
 	c.borrowed = false
 }
 
-// Append adds one sample. Timestamps must strictly increase: an out-of-order
-// or duplicate timestamp is a programming error at this layer (the head
-// enforces the rule with a real policy) and is rejected rather than encoded,
-// because the delta-of-delta scheme cannot represent going backwards.
+// Append adds one sample. Timestamps must strictly increase: an out-of-order or duplicate timestamp
+// is a programming error at this layer (the head enforces the rule with a real policy) and is
+// rejected rather than encoded, because the delta-of-delta scheme cannot represent going backwards.
 func (a *Appender) Append(t int64, v float64) error {
 	n := a.c.NumSamples()
 	if n >= MaxSamplesPerChunk {
@@ -164,10 +148,8 @@ func (a *Appender) Append(t int64, v float64) error {
 	return nil
 }
 
-// dodBuckets are the delta-of-delta size classes: prefix, prefix length, and
-// how many bits of payload follow. A regular series always takes the first.
-// The ranges are Prometheus's rather than the paper's, because millisecond
-// timestamps need more room than seconds.
+// dodBuckets are the delta-of-delta size classes: prefix, prefix length, payload bits.
+// Prometheus's ranges, since milliseconds need more room than the paper's seconds.
 var dodBuckets = []struct {
 	prefix     uint64
 	prefixBits int
@@ -198,10 +180,8 @@ func (a *Appender) writeDOD(dod int64) {
 	}
 }
 
-// writeValue XORs against the previous value and stores only the bits that
-// changed. Reusing the previous leading/trailing window when the new XOR fits
-// inside it saves the 11 bits of window description — which is most samples,
-// because a series' values tend to stay in the same magnitude.
+// writeValue XORs against the previous value and stores only the bits that changed, reusing
+// the previous window when it fits.
 func (a *Appender) writeValue(v float64) {
 	x := math.Float64bits(v) ^ math.Float64bits(a.v)
 	if x == 0 {

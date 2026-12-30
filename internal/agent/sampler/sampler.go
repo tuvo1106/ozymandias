@@ -90,9 +90,8 @@ func New(opts Options) *Sampler {
 	return s
 }
 
-// Decide says whether to keep chunk, and why. It also counts the chunk toward
-// its service's observed rate, kept or not: the feedback must see the traffic
-// the head sampler is trying to thin.
+// Decide says whether to keep chunk, and why. It also counts the chunk toward its service's
+// observed rate, kept or not: the feedback must see the traffic the head sampler is trying to thin.
 func (s *Sampler) Decide(chunk []wire.Span, now time.Time) Reason {
 	if len(chunk) == 0 {
 		return Dropped

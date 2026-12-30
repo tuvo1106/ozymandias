@@ -10,30 +10,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb"
 )
 
-// TestDB_AQueryNeverFallsIntoTheGapBetweenTheHeadAndANewBlock.
-//
-// A block cut moves samples from memory to disk. [DB.CutBlock] orders that
-// move so a reader can never miss them: the block is published to db.blocks
-// *before* the head is truncated, so for a moment the samples are in both
-// places and a query that sees both just deduplicates.
-//
-// That ordering only protects a reader that looks at the head first. Select
-// looked at the blocks first — it snapshotted db.blocks, spent however long it
-// takes to read them, and only then read the head. A cut landing in that
-// window publishes its block after the snapshot was taken and truncates the
-// head before the head is read, so the range it just moved is in neither half
-// of the answer. The query succeeds, and silently returns a hole.
-//
-// Nothing about it is exotic: one cut inside one query. It needs only that
-// reading the blocks takes longer than the gap between those two steps, which
-// on any database with real blocks in it, it does.
-//
-// No appends here. The data is written first and then left alone, so the
-// number of samples in the store is a constant and any answer other than that
-// constant is the bug — no reasoning about what was in flight, and nothing to
-// make the assertion timing-dependent. Only *reaching* the window is timing;
-// the window is the whole block-read phase, which is why a handful of rounds
-// is enough.
+// A cut during a query must not hide samples from it, which holds only if Select reads the head
+// before the blocks. Nothing is appended meanwhile, so any count but the one written is the bug.
 func TestDB_AQueryNeverFallsIntoTheGapBetweenTheHeadAndANewBlock(t *testing.T) {
 	const (
 		nSeries    = 4
@@ -109,15 +87,7 @@ func TestDB_AQueryNeverFallsIntoTheGapBetweenTheHeadAndANewBlock(t *testing.T) {
 }
 
 // TestDB_AMetadataQueryNeverFallsIntoTheSameGap is the metadata half of
-// TestDB_AQueryNeverFallsIntoTheGapBetweenTheHeadAndANewBlock. Sample reads
-// and metadata reads combine the head and the blocks separately, so fixing the
-// order in one says nothing about the other.
-//
-// A series that reports for one block range and then goes quiet is the one
-// this can lose: it lives in exactly one block, and in the head only until
-// that block is cut. Every other series is in several sources at once, so
-// dropping a source still leaves it visible and the bug hides. Real fleets are
-// full of the first kind — a short-lived container is exactly this shape.
+// TestDB_AQueryNeverFallsIntoTheGapBetweenTheHeadAndANewBlock.
 func TestDB_AMetadataQueryNeverFallsIntoTheSameGap(t *testing.T) {
 	const (
 		ranges     = 12

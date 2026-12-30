@@ -10,16 +10,14 @@ import (
 // Redacted is what a secret is replaced with.
 const Redacted = "[REDACTED]"
 
-// secretWords are the words that mark a field as holding something that must
-// never reach the log store, as they appear in a key (`password`,
-// `access_token`, `customer_phone`). They are deliberately few and are matched
-// as whole words between separators, so `microphone` and `secretary` are not
-// secrets and `token_count` is not a token. The two words that name a kind of
-// secret only at the end of a key (`token`, `access_key`) are matched after any
-// prefix, so `csrftoken` and `authtoken` are caught: a false positive hides a
-// harmless value, a false negative leaks a secret, and the costs are not equal.
-// Anything an app calls something else is a per-app rule
-// (deploy/agent.d/<app>.yaml), not a default.
+// secretWords are the words that mark a field as holding something that must never reach the log
+// store, as they appear in a key (`password`, `access_token`, `customer_phone`). They are
+// deliberately few and are matched as whole words between separators, so `microphone` and
+// `secretary` are not secrets and `token_count` is not a token. The two words that name a kind of
+// secret only at the end of a key (`token`, `access_key`) are matched after any prefix, so
+// `csrftoken` and `authtoken` are caught: a false positive hides a harmless value, a false negative
+// leaks a secret, and the costs are not equal. Anything an app calls something else is a per-app
+// rule (deploy/agent.d/<app>.yaml), not a default.
 const (
 	wordsAnywhere = `password|passwd|secret|api[_-]?key|private[_-]?key|credential|cookie|authorization|phone|ssn|card[_-]?number|cvv|cvc`
 	wordsAtEnd    = `token|access[_-]?key`
@@ -61,10 +59,8 @@ var defaultTextRules = []textRule{
 
 var emailRule = textRule{"email", regexp.MustCompile(`\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b`), Redacted, needNone}
 
-// needKind names a default rule's cheap necessary condition (see textRule.need).
-// An enum and a switch rather than closures: a call through a func value makes
-// its argument escape, and the lowercased line is built in a stack buffer so that
-// the common line costs no allocation before a filter can skip a rule.
+// needKind names a default rule's cheap necessary condition (see textRule.need). An enum, not
+// closures, which would make the lowercased line escape to the heap.
 type needKind uint8
 
 const (
@@ -79,13 +75,9 @@ const (
 	needEmail
 )
 
-// prefilter gives each default rule its necessary condition, keyed by rule name.
-// `low` is the line lowercased (see lowerInto).
-//
-// Soundness is the whole point: a condition that wrongly says no lets a secret
-// through unredacted. Each is a literal the rule's regular expression cannot
-// match without, and TestRedactPrefilter_* checks them against the unfiltered
-// rules over generated strings, and against the word lists.
+// prefilter gives each default rule its necessary condition over low, the lowercased line. A
+// condition that wrongly says no lets a secret through: each must be a literal that the rule
+// cannot match without.
 func prefilter(name string) needKind {
 	switch name {
 	case "jwt":
@@ -249,14 +241,9 @@ func (r *Redactor) String(s string) (string, bool) {
 	return s, changed
 }
 
-// lowerInto appends s to dst lowercased, the way the rules' case-insensitive
-// matching sees it. ASCII letters are lowercased; the only two non-ASCII runes
-// that fold to an ASCII letter under Go's (?i), the Kelvin sign (U+212A, folds
-// to k) and the long s (U+017F, folds to s), are written as that letter; every
-// other byte is copied. The filters look only for ASCII literals, and no other
-// rune can stand in for one, so this is a faithful stand-in. A rule that folds
-// any other rune to ASCII would need a case here, and the property test that
-// feeds the filtered redactor every fold orbit member would catch the omission.
+// lowerInto appends s to dst lowercased as (?i) sees it: ASCII, and the only two other runes
+// that fold to an ASCII letter, U+212A (k) and U+017F (s). A filter missing such a fold would
+// let a secret through.
 func lowerInto(dst []byte, s string) []byte {
 	for i := 0; i < len(s); i++ {
 		c := s[i]

@@ -17,17 +17,12 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/httpserve"
 )
 
-// backupTimeout bounds the backup request. A backup copies the data; for a large
-// data_dir that is minutes, so the bound is generous and the server is the one
-// that decides when it is done.
+// backupTimeout bounds the backup request. A backup copies the data; for a large data_dir that is
+// minutes, so the bound is generous and the server is the one that decides when it is done.
 const backupTimeout = 30 * time.Minute
 
-// ozydBackup is `ozyd backup [-config FILE] [-name NAME]`: it asks the running
-// ozyd on this host to make a backup under backup.root and prints where it is.
-//
-// It is a client of the running server, not a reader of data_dir: Pebble holds
-// its directory open exclusively, and a copy of live files made from outside
-// the process would not be consistent with what the process has in memory.
+// ozydBackup is `ozyd backup [-config FILE] [-name NAME]`. It asks the running server: a copy
+// of live files made from outside would not be consistent.
 func ozydBackup(ctx context.Context, args, environ []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("ozyd backup", flag.ContinueOnError)
 	fs.SetOutput(stderr)

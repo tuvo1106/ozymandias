@@ -50,10 +50,8 @@ func evaluator(store *memStore) *Evaluator {
 	return &Evaluator{Store: store, Types: types{"m": wire.KindCount}, Timeout: -1}
 }
 
-// Grouping partitions: summing the groups of `sum:m{*} by {k}` has to give
-// `sum:m{*}`, because every series is in exactly one group and sum is
-// associative. If a series were counted twice, or dropped for having no value
-// for k, this is what would notice.
+// Grouping partitions: summing the groups of `sum:m{*} by {k}` has to give `sum:m{*}`, because
+// every series is in exactly one group and sum is associative.
 func TestProperty_GroupingPartitions(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		store := randomStore(t)
@@ -102,11 +100,9 @@ func TestProperty_GroupingPartitions(t *testing.T) {
 	})
 }
 
-// Bucket alignment does not depend on where the window starts: buckets are
-// floored to multiples of the interval, so moving `from` back by whole
-// intervals must shift the answer by whole buckets and change nothing else.
-// Without the flooring, a chart would redraw differently every second as
-// "now" moved.
+// Bucket alignment does not depend on where the window starts: buckets are floored to
+// multiples of the interval, so moving `from` back by whole intervals must shift the answer by
+// whole buckets and change nothing else.
 func TestProperty_BucketsAreAlignedToTheInterval(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		store := randomStore(t)
@@ -141,10 +137,8 @@ func TestProperty_BucketsAreAlignedToTheInterval(t *testing.T) {
 	})
 }
 
-// Time aggregation before space aggregation, stated as arithmetic: the sum
-// across a group of per-series sums is the sum of every sample in the bucket,
-// whichever order they are added in. `count` across series is likewise the
-// number of series that reported, never the number of samples.
+// Time aggregation before space aggregation, stated as arithmetic: the sum across a group of
+// per-series sums is the sum of every sample in the bucket, whichever order they are added in.
 func TestProperty_CountAcrossSeriesCountsSeries(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		store := randomStore(t)
@@ -174,8 +168,7 @@ func TestProperty_CountAcrossSeriesCountsSeries(t *testing.T) {
 	})
 }
 
-// Every query the milestone spec gives as an example has to evaluate. They are
-// the acceptance criterion, so they are a test rather than a note.
+// Every query the milestone spec gives as an example has to evaluate.
 func TestEval_TheMilestonesExampleQueries(t *testing.T) {
 	e := fixture()
 	for _, q := range []string{

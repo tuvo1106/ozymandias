@@ -1,15 +1,6 @@
 /**
- * The dashboard definition, as the UI sees it, and the pure functions that
- * turn one into something drawable.
- *
- * These types mirror `internal/dashboard` field for field, because the schema
- * is normative in docs/dashboards.md and the server refuses anything it does
- * not recognise. They are deliberately *structural* rather than validated
- * here: the server validates on the way in, so a definition the UI has
- * received has already been through a stricter check than TypeScript can
- * express. What this file adds is the arithmetic the server has no opinion
- * about — where a widget sits on the grid, which queries a dashboard is going
- * to ask for, and how one number is picked out of a line.
+ * The dashboard definition as the UI sees it, and the pure functions that make one drawable. The
+ * types mirror `internal/dashboard`; docs/dashboards.md is normative, and the server validates.
  */
 
 /** The grid is twelve columns wide, as `dashboard.Columns` says. */
@@ -31,9 +22,8 @@ export type WidgetType =
 export type MonitorStatusName = "OK" | "WARN" | "ALERT" | "NO_DATA";
 
 /**
- * What a monitor_summary lists. `tag` and `q` mean what the monitor list's
- * `?tag=` and `?q=` mean; `status` is a set, because "triggered" is three
- * statuses (docs/dashboards.md).
+ * What a monitor_summary lists. `tag` and `q` mean what the monitor list's `?tag=` and `?q=` mean;
+ * `status` is a set, because "triggered" is three statuses (docs/dashboards.md).
  */
 export interface MonitorSummaryFilter {
   tag?: string;
@@ -48,17 +38,8 @@ export type Display = "line" | "area" | "bars" | "points";
 export type Reducer = "last" | "avg" | "sum" | "min" | "max";
 
 /**
- * Every reducer this build can apply, as a map so the compiler requires an
- * entry for each — the same trick, and for the same reason, as the renderer
- * table in DashboardGrid.
- *
- * A `readonly Reducer[]` would not do it: a list only promises that each
- * element *is* a Reducer, never that every Reducer is listed. Adding a sixth
- * to the union and to [[reduceSeries]]'s switch would then compile clean while
- * [[isReducer]] answered false for it, and every widget using it would drop
- * its rows and announce that this build cannot apply a reducer this build
- * applies correctly — the quiet wrong answer, reached from the maintenance
- * side.
+ * Every reducer this build can apply. A map, so that the compiler requires an entry for each: an
+ * array missing one would compile, and [[isReducer]] would refuse it.
  */
 const REDUCERS = {
   last: true,
@@ -69,12 +50,7 @@ const REDUCERS = {
 } satisfies Record<Reducer, true>;
 
 /**
- * Whether this build knows how to apply `v`.
- *
- * Needed because `Reducer` is a compile-time claim about a string that arrives
- * at runtime: a stored definition is served back without being re-validated,
- * so a hand-edited row or an `ozyd` that has learnt a sixth reducer delivers
- * one this build has never heard of.
+ * Whether this build can apply `v`: a stored definition may name a reducer it has never heard of.
  */
 export function isReducer(v: string | undefined): v is Reducer {
   return v !== undefined && Object.hasOwn(REDUCERS, v);
@@ -166,14 +142,8 @@ export interface StoredDashboard extends Dashboard {
 }
 
 /**
- * The widgets in the order they should be drawn and tabbed through: top to
- * bottom, then left to right.
- *
- * The definition's own order is the author's and means nothing visually — two
- * widgets can be written in either order and land in the same places — so
- * reading order has to be derived from the layout. Without this, tab order and
- * the DOM order a screen reader follows would be whatever order the JSON
- * happened to be in.
+ * The widgets top to bottom, then left to right. The DOM and tab order follow it, since the
+ * definition's order means nothing visually.
  */
 export function widgetsInReadingOrder(widgets: readonly Widget[]): Widget[] {
   return [...widgets].sort(
@@ -185,14 +155,8 @@ export function widgetsInReadingOrder(widgets: readonly Widget[]): Widget[] {
 }
 
 /**
- * The CSS grid placement for a widget: 1-based column and row lines, since
- * that is what `grid-column` wants and the definition counts from 0.
- *
- * Out-of-range values are clamped rather than trusted. The server refuses a
- * layout past the right edge, so this only bites on a definition that arrived
- * some other way (a paste into the JSON editor before it is saved), and a
- * widget drawn half off-screen is easier to fix than one that broke the grid
- * for everything after it.
+ * The CSS grid placement for a widget, counted from 1. Out-of-range values are clamped, for a
+ * definition that the server has not checked yet.
  */
 export function gridArea(layout: Layout): {
   gridColumn: string;
@@ -218,14 +182,8 @@ export function gridRows(widgets: readonly Widget[]): number {
 }
 
 /**
- * Reduces a line to one number, the way a query_value, toplist or table cell
- * shows it.
- *
- * Nulls are skipped rather than counted as zero: an empty bucket is "we did
- * not measure", and averaging it in as a zero drags the answer toward the
- * floor in exactly the situation — a sparse series — where the reader is
- * least likely to notice. A line that is *entirely* null reduces to null, not
- * to 0, for the same reason.
+ * Reduces a line to one number. Nulls are skipped: an empty bucket was not measured, and is not
+ * zero. A line that is all null gives null.
  */
 export function reduceSeries(
   points: readonly (number | null)[],
@@ -252,11 +210,8 @@ export function reduceSeries(
 }
 
 /**
- * The first conditional format that matches, or undefined.
- *
- * First match wins, in the author's order — so the rules read as a cascade
- * ("red over 5, else yellow over 1, else green") rather than as a set whose
- * outcome depends on how the UI happens to sort them.
+ * The first conditional format that matches, in the author's order, so that the rules read as a
+ * cascade.
  */
 export function matchConditionalFormat(
   value: number | null,
@@ -282,29 +237,16 @@ export function matchConditionalFormat(
 }
 
 /**
- * The metric a query selects, read off the text without parsing it.
- *
- * A **heuristic on purpose**. The UI has no metricql parser and should not
- * grow one for this: the only caller is the variable bar, which needs some
- * metric to ask `/api/v1/tags/values` about, and being wrong costs an empty
- * dropdown rather than a wrong answer. The real parse happens on the server,
- * which is also what refuses a query this would mis-read.
- *
- * Matches `agg:metric{` — the shape every leaf query has, since the
- * aggregator prefix is mandatory.
+ * The metric a query selects, read off its text. A heuristic, for the variable bar's dropdown:
+ * being wrong costs an empty list.
  */
 export function queryMetric(q: string): string | undefined {
   return /(?:^|[\s(])[a-z0-9_]+:([a-zA-Z0-9._\-/]+)\s*\{/.exec(q)?.[1];
 }
 
 /**
- * The first metric a dashboard's widgets query, for the variable bar's
- * dropdowns.
- *
- * The first rather than a union: a dashboard's variables are tag keys its
- * queries share, so any one of its metrics answers "what values does this key
- * take", and a union across metrics would offer combinations that select
- * nothing.
+ * The first metric a dashboard's widgets query. Not a union, which would offer combinations that
+ * select nothing.
  */
 export function firstMetric(widgets: readonly Widget[]): string | undefined {
   for (const w of widgetsInReadingOrder(widgets)) {

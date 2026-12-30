@@ -530,11 +530,10 @@ func TestEdges_FailedCommitKeepsParkedChildrenWaiting(t *testing.T) {
 	}
 }
 
-// A duplicate that arrives while a call holds the reservation must neither publish the entry key
-// nor report success if the claimant then fails: its retry would find the key, take the call for
-// counted, and the edge would be lost for good; or the duplicate would be acknowledged for an
-// entry nobody wrote. Deterministic: seams stop the claimant between its reservation and its look
-// until the duplicate has skipped past it.
+// A duplicate that arrives while a call holds the reservation must neither publish the entry
+// key nor report success if the claimant then fails: its retry would find the key, take the
+// call for counted, and the edge would be lost for good; or the duplicate would be
+// acknowledged for an entry nobody wrote.
 func TestEdges_ClaimantCommitFailsAfterADuplicateSkippedPastIt(t *testing.T) {
 	s, _ := open(t, nil)
 	batch := []wire.Span{sp(1, 1, "api", 0, time.Second), sp(1, 2, "worker", 0, time.Second, child(1))}

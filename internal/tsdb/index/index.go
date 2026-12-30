@@ -11,24 +11,15 @@ import (
 // as "which series have env:prod" — one postings list, no special case.
 const MetricName = "__name__"
 
-// MemPostings is an in-memory inverted index: for every (key, value) pair, the
-// sorted ids of the series carrying it.
+// MemPostings is an in-memory inverted index: for every tag pair, the sorted ids of the series
+// carrying it. A tag query is an intersection of lists, and a tag like `user_id` makes one list per
+// user, which is why the head limits series.
 //
-// This is the data structure that makes a tag query cheap. Answering
-// `{env:prod, service:web}` without it means examining every series; with it,
-// it is an intersection of two sorted id lists, and the cost is proportional
-// to the smaller one rather than to the database.
-//
-// It is also where cardinality hurts: every distinct value is another list,
-// and a tag like `user_id` makes one list per user, each holding a single id.
-// The head enforces a series limit for exactly this reason.
-//
-// MemPostings is not safe for concurrent use; the head serializes access.
+// Not safe for concurrent use; the head serializes access.
 type MemPostings struct {
 	// m[key][value] = sorted series ids.
 	m map[string]map[string][]uint64
-	// all is every id, sorted — the universe that a negative matcher
-	// subtracts from.
+	// all is every id, sorted — the universe that a negative matcher subtracts from.
 	all []uint64
 }
 
@@ -59,16 +50,8 @@ func (p *MemPostings) add(key, value string, id uint64) {
 	vals[value] = appendSorted(vals[value], id)
 }
 
-// appendSorted keeps a list sorted when ids arrive in order, and falls back to
-// an insert when they do not (replay can re-add an id).
-//
-// A postings list handed to a reader is immutable from that moment: readers
-// take a slice header under the index's read lock and then walk it with the
-// lock released, so anything that rewrites elements in place corrupts a query
-// that is already running. Appending past the end is the one exception and the
-// reason this stays cheap — a reader's slice header stops at the old length,
-// so the new element is in memory no reader can see. Inserting in the middle
-// has no such excuse and builds a new list.
+// appendSorted adds id to a sorted list. A list handed to a reader is never rewritten, because
+// readers walk it without the lock. Appending past the end is safe; an insert builds a new list.
 func appendSorted(list []uint64, id uint64) []uint64 {
 	if n := len(list); n == 0 || list[n-1] < id {
 		return append(list, id)
@@ -110,14 +93,8 @@ func (p *MemPostings) remove(key, value string, id uint64) {
 	vals[value] = list
 }
 
-// removeID returns list without id, as a new slice.
-//
-// Shifting the tail down in place, which is the obvious way to write this, is
-// a write to elements a reader may be walking right now: head GC runs after
-// every block cut while queries are being served. It is also the reason this
-// allocates once per removed id — one pass per series, the same shape the
-// in-place version had, and a cost worth paying to make a postings list
-// immutable once it has been handed out.
+// removeID returns list without id, as a new slice: shifting in place would write to elements
+// that a reader may be walking.
 func removeID(list []uint64, id uint64) []uint64 {
 	i := sort.Search(len(list), func(i int) bool { return list[i] >= id })
 	if i >= len(list) || list[i] != id {

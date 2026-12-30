@@ -8,10 +8,9 @@ import (
 	"testing"
 )
 
-// exactQuantile is the nearest-rank quantile of the raw values, which is what
-// the sketch's rank convention q*(n-1) selects: the walk stops at the first
-// bucket whose cumulative count exceeds q*(n-1), which is the observation at
-// index int(q*(n-1)) of the sorted input.
+// exactQuantile is the nearest-rank quantile of the raw values, which is what the sketch's
+// rank convention q*(n-1) selects: the walk stops at the first bucket whose cumulative count
+// exceeds q*(n-1), which is the observation at index int(q*(n-1)) of the sorted input.
 func exactQuantile(values []float64, q float64) float64 {
 	sorted := append([]float64(nil), values...)
 	sort.Float64s(sorted)
@@ -48,10 +47,9 @@ func mustAdd(t *testing.T, s *Sketch, values ...float64) {
 	}
 }
 
-// TestSketch_QuantilesAreWithinAlpha is the guarantee the package exists for,
-// checked against exact answers over the distribution shapes that break naive
-// histograms: a long tail, a tight cluster, and a range spanning many orders
-// of magnitude at once.
+// TestSketch_QuantilesAreWithinAlpha is the guarantee the package exists for, checked against
+// exact answers over the distribution shapes that break naive histograms: a long tail, a tight
+// cluster, and a range spanning many orders of magnitude at once.
 func TestSketch_QuantilesAreWithinAlpha(t *testing.T) {
 	rng := rand.New(rand.NewSource(1))
 	for _, tc := range []struct {
@@ -91,9 +89,6 @@ func TestSketch_QuantilesAreWithinAlpha(t *testing.T) {
 	}
 }
 
-// TestSketch_ExtremesAreExact. Count, sum, min and max are tracked outside the
-// buckets, so they are not estimates — and that is what makes Quantile(0) and
-// Quantile(1) exact. Anyone who distrusts a sketch checks the ends first.
 func TestSketch_ExtremesAreExact(t *testing.T) {
 	s := NewDefault()
 	values := []float64{2.1, 96.0, 17.5, 3.3, 40.25}
@@ -126,11 +121,8 @@ func TestSketch_ExtremesAreExact(t *testing.T) {
 	}
 }
 
-// TestSketch_ZeroAndNegativeValues. log of zero is undefined and log of a
-// negative is worse, so both need handling that is not "put it in the lowest
-// bucket". Zero gets its own counter; negatives get a mirrored store indexed
-// by absolute value, which means its indices run backwards relative to the
-// values they describe.
+// TestSketch_ZeroAndNegativeValues. log of zero is undefined and log of a negative is worse,
+// so both need handling that is not "put it in the lowest bucket".
 func TestSketch_ZeroAndNegativeValues(t *testing.T) {
 	s := NewDefault()
 	values := []float64{-100, -10, -1, 0, 0, 1, 10, 100}
@@ -160,10 +152,9 @@ func TestSketch_ZeroAndNegativeValues(t *testing.T) {
 	}
 }
 
-// TestSketch_MergeEqualsSketchOfTheConcatenation is the property that makes
-// the whole architecture work: a query merges sketches from many hosts and
-// many intervals, and must get the answer a single sketch of every observation
-// would have given.
+// TestSketch_MergeEqualsSketchOfTheConcatenation is the property that makes the whole
+// architecture work: a query merges sketches from many hosts and many intervals, and must get
+// the answer a single sketch of every observation would have given.
 func TestSketch_MergeEqualsSketchOfTheConcatenation(t *testing.T) {
 	rng := rand.New(rand.NewSource(7))
 	a, b := NewDefault(), NewDefault()
@@ -302,9 +293,6 @@ func TestNewWithGamma(t *testing.T) {
 	}
 }
 
-// TestSketch_SampledObservationsWeighNonIntegerAmounts. A statsd client
-// sampling at 0.1 sends one packet meaning ten observations, so weights are
-// fractional throughout and count is a float64 rather than an integer.
 func TestSketch_SampledObservationsWeighNonIntegerAmounts(t *testing.T) {
 	s := NewDefault()
 	if err := s.AddWithCount(100, 10); err != nil {
@@ -328,10 +316,8 @@ func TestSketch_SampledObservationsWeighNonIntegerAmounts(t *testing.T) {
 	}
 }
 
-// Values spanning more than the store can index — a nanosecond and a century in
-// the same metric — must fold rather than panic, and must fold at the end
-// nobody queries. The high quantiles stay accurate; the low ones do not, which
-// is the trade the collapse exists to make.
+// Values spanning more than the store can index — a nanosecond and a century in the same
+// metric — must fold rather than panic, and must fold at the end nobody queries.
 func TestSketch_ValuesBeyondTheIndexableSpan(t *testing.T) {
 	s := NewDefault()
 	mustAdd(t, s, 1e-9)
@@ -357,9 +343,7 @@ func TestSketch_ValuesBeyondTheIndexableSpan(t *testing.T) {
 	}
 }
 
-// A decoder handed an empty bucket must not create one. A zero count is not an
-// observation, and admitting it would give the sketch a bucket that every
-// walk then skips and every encoding then re-emits.
+// A decoder handed an empty bucket must not create one.
 func TestSketch_AddBinIgnoresEmptyBuckets(t *testing.T) {
 	s := NewDefault()
 	for _, negative := range []bool{false, true} {
@@ -379,10 +363,8 @@ func TestSketch_AddBinIgnoresEmptyBuckets(t *testing.T) {
 	}
 }
 
-// The rank a quantile resolves to can land exactly on a bucket edge, and which
-// side of that edge the walk takes is the difference between two neighbouring
-// answers. The negative walk runs descending through the store to go ascending
-// through the values, so it gets its own case rather than trusting symmetry.
+// The rank a quantile resolves to can land exactly on a bucket edge, and which side of that
+// edge the walk takes is the difference between two neighbouring answers.
 func TestSketch_QuantileAtAnExactRankBoundary(t *testing.T) {
 	// The rank for q = 1/3 is exactly 1.0, the cumulative count after the first bucket.
 	for _, tc := range []struct {
@@ -409,9 +391,8 @@ func TestSketch_QuantileAtAnExactRankBoundary(t *testing.T) {
 	}
 }
 
-// A sketch rebuilt from a wire gamma starts as empty as one built from an
-// alpha — including its min and max sentinels, which are the one piece of
-// state that is not zero-valued.
+// A sketch rebuilt from a wire gamma starts as empty as one built from an alpha — including
+// its min and max sentinels, which are the one piece of state that is not zero-valued.
 func TestSketch_NewWithGammaStartsEmpty(t *testing.T) {
 	s, err := NewWithGamma(1.02)
 	if err != nil {
@@ -431,10 +412,8 @@ func TestSketch_NewWithGammaStartsEmpty(t *testing.T) {
 	}
 }
 
-// A sampled metric reports 1/rate per observation, so a sketch can hold less
-// than one observation in total. That makes q*(count-1) negative, and a
-// negative rank satisfies the first comparison the walk makes — whichever
-// branch that happens to be.
+// A sampled metric reports 1/rate per observation, so a sketch can hold less than one
+// observation in total.
 func TestSketch_QuantileWithATotalCountBelowOne(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -484,9 +463,7 @@ func TestSketch_QuantileWithATotalCountBelowOne(t *testing.T) {
 	}
 }
 
-// AddBin and SetAggregates are the decoder's way in, so their input is bytes
-// from another process. Neither may panic and neither may absorb a number that
-// makes the sketch answer confidently and wrongly.
+// AddBin and SetAggregates are the decoder's way in, so their input is bytes from another process.
 func TestSketch_DecoderEntryPointsRejectCorruptInput(t *testing.T) {
 	t.Run("bins", func(t *testing.T) {
 		for _, tc := range []struct {
@@ -544,11 +521,9 @@ func TestSketch_DecoderEntryPointsRejectCorruptInput(t *testing.T) {
 	})
 }
 
-// alpha is validated as being in (0, 1), but (1+a)/(1-a) rounds to exactly 1
-// for an alpha small enough, and a gamma of 1 has no logarithm to divide by:
-// every value lands in the same bucket and the sketch answers 1 for
-// everything. NewWithGamma rejects such a gamma off the wire; New must not
-// derive one.
+// alpha is validated as being in (0, 1), but (1+a)/(1-a) rounds to exactly 1 for an alpha
+// small enough, and a gamma of 1 has no logarithm to divide by: every value lands in the same
+// bucket and the sketch answers 1 for everything.
 func TestSketch_NewRejectsAnAlphaTooSmallToRepresent(t *testing.T) {
 	defer func() {
 		if recover() == nil {
@@ -558,10 +533,8 @@ func TestSketch_NewRejectsAnAlphaTooSmallToRepresent(t *testing.T) {
 	_ = New(1e-17)
 }
 
-// Once the store is as wide as it is allowed to be, a value below its floor
-// folds into the floor and nothing needs to move. Falling through to the
-// collapse would copy MaxBins buckets to the offset they already have, once
-// per observation — 4217 B/op on a falling stream before this was fixed.
+// Once the store is as wide as it is allowed to be, a value below its floor folds into the
+// floor and nothing needs to move.
 func TestStore_AtTheCapAFallingStreamAllocatesNothing(t *testing.T) {
 	var s store
 	s.add(0, 1)

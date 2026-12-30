@@ -13,7 +13,7 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/monitor/spec"
 )
 
-// TestPickSeries: groups with events come first, in the order of their
+// Groups with events come first, in the order of their
 // first event, then the rest by key, up to the bound; the rest are counted.
 func TestPickSeries(t *testing.T) {
 	var keys []string
@@ -41,9 +41,8 @@ func TestTickValueJSON(t *testing.T) {
 	}
 }
 
-// TestBacktestLinesHaveOnePointPerEvaluation: a group that first has data
-// part-way through gets nulls before it, so every line lines up with the
-// evaluations, and the line holds the reduced value, not the raw points.
+// A group that first has data part-way through gets nulls before it, so every line lines up with
+// the evaluations, and the line holds the reduced value, not the raw points.
 func TestBacktestLinesHaveOnePointPerEvaluation(t *testing.T) {
 	h := newHarness(t)
 	m := backlog()
@@ -81,9 +80,8 @@ func TestBacktestLinesHaveOnePointPerEvaluation(t *testing.T) {
 	}
 }
 
-// TestBacktestLineHasNullsWhereAWindowWasSkipped: with require_full_window, a
-// window with a gap is not evaluated for the group, and the line says so with
-// a null rather than dropping the point.
+// With require_full_window, a window with a gap is not evaluated for the group, and the line says
+// so with a null rather than dropping the point.
 func TestBacktestLineHasNullsWhereAWindowWasSkipped(t *testing.T) {
 	h := newHarness(t)
 	m := backlog()
@@ -116,9 +114,8 @@ func TestBacktestLineHasNullsWhereAWindowWasSkipped(t *testing.T) {
 	}
 }
 
-// TestBacktestKeepsTheGroupsWithEvents: past MaxBacktestSeries groups, the
-// one that alerted is kept (and first) even though it sorts last, and its
-// line is recorded in full.
+// Past MaxBacktestSeries groups, the one that alerted is
+// kept (and first) even though it sorts last, and its line is recorded in full.
 func TestBacktestKeepsTheGroupsWithEvents(t *testing.T) {
 	h := newHarness(t)
 	m := backlog()
@@ -152,8 +149,7 @@ func TestBacktestKeepsTheGroupsWithEvents(t *testing.T) {
 	}
 }
 
-// TestBacktestCountsEventsPastTheCap: past MaxBacktestEvents the events are
-// counted, not kept, and the totals still cover them all.
+// Past MaxBacktestEvents the events are counted, not kept, and the totals still cover them all.
 func TestBacktestCountsEventsPastTheCap(t *testing.T) {
 	h := newHarness(t)
 	m := backlog()
@@ -241,9 +237,7 @@ func TestBacktestLinesMatchAFullReplay(t *testing.T) {
 	}
 }
 
-// TestBacktestLinesFavourGroupsPastTheEventCap: five flapping groups fill
-// MaxBacktestEvents, then one more group alerts. Its events are all past the
-// cap, and it still gets a line ahead of the quiet groups.
+// Five flapping groups fill MaxBacktestEvents, then one more group alerts.
 func TestBacktestLinesFavourGroupsPastTheEventCap(t *testing.T) {
 	h := newHarness(t)
 	m := backlog()

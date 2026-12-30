@@ -29,11 +29,10 @@ func goldenRecords() []Record {
 // TestWAL_Golden is the promise that a log segment written by any past version
 // of this code still replays on this one.
 //
-// This is the file an ozyd reads at startup after a crash, which is the
-// worst possible moment to discover that the framing changed. A unit test
-// cannot catch that, because it writes and reads with the same build; only
-// committed bytes can. Regenerate with -update-golden, and treat needing to as
-// the news that it is.
+// This is the file an ozyd reads at startup after a crash, which is the worst possible moment to
+// discover that the framing changed. A unit test cannot catch that, because it writes and reads
+// with the same build; only committed bytes can. Regenerate with -update-golden, and treat needing
+// to as the news that it is.
 func TestWAL_Golden(t *testing.T) {
 	dir := filepath.Join("testdata", "golden")
 	name := fmt.Sprintf("%08d%s", 0, segmentExt)

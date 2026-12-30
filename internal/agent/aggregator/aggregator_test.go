@@ -120,10 +120,7 @@ func TestAggregator_HistogramStats(t *testing.T) {
 	}
 }
 
-// A distribution emits a sketch and nothing else. The four exact aggregates
-// ride inside it, and ozyd writes them as .count/.sum/.min/.max — so an agent
-// that also emitted .avg and .95percentile would be publishing a second,
-// per-host answer to the question the sketch exists to answer across hosts.
+// A distribution emits a sketch and nothing else.
 func TestAggregator_DistributionEmitsASketchAndNoDerivedSeries(t *testing.T) {
 	a := newAgg(t, Options{})
 	for v := 1; v <= 100; v++ {
@@ -247,9 +244,8 @@ func TestAggregator_CounterZeroFillThenExpiry(t *testing.T) {
 	}
 }
 
-// A counter that goes quiet past the expiry and comes back before its
-// context is collected must not emit thousands of zeros, and must emit its
-// new data.
+// A counter that goes quiet past the expiry and comes back before its context is collected
+// must not emit thousands of zeros, and must emit its new data.
 func TestAggregator_CounterLongGapJumpsToNextData(t *testing.T) {
 	a := newAgg(t, Options{ContextExpiry: 20 * time.Second})
 	a.Add(Sample{Name: "c", Kind: Counter, Value: 1}, at(1))
@@ -359,10 +355,8 @@ func TestAggregator_InvalidNamesAndKindsAreDropped(t *testing.T) {
 	}
 }
 
-// TestAggregator_NonFiniteScaledSamplesAreDropped covers the one input the
-// statsd parser cannot vet on its own: a sample rate in (0,1] whose
-// reciprocal is not. A bucket never recovers from an +Inf, so the sample has
-// to be refused at the door.
+// TestAggregator_NonFiniteScaledSamplesAreDropped covers the one input the statsd parser
+// cannot vet on its own: a sample rate in (0,1] whose reciprocal is not.
 func TestAggregator_NonFiniteScaledSamplesAreDropped(t *testing.T) {
 	reg := selfmetrics.NewRegistry()
 	a := newAgg(t, Options{Registry: reg})
@@ -431,9 +425,8 @@ func TestAggregator_RunFlushesAtBoundariesAndOnShutdown(t *testing.T) {
 
 // --- properties (L2) -------------------------------------------------------
 
-// Whatever the arrival pattern — sample rates, client timestamps, late
-// samples, flushes at arbitrary times — the flushed counter values sum to the
-// sum of value/rate over the inputs. Nothing is lost or double counted.
+// Whatever the arrival pattern — sample rates, client timestamps, late samples, flushes at
+// arbitrary times — the flushed counter values sum to the sum of value/rate over the inputs.
 func TestAggregator_CounterSumIsConserved(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		a := New(Options{Registry: selfmetrics.NewRegistry(), ContextExpiry: time.Minute})
@@ -469,9 +462,8 @@ func TestAggregator_CounterSumIsConserved(t *testing.T) {
 	})
 }
 
-// Every emitted series' points are strictly increasing in time, and no
-// (series, timestamp) pair is ever emitted twice across flushes — the store
-// would treat a repeat as an overwrite.
+// Every emitted series' points are strictly increasing in time, and no (series, timestamp)
+// pair is ever emitted twice across flushes — the store would treat a repeat as an overwrite.
 func TestAggregator_NeverEmitsATimestampTwice(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		a := New(Options{Registry: selfmetrics.NewRegistry(), ContextExpiry: 30 * time.Second})
@@ -607,9 +599,8 @@ func flushSeries(a *Aggregator, now time.Time, final bool) []wire.Series {
 	return series
 }
 
-// A restarted agent must not write the bucket it started in: its
-// predecessor's final flush may have, and the store would refuse the second
-// point. Samples from before the first whole bucket move into it.
+// A restarted agent must not write the bucket it started in: its predecessor's final flush may
+// have, and the store would refuse the second point.
 func TestAggregator_NothingBeforeTheFirstWholeBucket(t *testing.T) {
 	a := newAgg(t, Options{Started: at(3)})
 	a.Add(Sample{Name: "hits", Kind: Counter, Value: 2}, at(4))  // the partial bucket 0
@@ -631,9 +622,7 @@ func TestAggregator_NothingBeforeTheFirstWholeBucket(t *testing.T) {
 	}
 }
 
-// An agent stopped within its first interval holds only its floor bucket,
-// which starts after now. Its final flush must not write it: the next agent,
-// started before that boundary, has the same floor and would be refused.
+// An agent stopped within its first interval holds only its floor bucket, which starts after now.
 func TestAggregator_FinalFlushWritesNoFutureBucket(t *testing.T) {
 	a := newAgg(t, Options{Started: at(3)})
 	a.Add(Sample{Name: "hits", Kind: Counter, Value: 2}, at(4))

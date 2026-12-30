@@ -31,11 +31,10 @@ func (t Type) String() string {
 	return typeCodes[t]
 }
 
-// Message is one parsed statsd line. Its byte slices alias the input line,
-// so a Message is valid only until the buffer it was parsed from is reused.
-// That is the price of a parser that allocates nothing: the caller must copy
-// whatever it keeps (the aggregator copies names and tags only when it sees
-// a new context).
+// Message is one parsed statsd line. Its byte slices alias the input line, so a Message is valid
+// only until the buffer it was parsed from is reused. That is the price of a parser that allocates
+// nothing: the caller must copy whatever it keeps (the aggregator copies names and tags only when
+// it sees a new context).
 type Message struct {
 	Name []byte
 	// Value is the numeric value, for every type but Set.
@@ -70,10 +69,9 @@ func (m *Message) EachTag(fn func(tag []byte)) {
 	}
 }
 
-// Sentinel errors for lines that are well-formed but are not metrics.
-// extended StatsD clients also send events (_e{...}) and service checks (_sc|...)
-// over the same socket; ozymandias doesn't store them, but counts them apart
-// from garbage so a dashboard can tell "a client sends events" from "a
+// Sentinel errors for lines that are well-formed but are not metrics. extended StatsD clients also
+// send events (_e{...}) and service checks (_sc|...) over the same socket; ozymandias doesn't store
+// them, but counts them apart from garbage so a dashboard can tell "a client sends events" from "a
 // client is broken".
 var (
 	ErrEvent        = errors.New("statsd: events (_e{) are not supported")
@@ -89,14 +87,12 @@ func (e *ParseError) Error() string { return "statsd: " + e.Reason }
 
 func parseErr(reason string) error { return &ParseError{Reason: reason} }
 
-// Parse parses one statsd line (no trailing newline):
+// Parse parses one statsd line, without its newline:
 //
 //	<name>:<value>|<type>[|@<rate>][|#<tags>][|T<unix_seconds>]
 //
-// Sections after the type may come in any order; unknown ones (such as the
-// |c: container id modern extended StatsD clients add) are ignored, as §0 requires
-// of every receiver. Validation of names and tags is left to the aggregator,
-// which normalizes rather than rejects.
+// Sections after the type come in any order, and unknown ones are ignored (§0). The aggregator
+// normalizes names and tags.
 func Parse(line []byte) (Message, error) {
 	var m Message
 	if bytes.HasPrefix(line, []byte("_e{")) {
@@ -215,9 +211,8 @@ func Lines(datagram []byte, fn func(line []byte)) {
 	}
 }
 
-// AppendMessage appends m in the canonical client format of §A (sections in
-// the order type, @rate, #tags, T) — the inverse of Parse, used by tests and
-// the load generator.
+// AppendMessage appends m in the canonical client format of §A (sections in the order type, @rate,
+// #tags, T) — the inverse of Parse, used by tests and the load generator.
 func AppendMessage(dst []byte, m Message) []byte {
 	dst = append(dst, m.Name...)
 	dst = append(dst, ':')
@@ -243,18 +238,8 @@ func AppendMessage(dst []byte, m Message) []byte {
 	return dst
 }
 
-// appendCanonicalFloat writes v in §A's canonical number form: the shortest
-// decimal that round-trips a float64, positional when the decimal exponent is
-// in [-4, 16) and in exponent form (with a signed, at least two-digit
-// exponent) outside it. -0 is written as 0.
-//
-// strconv's 'g' is *not* that form, which is the bug this replaced: with
-// shortest precision it switches to an exponent at 1e6, so a byte counter of
-// 1048576 went on the wire as "1.048576e+06" while both SDKs wrote
-// "1048576". Every form here parses back to the same float64, so nothing was
-// being corrupted — but "the canonical client format of §A" was not what this
-// function produced, and the round-trip test that compares Parse against it
-// could not notice, because it compares floats.
+// appendCanonicalFloat writes v in the canonical form of wire-protocol §A: the shortest digits,
+// positional for exponents in [-4, 16). Not strconv's 'g', which switches at 1e6, unlike the SDKs.
 func appendCanonicalFloat(dst []byte, v float64) []byte {
 	if v == 0 {
 		return append(dst, '0')

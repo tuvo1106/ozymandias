@@ -12,9 +12,8 @@ const (
 	// MaxMultilineLines and MaxMultilineBytes cap one event.
 	MaxMultilineLines = 500
 	MaxMultilineBytes = 256 << 10
-	// MultilineFlushAfter is how long a pending event waits for a
-	// continuation before it is emitted: a log that ends with a traceback
-	// must not wait for the next line to appear.
+	// MultilineFlushAfter is how long a pending event waits for a continuation before it is
+	// emitted: a log that ends with a traceback must not wait for the next line to appear.
 	MultilineFlushAfter = time.Second
 )
 
@@ -28,10 +27,7 @@ type event struct {
 	stderr bool
 }
 
-// multiline joins lines into events: a line matching start begins a new
-// event, any other line continues the pending one. Python tracebacks are the
-// case it exists for — "Traceback…" and every frame after the ERROR line
-// belong to it, and only the ERROR line matches the start pattern.
+// multiline joins lines into events: a line matching start begins one, any other continues it.
 type multiline struct {
 	start   *regexp.Regexp // nil: every line is its own event
 	lines   []string

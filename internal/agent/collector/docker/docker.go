@@ -54,9 +54,8 @@ type Collector struct {
 	// images are the images counted last run, so one whose last container
 	// stopped reads 0 once rather than just stopping.
 	images map[string]bool
-	// seen is what runs keep about each listed container: its tags and the
-	// baselines rates and CPU % are measured from. Guarded by the run's
-	// lock; forgotten when the container leaves the list.
+	// seen is what runs keep about each listed container: its tags and the baselines rates and CPU
+	// % are measured from. Guarded by the run's lock; forgotten when the container leaves the list.
 	seen map[string]*seen
 
 	// livesMu guards lives, which the event watcher also touches.
@@ -64,23 +63,8 @@ type Collector struct {
 	lives   map[string]*life
 }
 
-// life is a container's lifecycle as the collector knows it.
-//
-// The list endpoint gives only a container's creation time, which for a
-// restarted container is not when it started; so a container is inspected
-// the first time it is seen, and its start cached. A container restarted in
-// place (restart: always, docker restart) keeps its id, so the event
-// watcher reports every start (ContainerStarted), which forgets the cached
-// time and moves gen on: a sample taken in one generation is not compared
-// with one from another, whose counters began again. A start the watcher
-// misses (the daemon restarted, and its empty event buffer replays
-// nothing) shows up as the CPU counter going backwards, which is treated
-// the same way.
-//
-// The inspect also gives the image reference the container was started
-// from, as written (Config.Image). The list's Image says the same until
-// the tag is re-pointed at a new build, then gives the image id; the event
-// watcher tags by the reference as written, so the collector does too.
+// life is a container's lifecycle. A container that restarts in place keeps its id, so every start
+// moves gen on: samples from two generations are never compared, because the counters began again.
 type life struct {
 	started time.Time // zero until inspected
 	image   string    // Config.Image, from the same inspect
@@ -95,23 +79,16 @@ type seen struct {
 	tags        []string
 	tagKey      string
 	name, image string
-	// cpu is the previous CPU sample (one-shot stats carry one, and CPU %
-	// needs two), taken in restart generation gen, like the container's
-	// rate readings.
+	// cpu is the previous CPU sample (one-shot stats carry one, and CPU % needs two), taken in
+	// restart generation gen, like the container's rate readings.
 	cpu    dockerapi.CPUStats
 	hasCPU bool
 	gen    uint64
 }
 
-// ContainerStarted forgets a container's cached start time and moves its
-// generation on, so the next run inspects it again and measures from new
-// baselines. The event watcher calls it on every start event; without it,
-// uptime would keep counting from the first start — hiding exactly the
-// crash loop uptime is read to find.
-//
-// Only a container a run has already met has anything to forget: a start
-// of one never seen adds nothing, so starts arriving while the list keeps
-// failing (and nothing is pruned) cannot grow the map.
+// ContainerStarted forgets a container's cached start time, so that the next run measures from new
+// baselines. Without it, uptime would hide a crash loop. A container no run has met is ignored,
+// which bounds the map.
 func (c *Collector) ContainerStarted(id string) {
 	c.livesMu.Lock()
 	defer c.livesMu.Unlock()
@@ -162,12 +139,8 @@ func (c *Collector) Name() string { return "docker" }
 // Interval implements [collector.Collector].
 func (c *Collector) Interval() time.Duration { return c.iv }
 
-// additive says how two containers that end up with the same tags combine
-// within one run — which happens exactly when a Rewrite folds several into
-// one name. Most container metrics are amounts, and the folded series is
-// their total (all judge sandboxes together used this much memory). The two
-// that are not amounts take the largest: uptime (the oldest), and the
-// memory limit (a limit does not add up across containers).
+// additive says how containers folded into one name combine: most metrics add up; uptime and
+// the memory limit take the largest.
 func additive(name string) bool {
 	return name != "container.uptime" && name != "container.memory.limit"
 }
@@ -179,11 +152,8 @@ type run struct {
 	out  map[string]*collector.Metric
 }
 
-// add combines m with any metric of the same name and tags. tagKey is m's
-// tags joined, in the form the store will see them (canonicalTags), so two
-// containers that differ only in, say, the case of a name are combined here
-// rather than sent as two points for one series, of which the store would
-// keep only the last. The caller computes it once per container.
+// add combines m with any metric of the same name and tags. tagKey is m's canonical tags
+// joined, because the store would keep only one of two points that differ in case.
 func (r *run) add(m collector.Metric, tagKey string) {
 	key := m.Name + "\x00" + tagKey
 	r.mu.Lock()
@@ -200,11 +170,10 @@ func (r *run) add(m collector.Metric, tagKey string) {
 	}
 }
 
-// Collect lists the running containers, reads each one's stats with bounded
-// concurrency, and emits them. A container that stops between the list and
-// its stats call (404, or an empty sample) is skipped silently: that is the
-// normal race, not a failure. Any other per-container error is returned
-// after the rest are emitted.
+// Collect lists the running containers, reads each one's stats with bounded concurrency, and emits
+// them. A container that stops between the list and its stats call (404, or an empty sample) is
+// skipped silently: that is the normal race, not a failure. Any other per-container error is
+// returned after the rest are emitted.
 func (c *Collector) Collect(ctx context.Context, emit collector.Emit) error {
 	list, err := c.api.ListContainers(ctx)
 	if err != nil {
@@ -287,11 +256,8 @@ func (c *Collector) countImages(list []dockerapi.Container, emit collector.Emit)
 	}
 }
 
-// summarize keeps an error message bounded when every container fails the
-// same way (the daemon is overloaded): one error and a count. The one is
-// the first in sorted order, not the first to finish, so the same failures
-// make the same message run after run — the scheduler logs a collector's
-// error only when its text changes.
+// summarize gives one error and a count. The first in sorted order, so that the text, on which
+// the scheduler logs a change, stays the same from run to run.
 func summarize(errs []error) error {
 	switch len(errs) {
 	case 0:
@@ -303,12 +269,8 @@ func summarize(errs []error) error {
 	return fmt.Errorf("%w (and %d more containers)", errs[0], len(errs)-1)
 }
 
-// inspected is a container's start time and image reference, from the
-// cache or, the first time (and after a restart), from inspect — inside the
-// caller's concurrency bound, so a run that meets fifty new containers does
-// not inspect them one at a time first. A zero started means unknown. gen
-// is the restart generation the answer belongs to, read with it: the
-// caller measures in that generation.
+// inspected is a container's start time (zero: unknown), its image reference and the restart
+// generation they belong to, from the cache or from inspect.
 func (c *Collector) inspected(ctx context.Context, id string) (started time.Time, image string, gen uint64) {
 	c.livesMu.Lock()
 	l := c.life(id)
@@ -332,9 +294,8 @@ func (c *Collector) inspected(ctx context.Context, id string) (started time.Time
 	return l.started, l.image, gen
 }
 
-// one reads a container's stats and adds its metrics to res. The rates
-// tracker is not safe for concurrent use, so rates are computed under res's
-// lock.
+// one reads a container's stats and adds its metrics to res. The rates tracker is not safe for
+// concurrent use, so rates are computed under res's lock.
 func (c *Collector) one(ctx context.Context, ct dockerapi.Container, started time.Time, image string, gen uint64, res *run) error {
 	s, err := c.api.Stats(ctx, ct.ID)
 	if errors.Is(err, dockerapi.ErrNotFound) {

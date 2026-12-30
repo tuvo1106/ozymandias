@@ -41,25 +41,15 @@ func (k ArgKind) values() []string {
 	}
 }
 
-// Signature is a function's shape: what each argument position accepts, and
-// how many of them are required. Arguments past Required are optional and
-// must still come in order.
+// Signature is a function's shape: what each argument position accepts, and how many of them are
+// required. Arguments past Required are optional and must still come in order.
 type Signature struct {
 	Args     []ArgKind
 	Required int
 }
 
-// functions is every function the language has, and the shape of its
-// arguments. It is the parser's authority for "is this spelled right?", and
-// the evaluator's for "what am I being asked to compute" — one table, so a
-// function cannot be accepted by one and unimplemented by the other.
-//
-// Unexported, and read through [Lookup]. An exported map would be writable by
-// anything that imports this package while [Parse] is reading it on another
-// goroutine, which is a data race no caller could fix from outside; it would
-// also be the global mutable state AGENTS.md §4 rules out. Nothing needs to
-// add a function at runtime — a function is code — so a read-only door is the
-// whole of the API.
+// functions is every function of the language with its arguments, one table for the parser and
+// the evaluator. Read through [Lookup]: exported, it could be written while [Parse] reads it.
 var functions = map[string]Signature{
 	// Shape, per bucket and per series.
 	"abs":   {Args: []ArgKind{ArgExpr}, Required: 1},
@@ -84,11 +74,10 @@ var functions = map[string]Signature{
 	// Across series.
 	"top": {Args: []ArgKind{ArgExpr, ArgNumber, ArgReducer, ArgOrder}, Required: 2},
 
-	// histogram_quantile(q, <bucket query> by {upper_bound,…}) interpolates a
-	// quantile from Prometheus-style cumulative buckets. It is the path for
-	// metrics scraped from an exporter, where the buckets are all there is;
-	// the pXX aggregators are the path for metrics that arrive as sketches.
-	// Having both lets the same data be measured two ways.
+	// histogram_quantile(q, <bucket query> by {upper_bound,…}) interpolates a quantile from
+	// Prometheus-style cumulative buckets. It is the path for metrics scraped from an exporter,
+	// where the buckets are all there is; the pXX aggregators are the path for metrics that arrive
+	// as sketches. Having both lets the same data be measured two ways.
 	"histogram_quantile": {Args: []ArgKind{ArgNumber, ArgExpr}, Required: 2},
 }
 

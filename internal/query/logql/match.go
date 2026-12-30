@@ -8,14 +8,12 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// Filter reports whether a log satisfies a query. The store's scan and the
-// live-tail hub both run it, so a query means the same thing on stored logs
-// and on logs still arriving.
+// Filter reports whether a log satisfies a query. The store's scan and the live-tail hub both run
+// it, so a query means the same thing on stored logs and on logs still arriving.
 type Filter func(*wire.Log) bool
 
-// Compile turns a parsed query into a [Filter]. A nil Node (the empty
-// query) matches every log. Patterns are prepared once here, because the
-// filter runs once per log, over gigabytes.
+// Compile turns a parsed query into a [Filter]. A nil Node (the empty query) matches every log.
+// Patterns are prepared once here, because the filter runs once per log, over gigabytes.
 func Compile(n Node) Filter {
 	switch n := n.(type) {
 	case nil:
@@ -145,11 +143,8 @@ func compileAttr(a Attr) Filter {
 	}
 }
 
-// lookup returns every value at a dotted path. Nesting is flattened here, at
-// query time (wire-protocol.md §E), so a key may itself contain dots
-// ("http.status" as one key) or be a path through objects, and arrays
-// contribute each element. Trying a whole key before splitting is what lets
-// both spellings of the same attribute be found.
+// lookup returns every value at a dotted path (wire-protocol.md §E). It tries a whole key
+// before splitting: "http.status" may be one key or a path.
 func lookup(m map[string]any, path string) []any {
 	var out []any
 	var walk func(cur any, path string)
@@ -177,10 +172,9 @@ func lookup(m map[string]any, path string) []any {
 	return out
 }
 
-// AttrValues returns every value of the attribute at a dotted path, with the
-// same flattening as an `@path:` term: it is how the log store counts the
-// values of an attribute for a facet, so a facet and a filter agree on what
-// "the attribute" is.
+// AttrValues returns every value of the attribute at a dotted path, with the same flattening as an
+// `@path:` term: it is how the log store counts the values of an attribute for a facet, so a facet
+// and a filter agree on what "the attribute" is.
 func AttrValues(attrs map[string]any, path string) []any { return lookup(attrs, path) }
 
 // ValueText is how an attribute value reads as text: the digits a number was
@@ -309,12 +303,8 @@ func splitWild(pat string) []string {
 	return segs
 }
 
-// containsWild reports whether s contains the segments in order, compared
-// without regard to case. segs are already lowercase.
-//
-// ASCII input (nearly every log line) is searched in place, with no
-// allocation; anything else is lowercased once and searched as a string, so
-// "É" still finds "é". The offsets only ever index the string being searched.
+// containsWild reports whether s contains the segments in order, ignoring case. segs are
+// lowercase. ASCII is searched in place, without allocating.
 func containsWild(s string, segs []string) bool {
 	if !isASCII(s) {
 		s = strings.ToLower(s)

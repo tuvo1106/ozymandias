@@ -4,22 +4,13 @@ import "math"
 
 // MaxBins is how many buckets one store keeps before it starts collapsing.
 //
-// 2048 buckets at γ ≈ 1.02 span a ratio of γ^2048 ≈ 10^17 between the smallest
-// and largest value a sketch can separate — nanoseconds to centuries. Nothing
-// real collapses; the cap exists so a metric fed garbage cannot allocate
-// without bound, not because the budget is tight.
+// 2048 buckets at γ ≈ 1.02 span a ratio of γ^2048 ≈ 10^17 between the smallest and largest value a
+// sketch can separate — nanoseconds to centuries. Nothing real collapses; the cap exists so a
+// metric fed garbage cannot allocate without bound, not because the budget is tight.
 const MaxBins = 2048
 
-// store is a contiguous run of bucket counts.
-//
-// Dense rather than a map, because every operation here walks the buckets in
-// index order — quantiles scan, merges zip, encoding emits sorted pairs — and
-// a map would mean sorting the keys on each one. Real data is contiguous
-// anyway: latencies from one endpoint occupy a narrow band of indices, so the
-// slice is nearly full. A sparse metric wastes some zeroes and is bounded by
-// MaxBins regardless.
-//
-// The zero value is an empty store and is ready to use.
+// store is a contiguous run of bucket counts. Dense, because every operation walks it in order
+// and real data is nearly contiguous. The zero value is ready to use.
 type store struct {
 	// counts[i] holds bucket (offset + i). Fractional because a sampled
 	// statsd metric contributes 1/rate per observation.
@@ -58,13 +49,8 @@ func (s *store) grow(k int) {
 	}
 }
 
-// growLow extends the store downwards to cover k, collapsing if that would
-// exceed MaxBins.
-//
-// Collapsing downwards means the new floor absorbs k itself rather than giving
-// it a bucket. That is the asymmetry the package is built around: the low end
-// of a latency distribution is the part nobody asks about. Only growHigh has
-// to fold existing counts, because only it moves the floor upwards.
+// growLow extends the store down to cover k. Past MaxBins the floor absorbs k instead: the low
+// end is the part to lose.
 func (s *store) growLow(k int) {
 	if len(s.counts) == MaxBins {
 		// At MaxBins the floor cannot move, and going on would copy every bucket onto itself.
@@ -115,13 +101,8 @@ func (s *store) growHigh(k int) {
 	s.counts, s.offset = grown, newOffset
 }
 
-// merge adds every bucket of other into s.
-//
-// The destination's top is sized once, up front. Letting the adds discover it
-// reallocates on the way up, which is quadratic in the width of the source —
-// and the query path merges hundreds of sketches per request. The bottom needs
-// no such help: the adds run ascending, so the lowest bucket is the first one
-// they place, and growLow pads geometrically from there.
+// merge adds every bucket of other into s. The top is sized once up front, or the adds would
+// reallocate on the way up.
 func (s *store) merge(other *store) {
 	hi := -1
 	for i, c := range other.counts {
@@ -159,8 +140,7 @@ func (s *store) forEachDesc(fn func(k int, count float64)) {
 	}
 }
 
-// bins returns the non-empty buckets as sorted (index, count) pairs, for the
-// wire encoding.
+// bins returns the non-empty buckets as sorted (index, count) pairs, for the wire encoding.
 func (s *store) bins() []Bin {
 	out := make([]Bin, 0, len(s.counts))
 	s.forEach(func(k int, c float64) { out = append(out, Bin{Index: k, Count: c}) })

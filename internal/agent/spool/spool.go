@@ -264,13 +264,11 @@ func (s *Spool) dropOldestLocked() int {
 	return lostSer
 }
 
-// Peek returns the oldest undelivered payload without removing it, or false if
-// there is none. Peeking again before Ack returns the same item. skipped is how
-// many series were lost to damage found on the way.
+// Peek returns the oldest undelivered payload, again until Ack, or false if there is none. skipped
+// is how many series were lost to damage on the way.
 //
-// err is a read that failed for a reason other than damage (no file
-// descriptors, an I/O error). Nothing was changed; the caller should wait and
-// ask again, and must not treat the spool as empty.
+// err is a read that failed for another reason. Nothing changed: wait and ask again, and do not
+// treat the spool as empty.
 func (s *Spool) Peek() (it Item, ok bool, skipped int, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -314,22 +312,17 @@ func (s *Spool) Peek() (it Item, ok bool, skipped int, err error) {
 	}
 }
 
-// Holds reports whether it is still the payload Peek would return: false once
-// the cap has dropped the segment it came from, after which delivering it would
-// count it both as lost and as sent.
+// Holds reports whether it is still the payload Peek would return: false once the cap has dropped
+// the segment it came from, after which delivering it would count it both as lost and as sent.
 func (s *Spool) Holds(it Item) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.peeked != nil && s.peeked.seg == it.seg && s.peeked.end == it.end
 }
 
-// skipDamagedLocked gives up the rest of segs[0] from the cursor on, and
-// returns the undelivered series that held.
-//
-// An older segment is simply marked finished and the caller drops it. The
-// active segment cannot be: later Puts would append behind the damage and raise
-// its good end again, and Peek would hit the same record for ever. So it is cut
-// at the cursor and the log reopened, which starts appending after the cut.
+// skipDamagedLocked gives up the rest of segs[0] from the cursor on, and returns the
+// undelivered series that held. The active segment is cut there and reopened: Puts behind the
+// damage would never be read.
 func (s *Spool) skipDamagedLocked() int {
 	if len(s.segs) > 1 {
 		s.segs[0].goodEnd = s.off
@@ -434,9 +427,8 @@ func (s *Spool) writeHead() {
 	}
 }
 
-// readHead returns the stored cursor, or (-1, 0) if it is absent or does not
-// check out. A bad cursor means starting the oldest segment again: duplicates,
-// never loss.
+// readHead returns the stored cursor, or (-1, 0) if it is absent or does not check out. A bad
+// cursor means starting the oldest segment again: duplicates, never loss.
 func (s *Spool) readHead() (seg int, off int64) {
 	b, err := os.ReadFile(filepath.Join(s.opts.Dir, headFile))
 	if err != nil {

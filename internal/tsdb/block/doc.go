@@ -4,11 +4,10 @@
 //
 // # The mental model
 //
-// The head holds recent samples in memory and is the only mutable part of the
-// database. Periodically its oldest window is written out here and dropped
-// from memory. A block is that window frozen: never edited, never appended to,
-// only read or deleted. Compaction does not change blocks either — it writes a
-// new one and removes its sources.
+// The head holds recent samples in memory and is the only mutable part of the database.
+// Periodically its oldest window is written out here and dropped from memory. A block is that
+// window frozen: never edited, never appended to, only read or deleted. Compaction does not change
+// blocks either — it writes a new one and removes its sources.
 //
 // Immutability is what pays for everything else. A block needs no locks, can
 // be read by any number of goroutines, can be copied with `cp`, and its files
@@ -41,34 +40,29 @@
 //
 // # Why a block is never half-visible
 //
-// Everything is written into `<ULID>.tmp/`, fsynced, and only then renamed
-// into place; the parent directory is fsynced after the rename. Rename is
-// atomic, so a block either appears complete or does not appear. A crash
-// leaves a `.tmp` directory, which [CleanTmp] removes at startup. Deletion
-// runs the same argument backwards: a tombstone file goes down first, so an
-// interrupted delete is finished by [CleanCondemned] rather than leaving a
-// block missing files; then meta.json is unlinked and the directory fsynced
-// before anything else goes, so what is left is no longer a block; the
-// tombstone is the last file to go, after another fsync, so that no state
-// has files, no meta.json and no tombstone. A directory that is in that state
-// is a damaged block, and is quarantined, not deleted ([OpenAll], ADR-0064).
-// The order is set in code, never left to the filesystem's listing order.
+// Everything is written into `<ULID>.tmp/`, fsynced, and only then renamed into place; the parent
+// directory is fsynced after the rename. Rename is atomic, so a block either appears complete or
+// does not appear. A crash leaves a `.tmp` directory, which [CleanTmp] removes at startup. Deletion
+// runs the same argument backwards: a tombstone file goes down first, so an interrupted delete is
+// finished by [CleanCondemned] rather than leaving a block missing files; then meta.json is
+// unlinked and the directory fsynced before anything else goes, so what is left is no longer a
+// block; the tombstone is the last file to go, after another fsync, so that no state has files, no
+// meta.json and no tombstone. A directory that is in that state is a damaged block, and is
+// quarantined, not deleted ([OpenAll], ADR-0064). The order is set in code, never left to the
+// filesystem's listing order.
 //
-// Corruption is caught, not guessed at: every chunk record carries a CRC32C
-// over its own bytes, and index.dat carries one over the whole file. The
-// checksum is why the parser's bounds checks are nearly unreachable from a bit
-// flip — and they exist anyway, because a checksum proves the bytes are the
-// ones that were written, not that they mean anything.
+// Corruption is caught, not guessed at: every chunk record carries a CRC32C over its own bytes, and
+// index.dat carries one over the whole file. The checksum is why the parser's bounds checks are
+// nearly unreachable from a bit flip — and they exist anyway, because a checksum proves the bytes
+// are the ones that were written, not that they mean anything.
 //
 // # How real systems differ
 //
-// This is Prometheus's block layout with the hard parts removed. Prometheus
-// mmaps index and chunks and lets the page cache decide what stays resident;
-// this reads the index whole at open and preads chunks, which is simpler,
-// measurably slower on large blocks, and identical in format. Prometheus also
-// splits chunks.dat into 512 MB segments, keeps a separate tombstones file for
-// deleted series, and has a label-value index within the symbol table for
-// faster metadata queries. Closed-source backends cannot be read directly, but
-// their shape — immutable time-ranged files, compacted in levels, with a
-// separate rollup resolution — is visible in their query semantics.
+// This is Prometheus's block layout with the hard parts removed. Prometheus mmaps index and chunks
+// and lets the page cache decide what stays resident; this reads the index whole at open and preads
+// chunks, which is simpler, measurably slower on large blocks, and identical in format. Prometheus
+// also splits chunks.dat into 512 MB segments, keeps a separate tombstones file for deleted series,
+// and has a label-value index within the symbol table for faster metadata queries. Closed-source
+// backends cannot be read directly, but their shape — immutable time-ranged files, compacted in
+// levels, with a separate rollup resolution — is visible in their query semantics.
 package block

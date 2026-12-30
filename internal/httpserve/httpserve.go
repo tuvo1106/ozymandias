@@ -16,13 +16,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/selfmetrics"
 )
 
-// Serve runs srv on ln until ctx is cancelled or the server fails. On
-// cancellation it shuts down gracefully: new connections are refused at once,
-// in-flight requests get up to grace to complete, and anything still running
-// after that is forcibly closed.
-//
-// It returns nil after a clean shutdown, the server's error if it failed on
-// its own, or an error if the grace period ran out.
+// Serve runs srv on ln until ctx ends or the server fails. On ctx, requests in flight get up to
+// grace to complete and are then cut off, which is an error. A clean shutdown returns nil.
 func Serve(ctx context.Context, srv *http.Server, ln net.Listener, grace time.Duration) error {
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()
@@ -45,9 +40,8 @@ func Serve(ctx context.Context, srv *http.Server, ln net.Listener, grace time.Du
 	return nil
 }
 
-// Instrument wraps h so every request increments the
-// `ozy.http.requests` counter, tagged with the component, the matched
-// route pattern (never the raw path: that would be one series per URL) and
+// Instrument wraps h so every request increments the `ozy.http.requests` counter, tagged with the
+// component, the matched route pattern (never the raw path: that would be one series per URL) and
 // the status class (2xx, 4xx, …).
 func Instrument(reg *selfmetrics.Registry, component string, h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -136,10 +130,9 @@ func Listen(addr string) (net.Listener, error) {
 	return ln, nil
 }
 
-// Health returns the /healthz handler shared by both binaries. It always
-// answers 200 while the process is serving — it is a liveness check, not a
-// readiness check (ozyd's /readyz is that). extra adds component-specific
-// fields; it is called per request.
+// Health returns the /healthz handler shared by both binaries. It always answers 200 while the
+// process is serving — it is a liveness check, not a readiness check (ozyd's /readyz is that).
+// extra adds component-specific fields; it is called per request.
 func Health(component string, started time.Time, now func() time.Time, extra func() map[string]any) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		body := map[string]any{

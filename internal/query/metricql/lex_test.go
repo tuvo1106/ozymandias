@@ -79,9 +79,8 @@ func TestLexer_ValueMode(t *testing.T) {
 	}
 }
 
-// A key is lower-cased as it is read, because the intake lower-cases every
-// tag it stores: a filter typed in capitals that matched nothing would be a
-// silent wrong answer.
+// A key is lower-cased as it is read, because the intake lower-cases every tag it stores: a
+// filter typed in capitals that matched nothing would be a silent wrong answer.
 func TestLexer_KeysAreLowerCased(t *testing.T) {
 	l := &lexer{src: "StatusCode:x"}
 	tok, err := l.nextKey()

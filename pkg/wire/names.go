@@ -14,9 +14,8 @@ const (
 	MaxTagKeyLen = 100
 	// MaxTagLen bounds a whole tag ("key:value"), in bytes.
 	MaxTagLen = 200
-	// MaxTagsPerPoint bounds the tags on one series. Tags multiply series
-	// count (every distinct combination is a new series), so the cap exists
-	// to protect storage, not the wire.
+	// MaxTagsPerPoint bounds the tags on one series. Tags multiply series count (every distinct
+	// combination is a new series), so the cap exists to protect storage, not the wire.
 	MaxTagsPerPoint = 50
 )
 
@@ -33,11 +32,10 @@ func ValidMetricName(name string) bool {
 	return true
 }
 
-// NormalizeMetricName replaces every character a metric name may not contain
-// with '_' and reports whether the result is valid. It fails only for names
-// that no replacement can fix: empty, too long, or not starting with a
-// letter. Replacing rather than rejecting is deliberate — a stray '-' or
-// space in an app's metric name should cost it nothing but a cosmetic '_'.
+// NormalizeMetricName replaces every character a metric name may not contain with '_' and reports
+// whether the result is valid. It fails only for names that no replacement can fix: empty, too
+// long, or not starting with a letter. Replacing rather than rejecting is deliberate — a stray '-'
+// or space in an app's metric name should cost it nothing but a cosmetic '_'.
 func NormalizeMetricName(name string) (string, bool) {
 	if ValidMetricName(name) {
 		return name, true
@@ -67,11 +65,10 @@ func ValidTag(tag string) bool {
 	return validTagKey(key)
 }
 
-// NormalizeTag lowercases tag, replaces characters a key may not contain with
-// '_', drops a trailing ':' ("k:" is the bare tag "k"), and reports whether
-// the result is valid. Tags that can't be repaired — a key not starting with
-// a letter, anything too long, invalid UTF-8 — are rejected rather than
-// truncated: a truncated tag silently merges distinct series.
+// NormalizeTag lowercases tag, replaces characters a key may not contain with '_', drops a trailing
+// ':' ("k:" is the bare tag "k"), and reports whether the result is valid. Tags that can't be
+// repaired — a key not starting with a letter, anything too long, invalid UTF-8 — are rejected
+// rather than truncated: a truncated tag silently merges distinct series.
 func NormalizeTag(tag string) (string, bool) {
 	tag = strings.TrimSuffix(tag, ":")
 	if !utf8.ValidString(tag) {

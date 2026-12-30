@@ -1,8 +1,7 @@
-// Package cli is the command-line layer of both binaries. cmd/ozyd and
-// cmd/agent are three-line mains that hand os.Args, the environment and a
-// signal-aware context to this package, so everything that can go wrong at
-// startup — flag parsing, config errors, the healthcheck subcommand, exit
-// codes — is testable in-process.
+// Package cli is the command-line layer of both binaries. cmd/ozyd and cmd/agent are three-line
+// mains that hand os.Args, the environment and a signal-aware context to this package, so
+// everything that can go wrong at startup — flag parsing, config errors, the healthcheck
+// subcommand, exit codes — is testable in-process.
 //
 // Usage (both binaries):
 //

@@ -13,18 +13,9 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// percentile answers p50…p99: for each output bucket, merge every sketch of
-// every selected series in the group, then take the quantile of the merge.
-//
-// Merge first, quantile second, and never the other way round. The mean of two
-// hosts' p95s is not the fleet's p95, and it is not an approximation of it
-// either — it is a different number with no error bound. That merging a sketch
-// *is* exact is the only reason sketches are stored at all.
-//
-// Series selection runs against `<metric>.count`, the ordinary series written
-// beside every sketch: same tags, same request, same index, same matchers. So
-// "select the series, then read their sketches" needs no second index. See
-// docs/adr/0015-sketch-storage-and-identity.md.
+// percentile merges every sketch in a group's bucket, then takes the quantile. Never the other
+// way round: the mean of two p95s is not a p95. Series are selected through `<metric>.count`
+// (ADR-0015).
 func (e *Evaluator) percentile(ctx context.Context, q *metricql.Query, g grid, st *state, kind wire.Kind) (frame, error) {
 	quantile, _ := q.Agg.Quantile()
 	groups, err := e.sketchGroups(ctx, q, g, st, kind)
@@ -42,14 +33,8 @@ func (e *Evaluator) percentile(ctx context.Context, q *metricql.Query, g grid, s
 	return applyModifiers(f, q, g, kind, st)
 }
 
-// sketchGroups selects the series a query names and merges their sketches into
-// one sketch per group per output bucket.
-//
-// Shared by [Evaluator.percentile] and [Evaluator.Distribution], because the
-// expensive and subtle half — selecting against `<metric>.count`, filing the
-// sketches under the metric itself, merging rather than averaging, refusing two
-// relative accuracies — is identical for both. What differs is only what is
-// asked of the merged sketch at the end: one number, or its bins.
+// sketchGroups selects the series a query names and merges their sketches per group and
+// bucket, for [Evaluator.percentile] and [Evaluator.Distribution].
 func (e *Evaluator) sketchGroups(ctx context.Context, q *metricql.Query, g grid, st *state, kind wire.Kind) ([]*sketchGroup, error) {
 	if kind != "" && kind != wire.KindDistribution {
 		return nil, badf("%s is a %s, not a distribution, so it has no %s", q.Metric, kind, q.Agg)
@@ -126,12 +111,8 @@ type sketchGroup struct {
 	buckets []*sketch.Sketch
 }
 
-// add folds one stored sketch into the bucket it belongs to.
-//
-// The first sketch to reach a bucket is cloned rather than kept: it belongs to
-// the store, and merging into it would write through into data the store
-// handed us.
-// It reports whether the point landed on the grid at all.
+// add folds one stored sketch into its bucket, and reports whether it landed on the grid. The
+// first is cloned: it belongs to the store.
 func (s *sketchGroup) add(p sketchstore.Point, g grid) (bool, error) {
 	i, ok := g.index(p.TimeMs / 1000)
 	if !ok {

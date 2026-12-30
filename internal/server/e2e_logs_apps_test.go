@@ -269,9 +269,8 @@ func (d fakeDaemon) Logs(_ context.Context, _ string, since time.Time, _ bool) (
 	return io.NopCloser(strings.NewReader(line)), nil
 }
 
-// A container that carries the opt-in label is followed with no log source
-// configured at all: "no sources" must not mean "no tailer". (The live smoke
-// found the tailer was only built when a docker source or collect-all existed.)
+// A container that carries the opt-in label is followed with no log source configured at all:
+// "no sources" must not mean "no tailer".
 func TestAcceptance_ALabelledContainerIsFollowedWithNoDockerSource(t *testing.T) {
 	s := startLogStack(t, func(string) []agentconfig.LogSource { return nil }, func(o *agent.Options) {
 		o.LogDockerAPI = fakeDaemon{labels: map[string]string{"ozy.logs.enabled": "true", "ozy.logs.service": "labelled"}}

@@ -97,8 +97,7 @@ func golden(t *testing.T, name string) []byte {
 	return b
 }
 
-// captured is a time just after the captures were made, whose spans would
-// otherwise be too old.
+// captured is a time just after the captures were made, whose spans would otherwise be too old.
 var captured = testutil.NewFakeClock(time.Unix(1_798_326_100, 0))
 
 func TestHandler_TakesRealExports(t *testing.T) {

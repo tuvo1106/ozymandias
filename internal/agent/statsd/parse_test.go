@@ -155,10 +155,9 @@ type sdkInit struct {
 	Tags                  []string
 }
 
-// TestAppendCanonicalFloat pins §A's number form at the thresholds, which is
-// where the languages' own formats differ: strconv's 'g' reaches for an exponent
-// at 1e6, JavaScript's String() not until 1e21, and Python's repr at 1e16 — the
-// one this form follows.
+// TestAppendCanonicalFloat pins §A's number form at the thresholds, which is where the
+// languages' own formats differ: strconv's 'g' reaches for an exponent at 1e6, JavaScript's
+// String() not until 1e21, and Python's repr at 1e16 — the one this form follows.
 func TestAppendCanonicalFloat(t *testing.T) {
 	for _, tc := range []struct {
 		v    float64
@@ -184,10 +183,8 @@ func TestAppendCanonicalFloat(t *testing.T) {
 	}
 }
 
-// The SDK contract file is also a contract for this parser: every line an
-// SDK is required to send must parse back to exactly the call that made it.
-// This checks the golden file against the spec's rules as much as it checks
-// the parser.
+// The SDK contract file is also a contract for this parser: every line an SDK is required to
+// send must parse back to exactly the call that made it.
 func TestParse_SDKGoldensRoundTripToTheirCalls(t *testing.T) {
 	data, err := os.ReadFile("../../../pkg/wire/testdata/statsd/sdk-cases.json")
 	if err != nil {

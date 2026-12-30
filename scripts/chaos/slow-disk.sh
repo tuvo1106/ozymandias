@@ -1,20 +1,15 @@
 #!/usr/bin/env bash
-# Drill: the disk gets slow (every fsync takes a second or two), then fast again.
-# Expected (M7 §6): backpressure engages and an ack never precedes durability. In queued mode that
-# means, each shown below: an ack waits for the queue's fsync; slow stores let a backlog build while
-# the queue keeps acknowledging; the backlog drains by itself when the disk recovers; reads are not
-# held up; ozyd neither dies nor reports itself broken (a slow disk is not a failed one); and a kill -9
-# in the middle of a backlog loses nothing that was acknowledged.
+# Drill: every fsync takes a second or two, then is fast again.
+# Expected (M7 §6): an ack never precedes durability. In queued mode an ack waits for the queue's
+# fsync, a backlog builds and later drains, reads go on, ozyd does not report itself broken, and a
+# kill -9 in the middle loses nothing acknowledged.
 #
-# Nothing outside the process can slow a disk here (dm-delay needs Linux and root; a Mac has no FUSE),
-# so this builds its own ozyd with -tags faultinject, which sleeps before each write-ahead-log fsync
-# for as long as a fault file says, per path (internal/tsdb/wal/faultinject.go). The ozyd that ships
-# has no such code. Pebble's fsyncs (traces, sketches) are not slowed, and the queue's size cap, which
-# turns a full queue into 429s, is not reached: it must be at least 64 MiB, which this drill's ingest
-# rate would take hours to fill (the cap has its own tests).
+# It builds its own ozyd with -tags faultinject, which sleeps before each log fsync
+# (internal/tsdb/wal/faultinject.go). Pebble's fsyncs are not slowed, and the queue's size cap is
+# not reached.
 #
 #   CHAOS_SLOW_FRONT_MS   fsync delay on the queue, which an ack waits for (default 1000)
-#   CHAOS_SLOW_STORE_MS   fsync delay on the stores' logs, which the consumers wait for (default 2000)
+#   CHAOS_SLOW_STORE_MS   fsync delay on the stores' logs (default 2000)
 source "$(dirname "$0")/lib.sh"
 
 if [[ ${CHAOS_MODE:-queued} != queued ]]; then

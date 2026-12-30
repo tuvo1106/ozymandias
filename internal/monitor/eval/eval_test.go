@@ -145,9 +145,8 @@ func TestEmptyWindowIsAbsent(t *testing.T) {
 	}
 }
 
-// TestFetchChunksAgreeWithLiveEvaluation: a long fetch is split into pieces,
-// and reducing any window of it gives what evaluating at that time gives.
-// That equality is what the backtest relies on.
+// A long fetch is split into pieces, and reducing any
+// window of it gives what evaluating at that time gives.
 func TestFetchChunksAgreeWithLiveEvaluation(t *testing.T) {
 	s := store(t)
 	pts := map[time.Duration]float64{}
@@ -263,7 +262,7 @@ func TestLogMonitor(t *testing.T) {
 	}
 }
 
-// TestGroupedLogCountsAreDense: a group's buckets without a line are zero,
+// A group's buckets without a line are zero,
 // not gaps, so require_full_window does not skip a quiet group.
 func TestGroupedLogCountsAreDense(t *testing.T) {
 	ls := logStore(t, []wire.Log{{Ts: t0.Add(-2 * time.Minute).UnixMilli(), Message: "x", Status: "error", Service: "api"}})
@@ -283,7 +282,7 @@ func (twoLines) Eval(_ context.Context, req qeval.Request) (qeval.Result, error)
 	return qeval.Result{Series: []qeval.Series{{Tags: map[string]string{}, Points: p(1)}, {Tags: map[string]string{}, Points: p(100)}}}, nil
 }
 
-// TestDuplicateScopeKeepsFirst: two output lines with one scope are not summed.
+// Two output lines with one scope are not summed.
 func TestDuplicateScopeKeepsFirst(t *testing.T) {
 	c := compile(t, spec.TypeMetric, "max(last_5m):avg:x{*} > 1")
 	vals, _, err := (&Evaluator{Metrics: twoLines{}}).Evaluate(context.Background(), c, t0)

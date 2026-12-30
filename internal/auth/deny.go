@@ -21,9 +21,8 @@ func chargeOf(r *http.Request) *charge {
 	return c
 }
 
-// DeniedSpans charges n spans against the request's key and, when they are over
-// the limit, answers 429 and says so. With auth off there is no key and it never
-// denies.
+// DeniedSpans charges n spans against the request's key and, when they are over the limit, answers
+// 429 and says so. With auth off there is no key and it never denies.
 func DeniedSpans(w http.ResponseWriter, r *http.Request, n int) bool {
 	p := FromContext(r.Context())
 	ok, retry := p.AllowSpans(n)
@@ -51,11 +50,8 @@ func DeniedLogBytes(w http.ResponseWriter, r *http.Request, n int) bool {
 	return false
 }
 
-// release gives back everything a request spent. Called by the gate when the
-// request ends in an answer that tells the sender to try again (429, 5xx): the
-// data was not stored, the retry will be charged again, and without this a key
-// near a limit pays for the same batch every attempt, and a store that is
-// flapping looks like the sender running into its own limits.
+// release gives back what a request spent, when it ends in a 429 or 5xx: the retry will be
+// charged again.
 func (p *Principal) release(c *charge) {
 	if p == nil || c == nil {
 		return

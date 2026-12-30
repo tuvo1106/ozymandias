@@ -111,11 +111,8 @@ func ackIngest(ozyd, acksPath string, rate int, duration time.Duration) error {
 // post reports whether ozyd acknowledged body: a 202 that accepted something and rejected nothing.
 func post(c *http.Client, url, body string) bool { return postWhy(c, url, body) == nil }
 
-// postWhy is post with the reason it was not an acknowledgement: a transport error, a status
-// other than 202, or a 202 that rejected items, each with what the server said.
-//
-// A 202 whose body says something was rejected is not a promise about that something. Counting
-// it as one lets a drill "verify" that nothing was lost from data that was refused.
+// postWhy is post with the reason it was not an acknowledgement. A 202 that rejected items is
+// not one: a drill would verify data that was refused.
 func postWhy(c *http.Client, url, body string) error {
 	resp, err := c.Post(url, "application/json", strings.NewReader(body)) //nolint:gosec,noctx // operator-supplied URL; a CLI run
 	if err != nil {
@@ -303,11 +300,8 @@ func storedLogs(ozyd string, from, to int64) (stored map[int]int, dup []int, err
 // than one query may ask for.
 const queryWindow = 1000
 
-// storedPoints is how many chaos points are stored: the sum of a gauge that is 1
-// at every point, over every lane, for the seconds from..to inclusive. It asks in windows of at
-// most queryWindow seconds that tile the range exactly (the API's from and to are both inclusive,
-// so a window starts the second after the last one ended), and never in a window of one second,
-// which the API refuses.
+// storedPoints counts the stored chaos points from..to, both inclusive. Its windows tile the
+// range exactly, and none is one second wide, which the API refuses.
 func storedPoints(ozyd string, from, to int64) (float64, error) {
 	if to <= from {
 		return 0, fmt.Errorf("storedPoints: %d..%d is not a range", from, to)

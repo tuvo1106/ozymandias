@@ -21,10 +21,9 @@ type Consumer struct {
 	path string
 
 	mu sync.Mutex
-	// cursor is the next offset Poll returns; (seg, off) is where in the
-	// files to look for it. off may point at an earlier record than the
-	// cursor — after a restart, reading starts at the top of the cursor's
-	// segment and skips forward — but never at a later one.
+	// cursor is the next offset Poll returns; (seg, off) is where in the files to look for it. off
+	// may point at an earlier record than the cursor — after a restart, reading starts at the top
+	// of the cursor's segment and skips forward — but never at a later one.
 	cursor uint64
 	seg    int
 	off    int64
@@ -33,11 +32,10 @@ type Consumer struct {
 	done chan struct{}
 }
 
-// Close releases the registration, so the name can be registered again (by
-// a supervisor restarting a store's consumer loop, say). The committed
-// offset stays behind and keeps holding back retention: a consumer that
-// exists on disk is a consumer, whether or not anything is reading for it.
-// Polls and Commits on a closed Consumer return ErrClosed.
+// Close releases the registration, so the name can be registered again (by a supervisor restarting
+// a store's consumer loop, say). The committed offset stays behind and keeps holding back
+// retention: a consumer that exists on disk is a consumer, whether or not anything is reading for
+// it. Polls and Commits on a closed Consumer return ErrClosed.
 func (c *Consumer) Close() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -54,16 +52,9 @@ func (c *Consumer) Close() {
 // Name is the consumer's name.
 func (c *Consumer) Name() string { return c.name }
 
-// Poll returns up to max durable records starting at the cursor, waiting
-// until at least one exists or ctx ends. The cursor advances past what is
-// returned; nothing is committed.
-//
-// The consumer's lock is not held while waiting, so a Commit from another
-// goroutine (a pipelined apply loop) is never stuck behind an idle Poll.
-//
-// It returns records or an error, never both: on an error the cursor is put
-// back where this Poll started, so the next Poll reads the same records
-// again rather than starting after ones the caller was never given.
+// Poll returns up to max durable records from the cursor on, waiting until there is one or ctx
+// ends, and advances the cursor. The lock is not held while waiting, so a Commit is never stuck
+// behind it. On an error it returns no records and puts the cursor back.
 func (c *Consumer) Poll(ctx context.Context, max int) ([]Record, error) {
 	if max <= 0 {
 		return nil, fmt.Errorf("queue: Poll max must be positive, got %d", max)
@@ -136,13 +127,9 @@ func (c *Consumer) readLocked(max int, durable uint64) ([]Record, error) {
 	return out, nil
 }
 
-// readSegment appends records from the current segment to out, stopping at
-// max, at the durable end, or at the end of the file. It reports whether it
-// stopped for one of the first two reasons (true) or ran out of file (false).
-//
-// It opens the file afresh on every call rather than holding a reader across
-// Polls: a buffered reader may have read ahead into bytes the writer later
-// cut back off after a failed write, and must not hand them out.
+// readSegment appends records from the current segment to out. It reports true if it stopped
+// at max or at the durable end, false at the end of the file. It opens the file afresh: a
+// buffered reader may hold bytes that the writer has since cut off.
 func (c *Consumer) readSegment(out *[]Record, max int, durable uint64) (bool, error) {
 	r := wal.NewSegmentReader(c.t.dir, c.seg, c.off)
 	defer func() { _ = r.Close() }()
@@ -175,15 +162,9 @@ func (c *Consumer) readSegment(out *[]Record, max int, durable uint64) (bool, er
 	return true, nil
 }
 
-// Commit records that every offset up to and including offset has been
-// processed, durably: after it returns, a restart resumes at offset+1. It
-// then runs a retention pass; a retention failure is not a commit failure
-// and is reported in [Stats].RetentionErr instead.
-// Committing an offset at or below an earlier commit is a no-op, so a
-// consumer may re-commit after a retry without checking.
-//
-// Committing past the cursor is an error — it would skip records nobody
-// read — as is committing on a closed topic.
+// Commit records durably that every offset up to and including offset has been processed. It then
+// runs retention, whose failure is in [Stats].RetentionErr and not returned. An offset already
+// committed is a no-op; one past the cursor is an error, as it would skip records nobody read.
 func (c *Consumer) Commit(offset uint64) error {
 	advanced, err := c.commit(offset)
 	if err != nil || !advanced {
@@ -194,9 +175,8 @@ func (c *Consumer) Commit(offset uint64) error {
 	return nil
 }
 
-// commit writes the offset file under c.mu, which serializes commits so a
-// slower, older one can never overwrite a newer one. It reports whether the
-// committed offset moved.
+// commit writes the offset file under c.mu, which serializes commits so a slower, older one can
+// never overwrite a newer one. It reports whether the committed offset moved.
 func (c *Consumer) commit(offset uint64) (bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -227,12 +207,8 @@ func (c *Consumer) commit(offset uint64) (bool, error) {
 	return true, nil
 }
 
-// retired reports whether retention has deleted segment seg.
-//
-// It takes retMu first, because a retention pass unlinks the files before it
-// updates segs: without the lock, a consumer that found its file gone could
-// look in that gap, see the segment still listed, and report a missing file
-// as corruption. With it, the pass is either finished or not started.
+// retired reports whether retention has deleted segment seg. It takes retMu first: a pass
+// unlinks files before it updates segs, and a missing file would look like corruption.
 func (t *Topic) retired(seg int) bool {
 	t.retMu.Lock()
 	defer t.retMu.Unlock()
@@ -241,8 +217,7 @@ func (t *Topic) retired(seg int) bool {
 	return seg < t.segs[0].n
 }
 
-// locate returns the segment that holds offset off: the newest one starting
-// at or before it.
+// locate returns the segment that holds offset off: the newest one starting at or before it.
 func (t *Topic) locate(off uint64) int {
 	t.mu.Lock()
 	defer t.mu.Unlock()

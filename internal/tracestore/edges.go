@@ -30,11 +30,8 @@ func decodeEdge(b []byte) (edgeVal, bool) {
 	return edgeVal{v[0], v[1], v[2]}, len(b) == 0
 }
 
-// edgeMerger makes the edge counters Pebble merge operands: an Append adds a
-// delta with Merge and never reads the current total, so concurrent appends do
-// not need a lock around a read-modify-write, and the sums are folded in the
-// background at compaction. The operation is commutative and associative
-// (addition), so it does not matter in what order Pebble combines the operands.
+// edgeMerger makes the edge counters Pebble merge operands, so that concurrent appends need no
+// lock around a read-modify-write.
 var edgeMerger = &pebble.Merger{
 	Name: "ozy.tracestore.edge.v1",
 	Merge: func(_, value []byte) (pebble.ValueMerger, error) {
@@ -124,11 +121,8 @@ func (s *Store) parentService(trace []byte, parentID string) (string, bool) {
 	return sp.Service, true
 }
 
-// park holds children whose parent has not arrived. The map is keyed by
-// trace+parent so the parent's arrival is one lookup. A parent that never comes
-// (its process crashed, or the head sampler dropped that service's chunk) costs
-// an unresolved edge after the TTL, which is counted rather than treated as an
-// error: the service map is derived data, and a trace missing a link is normal.
+// park holds children whose parent has not arrived, keyed by trace and parent. One that never
+// comes is counted after the TTL and is not an error.
 func (s *Store) park(parked []parkedEdge) {
 	if len(parked) == 0 {
 		return

@@ -1,17 +1,7 @@
 /**
- * The row of selectors above a dashboard, one per `template_vars` entry.
- *
- * Each offers the values its tag actually takes, asked of the metric the
- * dashboard queries — so the bar shows what exists rather than what somebody
- * typed into the definition. The list comes from `/api/v1/tags/values`, which
- * wants a metric, so the bar is told which one to ask about; a dashboard whose
- * widgets query several metrics uses the first, because a union of every
- * metric's values would offer combinations that select nothing.
- *
- * "All" is always first and is what an empty value means: no filter, rather
- * than a filter that happens to match everything. That distinction is the
- * evaluator's (an unbound variable is an error, a variable bound to nothing is
- * a warning), and the bar has to keep it visible.
+ * The row of selectors above a dashboard, one per `template_vars` entry, each offering the values
+ * its tag takes on the dashboard's first metric. "All" comes first: an empty value, meaning no
+ * filter.
  */
 import type { TemplateVar } from "../../lib/dashboard";
 import { selectedValue, type DashboardViewState } from "../../lib/dashboardState";

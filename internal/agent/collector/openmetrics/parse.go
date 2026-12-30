@@ -10,11 +10,10 @@ import (
 	"strings"
 )
 
-// Type is a metric family's type, from its `# TYPE` line. A family with no
-// TYPE line is [TypeUnknown] — what Prometheus text calls "untyped" and
-// OpenMetrics calls "unknown"; both spellings parse to it, because the
-// distinction is only which format said it and a consumer treats both alike
-// (as a gauge).
+// Type is a metric family's type, from its `# TYPE` line. A family with no TYPE line is
+// [TypeUnknown] — what Prometheus text calls "untyped" and OpenMetrics calls "unknown"; both
+// spellings parse to it, because the distinction is only which format said it and a consumer treats
+// both alike (as a gauge).
 type Type string
 
 // Family types. Info and stateset are OpenMetrics' two kinds of gauge that
@@ -32,16 +31,14 @@ const (
 	TypeUnknown        Type = "unknown"
 )
 
-// Format is which of the two text formats a body is in. They differ in
-// three ways a parser has to care about: OpenMetrics ends with `# EOF` (so a
-// truncated body is detectable), writes timestamps in seconds rather than
-// milliseconds, and names counter samples `<family>_total`.
+// Format is which of the two text formats a body is in. They differ in three ways a parser has to
+// care about: OpenMetrics ends with `# EOF` (so a truncated body is detectable), writes timestamps
+// in seconds rather than milliseconds, and names counter samples `<family>_total`.
 type Format int
 
-// Formats. [FormatAuto] decides from the body itself: a `# EOF` line means
-// OpenMetrics, its absence Prometheus text. That is sound in one direction
-// only — an OpenMetrics body cut off before its EOF looks like Prometheus
-// text — which is why a caller that knows the Content-Type should say so.
+// Formats. [FormatAuto] decides from the body itself: a `# EOF` line means OpenMetrics, its absence
+// Prometheus text. That is sound in one direction only — an OpenMetrics body cut off before its EOF
+// looks like Prometheus text — which is why a caller that knows the Content-Type should say so.
 const (
 	FormatAuto Format = iota
 	FormatPrometheus
@@ -63,13 +60,8 @@ type Label struct {
 	Name, Value string
 }
 
-// Sample is one line of a family: a full sample name (with any `_bucket`,
-// `_sum`, `_count`, `_total`, `_created` suffix — the family's name is on the
-// [Family]), its labels in the order written, and its value.
-//
-// Values keep NaN and ±Inf: `+Inf` is a legitimate bucket count bound and a
-// NaN gauge is what some exporters write for "no data". Dropping them is the
-// consumer's decision, not the parser's.
+// Sample is one line of a family: its full name with any suffix, its labels in the order written,
+// and its value. NaN and ±Inf are kept, for the consumer to judge.
 type Sample struct {
 	Name   string
 	Labels []Label
@@ -100,10 +92,9 @@ type Family struct {
 	Samples []Sample
 }
 
-// Limits bound what one Parse may consume. A scrape target is someone else's
-// process: a bug there (a label with a request id in it, an unbounded loop
-// writing lines) must cost this agent an error, not its memory. Zero fields
-// take the [DefaultLimits] value.
+// Limits bound what one Parse may consume. A scrape target is someone else's process: a bug there
+// (a label with a request id in it, an unbounded loop writing lines) must cost this agent an error,
+// not its memory. Zero fields take the [DefaultLimits] value.
 type Limits struct {
 	MaxBytes         int64 // the whole body
 	MaxSamples       int   // sample lines, over all families
@@ -112,9 +103,8 @@ type Limits struct {
 	MaxLabelValueLen int   // one label value, after unescaping
 }
 
-// DefaultLimits are generous for any real exporter — node_exporter on a big
-// host writes a few thousand samples and under 1 MiB — and small enough that
-// the worst case is a bounded allocation.
+// DefaultLimits are generous for any real exporter — node_exporter on a big host writes a few
+// thousand samples and under 1 MiB — and small enough that the worst case is a bounded allocation.
 var DefaultLimits = Limits{
 	MaxBytes:         16 << 20,
 	MaxSamples:       200_000,
@@ -143,15 +133,13 @@ func (l Limits) withDefaults() Limits {
 	return d
 }
 
-// Options configure Parse. The zero value is auto-detected format and
-// [DefaultLimits].
+// Options configure Parse. The zero value is auto-detected format and [DefaultLimits].
 type Options struct {
 	Format Format
 	Limits Limits
 }
 
-// ParseError locates a syntax error or a limit hit. Line and Col are 1-based;
-// Col counts bytes.
+// ParseError locates a syntax error or a limit hit. Line and Col are 1-based; Col counts bytes.
 type ParseError struct {
 	Line, Col int
 	Msg       string
@@ -161,18 +149,12 @@ func (e *ParseError) Error() string {
 	return fmt.Sprintf("openmetrics: line %d col %d: %s", e.Line, e.Col, e.Msg)
 }
 
-// ErrTooLarge is wrapped by the error Parse returns when the body exceeds
-// Limits.MaxBytes, so a caller can count oversized targets separately from
-// malformed ones.
+// ErrTooLarge is wrapped by the error Parse returns when the body exceeds Limits.MaxBytes, so a
+// caller can count oversized targets separately from malformed ones.
 var ErrTooLarge = errors.New("openmetrics: body exceeds the size limit")
 
-// Parse reads one scrape body and returns its families in order of first
-// appearance.
-//
-// It is all or nothing: any syntax error or limit hit returns an error and no
-// families. A partial result would be worse than none, because the consumer
-// turns counters into rates by differencing scrapes; half a page followed by a
-// whole one would read as every missing counter restarting.
+// Parse reads one scrape body and returns its families in order of appearance, or an error and
+// none: half a page, then a whole one, would read as every missing counter restarting.
 func Parse(r io.Reader, opts Options) ([]Family, error) {
 	lim := opts.Limits.withDefaults()
 	body, err := io.ReadAll(io.LimitReader(r, lim.MaxBytes+1))
@@ -186,9 +168,8 @@ func Parse(r io.Reader, opts Options) ([]Family, error) {
 	return p.parse(string(body), opts.Format)
 }
 
-// family is a Family under construction: typeSet records whether a TYPE
-// line has been seen, so a second one is an error but the first may still
-// arrive after a HELP.
+// family is a Family under construction: typeSet records whether a TYPE line has been seen, so a
+// second one is an error but the first may still arrive after a HELP.
 type family struct {
 	Family
 	typeSet bool
@@ -196,9 +177,8 @@ type family struct {
 	hasData bool
 }
 
-// pendingTS remembers where a timestamp was written, so it can be checked
-// and converted once the body's format is known — which, in auto mode, is
-// only at the end.
+// pendingTS remembers where a timestamp was written, so it can be checked and converted once the
+// body's format is known — which, in auto mode, is only at the end.
 type pendingTS struct {
 	fam       *family
 	sample    int
@@ -337,17 +317,9 @@ func (p *parser) newFamily(name string) *family {
 	return f
 }
 
-// suffixes lists the sample-name suffixes each family type owns. A sample
-// named `foo_bucket` belongs to family `foo` only if `foo` is a histogram;
-// otherwise it is a family of its own. That matters for exporters that write
-// `# TYPE foo_count gauge` — a gauge that happens to end in _count.
-//
-// A gauge histogram's buckets are `_bucket`, like a histogram's; only its
-// sum and count differ (`_gsum`, `_gcount`). The OpenMetrics spec says so
-// ("The MetricPoint's Bucket Values Sample MetricNames MUST have the suffix
-// '_bucket'", GaugeHistogram), and its example and prometheus_client write
-// it. `_gbucket` is not accepted as an alternative: nothing writes it, and a
-// family that matched two spellings would be one more thing to be wrong.
+// suffixes lists the sample-name suffixes each family type owns: `foo_bucket` belongs to `foo`
+// only if `foo` is a histogram. A gauge histogram's buckets are `_bucket` too, as the
+// OpenMetrics spec says.
 var suffixes = []struct {
 	t   Type
 	sfx []string
@@ -515,9 +487,8 @@ func (p *parser) resolveTimestamps(format Format) error {
 	return nil
 }
 
-// str interns a name. Names repeat on every line of a family and every
-// scrape of a target; one copy per distinct name keeps a large page from
-// costing a string per sample for each.
+// str interns a name. Names repeat on every line of a family and every scrape of a target; one copy
+// per distinct name keeps a large page from costing a string per sample for each.
 func (p *parser) str(s string) string {
 	if v, ok := p.intern[s]; ok {
 		return v
@@ -527,9 +498,8 @@ func (p *parser) str(s string) string {
 	return s
 }
 
-// parseValue accepts what both formats write: decimal floats, and NaN,
-// +Inf, -Inf (Go's ParseFloat also takes "Inf" and "inf", as Prometheus'
-// own parser does).
+// parseValue accepts what both formats write: decimal floats, and NaN, +Inf, -Inf (Go's ParseFloat
+// also takes "Inf" and "inf", as Prometheus' own parser does).
 func parseValue(s string) (float64, error) {
 	if strings.ContainsAny(s, "_xXpP") {
 		return 0, errors.New("not a decimal float")

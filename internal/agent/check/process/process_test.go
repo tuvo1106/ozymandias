@@ -221,8 +221,7 @@ func TestNew_Refuses(t *testing.T) {
 	}
 }
 
-// The real process table: this test's own process is found by pid file,
-// with plausible numbers.
+// The real process table: this test's own process is found by pid file, with plausible numbers.
 func TestSystem_ThisProcess(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "self.pid")
 	_ = os.WriteFile(path, []byte(strconv.Itoa(os.Getpid())), 0o600)
@@ -301,9 +300,7 @@ func TestCheck_ListsOnlyWhatItMatches(t *testing.T) {
 	}
 }
 
-// A run cut off while reading usage (its timeout, or shutdown) fails every
-// Usage call. That is not "every process exited": the check reports
-// nothing rather than system.processes.number 0, and returns the reason.
+// A run cut off while reading usage (its timeout, or shutdown) fails every Usage call.
 func TestCheck_ACutOffRunReportsNothing(t *testing.T) {
 	tb := machine()
 	c := mustBuild(t, Config{ProcessName: "nginx"}, tb, testutil.NewFakeClock(t0))
@@ -317,9 +314,8 @@ func TestCheck_ACutOffRunReportsNothing(t *testing.T) {
 	}
 }
 
-// Review finding: a process the agent may not read was counted as exited,
-// so a root daemon watched by an agent run as a user read as 0, down. It is
-// counted; its usage is not, and the run's error says so.
+// Review finding: a process the agent may not read was counted as exited, so a root daemon
+// watched by an agent run as a user read as 0, down.
 func TestCheck_UnreadableProcessesAreCounted(t *testing.T) {
 	tb := machine()
 	tb.denied = map[int32]bool{11: true}

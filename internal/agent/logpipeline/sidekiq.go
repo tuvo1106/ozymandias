@@ -5,20 +5,16 @@ import (
 	"strings"
 )
 
-// sidekiqParser reads the lines of Sidekiq's default formatter, in both of its layouts:
+// sidekiqParser reads Sidekiq's default formatter, in both layouts:
 //
 //	INFO  2026-12-28T06:05:01.383Z pid=1 tid=20v jid=abc class=HardWorker elapsed=0.046: done      (8)
 //	2026-10-04T12:00:01.480Z pid=1 tid=gx4 class=HardWorker jid=abc elapsed=0.48 INFO: done        (before 8)
 //	INFO  2026-12-28T06:14:37.481Z pid=1 tid=93g context=Job raised exception job={"retry" => true, …}: boom
 //
-// Version 8 colours the level even when the output is a file. After tid comes the job's context:
-// any keys, in any order, unquoted, and a value can hold spaces. That is why it is a parser and
-// not a pattern: a pattern has to list the keys, and either refuses a line with one it does not
-// know or takes the start of the message for one.
+// A parser, not a pattern: the context has any keys, unquoted, and values can hold spaces.
 //
-// A failed job is logged with its whole payload. Its arguments are the app's data, so the payload
-// is never kept, only what identifies the job. That includes a payload that cannot be read: such a
-// line is reported as cut short, not handed back to be stored as it came.
+// A failed job's payload holds the app's data, so it is never kept, only what identifies the
+// job. A payload that cannot be read is reported as cut short, never stored as it came.
 type sidekiqParser struct{}
 
 const sidekiqCut = "(line cut short inside the job's payload, which is not kept)"

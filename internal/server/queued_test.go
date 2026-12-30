@@ -50,9 +50,7 @@ func seriesCount(t *testing.T, h http.Handler, metric string) int {
 	return n
 }
 
-// Intake answers once the request is durable in the queue; the consumers feed
-// the stores. A restart in between loses nothing: what was queued while no
-// consumer ran is applied by the next process.
+// Intake answers once the request is durable in the queue; the consumers feed the stores.
 func TestQueued_AcceptedDataSurvivesARestartBeforeItIsStored(t *testing.T) {
 	cfg := queuedConfig(t)
 	clk := testutil.NewFakeClock(time.Unix(1790000000, 0))
@@ -99,9 +97,8 @@ func mustListen(t *testing.T) net.Listener {
 	return ln
 }
 
-// Silent emptiness: lag is the signal an operator watches, and it reads zero
-// both when the consumer is caught up and when nothing reports it. Accepted
-// data with no consumer running must show as lag, per topic.
+// Silent emptiness: lag is the signal an operator watches, and it reads zero both when the
+// consumer is caught up and when nothing reports it.
 func TestQueued_LagIsReportedPerTopic(t *testing.T) {
 	s, err := New(queuedConfig(t), Options{Logger: quiet, Clock: testutil.NewFakeClock(time.Unix(1790000000, 0))})
 	if err != nil {

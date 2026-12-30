@@ -9,21 +9,6 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// TestDB_CutBlockWillNotFreezeTheHeadAboveNow.
-//
-// The cut threshold bounds cutAt by the head's MaxT, and MaxT is not bounded
-// by this process's clock: wire.MaxFutureSkew deliberately accepts samples up
-// to ten minutes ahead, because clients' clocks are wrong and rejecting their
-// data outright is worse. So one client running fast drags MaxT forward, and
-// with a short block range cutAt lands in the future — at which point Freeze
-// and Truncate set minValid above now and appendTo answers ErrOutOfBounds to
-// every sample arriving *in real time*, until the clock catches up.
-//
-// With the default two-hour block range that cannot happen, which is why it
-// went unnoticed. But block_range is operator-configurable, Validate only
-// checks that it is positive, and the shipped deploy/ozyd.yaml invites
-// shortening it for a test. A minute-long range plus one five-minute-fast
-// client is minutes of a store that acknowledges nothing.
 func TestDB_CutBlockWillNotFreezeTheHeadAboveNow(t *testing.T) {
 	const blockRange = time.Minute
 	db, fake, _ := open(t, Options{BlockRange: blockRange, Retention: -1})

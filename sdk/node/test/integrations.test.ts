@@ -1,7 +1,6 @@
-// Integrations: next (traceRoute / withTelemetry), sqlite (real in-memory
-// better-sqlite3), fetch, winston, and the registry. Each uses only the
-// public tracer API, and the SQL-parameter test pins that no bound value ever
-// reaches a payload.
+// Integrations: next (traceRoute / withTelemetry), sqlite (real in-memory better-sqlite3), fetch,
+// winston, and the registry. Each uses only the public tracer API, and the SQL-parameter test pins
+// that no bound value ever reaches a payload.
 import * as http from "node:http";
 import Database from "better-sqlite3";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

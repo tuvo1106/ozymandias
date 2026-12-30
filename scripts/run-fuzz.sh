@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Runs every Go fuzz target for FUZZTIME each (docs/plan/testing.md L4).
-# CI uses 10s; `make fuzz-long` uses 10m. `go test -fuzz` accepts exactly one
-# target per invocation, hence the loop.
+# Runs every Go fuzz target for FUZZTIME each (docs/plan/testing.md L4). CI uses 10s; `make
+# fuzz-long` uses 10m. `go test -fuzz` accepts exactly one target per invocation, hence the loop.
 #
 # Usage: FUZZTIME=30s [FUZZ_SHARD=1/2] [FUZZ_LIST=1] scripts/run-fuzz.sh
 #   FUZZ_SHARD=k/n  only every n-th target, starting at the k-th: shards 1/n to n/n
@@ -25,9 +24,7 @@ while IFS=: read -r file name; do
   echo "── $pkg $name ($fuzztime)"
   [[ -z ${FUZZ_LIST:-} ]] || continue
   go test "$pkg" -run '^$' -fuzz "^${name}\$" -fuzztime "$fuzztime"
-# --exclude-dir=.claude: agent worktrees live under .claude/worktrees, and each is a whole
-# checkout. Without this their copies of every target are found too, and `go test ./.claude/...`
-# fails because they are not packages of this module.
+# Worktrees under .claude/worktrees are whole checkouts, and their targets are not in this module.
 done < <(grep -rEo '^func (Fuzz[A-Za-z0-9_]*)' --include='*_test.go' --exclude-dir=.claude . |
   sed -E 's/^\.\/(.*):func (Fuzz[A-Za-z0-9_]*)$/\1:\2/' | sort)
 

@@ -1,23 +1,7 @@
 /**
- * A React wrapper around uPlot for heatmaps.
- *
- * uPlot draws lines, not rectangles — so what it is used for here is
- * everything *around* the rectangles: a time axis identical to the line charts
- * beside it, a value axis that knows how to be logarithmic, the size handling,
- * and the shared cursor, since a dashboard's crosshair must cross the heatmap
- * too or it stops being a crosshair. The cells themselves are painted in a
- * `draw` hook, which uPlot calls with the canvas and the scales already set
- * up. That is uPlot's own recommended shape for this, and it is a great deal
- * less code than a second axis implementation that would drift from the first.
- *
- * The one series handed to uPlot carries no points. It exists because a uPlot
- * needs a y scale and a scale needs a series to belong to; its range is forced
- * to the range this chart was asked for. Showing it is pointless — there is
- * nothing to draw — so it is `show: false` and the legend is off.
- *
- * Same lifecycle discipline as [[TimeseriesChart]]: the instance lives in a
- * ref, anything uPlot cannot change in place is part of the effect's key, and
- * a ResizeObserver keeps the canvas as wide as its container.
+ * A React wrapper around uPlot for heatmaps. uPlot supplies the axes, the sizing and the shared
+ * cursor, and the cells are painted in its `draw` hook. Its one series is empty and hidden: a scale
+ * needs a series to belong to. Same lifecycle as [[TimeseriesChart]].
  */
 import { resolveColor } from "../lib/color";
 import { useEffect, useRef, useSyncExternalStore } from "react";
@@ -132,13 +116,8 @@ function buildOptions(
 }
 
 /**
- * Draws a distribution over time. Nothing is drawn for a bucket with no
- * observations, which is what makes a quiet period look quiet.
- *
- * How many observations the axis could not show is *not* reported from here.
- * Writing React state from inside a paint is how a redraw becomes a loop, and
- * the number does not need a canvas — [[offAxisCount]] computes it from the
- * data, and the widget says it beside the chart.
+ * Draws a distribution over time. A bucket with no observations stays empty. What the axis cannot
+ * show is [[offAxisCount]]'s to report: React state written from inside a paint would loop.
  */
 export function HeatmapChart({ buckets, interval, xRange, yRange, log = false, unit, height, syncKey }: HeatmapChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);

@@ -17,8 +17,6 @@ import (
 var updateGolden = flag.Bool("update-golden", false, "rewrite the committed golden files")
 
 // A stored sketch must come back answering every question identically.
-// Anything less and a percentile depends on whether the answer came from the
-// head of the intake path or from disk.
 func TestProperty_ValueRoundTrip(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		n := rapid.IntRange(1, 200).Draw(t, "n")
@@ -61,9 +59,7 @@ func TestProperty_ValueRoundTrip(t *testing.T) {
 	})
 }
 
-// Whole counts travel as varints and fractional ones as float64s. The flag is
-// per store rather than per bucket, so this is what says the common case
-// actually takes the cheap path.
+// Whole counts travel as varints and fractional ones as float64s.
 func TestEncode_WholeCountsAreCheaperThanFractionalOnes(t *testing.T) {
 	whole, fractional := sketch.NewDefault(), sketch.NewDefault()
 	for i := 1; i <= 300; i++ {
@@ -89,8 +85,7 @@ func TestEncode_WholeCountsAreCheaperThanFractionalOnes(t *testing.T) {
 	}
 }
 
-// A payload too small for zstd to pay for itself is stored raw. The codec
-// byte says which, so a reader never has to guess.
+// A payload too small for zstd to pay for itself is stored raw.
 func TestEncode_SmallPayloadsAreStoredRaw(t *testing.T) {
 	small := sketch.NewDefault()
 	if err := small.Add(1); err != nil {
@@ -127,7 +122,6 @@ func TestEncode_SmallPayloadsAreStoredRaw(t *testing.T) {
 }
 
 // Every length decodeValue reads comes off a disk this process does not own.
-// A corrupt one must be an error, never an allocation and never a panic.
 func TestDecode_RejectsCorruptValues(t *testing.T) {
 	good := sketch.NewDefault()
 	for i := range 10 {
@@ -168,9 +162,7 @@ func TestDecode_RejectsCorruptValues(t *testing.T) {
 	}
 }
 
-// A bucket count read off disk is a number this process was told, not one it
-// computed. Claiming more buckets than the store can hold must be refused
-// before anything is allocated for them.
+// A bucket count read off disk is a number this process was told, not one it computed.
 func TestDecode_RefusesAnImpossibleBucketCount(t *testing.T) {
 	p := make([]byte, 0, 64)
 	p = append(p, formatVersion)
@@ -189,10 +181,9 @@ func TestDecode_RefusesAnImpossibleBucketCount(t *testing.T) {
 // TestSketchValue_Golden is the promise that a sketch written by any past
 // version of this code still decodes on this one.
 //
-// These bytes are what a Pebble value holds after a restart, an upgrade or a
-// backup restore — all moments when discovering that the layout moved is far
-// too late. A round-trip test cannot see it, because it encodes and decodes
-// with the same build; only committed bytes can. Regenerate with
+// These bytes are what a Pebble value holds after a restart, an upgrade or a backup restore — all
+// moments when discovering that the layout moved is far too late. A round-trip test cannot see it,
+// because it encodes and decodes with the same build; only committed bytes can. Regenerate with
 // -update-golden, and treat needing to as the news that it is.
 func TestSketchValue_Golden(t *testing.T) {
 	path := filepath.Join("testdata", "golden", "sketch-v1.bin")
@@ -245,9 +236,8 @@ func TestSketchValue_Golden(t *testing.T) {
 	}
 }
 
-// goldenSketch is the fixture behind testdata/golden/sketch-v1.bin: positive
-// and negative values, a zero, and a fractional weight, because those are the
-// four things a layout change gets wrong.
+// goldenSketch is the fixture behind testdata/golden/sketch-v1.bin: positive and negative values, a
+// zero, and a fractional weight, because those are the four things a layout change gets wrong.
 func goldenSketch(t *testing.T) *sketch.Sketch {
 	t.Helper()
 	s := sketch.NewDefault()
@@ -316,8 +306,7 @@ func appendUvarint(b []byte, v uint64) []byte {
 	return append(b, byte(v))
 }
 
-// The remaining ways a bucket run can be wrong, each hand-built because no
-// encoder produces them.
+// The remaining ways a bucket run can be wrong, each hand-built because no encoder produces them.
 func TestDecode_RejectsMalformedBucketRuns(t *testing.T) {
 	header := func() []byte {
 		p := []byte{formatVersion}

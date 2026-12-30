@@ -46,10 +46,9 @@ func (h *hookReceiver) statuses() []string {
 	return out
 }
 
-// TestEndToEnd_MonitorFiresAndRecovers is the in-process twin of smoke v6: a
-// monitor provisioned from a file, a gauge pushed through intake, a fake clock
-// driving the real scheduler and dispatcher, a webhook receiving ALERT and then
-// exactly one recovery.
+// TestEndToEnd_MonitorFiresAndRecovers is the in-process twin of smoke v6: a monitor
+// provisioned from a file, a gauge pushed through intake, a fake clock driving the real
+// scheduler and dispatcher, a webhook receiving ALERT and then exactly one recovery.
 func TestEndToEnd_MonitorFiresAndRecovers(t *testing.T) {
 	recv := &hookReceiver{}
 	hook := httptest.NewServer(recv)

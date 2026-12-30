@@ -85,10 +85,8 @@ func TestNeeds_AreCappedNotExplosive(t *testing.T) {
 	}
 }
 
-// windowsOf is an exact stand-in for the store's bloom filter: the set of
-// lowercased three-byte windows of a block of logs' text. Soundness of Needs
-// does not depend on the filter being approximate, only on what it is a filter
-// OF, so an exact set tests it without false positives hiding a bug.
+// windowsOf is an exact stand-in for the store's bloom filter: the set of lowercased
+// three-byte windows of a block of logs' text.
 func windowsOf(logs []*wire.Log) map[string]bool {
 	set := map[string]bool{}
 	add := func(s string) {
@@ -177,8 +175,7 @@ func TestNeeds_AreSoundAgainstTheMatcher(t *testing.T) {
 	})
 }
 
-// The test above could pass if Needs said "none" for everything. This is the
-// other half: it must say something useful for the queries that have a literal.
+// The test above could pass if Needs said "none" for everything.
 func TestNeeds_AreNotVacuous(t *testing.T) {
 	set := windowsOf([]*wire.Log{logFrom(t, "all quiet", "info", `{"user":"bob"}`)})
 	for _, q := range []string{"timeout", "refus*", "@user:alice", "timeout OR refused", "quiet timeout"} {

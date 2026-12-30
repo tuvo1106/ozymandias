@@ -10,31 +10,12 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb/index"
 )
 
-// Select implements [tsdb.MetricStore].
+// Select implements [tsdb.MetricStore]. It asks the head and every block that overlaps the window,
+// and merges the answers by series key.
 //
-// A query is answered from however many sources overlap its window: the blocks
-// whose time range intersects it, plus the head. Each source is asked the same
-// question and the answers are merged by series identity — which is why series
-// identity is a string key rather than a per-source id.
-//
-// The sources are *usually* disjoint in time (a block covers what the head has
-// already given up), so merging is usually concatenation in source order. Two
-// things break that, and the merge below handles both rather than assuming
-// neither:
-//
-//   - A block has just been written and the head has not yet been truncated,
-//     so the same samples are briefly in both.
-//   - Two blocks genuinely overlap. A crash between writing a merged block and
-//     deleting its sources leaves exactly that until the next startup, and
-//     rollup blocks will sit beside their sources at the same range by design.
-//
-// Overlap is not the same as duplication: an overlapping source can hold
-// samples at instants the first source has nothing for, and those have to
-// survive. So samples are collected from every source and, if any arrived out
-// of order, sorted and deduplicated by timestamp. The sort is stable and the
-// sources are added oldest first, so the first source to offer an instant is
-// the one whose value is kept — which keeps a query stable across the block
-// handover instead of flickering.
+// Sources can overlap in time: a new block and the head it was cut from, or a merged block and its
+// sources after a crash. So samples that are out of order are sorted and deduplicated by timestamp,
+// keeping the first source's value, oldest source first.
 func (db *DB) Select(ctx context.Context, sel tsdb.Selector, fromMs, toMs int64) (tsdb.SeriesSet, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -122,12 +103,8 @@ func (db *DB) TagValues(ctx context.Context, metric, key string, limit int) ([]s
 	})
 }
 
-// metadata runs one metadata query against every index and unions the results.
-//
-// Every source has to be asked: a metric that stopped reporting an hour ago is
-// in a block and not in the head, and a metric that started a minute ago is
-// the other way round. Answering from the head alone is the bug that makes a
-// dashboard's autocomplete forget everything after a restart.
+// metadata runs one metadata query against every index and unions the results: a metric that
+// stopped is only in a block, and a new one only in the head.
 func (db *DB) metadata(ctx context.Context, limit int, ask func(index.Lookup) []string) ([]string, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -153,14 +130,9 @@ func (db *DB) metadata(ctx context.Context, limit int, ask func(index.Lookup) []
 	return out, nil
 }
 
-// acquireBlocks returns the current blocks, each acquired, and the function
-// that releases them; a caller holds them for its whole read.
-//
-// Acquired under the same lock that guards the list. Compaction and retention
-// take a block out of this list and only then close it, so a block still in
-// the list here cannot be closed underneath the read that follows — without
-// this, a compaction landing mid-query closes chunks.dat out from under it and
-// the query fails with "file already closed".
+// acquireBlocks returns the current blocks, acquired under the lock that guards the list, and
+// their release. Compaction and retention unlist a block before closing it, so one acquired
+// here stays open.
 func (db *DB) acquireBlocks() ([]*block.Block, func()) {
 	db.mu.RLock()
 	blocks := make([]*block.Block, 0, len(db.blocks))
@@ -177,24 +149,9 @@ func (db *DB) acquireBlocks() ([]*block.Block, func()) {
 	}
 }
 
-// SeriesCounts implements [tsdb.MetricStore].
-//
-// A count of distinct series, which is not the sum of the sources' postings:
-// a series still being written after a block cut is in the block *and* the
-// head, and one that has been compacted is briefly in a merged block beside
-// its sources. Summing lengths would count it once per place — the same
-// overcount [DB.Stats] makes, and here it would be the number the page exists
-// to show. So each metric's series are gathered by key.
-//
-// The work is the index: every series of every matching metric, resolved to
-// its identity once per source that holds it, and no sample read. One
-// metric's keys are held at a time. That means the blocks are acquired once
-// per metric rather than once per call — the head has to be read before the
-// block list is taken (see [DB.eachSeries]), and reading the whole head
-// first to acquire once would hold every matching metric's keys at once, a
-// second copy of the head's identities. Acquiring and releasing 30 blocks
-// measured 239 ns and two allocations on a laptop, so 2,000 metrics pay about
-// half a millisecond for it; the key strings are the cost that matters.
+// SeriesCounts implements [tsdb.MetricStore]. It counts distinct series, so each metric's are
+// gathered by key: one still being written after a cut is in the block and the head. One metric's
+// keys are held at a time, and no sample is read.
 func (db *DB) SeriesCounts(ctx context.Context, prefix string) ([]tsdb.MetricSeriesCount, error) {
 	names, err := db.MetricNames(ctx, prefix, 0)
 	if err != nil {
@@ -251,12 +208,8 @@ func (db *DB) TagCardinality(ctx context.Context, metric string) (tsdb.MetricTag
 	return tsdb.MetricTagCardinality{Series: len(series), Keys: keys}, nil
 }
 
-// eachSeries calls visit with the key and identity of every series of one
-// metric in the head and every block — a series in several places once per
-// place, which the caller's set by key makes harmless. The head is read before
-// the block list is taken, for the reason [DB.Select] gives: a block cut
-// publishes the block before it drops the series from the head, so this order
-// sees a moving series at least once.
+// eachSeries calls visit with every series of one metric, once per place that holds it. The
+// head comes before the block list, as in [DB.Select].
 func (db *DB) eachSeries(ctx context.Context, metric string, visit func(key string, ref tsdb.SeriesRef)) error {
 	if err := ctx.Err(); err != nil {
 		return err

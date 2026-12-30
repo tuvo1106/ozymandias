@@ -171,15 +171,8 @@ func TestListen_Defaults(t *testing.T) {
 	}
 }
 
-// L6: many concurrent writers; every datagram is either delivered or counted
-// as dropped by the server.
-//
-// Kernel drops are invisible to the server, so the writers are paced to about
-// 80k datagrams/s in total, above M1's 50k/s target. Unpaced, eight writers
-// on macOS loopback reach ~550k/s and the kernel silently discards two thirds
-// of them before any reader sees them. That is the reason statsd is a
-// measure-it-yourself protocol: the sender can't know, and the receiver can
-// only count what reached it.
+// L6: many concurrent writers; every datagram is either delivered or counted as dropped by the
+// server.
 func TestServer_ConcurrentWritersAccountForEveryPacket(t *testing.T) {
 	if testing.Short() {
 		t.Skip("stress test")

@@ -22,20 +22,17 @@ const NativeStep = 10 * time.Second
 // evaluator's bucket limit, with room for its inclusive end bucket.
 const maxBucketsPerFetch = qeval.MaxBuckets - 10
 
-// MaxCells bounds one Fetch's series × buckets: 4M float64s, 32 MB. A live
-// evaluation of a day at its step is under 1,500 buckets, so it reaches this
-// only with thousands of groups. A backtest of a week at ten seconds is
-// 60,000 buckets a series, so the bound is what stops one request from
+// MaxCells bounds one Fetch's series × buckets: 4M float64s, 32 MB. A live evaluation of a day at
+// its step is under 1,500 buckets, so it reaches this only with thousands of groups. A backtest of
+// a week at ten seconds is 60,000 buckets a series, so the bound is what stops one request from
 // holding gigabytes; checked before each series is allocated, not after.
 const MaxCells = 4_000_000
 
-// NoneGroup is the value a grouped log monitor gives logs that lack the
-// group-by field. Spelled out rather than empty, because `service:` is not a
-// tag a reader can make sense of.
+// NoneGroup is the value a grouped log monitor gives logs that lack the group-by field. Spelled out
+// rather than empty, because `service:` is not a tag a reader can make sense of.
 const NoneGroup = "(none)"
 
-// MetricEvaluator runs metricql. Implemented by
-// internal/query/metricql/eval.Evaluator.
+// MetricEvaluator runs metricql. Implemented by internal/query/metricql/eval.Evaluator.
 type MetricEvaluator interface {
 	Eval(ctx context.Context, req qeval.Request) (qeval.Result, error)
 }
@@ -86,23 +83,19 @@ type Value struct {
 	DataTs time.Time
 }
 
-// Window is the range one evaluation at now reads: it ends `delay` before now,
-// aligned down to the step so consecutive evaluations read whole buckets.
-//
-// Aligned, not exact, for the same reason dashboards align: a bucket the
-// window cuts in half reduces to a value that depends on where the cut fell,
-// and the backtest — which slides over buckets — could not reproduce it.
+// Window is the range that an evaluation at now reads: it ends `delay` before now, aligned down to
+// the step. A half bucket would reduce to a value that the backtest, which slides over buckets,
+// cannot reproduce.
 func Window(c *spec.Compiled, now time.Time) (from, to time.Time) {
 	step := Step(c)
 	to = now.Add(-c.Delay).Truncate(step)
 	return to.Add(-c.Parsed.Window), to
 }
 
-// Step is the bucket width a monitor is evaluated on: the agent's flush
-// interval, an explicit `.rollup(_, seconds)` written in the query, or — for a
-// window long enough that ten-second buckets would exceed the evaluator's
-// limit — the smallest multiple of ten seconds that fits and divides both the
-// window and a day.
+// Step is the bucket width a monitor is evaluated on: the agent's flush interval, an explicit
+// `.rollup(_, seconds)` written in the query, or — for a window long enough that ten-second buckets
+// would exceed the evaluator's limit — the smallest multiple of ten seconds that fits and divides
+// both the window and a day.
 func Step(c *spec.Compiled) time.Duration {
 	if c.Parsed.Metric != nil {
 		var s int64
@@ -273,9 +266,8 @@ func (e *Evaluator) fetchLogs(ctx context.Context, c *spec.Compiled, d *Data) er
 	return nil
 }
 
-// Reduce computes every group's value over [from, to), which must lie on
-// d's grid. It is the function both a live evaluation and a backtest call, so
-// the two cannot disagree about a value.
+// Reduce computes every group's value over [from, to), which must lie on d's grid. It is the
+// function both a live evaluation and a backtest call, so the two cannot disagree about a value.
 func Reduce(c *spec.Compiled, d Data, from, to time.Time) []Value {
 	lo := int(from.Sub(d.From) / d.Step)
 	hi := int(to.Sub(d.From) / d.Step)

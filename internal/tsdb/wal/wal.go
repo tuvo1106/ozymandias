@@ -45,24 +45,16 @@ var castagnoli = crc32.MakeTable(crc32.Castagnoli)
 // explain as a torn tail. It names the file and offset.
 var ErrCorrupt = errors.New("wal: corrupt record")
 
-// ErrSync wraps every fsync failure the log reports: Sync, the segment sync
-// and directory sync a rollover does, and Close.
-//
-// What to do about one is the caller's policy, set by
-// [Options].StopOnSyncError. After a failed fsync Linux may already have
-// dropped the dirty pages, and a later fsync can report success without
-// writing them (PostgreSQL's 2018 "fsyncgate"), so every log ozyd writes
-// stops: the queue, the TSDB and the log store. A stopped store fails every
-// write, and says so on /readyz, in a gauge and in the log, so that it does not
-// do it while looking healthy.
+// ErrSync wraps every fsync failure the log reports. After one Linux may have dropped the dirty
+// pages, and a later fsync can succeed without them, so every log ozyd writes stops for good
+// ([Options].StopOnSyncError), and the store says so on /readyz.
 var ErrSync = errors.New("wal: fsync failed")
 
-// ErrBroken is wrapped by every error from a log that can no longer accept
-// writes, whatever any caller's policy is. That is after a rollover that
-// failed partway (the old segment closed, the next not open), or a partial
-// record that could not be cut back off. The log stays stopped until the
-// process restarts and [Repair] runs. A failed write such as ENOSPC is not
-// this: the record is cut back off and the log stays usable.
+// ErrBroken is wrapped by every error from a log that can no longer accept writes, whatever any
+// caller's policy is. That is after a rollover that failed partway (the old segment closed, the
+// next not open), or a partial record that could not be cut back off. The log stays stopped until
+// the process restarts and [Repair] runs. A failed write such as ENOSPC is not this: the record is
+// cut back off and the log stays usable.
 var ErrBroken = errors.New("wal: log is no longer writable")
 
 // Record is one entry. Type is the caller's; 0 is reserved as "unset" so a
@@ -76,19 +68,16 @@ type Record struct {
 type Options struct {
 	// Dir holds the segments. Created if missing.
 	Dir string
-	// SegmentSize is the size at which a new segment starts.
-	// Defaults to DefaultSegmentSize.
+	// SegmentSize is the size at which a new segment starts. Defaults to DefaultSegmentSize.
 	SegmentSize int64
 	// StopOnSyncError makes a failed fsync final: the log stops (ErrBroken)
 	// and every later Log and Sync fails, until a restart.
 	//
-	// It is an option, not the default, because stopping is only right for
-	// a caller that can say it has stopped (see [WAL.Broken]). Every log
-	// ozyd writes turns it on: none may acknowledge after a failed fsync
-	// (fsyncgate, see ErrSync). The decision is made here, under the log's
-	// own lock, so that no Sync can slip in between a failed fsync and the
-	// caller hearing about it and "succeed" over pages the kernel has
-	// dropped.
+	// It is an option, not the default, because stopping is only right for a caller that can say it
+	// has stopped (see [WAL.Broken]). Every log ozyd writes turns it on: none may acknowledge after
+	// a failed fsync (fsyncgate, see ErrSync). The decision is made here, under the log's own lock,
+	// so that no Sync can slip in between a failed fsync and the caller hearing about it and
+	// "succeed" over pages the kernel has dropped.
 	StopOnSyncError bool
 	// SyncFile replaces the file fsync. It exists so that a package that owns a
 	// log (the TSDB, the log store) can test what it does when an fsync fails,
@@ -109,10 +98,9 @@ type WAL struct {
 	segment int
 	size    int64
 	closed  bool
-	// broken is set by breakLocked: after a rollover that failed partway,
-	// or a half-written record that could not be cut back off. The log then
-	// refuses further writes rather than accepting data it knows will be
-	// lost. See [ErrBroken].
+	// broken is set by breakLocked: after a rollover that failed partway, or a half-written record
+	// that could not be cut back off. The log then refuses further writes rather than accepting
+	// data it knows will be lost. See [ErrBroken].
 	broken error
 	// brokenView is broken, published for Broken(): readiness and a gauge ask
 	// whether the log stopped, and they must get an answer while mu is held across a
@@ -149,9 +137,8 @@ func newSyncGroup() *syncGroup {
 
 // Open opens or creates the log in opts.Dir, appending to the newest segment.
 //
-// It does not repair: a caller that wants the torn tail removed replays with
-// Reader first, which reports where the good data ends, and then calls
-// Truncate. Opening is therefore always safe.
+// It does not repair: a caller that wants the torn tail removed replays with Reader first, which
+// reports where the good data ends, and then calls Truncate. Opening is therefore always safe.
 func Open(opts Options) (*WAL, error) {
 	if opts.Dir == "" {
 		return nil, errors.New("wal: Dir is required")
@@ -207,9 +194,8 @@ func (w *WAL) segmentPath(n int) string {
 	return filepath.Join(w.dir, SegmentName(n))
 }
 
-// Log appends records. It buffers in the OS page cache; durability requires
-// Sync. Records in one call land in one segment, so a reader never sees half
-// a batch split across a rollover boundary.
+// Log appends records. It buffers in the OS page cache; durability requires Sync. Records in one
+// call land in one segment, so a reader never sees half a batch split across a rollover boundary.
 func (w *WAL) Log(recs ...Record) error {
 	if len(recs) == 0 {
 		return nil
@@ -254,21 +240,9 @@ func (w *WAL) Log(recs ...Record) error {
 	return nil
 }
 
-// undoPartial cuts a half-written record back off the end of the segment and
-// returns cause. The caller holds mu.
-//
-// A write can fail between the header and the payload — ENOSPC is the
-// realistic way — and what it leaves behind is a partial record. The batch
-// itself is fine: Log returns the error, so nothing was acknowledged. The
-// danger is the *next* batch, which would be written behind bytes no reader
-// can get past, so it would be acknowledged, served from memory, and gone at
-// the next restart. w.size is the offset of the last complete record, which is
-// exactly where the file should end.
-//
-// If the rollback itself fails, there is nothing further this can do about the
-// file, so it stops the log instead: every later Log and Sync fails. A loud
-// ozyd is recoverable — [Repair] cleans the tail at the next start — and
-// a quiet one that keeps taking writes is not.
+// undoPartial cuts a half-written record off the end of the segment and returns cause. The
+// caller holds mu. The next batch would otherwise be acknowledged behind bytes that no reader
+// can pass. If the cut fails, the log stops.
 func (w *WAL) undoPartial(cause error) error {
 	if err := w.f.Truncate(w.size); err != nil {
 		return w.breakLocked(fmt.Errorf("a partial record could not be removed: %w", errors.Join(cause, err)))
@@ -291,10 +265,8 @@ func (w *WAL) breakLocked(cause error) error {
 	return w.broken
 }
 
-// roll closes the current segment and opens the next. A failed sync comes
-// first and leaves the log as it was, reported as ErrSync for the caller's
-// policy to judge. A failed close or open stops the log: w.f then points at
-// a closed file, which no later write can use.
+// roll closes the current segment and opens the next. A failed sync comes first, leaves the
+// log as it was and is ErrSync. A failed close or open stops the log.
 func (w *WAL) roll() error {
 	w.fmu.Lock() // waits out a group fsync of the segment about to be closed
 	defer w.fmu.Unlock()
@@ -328,12 +300,11 @@ type Mark struct {
 	Size int64
 }
 
-// Cut makes everything logged so far durable and returns each file's size at
-// that moment, under the log's lock, so no record is half in it. Copying each
-// file's first Size bytes yields a log that replays to exactly the state at the
-// cut, however much is appended while the copy runs: a log only grows at its
-// tail, and truncation (which rewrites files) is the caller's to hold off.
-// It is how a backup takes a consistent copy of a log that is being written.
+// Cut makes everything logged so far durable and returns each file's size at that moment, under the
+// log's lock, so no record is half in it. Copying each file's first Size bytes yields a log that
+// replays to exactly the state at the cut, however much is appended while the copy runs: a log only
+// grows at its tail, and truncation (which rewrites files) is the caller's to hold off. It is how a
+// backup takes a consistent copy of a log that is being written.
 func (w *WAL) Cut() ([]Mark, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -364,18 +335,9 @@ func (w *WAL) Cut() ([]Mark, error) {
 	return out, nil
 }
 
-// Sync makes everything Log has written before the call durable. Until it
-// returns, a power cut can lose any of it.
-//
-// Concurrent callers share fsyncs (group commit). One caller runs the fsync;
-// the ones that arrive while it is running wait and are answered together by
-// the next, which starts when the first ends. The fsync does not hold the log's
-// lock, so Log goes on while one is in flight and those records join the next
-// group. Every caller's records were written before it called Sync, and the
-// fsync that answers it starts after that, so each returns only once its own
-// records are durable. A failed fsync fails every caller in its group (none is
-// told its records are safe), and on a log that stops on failure it stops the
-// log before the next group can run.
+// Sync makes everything logged before the call durable. Concurrent callers share fsyncs: those that
+// arrive while one runs are answered together by the next. Log goes on meanwhile. A failed fsync
+// fails its whole group, and on a log that stops on failure it does so before the next group runs.
 func (w *WAL) Sync() error {
 	w.gmu.Lock()
 	if !w.syncing {
@@ -398,12 +360,9 @@ func (w *WAL) Sync() error {
 	return g.err
 }
 
-// runGroup runs one group's fsync, answers its callers, and hands the next group, if one formed, to one
-// of its callers.
-//
-// The hand-over is deferred so that an fsync that panics (a test's SyncFile, say) still releases its
-// followers, with an error and not a false success, and still passes the lead on: otherwise every later
-// Sync would wait forever on a group nobody runs.
+// runGroup runs one group's fsync, answers its callers and hands the lead to the next group.
+// The hand-over is deferred: after a panic the followers must get an error, and the next group
+// a leader.
 func (w *WAL) runGroup(g *syncGroup) {
 	g.err = errors.New("wal: fsync did not complete")
 	defer func() {
@@ -503,21 +462,15 @@ func (w *WAL) Close() error {
 	return err
 }
 
-// End returns the position just past the last record written, in the segment
-// currently being written. A caller that serializes its own Log calls (the
-// queue does) learns from it where each record ended, which is what a later
-// [NewSegmentReader] bounds its reads by.
-//
-// The position is of bytes *written*, not synced: pair it with Sync before
-// treating anything up to it as durable.
+// End returns the position just past the last record written, for a caller that serializes its own
+// Log calls. Written, not synced: call Sync before treating it as durable.
 func (w *WAL) End() Position {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return Position{File: SegmentName(w.segment), Offset: w.size, Segment: w.segment}
 }
 
-// StopOnSyncError reports whether this log was opened with
-// [Options].StopOnSyncError.
+// StopOnSyncError reports whether this log was opened with [Options].StopOnSyncError.
 func (w *WAL) StopOnSyncError() bool { return w.stopOnSync }
 
 // Segment returns the segment currently being written.

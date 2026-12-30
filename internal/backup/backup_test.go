@@ -60,8 +60,7 @@ func TestRoundTrip_FinishVerifyRestore(t *testing.T) {
 	}
 }
 
-// What makes a manifest worth having: each of these must be caught before a byte
-// reaches data_dir.
+// What makes a manifest worth having: each of these must be caught before a byte reaches data_dir.
 func TestVerify_CatchesEveryWayABackupCanBeWrong(t *testing.T) {
 	for name, damage := range map[string]func(dir string){
 		"a changed file":     func(d string) { write(t, d, "meta.db", "SQLITE") },
@@ -166,9 +165,8 @@ func TestSummary_SaysWhatIsInTheBackup(t *testing.T) {
 	}
 }
 
-// The fallbacks: a link that cannot be made falls back to a copy, and when the
-// copy cannot be made either (the destination exists) that is an error, not a
-// silent skip.
+// The fallbacks: a link that cannot be made falls back to a copy, and when the copy cannot be
+// made either (the destination exists) that is an error, not a silent skip.
 func TestLinkOrCopy_FallsBackToACopyAndReportsAFailure(t *testing.T) {
 	d := t.TempDir()
 	write(t, d, "src", "bytes")
@@ -269,9 +267,8 @@ func TestPebbleCheckpoint_HoldsAnUnsyncedWrite(t *testing.T) {
 	}
 }
 
-// A source that changes after Verify is caught by the hash of what was written,
-// and the restore that fails on it leaves the directory empty, so the retry is not
-// refused as "not empty".
+// A source that changes after Verify is caught by the hash of what was written, and the restore
+// that fails on it leaves the directory empty, so the retry is not refused as "not empty".
 func TestRestore_ASourceThatChangesAfterVerifyFailsAndLeavesNothing(t *testing.T) {
 	src := t.TempDir()
 	write(t, src, "a", "1111")

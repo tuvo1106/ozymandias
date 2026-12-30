@@ -1,17 +1,7 @@
 /**
- * The widgets that draw from their own API rather than from metric queries:
- * the monitor list (monitor_summary), one monitor (alert_value) and the APM
- * service table (service_summary).
- *
- * Each fetches for itself. The service table is the APM pages' own query, so
- * that cache is shared; the monitor list is one list with every group
- * (`?states=1`) shared by the feed widgets on a page, not with the Monitors
- * page, which asks without groups. Polling one list with every group, rather
- * than one per widget, is a trade: a page with only a monitor summary still
- * downloads every group, which grows with the groups, not the monitors.
- * And each says which kind of nothing it has: no monitor matches, nothing is
- * triggered, no monitor has that uid, no service handled a request. A blank
- * square on Home reads as "all is well" whichever of those it is.
+ * The widgets that draw from their own API: monitor_summary, alert_value and service_summary. Those
+ * on one page share one monitor list with every group (`?states=1`). Each says which kind of
+ * nothing it has: a blank square reads as "all is well".
  */
 import { STATUS_DOT, STATUS_TEXT } from "../../lib/status";
 import { Link } from "react-router";
@@ -37,9 +27,8 @@ function errorText(e: unknown): string {
 }
 
 /**
- * Monitor statuses are now, whatever window the page shows: the monitor API
- * keeps current state, not a history of it. On a fixed window in the past,
- * that is said, so "nothing is alerting" is not read as "nothing alerted then".
+ * Monitor statuses are now, whatever window the page shows. On a window in the past that is said,
+ * or "nothing is alerting" would read as "nothing alerted then".
  */
 function nowWarning(range: TimeRange | undefined): string[] {
   return range?.kind === "absolute" ? ["Monitor status is as of now, not the chosen window."] : [];
@@ -192,9 +181,8 @@ export function ServiceSummaryWidget({ widget, range }: WidgetProps) {
 }
 
 /**
- * One service's card. The dot says what its monitors say: no dot and "no
- * monitors" when none is tagged with the service, a hollow dot when they have
- * no status yet, never green by default.
+ * One service's card. The dot says what its monitors say: no dot and "no monitors" when none is
+ * tagged with the service, a hollow dot when they have no status yet, never green by default.
  */
 function ServiceCard({ row, range, status, known }: { row: RedRow; range: TimeRange; status: Status | null | undefined; known: boolean }) {
   const dot =

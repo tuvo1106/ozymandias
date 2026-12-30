@@ -12,15 +12,13 @@ import (
 
 // DefaultMinBlocks is how many adjacent same-level blocks make a compaction
 // worth doing. Three is Prometheus's number and the reasoning is the same:
-// merging two blocks halves the file count for one full rewrite of the data,
-// which is a poor trade, while waiting for more means a query in the meantime
-// touches more files than it should.
+// merging two blocks halves the file count for one full rewrite of the data, which is a poor trade,
+// while waiting for more means a query in the meantime touches more files than it should.
 const DefaultMinBlocks = 3
 
-// DefaultMaxBlockRange caps how much time one block may cover. Past some size
-// a block stops helping: a query for five minutes still has to open its index,
-// and retention can only drop data a whole block at a time, so a very wide
-// block pins old data long past its window.
+// DefaultMaxBlockRange caps how much time one block may cover. Past some size a block stops
+// helping: a query for five minutes still has to open its index, and retention can only drop data a
+// whole block at a time, so a very wide block pins old data long past its window.
 const DefaultMaxBlockRange = 54 * time.Hour
 
 // Options tune the planner.
@@ -57,19 +55,9 @@ func (p *Plan) Span() (minT, maxT int64) {
 	return minT, maxT
 }
 
-// Next returns the compaction to run now, or nil if there is nothing worth
-// doing.
-//
-// Blocks are grouped by level and merged within a level, so the tree stays
-// balanced: three level-0 blocks become one level-1, three level-1 become one
-// level-2, and the total number of files grows with the logarithm of the data
-// rather than linearly. Merging across levels instead would keep rewriting the
-// same large block every time a small one arrived, which is the write
-// amplification an LSM tree is built to avoid.
-//
-// Only the oldest eligible run is returned, and only one at a time: compaction
-// competes with queries for disk, and doing it in small steps keeps that
-// competition bounded.
+// Next returns the compaction to run now, or nil. Blocks are merged within a level, because merging
+// across levels would rewrite the large block each time a small one arrives. Only the oldest run,
+// and one at a time, since compaction competes with queries for the disk.
 func Next(blocks []*block.Block, opts Options) *Plan {
 	opts.setDefaults()
 	maxRange := opts.MaxBlockRange.Milliseconds()
@@ -110,29 +98,12 @@ func Next(blocks []*block.Block, opts Options) *Plan {
 	return nil
 }
 
-// Run executes a plan: it writes the merged block and returns its meta. The
-// sources are left alone; [DeleteSources] removes them, and *when* is the
-// caller's decision, not this package's.
+// Run writes a plan's merged block and returns its meta. It leaves the sources alone: the caller
+// must open the merged block and swap it in before [DeleteSources], or a failure in between would
+// leave queries on deleted files.
 //
-// That split is the same argument every durable operation in this package
-// makes, carried one step further. The new block is complete and renamed into
-// place before a single source is touched, so a crash in between leaves the
-// data twice over — the merged block and its sources, briefly overlapping —
-// and never leaves a gap. But "complete on disk" is not "in service": the
-// caller still has to open the merged block and swap it into the set queries
-// read from, and if it deleted the sources here, a failure in either of those
-// steps would leave blocks that are gone from disk and still being served,
-// and a plan that repeats identically on the next tick, writing another full
-// copy of the merged block every time.
-//
-// Resolving the brief duplication is the *database's* job at startup, not this
-// package's, and not [block.CleanCondemned]'s: a tombstone is written inside
-// [DeleteSources], so a crash before the first one leaves no tombstone to
-// find. What it leaves is a merged block whose meta names its sources, and the
-// sources still on disk beside it. See dropSuperseded in the db package.
-//
-// The caller reopens the directory rather than being handed an open block:
-// compaction should not decide when a reader starts using its output.
+// A crash before that leaves the data twice, without a tombstone; dropSuperseded in the db package
+// resolves it at startup.
 func Run(parent string, p *Plan, now time.Time) (block.Meta, error) {
 	if p == nil || len(p.Sources) < 2 {
 		return block.Meta{}, errors.New("compact: a plan needs at least two blocks")
@@ -144,13 +115,9 @@ func Run(parent string, p *Plan, now time.Time) (block.Meta, error) {
 	return merge(parent, p, sources, now)
 }
 
-// DeleteSources removes a plan's inputs. Call it once the merged block is
-// open and serving; until then the sources are the only copy anyone can read.
-//
-// It attempts every source and joins the failures, because a directory that
-// resists deletion is disk to reclaim later, not a reason to leave the rest
-// behind. Each is tombstoned first, so [block.CleanCondemned] finishes at
-// startup whatever this could not.
+// DeleteSources removes a plan's inputs. Call it once the merged block is serving: until then they
+// are the only copy anyone can read. It tries every source and joins the failures. Each is
+// tombstoned first, so [block.CleanCondemned] finishes at startup.
 func DeleteSources(p *Plan) error {
 	var errs []error
 	for _, b := range p.Sources {
@@ -225,14 +192,8 @@ func mergedSeries(sources []*block.Block) []tsdb.SeriesRef {
 	}
 }
 
-// gather concatenates one series' samples across the sources, in time order.
-//
-// Sources are adjacent and disjoint in time, so this is a concatenation rather
-// than a merge — but the duplicate guard stays, because a crash between
-// writing a merged block and deleting its sources can leave two blocks
-// covering the same instant, and the next compaction would otherwise encode
-// the same timestamp twice into one chunk. [chunkenc] would reject it and the
-// whole compaction would fail.
+// gather concatenates one series' samples across adjacent sources. The duplicate guard is for
+// a crash that left a merged block beside its sources.
 func gather(sources []*block.Block, key string) ([]tsdb.Sample, error) {
 	var out []tsdb.Sample
 	for _, b := range sources {

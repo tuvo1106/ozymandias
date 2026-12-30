@@ -89,11 +89,10 @@ describe("reduceSeries", () => {
   });
 });
 
-// `Reducer` is this bundle's idea of the set and a stored definition is served
-// back without being re-validated, so a hand-edited row or a newer ozyd
-// delivers one this build has never heard of. Falling off the end of the
-// switch returns undefined, which the signature says is impossible and the
-// first `.toFixed` on it turns into a blank application.
+// `Reducer` is this bundle's idea of the set and a stored definition is served back without being
+// re-validated, so a hand-edited row or a newer ozyd delivers one this build has never heard of.
+// Falling off the end of the switch returns undefined, which the signature says is impossible and
+// the first `.toFixed` on it turns into a blank application.
 describe("isReducer", () => {
   it("accepts every reducer reduceSeries can apply", () => {
     for (const r of ["last", "avg", "sum", "min", "max"] as const) {

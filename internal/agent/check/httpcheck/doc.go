@@ -1,7 +1,6 @@
-// Package httpcheck is the http_check check: it requests one URL per run and
-// reports whether the endpoint answered, how fast, with what status, and —
-// for https — how many days its certificate has left (network.http.*,
-// docs/metrics-catalog.md).
+// Package httpcheck is the http_check check: it requests one URL per run and reports whether the
+// endpoint answered, how fast, with what status, and — for https — how many days its certificate
+// has left (network.http.*, docs/metrics-catalog.md).
 //
 // # What "up" means
 //
@@ -22,18 +21,15 @@
 //
 // # The url tag
 //
-// Every metric is tagged url:<scheme>://<host><path>. The query string and
-// any user:password@ are left out: both are where credentials and tokens
-// live, and a tag is stored, indexed and shown in every picker. Like every
-// tag the value is lower-cased; a URL that cannot be a tag at all (a comma
-// in the path) is sent without one, and the instance's name and tags
-// identify it instead.
+// Every metric is tagged url:<scheme>://<host><path>. The query string and any user:password@ are
+// left out: both are where credentials and tokens live, and a tag is stored, indexed and shown in
+// every picker. Like every tag the value is lower-cased; a URL that cannot be a tag at all (a comma
+// in the path) is sent without one, and the instance's name and tags identify it instead.
 //
 // # Timing
 //
-// Response time is measured on the injected clock from just before the
-// request to the end of reading the body (at most 64 KiB, the same prefix
-// content_match sees), so it includes DNS, connect, TLS and transfer — what
-// a user waits for. The request's own timeout is necessarily real time: it
-// is a deadline on network I/O.
+// Response time is measured on the injected clock from just before the request to the end of
+// reading the body (at most 64 KiB, the same prefix content_match sees), so it includes DNS,
+// connect, TLS and transfer — what a user waits for. The request's own timeout is necessarily real
+// time: it is a deadline on network I/O.
 package httpcheck

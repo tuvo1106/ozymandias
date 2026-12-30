@@ -736,10 +736,8 @@ func TestIngest_ASpansRefusalGivesBackTheBytesToo(t *testing.T) {
 	}
 }
 
-// A request that ends in "try again" (a store failure, a full queue, a shed)
-// stored nothing, so its retry must not be charged twice. Without this a store
-// that is flapping turns the sender's 503s into its own request, byte, span and
-// log-byte 429s.
+// A request that ends in "try again" (a store failure, a full queue, a shed) stored nothing,
+// so its retry must not be charged twice.
 func TestIngest_AFailedRequestGivesBackEverythingItSpent(t *testing.T) {
 	e := newEnv(t, Limits{})
 	key := e.newKey(t, Limits{RequestsPerSec: 2, BytesPerSec: 1000, SpansPerSec: 1, LogBytesPerDay: 1000})

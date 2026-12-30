@@ -15,16 +15,9 @@ import (
 // appends wait milliseconds for a sweep, never seconds.
 const sweepBatch = 200
 
-// Sweep deletes traces first seen more than the retention ago, and edge counters
-// older than that, and returns how many traces it deleted.
-//
-// A trace is deleted whole, found through the first-seen index ('t'), which is
-// keyed by the hour its first span was seen. Its index entries live under
-// (env, service, start) rather than under the trace, so they are recomputed from
-// the spans before those are deleted; that is why the order is read spans,
-// delete indexes, delete spans, delete the first-seen key, and why a crash in the
-// middle is safe: the first-seen key goes last, so the next sweep finds the trace
-// again and the deletes it repeats are no-ops.
+// Sweep deletes traces first seen more than the retention ago, whole, and older edge counters, and
+// returns how many traces went. The first-seen key goes last, so that after a crash the next sweep
+// finds the trace again and repeats the deletes.
 func (s *Store) Sweep(ctx context.Context) (int, error) {
 	if s.closed.Load() {
 		return 0, errors.New("tracestore: closed")

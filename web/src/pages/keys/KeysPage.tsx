@@ -1,9 +1,7 @@
 /**
- * API keys: what each one sent over a window, what it was refused, and how near it is to its
- * limits. Read only: keys are made and revoked with the API, whose answer shows the secret once.
- *
- * With auth off there are no keys, and the page is not in the navigation; someone who follows a
- * link here is told why it is empty.
+ * API keys: what each one sent, what it was refused, and how near it is to its limits. Read only:
+ * the API makes them, and shows the secret once. With auth off there are none, and the page says
+ * so.
  */
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";

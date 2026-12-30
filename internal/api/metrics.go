@@ -140,23 +140,12 @@ func intParam(s string, def int64, name string, errs *[]error) int64 {
 	return v
 }
 
-// writeJSON sends v.
-//
-// It marshals into a buffer *before* writing the status line, because the
-// status cannot be taken back afterwards. Encoding straight to the
-// ResponseWriter turns a marshalling bug into "HTTP 200, zero bytes" — a
-// success the client cannot parse and the server never mentions. That is not
-// hypothetical: it is how a dashboard whose stored JSON ended in a newline
-// presented itself, and it cost an afternoon.
+// writeJSON marshals before it writes the status line, which cannot be taken back: a
+// marshalling error must not be a 200 with no body.
 func writeJSON(w http.ResponseWriter, code int, v any) { _ = writeJSONErr(w, code, v) }
 
-// writeJSONErr is writeJSON for a response assembled from stored bytes, where a
-// marshal failure means a row somebody has to go and find. It answers exactly as
-// writeJSON does and hands the error back so the caller can log it with the id.
-//
-// Without this, an error message naming the dashboard is written and then
-// dropped on the floor — which is what the json.Valid check in dashboards.go was
-// justified by, and what it was not actually doing.
+// writeJSONErr is writeJSON for stored bytes: it also returns the error, for the caller to log
+// with the row's id.
 func writeJSONErr(w http.ResponseWriter, code int, v any) error {
 	body, err := json.Marshal(v)
 	if err != nil {

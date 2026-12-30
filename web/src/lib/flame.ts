@@ -1,33 +1,14 @@
 /**
- * Flame-graph layout: spans in, rectangles out. Pure and DOM-free, so the
- * hard cases (overlapping siblings, orphans, clock skew) are unit tests and
- * the canvas only has to paint what this returns.
+ * Flame-graph layout: spans in, rectangles out, pure and DOM-free.
  *
- * The mental model. A trace is a forest, not a tree: spans arrive from several
- * processes with independent clocks, and a sampled store may hold a child whose
- * parent it never saw. A layout must therefore never throw on, and never lose,
- * a span it is given:
- *  - a span whose parent is absent is an *orphan*. It hangs under a synthetic
- *    "missing parent" node (one per missing id) so it is visible and labelled
- *    instead of silently becoming a second root;
- *  - a span in a parent cycle (corrupt data) is treated as an orphan too;
- *  - a child that starts or ends outside its parent (clock skew between hosts)
- *    is clamped inside it, and the rect says so (`clamped`), because a bar
- *    that overflows its parent reads as a bug in the graph, while a clamp
- *    that is hidden reads as a fact about the code. The one exception is a
- *    consumer span under a producer (arq.enqueue -> arq.job): it is meant to
- *    start after its parent ended, and the distance is the queue wait, drawn
- *    as its own `gap`.
+ * It must never throw on, or lose, a span:
+ * - one whose parent is absent, or in a cycle, hangs under a "missing parent" node;
+ * - one outside its parent (clock skew) is clamped inside it and marked `clamped`. A consumer span
+ *   under a producer is the exception: it starts later by design, and the wait is its `gap`.
  *
- * Rows. Siblings that do not overlap share one row (a sequence of calls looks
- * like a sequence). Siblings that overlap (parallel work) are packed into
- * lanes, each lane below the previous one's whole subtree, so no two rects
- * ever occupy the same cell. This is the rejected alternative to "every
- * span its own row", which is the waterfall and is also offered.
- *
- * x and width are fractions of the trace's duration, in [0, 1]; the canvas
- * multiplies by pixels, and zoom is a window over the same fractions.
- * Everything is iterative: a trace 5000 deep must not overflow the stack.
+ * Siblings that overlap are packed into lanes, each below the previous one's whole subtree. x and
+ * width are fractions of the trace. Everything is iterative: a trace 5000 deep must not overflow
+ * the stack.
  */
 
 /** The fields of a span the layout reads; the wire span has more. */
@@ -378,9 +359,8 @@ export function formatDuration(us: number | null | undefined): string {
 export const DIM_ALPHA = 0.35;
 
 /**
- * A stable colour per service: the hash picks the hue, so a service is the
- * same colour on every page and in both themes. Hues near red are left out,
- * since red marks an error. Light enough for `--color-on-service` text.
+ * A stable colour per service, the same on every page. Hues near red are left out, since red marks
+ * an error.
  */
 export function serviceColor(service: string): string {
   let h = 2166136261;

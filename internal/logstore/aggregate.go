@@ -78,9 +78,8 @@ func (s *Store) scan(ctx context.Context, q logql.Node, from, to, budget int64, 
 // AggSpec describes a histogram: logs counted per time bucket and, optionally,
 // per value of one field.
 type AggSpec struct {
-	// Interval is the bucket width; at least a millisecond. Buckets are
-	// aligned to multiples of it, so two queries over different windows draw
-	// the same bars.
+	// Interval is the bucket width; at least a millisecond. Buckets are aligned to multiples of it,
+	// so two queries over different windows draw the same bars.
 	Interval time.Duration
 	// By is "" (one count per bucket), a reserved key (status, service, ...)
 	// or "@attr.path". Logs without a value count under "".
@@ -100,9 +99,8 @@ type Bucket struct {
 type AggResult struct {
 	Buckets   []Bucket
 	Truncated bool
-	// Overflowed is set when a group-by met more than MaxGroups distinct
-	// values and counted the rest under OtherGroup. Said explicitly because
-	// "(other)" is also a value a log can carry.
+	// Overflowed is set when a group-by met more than MaxGroups distinct values and counted the
+	// rest under OtherGroup. Said explicitly because "(other)" is also a value a log can carry.
 	Overflowed bool
 	Stats      Stats
 }
@@ -195,10 +193,9 @@ type FacetResult struct {
 	Stats     Stats
 }
 
-// Facets counts, for each key ("status", "service", "@http.status", ...), the
-// values among the logs matching q, and returns the top `limit` per key by
-// count (ties by value). A log with several values for an attribute (an
-// array) counts once for each distinct value.
+// Facets counts, for each key ("status", "service", "@http.status", ...), the values among the logs
+// matching q, and returns the top `limit` per key by count (ties by value). A log with several
+// values for an attribute (an array) counts once for each distinct value.
 func (s *Store) Facets(ctx context.Context, q logql.Node, from, to int64, keys []string, limit int) (*FacetResult, error) {
 	if limit <= 0 {
 		limit = 10

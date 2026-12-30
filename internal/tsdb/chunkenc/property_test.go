@@ -7,15 +7,8 @@ import (
 	"pgregory.net/rapid"
 )
 
-// TestChunk_RoundTripProperty is the encoder's whole contract: whatever goes
-// in comes back, bit for bit.
-//
-// "Bit for bit" is the part that needs a property test rather than a handful
-// of examples. The value encoding works on the raw float64 bits, so the cases
-// that break it are the ones nobody writes by hand — a signalling NaN whose
-// payload must survive, negative zero, denormals whose XOR has a long run of
-// leading zeros, and the window-reuse path that only triggers on a particular
-// relationship between two consecutive values.
+// TestChunk_RoundTripProperty is the encoder's whole contract: whatever goes in comes back,
+// bit for bit.
 func TestChunk_RoundTripProperty(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		times := genTimestamps().Draw(t, "times")
@@ -63,13 +56,9 @@ func TestChunk_RoundTripProperty(t *testing.T) {
 	})
 }
 
-// TestChunk_ResumeIsIndistinguishableFromOneRun checks the bit-cursor restore:
-// a chunk written in two halves, with a Bytes/FromBytes/Appender round trip in
-// between, must be byte-identical to the same samples written in one go.
-//
-// This is the bug that made everything after a resumed append decode as
-// garbage, because the cursor was restored to a byte boundary and the padding
-// bits were left in the stream.
+// TestChunk_ResumeIsIndistinguishableFromOneRun checks the bit-cursor restore: a chunk written
+// in two halves, with a Bytes/FromBytes/Appender round trip in between, must be byte-identical
+// to the same samples written in one go.
 func TestChunk_ResumeIsIndistinguishableFromOneRun(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		times := genTimestamps().Draw(t, "times")
@@ -117,10 +106,7 @@ func TestChunk_ResumeIsIndistinguishableFromOneRun(t *testing.T) {
 	})
 }
 
-// TestChunk_TruncationIsAnErrorNotGarbageProperty: every prefix of a real
-// chunk either decodes to a prefix of the samples or reports an error. It must
-// never invent a sample, because a short read is what a damaged file looks
-// like and a fabricated value is worse than a missing one.
+// Every prefix of a real chunk either decodes to a prefix of the samples or reports an error.
 func TestChunk_TruncationIsAnErrorNotGarbageProperty(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		times := genTimestamps().Draw(t, "times")
@@ -200,13 +186,6 @@ func genFloat() *rapid.Generator[float64] {
 }
 
 // TestChunk_ResumeAChunkWithNoSpareCapacity pins a panic.
-//
-// Resuming restores the writer's bit cursor from the reader's. When a chunk
-// ends exactly on a byte boundary the reader has advanced to a byte that does
-// not exist yet, and keeping it unconditionally asked for one byte more than
-// the slice had. With a chunk built by appending there is spare capacity and
-// the stray byte is merely wrong; with a chunk read out of a block there is
-// none, and it panics — in the middle of a query.
 func TestChunk_ResumeAChunkWithNoSpareCapacity(t *testing.T) {
 	c := NewChunk()
 	a, err := c.Appender()

@@ -6,23 +6,8 @@ import (
 	"testing"
 )
 
-// TestChunk_ValueWindowLeadingZeroClamp exercises the boundary of the
-// leading-zero clamp in writeValue.
-//
-// The leading-zero count is stored in five bits, which hold 0..31, so a count
-// of 32 or more is clamped to 31 and the extra zeros are paid for as payload.
-// Get the boundary wrong — `leading > 32` instead of `>= 32` — and a count of
-// exactly 32 is written unclamped: writeBits(32, 5) keeps only the low five
-// bits, so 32 is stored as 0. The decoder then rebuilds the value against a
-// window 32 bits wider than the one it was encoded with, and returns a number
-// that is not the one that went in.
-//
-// Random values almost never land there: it needs the XOR of two consecutive
-// values to fall in [2^31, 2^32), so neither the property test nor the fuzzer
-// had hit it, and mutation testing flagged the comparison as untested.
-//
-// Each case pins the leading-zero count it is testing, so a future change to
-// the values cannot quietly stop exercising the boundary.
+// TestChunk_ValueWindowLeadingZeroClamp exercises the boundary of the leading-zero clamp in
+// writeValue.
 func TestChunk_ValueWindowLeadingZeroClamp(t *testing.T) {
 	const base = 0x3FF0000000000000 // 1.0
 

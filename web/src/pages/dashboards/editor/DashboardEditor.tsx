@@ -1,30 +1,15 @@
 /**
- * The dashboard editor: a draft on a live grid, a panel for whatever is
- * selected, and a save that reports each way it can go.
+ * The dashboard editor: a draft on a live grid, a panel for whatever is selected, and a save.
  *
- * Two routes lead here. `/dashboards/{id}/edit` edits a stored dashboard;
- * `/dashboards/new` starts one — blank, or seeded from a copy of a stored
- * dashboard (`?copy={id}`) or of a template instantiated for a service
- * (`?service={name}&template={template_id}`). The seed is in the URL rather
- * than handed over in router state because router state is gone on reload,
- * and a reload that quietly turned "a copy of Checkout" into a blank page
- * would be the editor concluding "no seed" from "seed not delivered".
+ * `/dashboards/{id}/edit` edits a stored dashboard. `/dashboards/new` starts one, perhaps from
+ * `?copy={id}` or `?service={name}&template={template_id}`: in the URL, because router state is
+ * gone on reload.
  *
- * Either route also takes `?add={query}`: the Metrics Explorer's "Save to
- * dashboard" (ADR-0022). The draft opens with a timeseries widget charting
- * that query added and selected, *unsaved* — the author sees where it lands
- * and saves it through the same save, with the same answers, as any other
- * edit. On `/edit` the parameter is removed once read, or reloading after the
- * save would add the widget a second time; on `/new` it stays, because
- * there it is the seed and nothing has been saved to add it to twice.
+ * `?add={query}` adds an unsaved widget (ADR-0022). On `/edit` it is removed once read, or a reload
+ * after the save would add it twice.
  *
- * **The preview is the real page.** It draws with the same grid, the same
- * batch and the same widgets as the view, from a copy of the draft that
- * follows it once typing pauses — so what the editor shows is what the saved
- * dashboard will show. The pause is visible: a widget whose queries have
- * changed since the preview last asked is dimmed and says it is updating,
- * and its answers are matched to their query text ([[widgetResults]]), so a
- * previous answer is never drawn as the current query's.
+ * The preview is the real page, drawn from a copy of the draft that follows once typing pauses. A
+ * widget it has not caught up with is dimmed.
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useReducer, useState } from "react";
@@ -56,11 +41,8 @@ import { WidgetEditor } from "./WidgetEditor";
 const DATA_KEYS = new Set(["batch", "sketches"]);
 
 /**
- * Whether a save makes this cached query stale: everything under
- * "dashboards" but the preview's batch and sketch entries, whose answers a
- * save does not change. Excluded rather than listed, so a definition query
- * added later is invalidated by default — forgetting it would show the old
- * definition, while forgetting a data key only costs a refetch.
+ * Whether a save makes this cached query stale: everything under "dashboards" but the preview's
+ * data. By exclusion, so that a query added later is refetched by default.
  */
 export function staleAfterSave(queryKey: readonly unknown[]): boolean {
   return queryKey[0] === "dashboards" && !DATA_KEYS.has(String(queryKey[1]));

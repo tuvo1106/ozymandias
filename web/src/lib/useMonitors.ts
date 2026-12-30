@@ -1,10 +1,6 @@
 /**
- * TanStack Query hooks for the monitor pages.
- *
- * Keys hold what is asked, never a resolved timestamp (useMetricsApi.ts):
- * "the last day" re-resolves on each refetch. The list, states and status
- * poll, because a monitor page is looked at during an incident and a stale
- * "OK" there is worse than none.
+ * TanStack Query hooks for the monitor pages. The list, states and status poll: during an incident
+ * a stale "OK" is worse than none.
  */
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useMemo } from "react";
@@ -47,9 +43,8 @@ export function useMonitorList(filter: MonitorFilter): UseQueryResult<StoredMoni
 }
 
 /**
- * Whether a query key is about one monitor: its row, states, events or
- * backtest. By position, as the keys in this file are built, not by "contains
- * the number": a 86400-second span is not monitor 86400.
+ * Whether a query key is about one monitor. By position: a span of 86400 seconds is not monitor
+ * 86400.
  */
 export function isAboutMonitor(key: readonly unknown[], id: number): boolean {
   if (key[0] !== MONITORS_KEY) return false;
@@ -67,10 +62,8 @@ export function isAboutMonitor(key: readonly unknown[], id: number): boolean {
 }
 
 /**
- * One monitor. `poll` is off for the editor, which seeds its draft once: a
- * poll there would only fetch answers the draft never reads. Instead it always
- * fetches on mount, so the draft starts from the server's copy rather than a
- * cached one that may predate someone else's save.
+ * One monitor. `poll` is off for the editor, which seeds its draft once, and then always fetches on
+ * mount: a cached copy may predate someone else's save.
  */
 export function useMonitor(id: number | undefined, poll = true): UseQueryResult<StoredMonitor> {
   return useQuery({
@@ -111,9 +104,8 @@ export function useMonitorEvents(
 }
 
 /**
- * Markers for every monitor transition in a dashboard's window, for the
- * events overlay. Keyed by the window the server evaluated (stable per
- * answer), and only fetched while the overlay is on.
+ * Markers for every monitor transition in a dashboard's window, for the events overlay. Keyed by
+ * the window the server evaluated (stable per answer), and only fetched while the overlay is on.
  */
 export function useEventMarkers(xRange: [number, number] | undefined, enabled: boolean): Marker[] | undefined {
   const q = useQuery({
@@ -157,9 +149,8 @@ export function useValidation(def: MonitorDefinition | undefined): UseQueryResul
 }
 
 /**
- * Backtests a definition over the last day. Only run for a definition the
- * server said is valid: an invalid one is a 400, and the reasons are already
- * on the page from validate.
+ * Backtests a definition over the last day. Only run for a definition the server said is valid: an
+ * invalid one is a 400, and the reasons are already on the page from validate.
  */
 export function useBacktest(def: MonitorDefinition | undefined, id: number | undefined): UseQueryResult<Backtest> {
   return useQuery({

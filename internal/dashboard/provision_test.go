@@ -88,8 +88,7 @@ func TestProvision_OneBadFileDoesNotStopTheRest(t *testing.T) {
 	}
 }
 
-// A uid is what the upsert is keyed on. Defaulting it to the filename would
-// mean renaming the file silently creates a second dashboard.
+// A uid is what the upsert is keyed on.
 func TestProvision_AMissingUIDIsRefusedRatherThanGuessed(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, "orphan.json", def("", "Orphan"))
@@ -120,8 +119,7 @@ func TestProvision_AMissingDirectoryIsNotAFailure(t *testing.T) {
 	}
 }
 
-// A restart that changed nothing is the normal case, and has to be visible as
-// such.
+// A restart that changed nothing is the normal case, and has to be visible as such.
 func TestProvision_ARestartWithNoEditsChangesNothing(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, "home.json", def("home", "Home"))

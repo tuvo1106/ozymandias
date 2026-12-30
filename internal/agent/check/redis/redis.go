@@ -15,8 +15,7 @@ import (
 
 // Config is an instance's settings.
 type Config struct {
-	// Host is the server's name or address, or a unix socket path (starting
-	// with "/"). Required.
+	// Host is the server's name or address, or a unix socket path (starting with "/"). Required.
 	Host string `yaml:"host"`
 	// Port defaults to 6379. A number or a numeric string, because an
 	// autodiscovery label's value is always a string.
@@ -24,9 +23,8 @@ type Config struct {
 	// Username and Password authenticate (Username needs Redis 6 ACLs).
 	Username string `yaml:"username"`
 	Password string `yaml:"password"`
-	// DB is selected after connecting. It does not change what INFO reports
-	// (INFO is server-wide), but a server whose ACL allows only one database
-	// may refuse the connection otherwise.
+	// DB is selected after connecting. It does not change what INFO reports (INFO is server-wide),
+	// but a server whose ACL allows only one database may refuse the connection otherwise.
 	DB collector.Int `yaml:"db"`
 	// Timeout bounds the connection and INFO. Default 5s.
 	Timeout time.Duration `yaml:"timeout"`
@@ -38,27 +36,23 @@ type Check struct {
 	addr  string
 	clock clock.Clock
 	rates *collector.Rates
-	// dbs are the databases INFO keyspace has listed since the last failed
-	// connection. INFO lists only databases with keys, so one emptied by
-	// FLUSHDB or by expiry simply vanishes from it; remembering it lets the
-	// check report 0, the truth, instead of ending the series — an alert
-	// on redis.keys < N would otherwise see no data rather than zero. A
-	// failed connection forgets them: whatever answers next may be another
-	// server. At most maxDBs, which no Redis exceeds (16 by default).
+	// dbs are the databases INFO keyspace has listed since the last failed connection. INFO lists
+	// only databases with keys, so one emptied by FLUSHDB or by expiry simply vanishes from it;
+	// remembering it lets the check report 0, the truth, instead of ending the series — an alert on
+	// redis.keys < N would otherwise see no data rather than zero. A failed connection forgets
+	// them: whatever answers next may be another server. At most maxDBs, which no Redis exceeds (16
+	// by default).
 	dbs map[int]bool
-	// runID is the last INFO's run_id, which Redis draws afresh each time
-	// a server process starts. When it changes another server is answering
-	// (a recreated container on a reused address, a failover), and its
-	// counters are not the old one's to subtract from: the rates start
-	// over, as on a first reading, and the remembered databases with them.
-	// Asked of the server rather than inferred from a failed connection,
-	// so a brief timeout to the same server costs no rate.
+	// runID is the last INFO's run_id, which Redis draws afresh each time a server process starts.
+	// When it changes another server is answering (a recreated container on a reused address, a
+	// failover), and its counters are not the old one's to subtract from: the rates start over, as
+	// on a first reading, and the remembered databases with them. Asked of the server rather than
+	// inferred from a failed connection, so a brief timeout to the same server costs no rate.
 	runID string
 }
 
-// maxDBs bounds the databases remembered. Redis's databases setting is 16
-// by default; a server listing more than this is not one to trust with
-// unbounded memory.
+// maxDBs bounds the databases remembered. Redis's databases setting is 16 by default; a server
+// listing more than this is not one to trust with unbounded memory.
 const maxDBs = 256
 
 var _ collector.Collector = (*Check)(nil)
@@ -101,8 +95,7 @@ func (c *Check) Name() string { return "redis" }
 // Interval implements collector.Collector: the scheduler's default.
 func (c *Check) Interval() time.Duration { return 0 }
 
-// gauges and rates map INFO fields to metric names. Rates are running
-// totals, reported per second.
+// gauges and rates map INFO fields to metric names. Rates are running totals, reported per second.
 var (
 	gauges = []struct{ field, metric string }{
 		{"connected_clients", "redis.net.clients"},
@@ -124,8 +117,7 @@ var (
 	}
 )
 
-// Collect connects, runs INFO, and emits. redis.can_connect is emitted
-// whatever happens.
+// Collect connects, runs INFO, and emits. redis.can_connect is emitted whatever happens.
 func (c *Check) Collect(ctx context.Context, emit collector.Emit) error {
 	now := c.clock.Now()
 	defer c.rates.Sweep(now)

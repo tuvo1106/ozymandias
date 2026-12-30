@@ -5,10 +5,8 @@ import (
 	"testing"
 )
 
-// Add clamps its own indices to ±2^31, so those exact values are the widest a
-// legitimate payload can carry — and AddBin must accept them. Rejecting at the
-// edge would drop the buckets holding the most extreme values a sketch ever
-// records.
+// Add clamps its own indices to ±2^31, so those exact values are the widest a legitimate
+// payload can carry — and AddBin must accept them.
 func TestSketch_AddBinAcceptsTheWidestIndexAddCanProduce(t *testing.T) {
 	for _, tc := range []struct {
 		name  string

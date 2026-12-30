@@ -1,18 +1,9 @@
 /**
- * Create and edit a monitor, with a preview of what it would have done.
+ * Create and edit a monitor, with a preview of what it would have done. Each pause in typing sends
+ * the draft to `validate`, and a valid one is backtested over the last day. Nothing is computed
+ * here from the query text (lib/monitorChart.ts).
  *
- * Every pause in typing sends the draft to `validate`, which answers with the
- * reasons it is invalid or with the levels, the mentions and a dry run at now.
- * A valid draft is then backtested over the last day, and the chart draws what
- * that replay saw: the evaluated line (after the window's reduction, not the
- * raw query), the threshold bands, the window an evaluation at now reads, and
- * a marker at every transition the state machine made. Nothing is computed
- * here from the query text: the server that will run the monitor is the one
- * that says what it would do (lib/monitorChart.ts).
- *
- * A provisioned monitor opens read-only: the server refuses a write to one
- * (409), and the file is where it is changed. The preview still works, so the
- * page doubles as a way to see what a file's monitor does.
+ * A provisioned monitor opens read-only, as the server refuses a write to one.
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -41,14 +32,9 @@ export function EditMonitorPage() {
 }
 
 /**
- * Reads the monitor once, now, and hands that copy to the editor.
- *
- * Now, not from the cache: the detail page's copy may predate someone else's
- * save, and saving a draft of it would undo theirs. Once, and kept: the query
- * can still refetch (a save's invalidation, a reconnect), and if one of those
- * failed, an editor mounted on the query's state would be swapped for the
- * error and the draft lost. The seed is held here instead, so after it is
- * read nothing the query does reaches the editor.
+ * Reads the monitor once, now, and hands that copy to the editor. Not from the cache, which may
+ * predate someone else's save. The seed is held here, so that a later refetch that fails does not
+ * unmount the editor and lose the draft.
  */
 function EditLoader({ id }: { id: number }) {
   const m = useMonitor(id, false);

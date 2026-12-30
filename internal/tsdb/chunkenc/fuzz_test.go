@@ -6,18 +6,6 @@ import (
 )
 
 // FuzzChunk decodes arbitrary bytes as a chunk.
-//
-// The decoder is a bit reader over a non-byte-aligned stream, driven by a
-// sample count in the header and by bucket widths it reads out of the data
-// itself — every one of those is a length the file gets to choose, which is
-// the classic shape of a decoder that can be made to read past its buffer or
-// allocate a gigabyte. A chunk comes off a disk that may have been corrupted
-// or truncated, so "arbitrary bytes" is not a hypothetical input.
-//
-// The contract is only that it does not panic and does not hang: garbage in
-// may perfectly well decode to garbage samples, because a chunk carries no
-// checksum of its own. Its integrity is the block's `chunks.dat` crc32c, one
-// level up.
 func FuzzChunk(f *testing.F) {
 	c := NewChunk()
 	a, err := c.Appender()

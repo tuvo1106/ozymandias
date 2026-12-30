@@ -9,9 +9,8 @@ import (
 // [Not], [Text], [Label] and [Attr]; the unexported method keeps the set
 // closed, so a switch over them is exhaustive by construction.
 type Node interface {
-	// String prints the node as canonical query text: parsing it gives back
-	// an equal tree, which is what lets the API echo a normalized query and
-	// a saved view be compared as text.
+	// String prints the node as canonical query text: parsing it gives back an equal tree, which is
+	// what lets the API echo a normalized query and a saved view be compared as text.
 	String() string
 	node()
 }
@@ -27,9 +26,8 @@ type And struct{ Args []Node }
 // Not negates its operand: `-x` and `NOT x` both build it.
 type Not struct{ X Node }
 
-// Text is a free-text term: a case-insensitive substring of the message or
-// of any string attribute value, with `*` as a wildcard for any run of
-// characters. "*" alone matches every log.
+// Text is a free-text term: a case-insensitive substring of the message or of any string attribute
+// value, with `*` as a wildcard for any run of characters. "*" alone matches every log.
 type Text struct{ Value string }
 
 // Label is a `key:value` term on one of the reserved keys ([ReservedKeys]):
@@ -74,10 +72,9 @@ func (Text) node()  {}
 func (Label) node() {}
 func (Attr) node()  {}
 
-// ReservedKeys are the keys a `key:value` term may use, in the order the UI
-// lists them. Everything else is an attribute and needs the `@` prefix: a
-// bare `error:timeout` is far more likely a mistake than a free-text search,
-// and the parser says so instead of guessing.
+// ReservedKeys are the keys a `key:value` term may use, in the order the UI lists them. Everything
+// else is an attribute and needs the `@` prefix: a bare `error:timeout` is far more likely a
+// mistake than a free-text search, and the parser says so instead of guessing.
 var ReservedKeys = []string{"service", "source", "host", "status", "env", "trace_id"}
 
 func isReserved(k string) bool {

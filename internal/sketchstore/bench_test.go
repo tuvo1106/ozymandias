@@ -84,8 +84,7 @@ func BenchmarkAppend(b *testing.B) {
 	}
 }
 
-// One series' hour: 360 buckets read and decoded, which is what a percentile
-// query pays per series.
+// One series' hour: 360 buckets read and decoded, which is what a percentile query pays per series.
 func BenchmarkReadAnHour(b *testing.B) {
 	s, err := Open(Options{Dir: filepath.Join(b.TempDir(), "sketches")})
 	if err != nil {

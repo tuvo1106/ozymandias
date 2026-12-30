@@ -1,20 +1,9 @@
 /**
- * The metricql editor: a text box that completes what is being typed and
- * underlines where ozyd says the query stops parsing.
+ * The metricql editor: a text box that completes what is typed and underlines where ozyd says the
+ * query stops parsing. Loading does not look like empty, nor "could not check" like valid.
  *
- * Three parts, each owned elsewhere so this file is only wiring:
- * [[completionContext]] decides what position the caret is in,
- * [[useCompletions]] decides what goes there (and whether it can know yet),
- * and [[useQueryValidation]] asks `POST /api/v1/query/validate` about the
- * text. What this file adds is the rendering, and the rule that each state
- * those return has its own picture: a list that is loading does not look
- * like a list that is empty, and a query nobody could check does not look
- * like one that parses.
- *
- * A textarea rather than an input because the grammar allows a query to span
- * lines, and a long filter is easier to read that way. Enter inserts a
- * newline unless a suggestion is highlighted; Tab and Enter take the
- * highlighted one; Ctrl+Space opens the list where it would not open itself.
+ * Enter is a newline unless a suggestion is highlighted; Tab and Enter take it, and Ctrl+Space
+ * opens the list.
  */
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { applyCompletion, type Completion, type CompletionList } from "../../../lib/completions";
@@ -30,10 +19,8 @@ export interface QueryEditorProps {
   /** The dashboard's template variable names, for `$` completion. */
   variables: readonly string[];
   /**
-   * Called on Ctrl+Enter (⌘+Enter on a Mac), for a page where the query is
-   * run rather than followed. Plain Enter stays a newline, or a choice when
-   * the list is open: a query can span lines, and a key that sometimes
-   * inserts and sometimes runs would run half-written queries.
+   * Called on Ctrl+Enter (⌘+Enter), where the query is run. Not on plain Enter, which would run
+   * half-written queries.
    */
   onSubmit?: () => void;
 }
@@ -210,9 +197,8 @@ function Suggestions({
 }
 
 /**
- * The line under the box: what ozyd said about this exact text. One branch
- * per [[ValidationState]], and the switch has no default so a new state is a
- * compile error here rather than a blank line.
+ * The line under the box: what ozyd said about this exact text. One branch per [[ValidationState]],
+ * and the switch has no default so a new state is a compile error here rather than a blank line.
  */
 function Verdict({
   id,
@@ -262,9 +248,8 @@ function Verdict({
 }
 
 /**
- * The text with the character ozyd named underlined. The underline is placed
- * by string index, not by ozyd's byte column — see [[byteColumnToIndex]] —
- * and is left off entirely when the column is not a character of this text.
+ * The text with the character ozyd named underlined, by string index ([[byteColumnToIndex]]), or
+ * without an underline if the column is no character of it.
  */
 function ParseError({ text, verdict }: { text: string; verdict: Extract<ValidationState, { kind: "invalid" }> }) {
   if (verdict.index === undefined) {

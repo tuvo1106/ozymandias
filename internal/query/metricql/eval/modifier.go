@@ -7,11 +7,8 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// applyModifiers runs a query's modifiers in the order written.
-//
-// rollup was consumed earlier — it decides the time aggregation and the grid,
-// both of which had to be known before any sample was read — so what is left
-// here is the three that transform a finished line.
+// applyModifiers runs a query's modifiers in the order written. rollup was consumed when the
+// grid was chosen.
 func applyModifiers(f frame, q *metricql.Query, g grid, kind wire.Kind, st *state) (frame, error) {
 	_, isPercentile := q.Agg.Quantile()
 	for _, m := range q.Modifiers {
@@ -49,9 +46,8 @@ func applyModifiers(f frame, q *metricql.Query, g grid, kind wire.Kind, st *stat
 	return f, nil
 }
 
-// rateApplies refuses as_rate and as_count on a metric where the answer would
-// be a number with no meaning. Dividing a temperature by sixty is arithmetic,
-// not a rate.
+// rateApplies refuses as_rate and as_count on a metric where the answer would be a number with no
+// meaning. Dividing a temperature by sixty is arithmetic, not a rate.
 func rateApplies(q *metricql.Query, mod metricql.ModKind, kind wire.Kind) error {
 	switch kind {
 	case wire.KindCount, wire.KindRate:
@@ -75,24 +71,11 @@ const (
 	fillLinear fillMode = "linear"
 )
 
-// fill replaces null buckets in place.
+// fill replaces null buckets in place. limit, in seconds, is a distance from real data and not
+// a gap length: `fill(last, 300)` fills five minutes of any gap. Zero is no bound.
 //
-// limit, in seconds, bounds how far a filled bucket may be from the real data
-// behind it: a gauge that stopped reporting an hour ago should not still be
-// drawn at its last value. It is a distance per bucket, not a maximum gap
-// length — a twenty-minute hole with `fill(last, 300)` is filled for five
-// minutes and then stops, which is what "fill for up to five minutes" means.
-// Zero is no bound, which is what `.fill(last)` alone asks for. It applies to
-// **every** mode including `zero`: drawing a flat zero line forever after a
-// series stopped reporting is the most misleading of the four, because it
-// looks like a measurement of nothing happening rather than an absence of
-// measurement.
-//
-// A run of nulls at the *start* of the window has nothing behind it, so `last`
-// and `linear` leave it alone: inventing a value there would be inventing
-// history. `linear` likewise leaves a trailing run alone — there is no second
-// point to interpolate towards, and continuing the last slope off the end of
-// the data is extrapolation dressed as measurement.
+// `last` and `linear` leave a leading run alone, and `linear` a trailing one: there is no
+// value to go from.
 func fill(f frame, mode fillMode, limit int64, g grid) {
 	if mode == fillNull || mode == "" {
 		return

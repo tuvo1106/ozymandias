@@ -19,13 +19,12 @@ func goldenBlocks() [][]rawEntry {
 	}
 }
 
-// What a golden is for here: the compressed bytes depend on the zstd library's
-// version, so this does not compare them. It checks that the committed file,
-// written once, still reads: that a future reader can open a v1 chunk, finds
-// the same blocks, and decodes the same entries. The bytes that are the
-// format's own (the header, the index and the trailer) are checked exactly in
-// TestGolden_LayoutBytes. Regenerate with -update-golden and treat needing to
-// as a format change that needs a version bump and a note in docs/formats.
+// What a golden is for here: the compressed bytes depend on the zstd library's version, so this
+// does not compare them. It checks that the committed file, written once, still reads: that a
+// future reader can open a v1 chunk, finds the same blocks, and decodes the same entries. The bytes
+// that are the format's own (the header, the index and the trailer) are checked exactly in
+// TestGolden_LayoutBytes. Regenerate with -update-golden and treat needing to as a format change
+// that needs a version bump and a note in docs/formats.
 func TestGolden_V1ChunkStillReads(t *testing.T) {
 	path := filepath.Join("testdata", "golden", "v1.chunk")
 	if *updateGolden {
@@ -121,11 +120,9 @@ func writeChunkWithBlooms(t testing.TB, dir string, blocks [][]rawEntry) string 
 	return path
 }
 
-// The v2 golden pins what v2 adds: the 44-byte block header, the 48-byte index
-// entry, and the filter bytes themselves, which depend on no compression
-// library, only on this repo's tokenizer and hash. If the filter's contents
-// change, every existing v2 chunk would answer differently, so that is a format
-// change with a version bump, and this test is what says so.
+// The v2 golden pins what v2 adds: the 44-byte block header, the 48-byte index entry, and the
+// filter bytes themselves, which depend on no compression library, only on this repo's
+// tokenizer and hash.
 func TestGolden_V2ChunkStillReadsAndItsFiltersAreByteStable(t *testing.T) {
 	path := filepath.Join("testdata", "golden", "v2.chunk")
 	if *updateGolden {

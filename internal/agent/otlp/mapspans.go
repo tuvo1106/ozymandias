@@ -17,9 +17,8 @@ import (
 // that did not say what it is.
 const unknownService = "unknown_service"
 
-// resourceKeep is the resource attributes copied onto every span. The rest
-// (process ids, command lines, SDK versions) would be repeated on each one, and
-// a command line can hold a secret.
+// resourceKeep is the resource attributes copied onto every span. The rest (process ids, command
+// lines, SDK versions) would be repeated on each one, and a command line can hold a secret.
 var resourceKeep = map[string]bool{
 	"service.namespace": true, "service.instance.id": true, "host.name": true,
 	"container.id": true, "k8s.pod.name": true, "telemetry.sdk.language": true,
@@ -194,11 +193,8 @@ func (m *mapper) spans(b batch[span], opts wire.DecodeOptions) ([][]wire.Span, [
 	return chunks, refused
 }
 
-// entrySpan reports whether s is where work enters its service, which is what
-// request statistics count. The sender knows whether the parent is remote, and
-// newer SDKs say so. Otherwise: a parent in the same request belongs to the same
-// process, and of the spans whose parent is not here, only a server or consumer
-// span can have a remote one. The rest had their parent sent in another batch.
+// entrySpan reports whether s is where work enters its service. Where the sender does not say so, a
+// span whose parent is not in the request is one only if it is a server or consumer span.
 func entrySpan(s *span, here map[string]bool) bool {
 	switch {
 	case parent(s) == "":
@@ -315,8 +311,7 @@ func (m *mapper) leftovers(sp *wire.Span, a attributes) {
 	maps.Copy(sp.Meta, meta)
 }
 
-// trim removes entries past max, in key order so that it is the same ones every
-// time.
+// trim removes entries past max, in key order so that it is the same ones every time.
 func trim[V any](m map[string]V, max int) {
 	if len(m) <= max {
 		return

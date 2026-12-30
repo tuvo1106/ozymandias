@@ -1,18 +1,7 @@
 /**
- * The twelve-column grid a dashboard is laid out on.
- *
- * CSS grid rather than absolute positioning: the definition already speaks in
- * cells (`{x, y, w, h}`), which is the same model `grid-column` and `grid-row`
- * use, so the translation is arithmetic rather than layout code. It also means
- * the browser handles what happens when the window is narrower than twelve
- * usable columns, and a dashboard prints.
- *
- * Rows are a fixed pixel height because charts need one: uPlot draws to a
- * canvas of a given size, so "as tall as the content" is not available to us.
- * The grid stops at the cell, though: how much of a cell is left for a canvas
- * depends on whether that widget has a title, a warnings row and a legend, and
- * a constant here that tried to guess clipped the legend off every chart with
- * a warning above it. Each chart measures the box it was given instead.
+ * The twelve-column grid a dashboard is laid out on: CSS grid, which speaks in cells as the
+ * definition does. Rows have a fixed height because uPlot's canvas needs one, and each chart
+ * measures the box it is given.
  */
 import type { Marker } from "../../lib/annotations";
 import { useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
@@ -71,16 +60,13 @@ export interface GridEditing {
   selected: string | undefined;
   onSelect: (id: string) => void;
   /**
-   * A new layout for a widget. `settle` is false while a drag is in
-   * progress and true when it ends — the moment collisions are resolved,
-   * so widgets are not shoved around under a pointer that is still moving.
+   * A new layout for a widget. `settle` is false during a drag; collisions are resolved only when
+   * it ends.
    */
   onLayout: (id: string, layout: Layout, settle: boolean) => void;
   /**
-   * Widgets whose preview is for an older version of their queries than the
-   * editor holds — the preview asks after typing pauses, so for a moment
-   * the two differ, and the widget says so rather than presenting the old
-   * answer as the new one's.
+   * Widgets whose queries changed since the preview last asked. They say so, rather than pass an
+   * old answer off as the new one's.
    */
   stale: ReadonlySet<string>;
 }
@@ -89,17 +75,8 @@ export interface GridEditing {
 const GAP = 8;
 
 /**
- * A widget this build does not know how to draw.
- *
- * The table below is total over the union, but the union is this bundle's idea
- * of the types — and the client validates `type` only as "a string", because
- * the server is the one that validates definitions. A server newer than the
- * page, or a definition that reached the store some other way, therefore
- * produces a type with no renderer. Without this, `<undefined />` throws during
- * render and React Router's default boundary replaces the whole application,
- * sidebar included, with "Unexpected Application Error" — one unrecognised
- * widget destroying the page that the rest of this file works to keep isolated
- * (ADR-0017).
+ * A widget this build does not know how to draw: the server may be newer than the page. Without it
+ * the render would throw and take the whole app down (ADR-0017).
  */
 function UnknownWidget({ widget }: WidgetProps) {
   return (
@@ -110,11 +87,7 @@ function UnknownWidget({ widget }: WidgetProps) {
   );
 }
 
-/**
- * One renderer per widget type, as a table rather than a switch: the compiler
- * then requires an entry for every member of the union, so adding a type to
- * the definition fails here instead of rendering a blank square.
- */
+/** One renderer per widget type. A table, so that a new type fails to compile here. */
 const RENDERERS: Record<
   Widget["type"],
   (props: WidgetProps) => React.ReactElement
@@ -194,13 +167,8 @@ export function DashboardGrid({
 }
 
 /**
- * The move bar and resize corner the editor puts on a widget.
- *
- * Pointer drags are measured against the grid's own width, so a cell is
- * whatever the browser made it; [[cellDelta]] turns pixels into cells and
- * [[moveBy]] / [[resizeBy]] keep the result on the grid. Both handles are
- * buttons and take the arrow keys, which is what makes the grid usable
- * without a mouse — and testable without layout.
+ * The move bar and resize corner the editor puts on a widget. Both are buttons and take the arrow
+ * keys.
  */
 function EditHandles({
   widget,

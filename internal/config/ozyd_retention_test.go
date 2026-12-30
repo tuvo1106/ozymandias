@@ -6,14 +6,6 @@ import (
 	"time"
 )
 
-// TestStorage_RetentionZeroIsRejected.
-//
-// `retention: 0` read as "off" — max_bytes, two fields below it, uses zero for
-// exactly that — but Validate never looked at the field and db.Options mapped
-// an unset Retention to the 15-day default. An operator who meant "keep
-// everything" got a store that silently started deleting blocks after a
-// fortnight, with nothing in the log to say so. Negative is the way to say
-// "keep everything"; zero now says nothing at all, loudly.
 func TestStorage_RetentionZeroIsRejected(t *testing.T) {
 	s := DefaultOzyd().Storage
 	s.Retention = 0

@@ -28,9 +28,8 @@ const (
 	// statement is evidence, and losing its tail beats losing the span.
 	MaxResourceLen  = 5000
 	MaxMetaValueLen = 5000
-	// MaxMetaKeyLen bounds a meta or metrics key; MaxMetaEntries and
-	// MaxMetricEntries bound how many a span carries (extra ones are dropped,
-	// in key order, and counted by the receiver).
+	// MaxMetaKeyLen bounds a meta or metrics key; MaxMetaEntries and MaxMetricEntries bound how
+	// many a span carries (extra ones are dropped, in key order, and counted by the receiver).
 	MaxMetaKeyLen    = 100
 	MaxMetaEntries   = 100
 	MaxMetricEntries = 50
@@ -123,11 +122,10 @@ func (r SpanRejection) String() string {
 	return fmt.Sprintf("traces[%d][%d]: %s", r.Chunk, r.Index, r.Reason)
 }
 
-// DecodeTraces parses a §B body. Each span is validated and normalized on its
-// own: the valid ones come back as chunks (a chunk with every span refused is
-// omitted), the invalid ones as rejections, and the error is for a body that is
-// not a traces payload at all. Chunk boundaries are kept because they mean
-// something: the spans of a chunk finished together in one process.
+// DecodeTraces parses a §B body. Each span is validated and normalized on its own: the valid ones
+// come back as chunks (a chunk with every span refused is omitted), the invalid ones as rejections,
+// and the error is for a body that is not a traces payload at all. Chunk boundaries are kept
+// because they mean something: the spans of a chunk finished together in one process.
 func DecodeTraces(body []byte, opts DecodeOptions) ([]TracerInfo, [][]Span, []SpanRejection, error) {
 	var raw struct {
 		Tracer TracerInfo          `json:"tracer"`
@@ -340,12 +338,11 @@ func truncRunes(s string, n int) string {
 // uses for head sampling, so that a trace's decision depends on its id alone.
 const SamplingMultiplier uint64 = 1111111111111111111
 
-// SampleKeep is the head-sampling decision for a trace at a rate in [0, 1]: keep
-// when (low 64 bits of the trace id * SamplingMultiplier) mod 2^64 is below
-// rate * 2^64. It is a pure function of (trace_id, rate), so every service in a
-// trace, in any language, agrees without talking to each other; the Python, Node
-// and Go suites check the same vectors (testdata/traces/sampling.json). rate <= 0
-// never keeps and rate >= 1 always does, whatever the id.
+// SampleKeep is the head-sampling decision for a trace at a rate in [0, 1]: keep when (low 64 bits
+// of the trace id * SamplingMultiplier) mod 2^64 is below rate * 2^64. It is a pure function of
+// (trace_id, rate), so every service in a trace, in any language, agrees without talking to each
+// other; the Python, Node and Go suites check the same vectors (testdata/traces/sampling.json).
+// rate <= 0 never keeps and rate >= 1 always does, whatever the id.
 func SampleKeep(traceID string, rate float64) bool {
 	if !(rate > 0) {
 		return false

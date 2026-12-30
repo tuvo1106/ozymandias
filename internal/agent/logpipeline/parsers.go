@@ -43,15 +43,9 @@ func (jsonParser) parse(line string, p *parsed) bool {
 	return true
 }
 
-// grok is a regular expression with named groups: each group becomes a field.
-// A group named with a type suffix is converted (`ms_int` becomes the integer
-// field `ms`, `elapsed_float` a float), because "12" the string and 12 the
-// number answer different queries (`@ms:>10`), and a regex can only capture
-// text. Message, if set, builds the message from the fields: `${method} ${path}`.
-//
-// Go's regexp is RE2, which cannot backtrack, so a pattern cannot be made to
-// take exponential time on a hostile line — the property that matters for an
-// agent parsing text it does not control.
+// grok is a regular expression whose named groups become fields. A type suffix converts one:
+// `ms_int` is the integer `ms`. Message, if set, builds the message: `${method} ${path}`. RE2
+// cannot backtrack, so a hostile line cannot make it slow.
 type grok struct {
 	id      string
 	re      *regexp.Regexp
@@ -109,12 +103,10 @@ func expandTemplate(t string, fields map[string]any) string {
 	})
 }
 
-// GrokSpec is a custom pattern from configuration, tried before the built-in
-// ones for its source.
+// GrokSpec is a custom pattern from configuration, tried before the built-in ones for its source.
 type GrokSpec struct {
-	// Pattern is a regular expression with named groups. Names ending in
-	// _int or _float are converted; message, level, timestamp, trace_id and
-	// span_id feed the log's own fields.
+	// Pattern is a regular expression with named groups. Names ending in _int or _float are
+	// converted; message, level, timestamp, trace_id and span_id feed the log's own fields.
 	Pattern string `yaml:"pattern"`
 	// Message builds the message from the fields: "${method} ${path}".
 	Message string `yaml:"message"`
@@ -128,14 +120,12 @@ func newGrok(id, pattern, message string) (*grok, error) {
 	return &grok{id: id, re: re, message: message}, nil
 }
 
-// The message group is (?s:.*) so that a multi-line event (a traceback the
-// tailer joined to its first line) still matches its first line's pattern, with
-// the whole of it as the message.
+// The message group is (?s:.*) so that a multi-line event (a traceback the tailer joined to its
+// first line) still matches its first line's pattern, with the whole of it as the message.
 //
-// The built-in patterns. Each is anchored and ordered most specific first
-// within its source, because the first that matches wins: uvicorn's access
-// line is also an `INFO: …` line, so the access pattern must be tried before
-// the generic one.
+// The built-in patterns. Each is anchored and ordered most specific first within its source,
+// because the first that matches wins: uvicorn's access line is also an `INFO: …` line, so the
+// access pattern must be tried before the generic one.
 const levels = `DEBUG|INFO|WARNING|WARN|ERROR|CRITICAL|FATAL`
 
 var builtinGroks = map[string]struct{ pattern, message string }{

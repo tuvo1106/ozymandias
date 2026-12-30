@@ -14,9 +14,7 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb/wal"
 )
 
-// mustSelect is [Head.Select] for a test that has no reason to expect a
-// decode error. Select reports one rather than returning a short read, so
-// every call site has to say which it is.
+// mustSelect is [Head.Select] for a test that has no reason to expect a decode error.
 func mustSelect(t interface {
 	Helper()
 	Fatalf(string, ...any)
@@ -52,11 +50,8 @@ func appendOne(h *Head, r tsdb.SeriesRef, t int64, v float64) error {
 	return nil
 }
 
-// TestHead_SelectReportsACorruptChunkInsteadOfAShortRead guards against a silent
-// data loss with two durable copies. The caller cannot tell a chunk that failed to
-// decode from a series that is genuinely that short — and the caller is the block
-// cut, which writes a block from exactly this snapshot and then truncates the head
-// and the write-ahead log to match.
+// TestHead_SelectReportsACorruptChunkInsteadOfAShortRead guards against a silent data loss
+// with two durable copies.
 func TestHead_SelectReportsACorruptChunkInsteadOfAShortRead(t *testing.T) {
 	h := New(Options{BlockRange: 1000})
 	r := ref("m", "env:prod")
@@ -762,10 +757,8 @@ func TestHead_AFailedLogWriteCreatesNoSeries(t *testing.T) {
 	}
 }
 
-// Every checkpoint keeps the series records, so after a restart the head
-// holds series whose samples a block took long ago. Replay keeps them — one
-// that reports again must reuse its logged id, not write a new record each
-// restart — and the cardinality counts must not see them.
+// Every checkpoint keeps the series records, so after a restart the head holds series whose
+// samples a block took long ago.
 func TestHead_ReplayedDormantSeriesAreKeptButNotCounted(t *testing.T) {
 	dir := t.TempDir()
 	w, err := wal.Open(wal.Options{Dir: dir})

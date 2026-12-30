@@ -131,13 +131,8 @@ type querier interface {
 	QueryContext(ctx context.Context, q string, args ...any) (*sql.Rows, error)
 }
 
-// Append stores a batch in one transaction.
-//
-// Samples are append-only (ADR-0011): a sample newer than the series' newest
-// is stored, an exact repeat of it is a no-op so agent retries are idempotent,
-// and anything else at or before it is rejected. The store could overwrite —
-// it is SQL — but then it would stop being a faithful oracle for the TSDB,
-// which physically cannot.
+// Append stores a batch in one transaction, append-only as ADR-0011 says. SQL could overwrite, but
+// this store is the oracle for the TSDB, which cannot.
 func (s *Store) Append(ctx context.Context, batch []tsdb.SeriesSamples) (tsdb.AppendResult, error) {
 	var res tsdb.AppendResult
 	s.mu.Lock()
@@ -334,9 +329,8 @@ func (s *Store) strings(ctx context.Context, q string, args ...any) ([]string, e
 	return query(ctx, s.db, func(r *sql.Rows) (v string, err error) { return v, r.Scan(&v) }, q, args...)
 }
 
-// SeriesCounts returns every metric starting with prefix with its series
-// count, sorted by metric. A series row is unique by key, so COUNT(*) is
-// already a count of distinct series.
+// SeriesCounts returns every metric starting with prefix with its series count, sorted by metric. A
+// series row is unique by key, so COUNT(*) is already a count of distinct series.
 func (s *Store) SeriesCounts(ctx context.Context, prefix string) ([]tsdb.MetricSeriesCount, error) {
 	return query(ctx, s.db, func(r *sql.Rows) (c tsdb.MetricSeriesCount, err error) {
 		return c, r.Scan(&c.Metric, &c.Series)
@@ -344,11 +338,10 @@ func (s *Store) SeriesCounts(ctx context.Context, prefix string) ([]tsdb.MetricS
 		len(prefix), prefix)
 }
 
-// TagCardinality returns metric's series count and each tag key of its
-// series, sorted, with the series that carry it and its distinct non-empty
-// values. DISTINCT on the series id because a series may carry one key twice
-// (`env:a,env:b`). Both queries run in one read transaction, so an append
-// between them cannot make a key's series outnumber the metric's.
+// TagCardinality returns metric's series count and each tag key of its series, sorted, with the
+// series that carry it and its distinct non-empty values. DISTINCT on the series id because a
+// series may carry one key twice (`env:a,env:b`). Both queries run in one read transaction, so an
+// append between them cannot make a key's series outnumber the metric's.
 func (s *Store) TagCardinality(ctx context.Context, metric string) (tsdb.MetricTagCardinality, error) {
 	var out tsdb.MetricTagCardinality
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})

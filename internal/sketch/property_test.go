@@ -8,10 +8,7 @@ import (
 	"pgregory.net/rapid"
 )
 
-// genValue draws observations across a wide but realistic range. Latencies,
-// payload sizes and queue depths all live here, and the range deliberately
-// spans several orders of magnitude, because that is the case a fixed-width
-// histogram cannot serve and this one must.
+// genValue draws observations across a wide but realistic range.
 func genValue() *rapid.Generator[float64] {
 	return rapid.Custom(func(t *rapid.T) float64 {
 		exp := rapid.IntRange(-6, 9).Draw(t, "exp")
@@ -33,8 +30,6 @@ func sketchOf(t *rapid.T, values []float64) *Sketch {
 	return s
 }
 
-// TestProperty_QuantileIsWithinAlpha. The one guarantee the package makes, on
-// arbitrary input rather than the shapes a test author thought of.
 func TestProperty_QuantileIsWithinAlpha(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		values := rapid.SliceOfN(genValue(), 1, 500).Draw(t, "values")
@@ -58,9 +53,6 @@ func TestProperty_QuantileIsWithinAlpha(t *testing.T) {
 	})
 }
 
-// TestProperty_MergeEqualsSketchOfTheConcatenation. Splitting observations
-// across sketches and merging must be indistinguishable from never having
-// split them — this is what lets a query combine hosts and intervals freely.
 func TestProperty_MergeEqualsSketchOfTheConcatenation(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		left := rapid.SliceOfN(genValue(), 0, 200).Draw(t, "left")
@@ -95,9 +87,6 @@ func TestProperty_MergeEqualsSketchOfTheConcatenation(t *testing.T) {
 	})
 }
 
-// TestProperty_MergeIsCommutativeAndAssociative. A query merges whatever the
-// storage hands it, in whatever order — by host, by block, by time — so the
-// order must not be visible in the answer.
 func TestProperty_MergeIsCommutativeAndAssociative(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		a := rapid.SliceOfN(genValue(), 0, 100).Draw(t, "a")
@@ -132,10 +121,6 @@ func TestProperty_MergeIsCommutativeAndAssociative(t *testing.T) {
 	})
 }
 
-// TestProperty_BinsRoundTripThroughTheAccessors. The wire encoder and the
-// on-disk encoding both rebuild a sketch from its bins plus its aggregates, so
-// that path has to reproduce the original exactly — not within alpha, exactly,
-// because no new bucketing happens.
 func TestProperty_BinsRoundTripThroughTheAccessors(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		values := rapid.SliceOfN(genValue(), 1, 300).Draw(t, "values")
@@ -170,12 +155,6 @@ func TestProperty_BinsRoundTripThroughTheAccessors(t *testing.T) {
 }
 
 // The store's own invariants, driven by raw bucket indices rather than values.
-//
-// This exists because genValue above cannot reach the collapse: its range spans
-// 10^15, and MaxBins buckets at the default gamma span nearer 10^17, so every
-// sketch the value-level properties build fits comfortably. Indices reach it in
-// two adds. No weight is ever lost — collapse folds counts into the floor
-// bucket, it does not drop them.
 func TestProperty_StoreKeepsItsInvariants(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		indices := rapid.SliceOfN(rapid.IntRange(-20_000, 20_000), 1, 200).Draw(t, "indices")
@@ -202,10 +181,8 @@ func TestProperty_StoreKeepsItsInvariants(t *testing.T) {
 	})
 }
 
-// Merging must be indistinguishable from adding the source bucket by bucket,
-// including when the union is wider than MaxBins and the destination has to
-// collapse. Merge pre-sizes the destination in one step, so it reaches that
-// decision by a different route than repeated adds do.
+// Merging must be indistinguishable from adding the source bucket by bucket, including when
+// the union is wider than MaxBins and the destination has to collapse.
 func TestProperty_MergeAgreesWithBucketByBucketAdds(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		dstIdx := rapid.SliceOfN(rapid.IntRange(-20_000, 20_000), 0, 50).Draw(t, "dst")

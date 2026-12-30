@@ -1,10 +1,6 @@
 /**
- * The two routes that put a dashboard on screen: one stored by id, and one
- * template instantiated for a service.
- *
- * They share [[DashboardView]] and differ only in where the definition comes
- * from, which is the whole point of instantiating on the server — the UI draws
- * a definition and does not care that this one was never stored.
+ * The two routes that show a dashboard: one stored by id, and one template instantiated for a
+ * service. They differ only in where the definition comes from.
  */
 import { Link, useParams } from "react-router";
 import { useDashboard, useServiceDashboards } from "../../lib/useDashboards";
@@ -56,11 +52,7 @@ export function StoredDashboardPage() {
 }
 
 /**
- * Every template instantiated for one service.
- *
- * A list, because nothing says a deployment has one template. They are stacked
- * rather than tabbed: two service overviews are meant to be read together, and
- * a tab hides half of what the page is for.
+ * Every template instantiated for one service, stacked, since they are meant to be read together.
  */
 export function ServiceDashboardPage() {
   const { name = "" } = useParams();

@@ -7,9 +7,7 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb/wal"
 )
 
-// A log is written, closed, and replayed — which is exactly what a restart
-// does. Records are opaque to the log: it frames and checksums them, and the
-// type byte is the caller's to interpret.
+// A log is written, closed, and replayed — which is exactly what a restart does.
 func ExampleWAL() {
 	dir, err := os.MkdirTemp("", "wal-example")
 	if err != nil {

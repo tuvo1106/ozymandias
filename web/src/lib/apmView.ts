@@ -1,14 +1,6 @@
 /**
- * Pure view helpers for the APM pages: sorting and formatting the RED tables,
- * the sparkline path, the duration scatter's coordinates and the service map's
- * layered layout. Kept out of the components so the rules (what a missing
- * latency looks like, how a cycle is laid out) are unit-tested, as the Log
- * Explorer's are in logsView.ts.
- *
- * One rule runs through all of it: a missing value is not zero. A service whose
- * window holds no latency sketches has `p95_ms: null`, and every function here
- * shows that as "—" and sorts it after every real number, in either direction.
- * A "0 ms" there would read as the fastest service in the fleet.
+ * Pure view helpers for the APM pages. A missing value is not zero: a null latency is shown as "—"
+ * and sorts after every number, either way. "0 ms" would read as the fastest service.
  */
 import type { MapEdge, MapNode, RedRow, TraceSummary } from "./apmApi";
 
@@ -72,9 +64,8 @@ export function fmtCount(n: number | null | undefined): string {
 }
 
 /**
- * Points for an SVG polyline of `values` in a `w` x `h` box. Needs two points
- * to be a line, so fewer give "" and the caller shows its empty state. A flat
- * series is drawn mid-height rather than dividing by a zero range.
+ * Points for an SVG polyline of `values` in a `w` x `h` box, or "" for fewer than two. A flat
+ * series is drawn mid-height.
  */
 export function sparkPoints(values: readonly number[], w: number, h: number, pad = 1): string {
   if (values.length < 2) return "";
@@ -109,11 +100,8 @@ export interface Scatter {
 }
 
 /**
- * Places traces on a time (linear) by duration (log) plane. Durations span
- * orders of magnitude (a cache hit and a timeout share a service), so a linear
- * axis would flatten all but the outliers onto the floor. A zero or missing
- * duration is lifted to 1µs for the log; times outside the window are clamped
- * to its edge rather than dropped, since a trace the search returned is in it.
+ * Places traces on a time (linear) by duration (log) plane. A zero duration is lifted to 1µs, and a
+ * time outside the window is clamped to its edge.
  */
 export function scatterLayout(traces: readonly TraceSummary[], win: { from: number; to: number }): Scatter {
   if (traces.length === 0) return { points: [], minUs: 1, maxUs: 1 };
@@ -171,15 +159,8 @@ export function edgeColor(errorRate: number): string {
 }
 
 /**
- * Lays the service graph out in layers, callers left of callees: a service's
- * layer is the longest call chain that reaches it. A force-directed layout was
- * the alternative; layers are deterministic (the same data draws the same map,
- * so a refresh does not make it dance), need no iteration to test, and read
- * as the direction of the calls. Cycles (A calls B calls A) would make "longest
- * chain" infinite, so the relaxation runs at most one pass per node and an
- * edge that keeps lengthening a cycle simply stops. Services that appear
- * only in an edge are added as nodes; a service nothing calls and that calls
- * nothing still gets a place, in layer 0.
+ * Lays the service graph out in layers, callers left of callees. Deterministic, so a refresh does
+ * not move it. The relaxation runs at most one pass per node, because a cycle has no longest chain.
  */
 export function layoutMap(nodes: readonly MapNode[], edges: readonly MapEdge[], width: number, height: number): MapLayout {
   const byName = new Map<string, MapNode>(nodes.map((n) => [n.service, n]));

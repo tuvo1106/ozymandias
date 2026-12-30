@@ -37,9 +37,8 @@ var fragments = []string{
 	"KEY=v", "Key: v", "ſecret=x", "Key=v", "tоken=x" /* cyrillic o */, "pássword=x", "テスト=token", "émail@example.test",
 }
 
-// The property that makes the prefilters safe: for any string, the filtered
-// redactor returns exactly what the unfiltered one does. If a filter ever says
-// "cannot match" for a string a rule would change, this fails and shows it.
+// The property that makes the prefilters safe: for any string, the filtered redactor returns
+// exactly what the unfiltered one does.
 func TestRedactPrefilter_NeverSkipsARuleThatWouldChangeTheString(t *testing.T) {
 	filtered, plain := unfiltered(t, RedactConfig{})
 	seps := []string{" ", "", "\n", "&", "?", "=", ":", `"`, ", "}
@@ -114,10 +113,9 @@ func TestRedactPrefilter_FoldedNonASCIISpellingsStillRedact(t *testing.T) {
 	}
 }
 
-// Arbitrary strings over an alphabet built from the rules' own vocabulary: every
-// letter of every secret word in both cases, every member of the two fold orbits,
-// the separators and the structural characters. Where the fragment list above
-// tests realistic lines, this one reaches shapes nobody wrote down.
+// Arbitrary strings over an alphabet built from the rules' own vocabulary: every letter of
+// every secret word in both cases, every member of the two fold orbits, the separators and the
+// structural characters.
 func TestRedactPrefilter_AgreesWithThePlainRulesOnArbitraryText(t *testing.T) {
 	filtered, plain := unfiltered(t, RedactConfig{})
 	alphabet := []rune("abcdeghikmnoprstuyKS" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ" + "\u212A\u017F" + "=:?&@.-_ \"'[]{}>,;/\\é日😀" + "0123456789")

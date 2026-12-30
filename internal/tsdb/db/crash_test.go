@@ -22,21 +22,7 @@ const (
 	crashBatch = 50                       // samples per Append, so one fsync covers 50
 )
 
-// TestDB_CrashLoop kills a real process, fifty times, at a moment it cannot
-// prepare for.
-//
-// Every other crash test in this package simulates: it reopens a directory
-// without closing it, or corrupts a file by hand. Those cover the states we
-// thought of. This covers the ones we did not, by forking this same test
-// binary, letting it append and cut and compact as fast as it can, and sending
-// SIGKILL somewhere in the middle — no deferred Close, no final sync, no
-// unwinding. Whatever is on disk afterwards is what a power cut would leave.
-//
-// The child writes one strictly increasing series, so the invariant is sharp:
-// what comes back must be a *prefix* of what it wrote. A missing sample in the
-// middle is a hole, a repeated one is a duplicate, and an extra one is data
-// the store invented — a prefix check catches all three at once, without the
-// parent having to know how far the child got.
+// TestDB_CrashLoop kills a real process, fifty times, at a moment it cannot prepare for.
 func TestDB_CrashLoop(t *testing.T) {
 	if os.Getenv(crashDirEnv) != "" {
 		t.Skip("child process: TestDB_CrashChild is the one to run")

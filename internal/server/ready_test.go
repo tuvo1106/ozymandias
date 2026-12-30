@@ -52,10 +52,9 @@ func TestReadyz_ReadyWhenEveryStoreIsOpenAndWritable(t *testing.T) {
 	}
 }
 
-// The case /readyz exists for: a store that has stopped itself is not ready, and
-// the process is still alive, so /healthz must stay green (a restart is the fix,
-// and a liveness failure would be what asks for it, but that is the
-// orchestrator's call on /readyz's evidence, not ours).
+// The case /readyz exists for: a store that has stopped itself is not ready, and the process is
+// still alive, so /healthz must stay green (a restart is the fix, and a liveness failure would be
+// what asks for it, but that is the orchestrator's call on /readyz's evidence, not ours).
 func TestReadyz_AStoppedStoreIsNotReadyButIsStillHealthy(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.Pipeline.Mode = config.PipelineDirect

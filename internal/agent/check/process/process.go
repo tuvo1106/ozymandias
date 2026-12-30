@@ -59,11 +59,10 @@ type Usage struct {
 	FDsOK   bool
 }
 
-// Fields says which of a [Proc]'s texts a listing must read. Each is one
-// read per process (/proc/<pid>/comm, /proc/<pid>/cmdline on Linux), over
-// the whole process table, on every run of every instance — so an instance
-// asks only for the one its match compares: an exact process_name needs
-// the name, a pattern or a substring match the command line.
+// Fields says which of a [Proc]'s texts a listing must read. Each is one read per process
+// (/proc/<pid>/comm, /proc/<pid>/cmdline on Linux), over the whole process table, on every run of
+// every instance — so an instance asks only for the one its match compares: an exact process_name
+// needs the name, a pattern or a substring match the command line.
 type Fields uint8
 
 // The fields a listing can read.
@@ -74,13 +73,11 @@ const (
 
 // Source is what the check reads; [System] is the real one.
 type Source interface {
-	// List returns every process, with the texts want asks for (the others
-	// are left empty). Name and Cmdline may also be empty for a process
-	// that exited mid-listing or cannot be read.
+	// List returns every process, with the texts want asks for (the others are left empty). Name
+	// and Cmdline may also be empty for a process that exited mid-listing or cannot be read.
 	List(ctx context.Context, want Fields) ([]Proc, error)
-	// Usage reads one process. An error means it is gone and is skipped —
-	// unless it is a permission error (errors.Is fs.ErrPermission): the
-	// process is there, the agent may not read it.
+	// Usage reads one process. An error means it is gone and is skipped — unless it is a permission
+	// error (errors.Is fs.ErrPermission): the process is there, the agent may not read it.
 	Usage(ctx context.Context, pid int32) (Usage, error)
 }
 
@@ -98,14 +95,8 @@ type Check struct {
 
 var _ collector.Collector = (*Check)(nil)
 
-// New is the process factory.
-//
-// It refuses to be discovered from a container's labels. The check reads
-// the agent's process table, not the container's: in its own PID namespace
-// (the compose default) it would see no nginx and report the container's
-// processes gone forever; with pid: host it would count every nginx on the
-// machine and charge them all to the one container. Neither is the
-// container's processes, so a process check is configured, not labelled.
+// New is the process factory. It refuses to be discovered from a container's labels: the check
+// reads the agent's process table, not the container's, so the numbers would be somebody else's.
 func New(inst collector.Instance) (collector.Collector, error) {
 	if inst.Discovered {
 		return nil, errors.New("the process check reads the agent's process table, not a container's; configure it under collectors.checks.process instead of with labels")
@@ -230,10 +221,8 @@ func (c *Check) Collect(ctx context.Context, emit collector.Emit) error {
 // or an *fs.PathError around it, both of which match fs.ErrPermission.
 func isPermission(err error) bool { return errors.Is(err, fs.ErrPermission) }
 
-// deniedErr is the run's error when some matching processes could not be
-// read: they are counted, but their cpu and memory are not, and the sums
-// would otherwise undercount without a word. Returned, the scheduler counts
-// it and logs it once, on the transition, rather than every run.
+// deniedErr is the run's error when some matching processes could not be read: their cpu and
+// memory are missing from the sums.
 func deniedErr(denied int) error {
 	if denied == 0 {
 		return nil

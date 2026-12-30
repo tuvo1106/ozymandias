@@ -5,10 +5,8 @@ import (
 	"testing"
 )
 
-// Walk has to reach every node, because its callers use it to decide things
-// about a whole expression: which rollup sets the bucket width, which
-// variables a dashboard must declare. A node kind it silently skips is a
-// question answered wrongly rather than loudly.
+// Walk has to reach every node, because its callers use it to decide things about a whole
+// expression: which rollup sets the bucket width, which variables a dashboard must declare.
 func TestWalk_ReachesEveryNode(t *testing.T) {
 	expr, err := Parse(`-abs(sum:a{*} + max:b{*} / 2) * 3`)
 	if err != nil {
@@ -62,11 +60,6 @@ func TestVariables(t *testing.T) {
 }
 
 // A variable's name folds, like a tag key's.
-//
-// If only one of the validator and the lexer folded it, a dashboard declaring
-// `env` and querying `$Env` would validate and then fail to render on every
-// widget with "$Env is not bound", and nothing between the validator and the
-// browser is positioned to notice.
 func TestParse_AVariableNameIsLowerCased(t *testing.T) {
 	for _, written := range []string{"$env", "$Env", "$ENV", "$eNv"} {
 		expr, err := Parse("sum:x{" + written + "}")

@@ -15,15 +15,9 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// LogSink delivers batches of logs to ozyd (POST /v1/logs), one synchronous
-// request per batch. It is the tailer's Sink.
-//
-// It does not queue and does not retry, unlike [Forwarder], and that is the
-// point: the tailer commits a file offset only when Send returns nil, so the
-// durable queue is the log file itself, which already is one and is bounded by
-// the disk rather than by a memory cap. A second queue here would only add a
-// way to lose logs between the two. When ozyd is down Send fails, the tailer
-// leaves its offset where it was, and the next poll reads the same lines again.
+// LogSink delivers batches of logs to ozyd, one synchronous request each. It neither queues nor
+// retries: the tailer commits an offset only when Send returns nil, so the log file itself is the
+// durable queue.
 type LogSink struct {
 	url, host, version, key string
 	client                  *http.Client
@@ -71,12 +65,11 @@ func NewLogSink(opts LogSinkOptions) *LogSink {
 	}
 }
 
-// Send posts logs. A nil return means ozyd stored them. Logs ozyd rejected one
-// by one (a bad timestamp, say) are counted and dropped: resending cannot fix
-// them. A whole batch ozyd refuses as malformed or too large (400, 413) is the
-// same, and is dropped rather than retried forever: a poison batch must not
-// wedge the file it came from. Everything else (a network error, 429, 5xx) is an
-// error, and the batch is sent again.
+// Send posts logs. A nil return means ozyd stored them. Logs ozyd rejected one by one (a bad
+// timestamp, say) are counted and dropped: resending cannot fix them. A whole batch ozyd refuses as
+// malformed or too large (400, 413) is the same, and is dropped rather than retried forever: a
+// poison batch must not wedge the file it came from. Everything else (a network error, 429, 5xx) is
+// an error, and the batch is sent again.
 func (s *LogSink) Send(ctx context.Context, logs []wire.Log) error {
 	_, err := s.Deliver(ctx, logs)
 	return err

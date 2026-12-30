@@ -49,9 +49,8 @@ func TestSegmentReader_StartsMidSegmentAtARecordBoundary(t *testing.T) {
 	}
 }
 
-// TestSegmentReader_IsStrictAboutATornTail: the queue only reads below the
-// synced end, so a short record there is lost data, not a crash in progress.
-// The ordinary reader forgives it in the last file; this one must not.
+// The queue only reads below the synced end, so a
+// short record there is lost data, not a crash in progress.
 func TestSegmentReader_IsStrictAboutATornTail(t *testing.T) {
 	dir := t.TempDir()
 	w, err := Open(Options{Dir: dir})
@@ -119,8 +118,7 @@ func TestSegmentReader_MissingSegmentAndBadSeekAreErrors(t *testing.T) {
 	_ = r.Close()
 }
 
-// TestLog_AFailedRolloverFsyncIsErrSync: the queue must be able to tell a
-// failed fsync (never retry) from a failed write (retry is fine).
+// The queue must be able to tell a failed fsync (never retry) from a failed write (retry is fine).
 func TestLog_AFailedRolloverFsyncIsErrSync(t *testing.T) {
 	w, err := Open(Options{Dir: t.TempDir(), SegmentSize: 16})
 	if err != nil {
@@ -155,9 +153,8 @@ func TestSegments_ListsInOrderAndIgnoresOtherFiles(t *testing.T) {
 	}
 }
 
-// TestSync_AFailedFsyncIsErrSyncAndLeavesThePolicyToTheCaller: the queue
-// stops on a failed fsync and the TSDB retries, so the log must report it
-// distinctly (ErrSync) and must not stop itself (no ErrBroken).
+// The queue stops on a failed fsync and the TSDB retries, so the log must report it distinctly
+// (ErrSync) and must not stop itself (no ErrBroken).
 func TestSync_AFailedFsyncIsErrSyncAndLeavesThePolicyToTheCaller(t *testing.T) {
 	w, err := Open(Options{Dir: t.TempDir()})
 	if err != nil {
@@ -176,8 +173,7 @@ func TestSync_AFailedFsyncIsErrSyncAndLeavesThePolicyToTheCaller(t *testing.T) {
 	}
 }
 
-// TestLog_ARolloverThatCannotOpenTheNextSegmentStopsTheLog: the old segment
-// is closed by then, so no later write has anywhere to go.
+// The old segment is closed by then, so no later write has anywhere to go.
 func TestLog_ARolloverThatCannotOpenTheNextSegmentStopsTheLog(t *testing.T) {
 	dir := t.TempDir()
 	w, err := Open(Options{Dir: dir, SegmentSize: 16})
@@ -202,8 +198,7 @@ func TestLog_ARolloverThatCannotOpenTheNextSegmentStopsTheLog(t *testing.T) {
 	}
 }
 
-// TestStopOnSyncError_MakesAFailedRolloverFsyncFinal: with the option, the
-// decision is made under the log's lock, so no later Sync can "succeed" over
+// With the option, the decision is made under the log's lock, so no later Sync can "succeed" over
 // the pages the failed one may have lost.
 func TestStopOnSyncError_MakesAFailedRolloverFsyncFinal(t *testing.T) {
 	w, err := Open(Options{Dir: t.TempDir(), SegmentSize: 16, StopOnSyncError: true})

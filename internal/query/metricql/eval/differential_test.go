@@ -20,23 +20,8 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// L3: the evaluator must give the same answer over the TSDB as over the naive
-// store, for random data and random queries.
-//
-// M2's TestDB_MatchesTheNaiveStore already argues the two are indistinguishable
-// through [tsdb.MetricStore], and the evaluator reads only through that
-// interface, so the evaluator's answers *should* agree by transitivity. This
-// asks the question directly instead of relying on the argument: a query
-// reaches the store as a Selector with a post-filter and a window, and the
-// evaluator pushes some of its filtering down (ADR-0018's selection cache keys
-// on it) and does the rest itself, which is a seam the store-level test cannot
-// see. If the two stores ever differ in what they return for a selector the
-// evaluator builds, this is where it shows.
-//
-// The samples are integer-valued, in order and unique: the stores are known to
-// differ on out-of-order and duplicate samples (ADR-0011, TestDB_MatchesTheNaiveStore),
-// and summing integers is exact in any order, so no difference here can be
-// float addition order or a known store boundary.
+// L3: the evaluator must give the same answer over the TSDB as over the naive store, for
+// random data and random queries.
 func TestEval_SameAnswerOverTheTSDBAndTheNaiveStore(t *testing.T) {
 	root := t.TempDir()
 	var iteration int
@@ -142,10 +127,9 @@ func sortedLines(r Result) []string {
 	return out
 }
 
-// drawQuery draws a query from a small grammar that reaches the parts of the
-// evaluator the stores can influence: every aggregator, filters that push down
-// (equality, negation, IN, two terms) and one that cannot match anything,
-// groupings including one that does not exist, and each modifier.
+// drawQuery draws a query from a small grammar that reaches the parts of the evaluator the stores
+// can influence: every aggregator, filters that push down (equality, negation, IN, two terms) and
+// one that cannot match anything, groupings including one that does not exist, and each modifier.
 func drawQuery(t *rapid.T, i int) string {
 	agg := rapid.SampledFrom([]string{"avg", "sum", "min", "max", "count"}).Draw(t, fmt.Sprintf("agg%d", i))
 	filter := rapid.SampledFrom([]string{

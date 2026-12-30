@@ -10,11 +10,7 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/sketch"
 )
 
-// FuzzParse feeds arbitrary bodies to Parse (L4). A scrape target is
-// untrusted input, so the properties are the ones that matter for that:
-// never panic, stay within the limits, and when a body parses, everything
-// downstream of it — grouping histograms, differencing their buckets,
-// spreading them into a sketch — also runs without panicking.
+// FuzzParse feeds arbitrary bodies to Parse (L4).
 func FuzzParse(f *testing.F) {
 	pages, _ := filepath.Glob("testdata/*.prom")
 	om, _ := filepath.Glob("testdata/*.om")

@@ -1,12 +1,10 @@
-# Log collection for the compose stack (M4). A setting may be defined in only
-# one file, so this is the one place logs.enabled is set; agent.yaml documents
-# the rest of the section.
+# Log collection for the compose stack (M4). A setting may be defined in only one file, so this is
+# the one place logs.enabled is set; agent.yaml documents the rest of the section.
 #
-# Container logs are opt-in, not "everything on the Docker host": a container
-# is followed when it carries the label ozy.logs.enabled=true, or when a
-# source below selects it. Files under /var/log/apps (OZY_APP_LOGS in
-# docker-compose.yml) are followed by `type: file` sources in the per-app
-# fragments.
+# Container logs are opt-in, not "everything on the Docker host": a container is followed when it
+# carries the label ozy.logs.enabled=true, or when a source below selects it. Files under
+# /var/log/apps (OZY_APP_LOGS in docker-compose.yml) are followed by `type: file` sources in the
+# per-app fragments.
 logs:
   enabled: true
   registry_path: /var/lib/ozymandias-agent/registry.json

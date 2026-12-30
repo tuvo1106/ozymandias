@@ -1,6 +1,5 @@
-// Package otlp lets applications that use a stock OpenTelemetry SDK send traces,
-// logs and metrics to the agent: the OTLP/HTTP receiver, on its own port (:4318, where
-// those SDKs look by default).
+// Package otlp lets applications that use a stock OpenTelemetry SDK send traces, logs and metrics
+// to the agent: the OTLP/HTTP receiver, on its own port (:4318, where those SDKs look by default).
 //
 // # From their model to ours
 //
@@ -25,11 +24,10 @@
 //
 // # What a sender cannot be asked to do
 //
-// The ozymandias SDKs sample at the rate the agent gives them and mark the spans
-// that enter a service. An OpenTelemetry SDK does neither, so the agent works
-// out both: it applies the head-sampling rate itself, to the trace id, so that
-// every batch of a trace gets the same answer, and it infers entry spans from
-// the parent (see entrySpan).
+// The ozymandias SDKs sample at the rate the agent gives them and mark the spans that enter a
+// service. An OpenTelemetry SDK does neither, so the agent works out both: it applies the
+// head-sampling rate itself, to the trace id, so that every batch of a trace gets the same answer,
+// and it infers entry spans from the parent (see entrySpan).
 //
 // # What a request may cost
 //
@@ -39,8 +37,7 @@
 //
 // # When ozyd is down
 //
-// Spans go into the forwarder's queue, like native ones. Logs do not: a log
-// request is answered only when ozyd has the logs, and with 503 if it does not,
-// so the sender's own retry queue holds them (forwarder.LogSink explains why the
-// agent keeps no second queue of logs).
+// Spans go into the forwarder's queue, like native ones. Logs do not: a log request is answered
+// only when ozyd has the logs, and with 503 if it does not, so the sender's own retry queue holds
+// them (forwarder.LogSink explains why the agent keeps no second queue of logs).
 package otlp

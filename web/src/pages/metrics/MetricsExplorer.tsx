@@ -20,19 +20,11 @@ import { SaveToDashboard } from "./SaveToDashboard";
 import { TimeRangePicker } from "./TimeRangePicker";
 
 /**
- * The Metrics Explorer: write a metricql query, run it, chart it, keep it.
+ * The Metrics Explorer: write a metricql query, run it, chart it, keep it. The URL holds the query
+ * that was run and the box a draft, so the chart always answers a finished query (ADR-0022).
  *
- * The URL holds the query that was *run* (lib/explorerState.ts); the box
- * holds a draft beside it, with the dashboard editor's completion and parse
- * errors, and Run — or Ctrl/⌘+Enter — is what charts the draft. So the chart
- * always answers a query the author finished, a link always names the query
- * its chart answers, and back/forward steps through queries rather than
- * keystrokes (ADR-0022).
- *
- * A link with M1's parameters instead of `q` is sent to the server as it is,
- * and the query the server says it ran replaces them in the URL — its answer
- * seeding the chart, so nothing is asked twice. If the server refuses them,
- * the page says so in its words, and the parameters stay in the URL.
+ * A link with the older structured parameters is sent as it is, and the query the server says it
+ * ran replaces them. If it refuses, they stay.
  */
 export function MetricsExplorer() {
   const [params, setParams] = useSearchParams();
@@ -150,15 +142,8 @@ interface ChartAreaProps {
 }
 
 /**
- * The chart, or which of the ways of having no chart this is.
- *
- * Each is its own sentence because each means something different to the
- * reader: nothing asked, asked and waiting, refused (the query's fault, and
- * asking again will not help), not answered (ozyd's or the network's, and it
- * might), answered with nothing, or an answer that is not to this question —
- * the previous query's, kept on screen while this one runs. That last one is
- * drawn dimmed and says whose it is, because a chart under a query box reads
- * as that query's chart.
+ * The chart, or which way of having none this is: nothing asked, waiting, refused, not answered, or
+ * empty. The previous query's answer is dimmed and says whose it is.
  */
 function ChartArea({ q, query }: ChartAreaProps) {
   if (!q) {
@@ -208,10 +193,8 @@ function ChartArea({ q, query }: ChartAreaProps) {
 }
 
 /**
- * An M1 link on its way to being a `q` link, or stopped: translating, refused
- * by the server (the parameters stay in the URL, and the message is the
- * server's), not answered, or answered without saying what it ran — which
- * would otherwise leave a link that charts nothing and says nothing.
+ * An older link being translated, refused by the server, not answered, or answered without saying
+ * what it ran.
  */
 function LegacyArea({ legacy, translation }: { legacy: string; translation: ReturnType<typeof useLegacyTranslation> }) {
   const shown = [...new URLSearchParams(legacy)].map(([k, v]) => `${k}=${v}`).join("&");

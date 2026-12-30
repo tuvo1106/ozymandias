@@ -1,9 +1,4 @@
-# golangci-lint v2. Run with `make lint`.
-#
-# Beyond the standard set, `revive`'s `exported` + `package-comments` rules
-# enforce the documentation standard (docs/plan/documentation.md §2): every
-# exported identifier has a doc comment and every package has a package
-# comment (which lives in its doc.go — scripts/check-docs.sh checks the file).
+# golangci-lint v2, run by `make lint`. `revive` enforces docs on exported names and packages.
 version: "2"
 
 linters:
@@ -18,11 +13,7 @@ linters:
     - usestdlibvars
   settings:
     errcheck:
-      # Ignoring these is idiomatic: printing usage/errors to stderr, and
-      # closing read-side resources through an interface (response bodies,
-      # listeners). Concrete (*os.File).Close is deliberately NOT excluded —
-      # on a file we wrote, Close can report the write that failed, and the
-      # WAL and block writers must check it.
+      # Concrete (*os.File).Close is deliberately not excluded: it can report a write that failed.
       exclude-functions:
         - fmt.Fprintf
         - fmt.Fprintln

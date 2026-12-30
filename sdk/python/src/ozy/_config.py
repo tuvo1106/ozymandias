@@ -1,18 +1,7 @@
-"""Configuration: ``init()`` arguments layered over ``OZY_*`` environment variables.
+"""Configuration: ``init()`` arguments over ``OZY_*`` environment variables over defaults.
 
-Precedence is *argument > environment > default*. Environment variables let
-an operator point an unmodified app at an agent (twelve-factor style);
-arguments let the app pin values it owns, like its service name.
-
-The single most important setting is the agent host. When neither the
-``agent_host`` argument nor ``OZY_AGENT_HOST`` is set, the SDK is
-**disabled**: every call is a no-op and no socket, thread or exit hook is
-created. That is what makes it safe to leave instrumentation in code that
-runs in tests, CI and on machines with no agent.
-
-Parsing never raises. A malformed ``OZY_STATSD_PORT`` falls back to the
-default, because an observability library must not be the reason an app
-fails to boot.
+Without an agent host the SDK is **disabled**: no socket, thread or exit hook is ever created.
+Parsing never raises: a malformed value falls back to its default.
 """
 
 from __future__ import annotations

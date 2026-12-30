@@ -1,14 +1,7 @@
 /**
- * The query editor's server state: completions from the store, and ozyd's
- * verdict on the text.
- *
- * Both follow the rule the rest of the editor does — an answer is shown only
- * for the question it answers. TanStack's `keepPreviousData` is the thing to
- * watch here: it hands back the *previous key's* data while the new key is
- * fetching, which is exactly what makes a list feel stable and exactly what
- * makes it wrong. So neither hook passes placeholder data on as an answer:
- * completions treat it as loading, and validation compares the text the
- * answer was for.
+ * The query editor's server state: completions, and ozyd's verdict on the text. `keepPreviousData`
+ * returns the previous key's data while the new one loads, so neither hook passes placeholder data
+ * on as an answer.
  */
 import { useQuery } from "@tanstack/react-query";
 import { storeCompletions, localCompletions, type CompletionList } from "./completions";
@@ -22,10 +15,8 @@ import { SUGGESTION_LIMIT } from "./useMetricsApi";
 export const EDITOR_DEBOUNCE_MS = 250;
 
 /**
- * Names from one lookup, with a fallback to `<metric>.count` when the first
- * answer is empty — a distribution's tags live on its `.count` series (wire
- * protocol §D), so `p95:http.request.duration{` would otherwise offer no keys.
- * The same rule as the variable bar's [[useVariableValues]].
+ * Names from one lookup, falling back to `<metric>.count` when it is empty: a distribution's tags
+ * live there (wire protocol §D).
  */
 function useWithCountFallback(
   key: readonly unknown[],
@@ -98,9 +89,8 @@ export function useCompletions(ctx: CompletionContext, variables: readonly strin
 }
 
 /**
- * ozyd's verdict on `text`, as a [[ValidationState]]. Asks once typing has
- * paused; until the answer for exactly this text arrives, the state is
- * `checking` — never the previous text's verdict.
+ * ozyd's verdict on `text`, as a [[ValidationState]]. Asks once typing has paused; until the answer
+ * for exactly this text arrives, the state is `checking` — never the previous text's verdict.
  */
 export function useQueryValidation(text: string): ValidationState {
   const asked = useDebouncedValue(text, EDITOR_DEBOUNCE_MS);

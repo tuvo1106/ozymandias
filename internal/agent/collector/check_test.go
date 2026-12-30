@@ -129,10 +129,8 @@ func tagsOf(t *testing.T, c collector.Collector) []string {
 	return append(ms[0].Tags, ms[0].Keep...)
 }
 
-// Two configured instances of one check must not write the same series:
-// most checks say nothing about their target in their tags, so the
-// instance's name (or position) is what tells them apart. A lone unnamed
-// instance has nothing to collide with and gets no tag.
+// Two configured instances of one check must not write the same series: most checks say nothing
+// about their target in their tags, so the instance's name (or position) is what tells them apart.
 func TestRegistry_ConfiguredInstancesAreTagged(t *testing.T) {
 	cs, err := registry.Configured(map[string][]map[string]any{
 		"echo": {{"name": "Cache"}, {"name": "queue"}},
@@ -177,9 +175,8 @@ func TestRegistry_ConfiguredInstancesAreTagged(t *testing.T) {
 	}
 }
 
-// Review finding: an instance's own instance: tag was not recorded, so it
-// could equal another instance's derived one and the two wrote one series.
-// Either order is refused.
+// Review finding: an instance's own instance: tag was not recorded, so it could equal another
+// instance's derived one and the two wrote one series.
 func TestRegistry_AnExplicitInstanceTagCannotCollide(t *testing.T) {
 	for _, list := range [][]map[string]any{
 		{{"name": "a", "tags": []any{"instance:b"}}, {"name": "b"}},

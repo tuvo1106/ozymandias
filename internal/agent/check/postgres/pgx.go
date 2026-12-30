@@ -11,13 +11,11 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// connectionsQuery counts client sessions. Since PostgreSQL 10,
-// pg_stat_activity also lists the server's background processes
-// (checkpointer, WAL writer, autovacuum launcher, …), which do not count
-// against max_connections: counting them made percent_usage_connections
-// read 40% on a server with 3 of 20 slots in use. Before 10 the view has no
-// backend_type and lists client sessions only, so connectionsQueryOld is
-// the same answer there.
+// connectionsQuery counts client sessions. Since PostgreSQL 10, pg_stat_activity also lists the
+// server's background processes (checkpointer, WAL writer, autovacuum launcher, …), which do not
+// count against max_connections: counting them made percent_usage_connections read 40% on a server
+// with 3 of 20 slots in use. Before 10 the view has no backend_type and lists client sessions only,
+// so connectionsQueryOld is the same answer there.
 const (
 	connectionsQuery    = `SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend'`
 	connectionsQueryOld = `SELECT count(*) FROM pg_stat_activity`
@@ -38,11 +36,7 @@ func dialPgx(ctx context.Context, cfg Config) (conn, error) {
 	return pgxConn{c}, nil
 }
 
-// connString is cfg as a postgres:// URL. A host starting with "/" is a
-// unix socket directory (/var/run/postgresql, the usual local setup), and
-// needs nothing special: it becomes the URL host "[/var/run/postgresql]",
-// which pgx parses back to the directory, and pgconn dials a unix socket
-// for any host starting with "/" (TestConnString pins both).
+// connString is cfg as a postgres:// URL. A host starting with "/" is a unix socket directory.
 func connString(cfg Config) string {
 	u := url.URL{
 		Scheme:   "postgres",

@@ -1,60 +1,24 @@
 """The tracer: spans, in-process context, per-trace buffers and head sampling.
 
-Mental model
-------------
-A **span** is one timed unit of work (``http.request``, ``postgres.query``,
-``arq.job``) with an id, a parent id and the id of the **trace** it belongs to. The
-tracer's whole job is to get those three ids right, in-process and across processes,
-and to hand the finished spans to the writer::
+The active span lives in a ``ContextVar``: it survives ``await`` and is copied into
+``asyncio.create_task``, but **not** into threads (use :meth:`Tracer.wrap_executor`). Across
+processes it travels as a :class:`Context`.
 
-    with tracer.trace("judge.run") as outer:        outer: trace T, span A, parent None
-        with tracer.trace("docker.run") as inner:   inner: trace T, span B, parent A
+A trace's finished spans are buffered by the **local root**, the first span this process saw, and
+go to the writer as one chunk when it finishes. Past 500 spans a *partial* chunk is flushed, and a
+span that finishes after its root is a *late* chunk of its own.
 
-In-process context lives in a ``contextvars.ContextVar`` holding the active span. That
-is what makes the parent of a new span a *property of the call stack of the task*, not
-of a global: it survives ``await`` (a coroutine keeps its context), is copied into
-``asyncio.create_task`` (a child task starts with the spawner's active span, and
-setting it there cannot disturb the spawner) and is **not** copied into threads (a
-new thread starts with an empty context; use :meth:`Tracer.wrap_executor`).
-Across processes the context travels as three values (:class:`Context`), in headers
-or in a job's kwargs; see :meth:`Tracer.inject` and :meth:`Tracer.extract`.
+The keep/drop decision is a pure function of the trace id, so every service agrees. Dropped traces
+are **still sent**, with ``_sampling_priority = 0``: the agent computes statistics from every span
+before it samples.
 
-Per-trace buffer
-----------------
-Spans do not go to the writer one by one. A trace's finished spans accumulate in a
-buffer held by the **local root**, the first span this process saw for the trace
-(no parent, or a parent that arrived over the wire). When the local root finishes the
-buffer is handed to the writer as one **chunk**, which is what lets the agent see a
-whole trace at once (error and rare-trace sampling look at every span of a chunk).
-Two escape hatches keep memory bounded and nothing lost: a trace holding more than
-500 finished spans flushes a *partial* chunk, and a span that finishes after its root
-(a detached task) is sent as a *late* chunk of its own.
-
-Head sampling
--------------
-The keep/drop decision is made once, at the trace's first span, as a pure function of
-the trace id (:func:`ozy._tracing.sample_keep`), so every service agrees without talking.
-Dropped traces are **still sent** (``_sampling_priority = 0``): the agent computes
-request, error and latency statistics over every span before it samples, and a 10%
-sample must not show up as 10% of the traffic. Dropping happens in the agent.
-
-Rejected alternatives: a lock per trace buffer (a fork while another thread holds it
-deadlocks the child; one tracer-wide lock is reset by the after-fork hook, like the
-statsd client's), and ``ContextVar.reset(token)`` to deactivate a span (it raises when
-``finish()`` runs in a different context than ``start_span()``, which is normal for
-callbacks; comparing against the active span cannot).
-
-Invariants
-----------
-* **Nothing raises into the host.** Every entry point swallows its own failures; the
-  one deliberate exception is user code inside ``trace()``/``wrap()``, whose
-  exceptions propagate unchanged.
-* **Disabled means inert.** Without an agent host (or with ``OZY_TRACE_ENABLED=0``)
-  ``trace()`` returns a shared no-op span: your code runs, nothing is allocated,
-  no thread, socket or exit hook exists.
-* **The SDK never sends a span the agent would normalize or refuse**: limits from
-  ``wire.NormalizeSpan`` are applied here (resource and meta values 5000 bytes, 100
-  meta and 50 metrics, unknown type becomes ``custom``, ids lowercase hex, never zero).
+* **Nothing raises into the host**, except user code inside ``trace()``/``wrap()``, unchanged.
+* **Disabled means inert**: ``trace()`` returns a shared no-op span, and your code still runs.
+* **No span the agent would refuse is sent**: the limits of ``wire.NormalizeSpan`` apply here.
+* One tracer-wide lock, not one per buffer: a fork while another thread holds one would deadlock
+  the child, and the after-fork hook can reset only what it knows.
+* Deactivating compares with the active span. ``ContextVar.reset`` raises when ``finish()`` runs
+  in another context than ``start_span()``, which callbacks do.
 """
 
 from __future__ import annotations

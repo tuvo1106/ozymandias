@@ -1,9 +1,4 @@
-# ozymandias — developer entry points. `make help` lists them.
-#
-# CI runs the same checks (.github/workflows/ci.yml) — lint through
-# golangci-lint-action rather than `make lint`, and a web production build on
-# top — so "green locally" and "green in CI" mean the same thing, bar that
-# build.
+# ozymandias: developer entry points. `make help` lists them. CI runs the same checks.
 
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
@@ -11,36 +6,19 @@ SHELL := /bin/bash
 MODULE   := $(shell go list -m 2>/dev/null)
 VERSION  ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS  := -s -w -X $(MODULE)/internal/buildinfo.Version=$(VERSION)
-# The host tag for both services, from scripts/hostname.sh like dev.sh and
-# smoke.sh. Not `?=`: the script already honours an exported OZY_HOSTNAME,
-# and `?=` would pass an exported *empty* one through, which compose turns
-# into ozymandias-host while smoke expects the machine's name. Recursive
-# (`=`), so the script runs only for the targets that use it, not for
-# `make help`. `make OZY_HOSTNAME=x up` still overrides it.
+# The host tag of both services. Not `?=`, which would pass an exported empty name through.
+# Recursive, so that the script runs only for the targets that use it.
 OZY_HOSTNAME = $(shell scripts/hostname.sh)
-# The Docker socket's group inside the Docker VM, for the agent's group_add
-# (ADR-0028); see the script. Recursive, and passed only to `up`, so no other
-# target starts the probe container.
+# The Docker socket's group inside the Docker VM, for the agent's group_add (ADR-0028).
 OZY_DOCKER_GID = $(shell scripts/docker-gid.sh)
 COMPOSE  = OZY_VERSION=$(VERSION) OZY_HOSTNAME=$(OZY_HOSTNAME) docker compose -f deploy/docker-compose.yml \
   $(if $(wildcard deploy/docker-compose.override.yml),-f deploy/docker-compose.override.yml)
 FUZZTIME ?= 30s
 CI_FUZZTIME ?= 10s
 
-# `make ci` on a laptop runs at background priority: on macOS, `taskpolicy -c
-# background` keeps it (and every process it starts) on the efficiency cores.
-# Every tool in the gate sizes itself to all the cores — `go test -p`, each
-# race binary's GOMAXPROCS, the fuzz workers, vitest's pool — so at full
-# priority a run pinned all ten and heated the machine for two and a half
-# minutes; it used to do that on every push, until ADR-0024 took it off the
-# pre-push hook. Measured: internal/tsdb/db, the slowest package, 32s at full
-# priority and 75s in the background; the whole gate about 140s and 207s.
-# Fuzzing is time-boxed and takes as long either way. CI_PRIORITY=full
-# restores the fast, hot run — and is the first thing to try if a timing-
-# sensitive test (an Eventually with a 2s deadline) fails only here: then the
-# deadline, not the priority, is what to fix. Where taskpolicy
-# does not exist (Linux, GitHub Actions — which runs the targets one by one
-# anyway) this is a no-op.
+# On macOS `make ci` runs on the efficiency cores, about 1.5 times slower and without heating the
+# laptop. CI_PRIORITY=full restores full speed. If a timing-sensitive test fails only here, fix its
+# deadline.
 CI_PRIORITY ?= background
 ifeq ($(filter background full,$(CI_PRIORITY)),)
 $(error CI_PRIORITY must be background or full, not "$(CI_PRIORITY)")

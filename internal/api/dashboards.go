@@ -18,10 +18,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/meta"
 )
 
-// maxDefinitionBytes bounds a stored definition. A dashboard is a document
-// somebody wrote, not an upload: 100 widgets of queries and markdown fits in a
-// few tens of kilobytes, and the limit exists so that one POST cannot turn the
-// metadata database into a blob store.
+// maxDefinitionBytes bounds a stored definition, so that a POST cannot turn the metadata
+// database into a blob store.
 const maxDefinitionBytes = 1 << 20
 
 // DashboardStore is what the dashboard endpoints need from the metadata
@@ -35,13 +33,8 @@ type DashboardStore interface {
 	DeleteDashboard(ctx context.Context, id int64) error
 }
 
-// Dashboards serves dashboard CRUD.
-//
-// Definitions are validated on the way in and returned verbatim on the way
-// out. "Verbatim" is deliberate: the stored bytes are what the author wrote, so
-// a GET after a PUT gives back the same JSON rather than this build's
-// re-encoding of it — which keeps a dashboard exported from one ozyd and
-// imported into another from acquiring spurious diffs.
+// Dashboards serves dashboard CRUD. Definitions are validated on the way in and stored byte for
+// byte, so that exporting and importing one makes no diff.
 type Dashboards struct {
 	Store  DashboardStore
 	Clock  clock.Clock  // default clock.Real()
@@ -51,28 +44,18 @@ type Dashboards struct {
 	// Nil, like Types, means the two template endpoints answer 503 rather than
 	// answering "no services" — see [Dashboards.ready].
 	Values TagValueReader
-	// Types tells a distribution from a gauge, because a distribution's tags
-	// live on its `.count` series and that is where service discovery has to
-	// look for them.
+	// Types tells a distribution from a gauge, because a distribution's tags live on its `.count`
+	// series and that is where service discovery has to look for them.
 	Types MetricTypes
 
-	// mu guards reported, which remembers why each unusable row was unusable so
-	// that a broken one is logged once rather than once per request — see
-	// [Dashboards.logOnce].
+	// mu guards reported, which remembers why each unusable row was unusable so that a broken one
+	// is logged once rather than once per request — see [Dashboards.logOnce].
 	mu       sync.Mutex
 	reported map[report]string
 }
 
-// report identifies one complaint about one row: which row, and which condition
-// was found wrong with it.
-//
-// The condition is part of the key because the conditions are independent. A
-// definition that does not parse is still spliceable — the CRUD endpoints serve
-// the stored bytes back without interpreting them — so one row can be perfectly
-// serveable by `GET /api/v1/dashboards` and unusable as a template. Keyed on the
-// id alone, a client polling both would clear one condition's record by
-// succeeding at the other, and the "say it once" this exists for would become
-// "say it every other request".
+// report is one complaint about one row. The condition is part of the key because a row can be
+// served as a dashboard and still be broken as a template.
 type report struct {
 	id   int64
 	what string
@@ -101,13 +84,7 @@ func (d *Dashboards) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/dashboards/service/{name}", d.serviceDashboards)
 }
 
-// storedDashboard is one dashboard on the wire: the database's columns, then
-// the author's definition inlined rather than nested.
-//
-// Inlined because a client that has just fetched a dashboard wants to render
-// it, and `{"id":1,"definition":{…}}` makes every widget access go through a
-// wrapper for no gain. json.RawMessage keeps the author's bytes intact through
-// the round trip.
+// storedDashboard is the database's columns with the author's definition inlined, byte for byte.
 type storedDashboard struct {
 	ID          int64     `json:"id"`
 	Provisioned bool      `json:"provisioned"`
@@ -117,13 +94,8 @@ type storedDashboard struct {
 	Definition json.RawMessage `json:"-"`
 }
 
-// dashboardMetadata is the database's half of a stored dashboard: the columns the
-// response adds to the author's definition.
-//
-// A named type at package scope rather than one declared inside MarshalJSON, so
-// that a test can compare its field names against [reservedFields] — the list a
-// definition is refused for claiming. Two copies of "which keys belong to the
-// database" that can drift apart is how that defence becomes imaginary again.
+// dashboardMetadata is the database's half of a stored dashboard. A test compares its fields
+// with reservedFields.
 type dashboardMetadata struct {
 	ID          int64     `json:"id"`
 	Provisioned bool      `json:"provisioned"`
@@ -131,54 +103,17 @@ type dashboardMetadata struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
-// reservedFields are the keys [dashboardMetadata] contributes to a response. A
-// stored definition containing any of them is refused rather than served — see
-// [storedDashboard.MarshalJSON].
+// reservedFields are the keys [dashboardMetadata] contributes to a response. A stored definition
+// containing any of them is refused rather than served — see [storedDashboard.MarshalJSON].
 var reservedFields = []string{"id", "provisioned", "created_at", "updated_at"}
 
-// MarshalJSON splices the definition's fields alongside the metadata, so the
-// response is one flat object.
+// MarshalJSON splices the definition's bytes beside the metadata, in one flat object, so that key
+// order and every number survive as written.
 //
-// Hand-written rather than an embedded struct, because the definition is spliced
-// as bytes rather than decoded and re-encoded. What that buys is narrow: the
-// author's key *order* survives, which a map would sort, and so does every number
-// exactly as written, which a map would turn into a float64 — 12345678901234567890
-// comes back itself rather than as 1.2345678901234567e+19. What does *not* survive
-// is whitespace and HTML escaping: encoding/json runs a custom MarshalJSON's bytes
-// through compact and escapes <, > and & inside strings. The *stored* bytes are
-// untouched either way.
-//
-// # The metadata cannot be overridden
-//
-// Splicing means reasoning about bytes, and three things about them are easy to
-// get wrong:
-//
-//   - The definition's last byte need not be '}'. One read from a file ends with
-//     a newline.
-//   - len(def) > 2 does not mean "has fields". `{ }` and `{\n}` have none, and
-//     merging them as if they did leaves a trailing comma.
-//   - The order of the two halves does not protect the metadata. Parsers happen
-//     to keep the last of two duplicate keys, but JSON does not promise it, and
-//     encoding/json/v2 rejects duplicates outright.
-//
-// So the body is trimmed before it is tested, and a definition carrying one of the
-// four [reservedFields] is *refused*. The metadata still goes last, as a second
-// line of defence.
-//
-// Refused rather than served with those keys stripped, which would keep the
-// dashboard renderable: stripping means cutting a member out of raw bytes. Such a
-// row cannot be created through the API or by provisioning — dashboard.Parse
-// refuses unknown fields on both paths — so it is a hand-edited database, and the
-// useful answer to one is which row and why. It costs a decode of the definition
-// on the way out, into map[string]json.RawMessage so that only the top level is
-// interpreted and nothing is re-encoded.
-//
-// # What catches a malformed definition
-//
-// The decode above, and the encoder afterwards, which validates what a custom
-// MarshalJSON returns. The caller then answers a 500 rather than an empty 200, and
-// the error names the dashboard; it reaches the log only because the handlers
-// marshal through writeJSONErr.
+// A definition that claims one of [reservedFields] is refused, not stripped: JSON does not say
+// which of two equal keys wins. The API and provisioning cannot store one, so it is a hand-edited
+// row, and the error names it. The bytes are trimmed first, since a file ends with a newline, and
+// `{ }` has no fields to put a comma after.
 func (s storedDashboard) MarshalJSON() ([]byte, error) {
 	head, err := json.Marshal(dashboardMetadata{s.ID, s.Provisioned, s.CreatedAt.UTC(), s.UpdatedAt.UTC()})
 	if err != nil {
@@ -211,12 +146,7 @@ func (s storedDashboard) MarshalJSON() ([]byte, error) {
 	return merged, nil
 }
 
-// reservedField reports the first of [reservedFields] the definition claims, or
-// "" if it claims none.
-//
-// The values are decoded as json.RawMessage so that only the top level is
-// interpreted: what gets spliced is still the definition's own bytes, and a
-// number buried in a widget is never turned into a float64 and back.
+// reservedField reports the first of reservedFields that the definition claims, or "".
 func (s storedDashboard) reservedField(def []byte) (string, error) {
 	var top map[string]json.RawMessage
 	if err := json.Unmarshal(def, &top); err != nil {
@@ -280,12 +210,8 @@ func (d *Dashboards) get(w http.ResponseWriter, r *http.Request) {
 	d.writeDashboard(w, http.StatusOK, row)
 }
 
-// writeDashboard answers with one stored dashboard, logging the id if its
-// definition cannot be spliced.
-//
-// The logging is the point. A row that will not marshal is a row somebody has to
-// go and fix, and the response deliberately says nothing about it, so the log is
-// the only place the id can appear.
+// writeDashboard answers with one stored dashboard. The response does not say why a definition
+// cannot be spliced, so the log does.
 func (d *Dashboards) writeDashboard(w http.ResponseWriter, code int, row meta.DashboardRow) {
 	if err := writeJSONErr(w, code, rowToWire(row)); err != nil {
 		d.logUnreadable(row, err, "a stored dashboard could not be encoded")
@@ -294,19 +220,8 @@ func (d *Dashboards) writeDashboard(w http.ResponseWriter, code int, row meta.Da
 	d.encoded(row.ID)
 }
 
-// logUnreadable reports a row whose definition could not be encoded: once per
-// row, and again only if the reason changes.
-//
-// Not on every request: the list endpoint is what a
-// dashboard picker polls, and a hand-edited row stays broken until somebody fixes
-// the database — so an Error record per poll is an unbounded stream of identical
-// lines, burying everything else in the log for a condition that is not going to
-// change. The durable signal is `unreadable` in the response; the log's job is to
-// say *why*, and it only has to say it once.
-//
-// Keyed on the reason as well as the id, so that a row edited into a different
-// kind of broken is still heard, and cleared by [Dashboards.encoded] when a row
-// comes back, so that a row which breaks twice is reported twice.
+// logUnreadable logs a row that cannot be encoded once per reason: a picker polls the list.
+// [Dashboards.encoded] clears it when the row comes back.
 func (d *Dashboards) logUnreadable(row meta.DashboardRow, err error, msg string) {
 	d.logOnce(report{row.ID, reportEncode}, row, err, msg)
 }
@@ -397,12 +312,7 @@ func (d *Dashboards) delete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// readDefinition reads, parses and validates a definition from the body,
-// returning the original bytes as well as the parsed form.
-//
-// Both, because the two have different jobs: the parsed definition supplies the
-// columns and proves the thing is usable, and the original bytes are what gets
-// stored so that a round trip does not rewrite the author's JSON.
+// readDefinition returns the validated definition and its original bytes, which are what is stored.
 func (d *Dashboards) readDefinition(w http.ResponseWriter, r *http.Request) ([]byte, dashboard.Dashboard, bool) {
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxDefinitionBytes))
 	if err != nil {
@@ -434,13 +344,8 @@ func (d *Dashboards) pathID(w http.ResponseWriter, r *http.Request) (int64, bool
 	return id, true
 }
 
-// fail turns a store error into a status.
-//
-// The three that are the caller's get their own code and keep their message:
-// nothing there (404), a definition the caller may not write (409), and a
-// definition that does not validate (400, raised before we get here). Anything
-// else is ours, so it is logged and answered with nothing useful — the same
-// rule the query endpoint follows, for the same reason.
+// fail turns a store error into a status. The caller's errors keep their message; any other is
+// logged and answered with nothing useful.
 func (d *Dashboards) fail(w http.ResponseWriter, r *http.Request, what string, err error) {
 	switch {
 	case errors.Is(err, context.Canceled) && r.Context().Err() != nil:
@@ -461,8 +366,7 @@ func (d *Dashboards) fail(w http.ResponseWriter, r *http.Request, what string, e
 	}
 }
 
-// ProvisionStore adapts *meta.DB to the narrow interface
-// [dashboard.Provision] asks for.
+// ProvisionStore adapts *meta.DB to the narrow interface [dashboard.Provision] asks for.
 //
 // The adapter exists so that internal/dashboard does not import internal/meta:
 // a definition is a domain concept and should not know what database is under

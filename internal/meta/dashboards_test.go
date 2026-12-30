@@ -96,9 +96,7 @@ func TestDashboards_MissingIsErrNoDashboard(t *testing.T) {
 	}
 }
 
-// Provisioning runs at every startup. A restart that changed nothing must not
-// look like an edit, or "when did this dashboard last change" stops being
-// answerable.
+// Provisioning runs at every startup.
 func TestDashboards_ProvisioningAnUnchangedFileIsNotAWrite(t *testing.T) {
 	ctx := context.Background()
 	d := dashDB(t)
@@ -262,9 +260,7 @@ func TestDashboards_SurviveAReopen(t *testing.T) {
 	}
 }
 
-// A duplicate uid is the caller's mistake, not a constraint violation to
-// apologise for. It is reachable on the path the docs advertise — export from
-// one ozyd, import into another — so it has to be classifiable.
+// A duplicate uid is the caller's mistake, not a constraint violation to apologise for.
 func TestDashboards_ADuplicateUIDIsItsOwnError(t *testing.T) {
 	ctx := context.Background()
 	d := dashDB(t)
@@ -295,10 +291,7 @@ func TestDashboards_ADuplicateUIDIsItsOwnError(t *testing.T) {
 	}
 }
 
-// Provisioning must not take over a uid that belongs to a dashboard somebody
-// made through the API. Overwriting it would flip provisioned to 1 and leave
-// the API answering 409 to every attempt to put it back — the same silent loss
-// this package refuses everywhere else, pointed the other way.
+// Provisioning must not take over a uid that belongs to a dashboard somebody made through the API.
 func TestDashboards_ProvisioningWillNotStealAnAPIDashboardsUID(t *testing.T) {
 	ctx := context.Background()
 	d := dashDB(t)

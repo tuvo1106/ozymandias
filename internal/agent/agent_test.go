@@ -28,9 +28,8 @@ import (
 
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
 
-// testConfig binds statsd to a free loopback port and points the forwarder
-// at a port where nothing listens, so a test never collides with a running
-// agent or sends its data to a real ozyd.
+// testConfig binds statsd to a free loopback port and points the forwarder at a port where nothing
+// listens, so a test never collides with a running agent or sends its data to a real ozyd.
 func testConfig() config.Agent {
 	cfg := config.Default()
 	cfg.HTTP.ShutdownTimeout = 2 * time.Second
@@ -176,9 +175,8 @@ func TestNew_StatsdCanBeDisabled(t *testing.T) {
 	}
 }
 
-// The agent's whole pipeline in one process: a statsd datagram in, a gzip'd
-// /v1/series POST out, carrying the value, the host tag, the agent's tags
-// and the agent's own self-metrics.
+// The agent's whole pipeline in one process: a statsd datagram in, a gzip'd /v1/series POST
+// out, carrying the value, the host tag, the agent's tags and the agent's own self-metrics.
 func TestRun_StatsdToIntake(t *testing.T) {
 	testutil.CheckGoroutines(t)
 	var mu sync.Mutex
@@ -447,11 +445,7 @@ func (in *exitIntake) kind(metric string) wire.Kind {
 	return ""
 }
 
-// exits returns how many exits were counted per tag set. Zero-filled points
-// add nothing (within ContextExpiry of its last data a counter is resent with
-// 0, sometimes in the same flush as the exit), and a point delivered twice
-// with the same timestamp (a retried POST) counts once. A second real
-// emission has its own timestamp, so it still counts.
+// exits returns how many exits were counted per tag set.
 func (in *exitIntake) exits() map[string]float64 {
 	in.mu.Lock()
 	defer in.mu.Unlock()
@@ -474,9 +468,8 @@ func (in *exitIntake) exits() map[string]float64 {
 	return out
 }
 
-// A container exit from the event stream reaches the intake as a count,
-// through the aggregator, tagged like a statsd series and renamed by the
-// configured rewrite.
+// A container exit from the event stream reaches the intake as a count, through the
+// aggregator, tagged like a statsd series and renamed by the configured rewrite.
 func TestRun_DockerEventsToIntake(t *testing.T) {
 	testutil.CheckGoroutines(t)
 	intake := newExitIntake(t)
@@ -535,10 +528,9 @@ func TestRun_DockerEventsToIntake(t *testing.T) {
 	}
 }
 
-// The container-name cap is wired through the agent: with room for one name,
-// the second unnamed container's exit reaches the intake as container_name:other,
-// so the watcher and the cap really are connected. (The fold counter is not
-// asserted here; namecap_test pins the callback.)
+// The container-name cap is wired through the agent: with room for one name, the second
+// unnamed container's exit reaches the intake as container_name:other, so the watcher and the
+// cap really are connected.
 func TestRun_DockerEventsFoldNamesOverTheCap(t *testing.T) {
 	testutil.CheckGoroutines(t)
 	intake := newExitIntake(t)

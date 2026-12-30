@@ -30,10 +30,9 @@ type FileSource struct {
 	Service string
 	Source  string
 	Tags    []string
-	// StartPosition is where a file seen for the first time starts: "end"
-	// (the default: do not replay history) or "beginning". A file that appears
-	// after the agent started always starts at the beginning: it is a
-	// rotation product, and everything in it is new.
+	// StartPosition is where a file seen for the first time starts: "end" (the default: do not
+	// replay history) or "beginning". A file that appears after the agent started always starts at
+	// the beginning: it is a rotation product, and everything in it is new.
 	StartPosition string
 	// MultilineStart is a regular expression that begins an event.
 	MultilineStart string
@@ -59,14 +58,9 @@ type Stats struct {
 	Files, Truncations, SendErrors, TruncatedLines int64
 }
 
-// Files tails every file matching its sources' globs.
-//
-// The mechanism, in the order a line travels: a poll reads new bytes from each
-// open file at its own offset; complete lines are joined into events by the
-// multiline rule; each event goes through the source's pipeline; the resulting
-// logs go to the sink; and only when the sink says they are accepted does the
-// offset move into the registry. A crash or a failed send therefore costs
-// duplicates (the lines are read again), never gaps.
+// Files tails every file matching its sources' globs. An offset is committed only when the sink has
+// accepted the logs up to it, so a crash or a failed send repeats lines and does not skip them,
+// but for a Rails request still open in the pipeline (see deliver).
 type Files struct {
 	opts    Options
 	sources []*fileSource
@@ -86,13 +80,12 @@ type fileSource struct {
 
 type tracked struct {
 	id fileID
-	// age and seq order reads within a poll, so a rotated file's last lines
-	// go out before the lines of the file that replaced it. age is the file's
-	// mtime when it was first opened: a property of the file, so it orders
-	// correctly when both are found in one scan (a restart mid-rotation, two
-	// rotations between scans), where open order is just path order. seq,
-	// the open order, breaks ties. Not by inode: a filesystem may give the
-	// new file a lower number than the old one (CI's did).
+	// age and seq order reads within a poll, so a rotated file's last lines go out before the lines
+	// of the file that replaced it. age is the file's mtime when it was first opened: a property of
+	// the file, so it orders correctly when both are found in one scan (a restart mid-rotation, two
+	// rotations between scans), where open order is just path order. seq, the open order, breaks
+	// ties. Not by inode: a filesystem may give the new file a lower number than the old one (CI's
+	// did).
 	age       time.Time
 	seq       uint64
 	path      string

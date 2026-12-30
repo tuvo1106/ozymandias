@@ -38,11 +38,9 @@ type Config struct {
 	Method string `yaml:"method"`
 	// Timeout bounds the whole request, body included. Default 5s.
 	Timeout time.Duration `yaml:"timeout"`
-	// ExpectedStatus lists the statuses that count as up. Empty means any
-	// 2xx or 3xx.
+	// ExpectedStatus lists the statuses that count as up. Empty means any 2xx or 3xx.
 	ExpectedStatus []int `yaml:"expected_status"`
-	// ContentMatch, if set, is a regular expression the first 64 KiB of the
-	// body must match.
+	// ContentMatch, if set, is a regular expression the first 64 KiB of the body must match.
 	ContentMatch string `yaml:"content_match"`
 	// TLSSkipVerify accepts any certificate. days_left is still reported,
 	// from whatever certificate the server sent.
@@ -60,8 +58,7 @@ type Check struct {
 	client  *http.Client
 	clock   clock.Clock
 	tags    []string
-	// shown is the URL as errors print it: redacted, since they are
-	// logged ([collector.RedactURL]).
+	// shown is the URL as errors print it: redacted, since they are logged ([collector.RedactURL]).
 	shown string
 }
 
@@ -231,8 +228,7 @@ func (c *Check) Collect(ctx context.Context, emit collector.Emit) error {
 	return nil
 }
 
-// daysLeft reports how long the server's certificate has left, negative
-// once it has expired.
+// daysLeft reports how long the server's certificate has left, negative once it has expired.
 func (c *Check) daysLeft(gauge func(string, float64), cert *x509.Certificate) {
 	gauge("network.http.ssl.days_left", cert.NotAfter.Sub(c.clock.Now()).Hours()/24)
 }

@@ -25,9 +25,8 @@ func openTracked(t *testing.T, opts Options) (*DB, *testutil.SyncTracker, string
 	return db, st, dir
 }
 
-// cutOf is the power cut at this instant, after checking that the test has kept to the one thing
-// this model covers: the WAL. PowerCut keeps every file outside the WAL whole, so a block cut or a
-// compaction during a test would be a file the store gets credit for without having synced it.
+// cutOf is the power cut at this instant, after checking that the test has kept to the one
+// thing this model covers: the WAL.
 func cutOf(t *testing.T, st *testutil.SyncTracker, dir string, extra int64) string {
 	t.Helper()
 	es, err := os.ReadDir(dir)
@@ -79,11 +78,7 @@ func upTo(n int) []int {
 	return out
 }
 
-// What a power cut leaves of the metric WAL, for each way of syncing it. The queued consumer
-// relies on the third row: Append writes without an fsync, Sync makes everything appended so far
-// durable, and only then is the queue offset committed (ADR-0063). The second row is the control:
-// without Sync the same appends are gone, which shows this harness really discards what was
-// never fsynced, so the rows around it mean something.
+// What a power cut leaves of the metric WAL, for each way of syncing it.
 func TestPowerCut_WhatSurvivesInTheMetricWAL(t *testing.T) {
 	for _, tc := range []struct {
 		name         string
@@ -116,9 +111,7 @@ func TestPowerCut_WhatSurvivesInTheMetricWAL(t *testing.T) {
 	}
 }
 
-// A disk may keep part of what was never synced, ending in the middle of a record. Whatever it
-// keeps, what was synced is all there, what comes back is a prefix of what was appended (no gap,
-// nothing invented), and the DB opens: the torn tail is repaired, not fatal.
+// A disk may keep part of what was never synced, ending in the middle of a record.
 func TestPowerCut_APartlyKeptTailNeverCostsWhatWasSynced(t *testing.T) {
 	for _, extra := range []int64{1, 2, 7, 19, 40, 64, 150, 1 << 20} {
 		t.Run(fmt.Sprint("keeps ", extra, " more bytes"), func(t *testing.T) {
@@ -178,9 +171,7 @@ func TestPowerCut_SyncCoversSegmentsTheLogRolledPast(t *testing.T) {
 	}
 }
 
-// Concurrent appenders share WAL fsyncs (ADR-0065). Every Append that returned nil must be in what a
-// power cut leaves, however the fsyncs were shared; a Sync answered by an fsync that began before the
-// record was written, or returned early, loses a series here.
+// Concurrent appenders share WAL fsyncs (ADR-0065).
 func TestPowerCut_EveryAcknowledgedConcurrentAppendSurvives(t *testing.T) {
 	st := testutil.NewSyncTracker()
 	var fsyncs atomic.Int64

@@ -82,9 +82,7 @@ func TestDistribution_BinsSpanTheValues(t *testing.T) {
 	}
 }
 
-// Negative values and zero. The sketch stores a negative bucket's index by its
-// absolute value, so ascending index is *descending* value; rendering them
-// without reversing draws a mirrored histogram, which looks plausible.
+// Negative values and zero.
 func TestDistribution_NegativesAndZeroAreInValueOrder(t *testing.T) {
 	e := sketchEnv(t, map[string]map[int64]*sketch.Sketch{
 		"host:a": {0: sketchOf(t, -8, -2, 0, 3, 9)},
@@ -124,9 +122,8 @@ func TestDistribution_NegativesAndZeroAreInValueOrder(t *testing.T) {
 	}
 }
 
-// Merging across series is the whole point, as it is for percentiles: the
-// distribution of two hosts is the merge, and its bins must hold every
-// observation from both.
+// Merging across series is the whole point, as it is for percentiles: the distribution of two
+// hosts is the merge, and its bins must hold every observation from both.
 func TestDistribution_MergesAcrossSeries(t *testing.T) {
 	e := sketchEnv(t, map[string]map[int64]*sketch.Sketch{
 		"host:a": {0: sketchOf(t, 1, 1, 1)},
@@ -182,7 +179,6 @@ func TestDistribution_EmptyBucketsAreAbsent(t *testing.T) {
 }
 
 // `dist:` answers a distribution, so it is not a number and cannot be one.
-// Both directions are refused with a message that says where the question goes.
 func TestDistribution_RefusesWhatItCannotAnswer(t *testing.T) {
 	e := sketchEnv(t, map[string]map[int64]*sketch.Sketch{
 		"host:a": {0: sketchOf(t, 1)},
@@ -215,10 +211,7 @@ func TestDistribution_RefusesWhatItCannotAnswer(t *testing.T) {
 	}
 }
 
-// The response is bounded. A sketch's bin count grows with the ratio between
-// its largest and smallest value, so a wide metric over many buckets is an
-// enormous answer nobody asked for — and the error names both dials, because
-// neither is visible from outside.
+// The response is bounded.
 func TestDistribution_RefusesAnUnboundedAnswer(t *testing.T) {
 	// Spaced just over γ apart, so that each value has a bin of its own.
 	wide := map[int64]*sketch.Sketch{}
@@ -289,10 +282,9 @@ func TestBin_RoundTrips(t *testing.T) {
 	}
 }
 
-// An empty sketch reports its sentinels — min +Inf, max -Inf — and the intake
-// stores count-0 buckets deliberately. encoding/json refuses a non-finite float,
-// so one of them anywhere in the window would make marshalling the *whole* response
-// fail: a 500 where a heatmap should be.
+// An empty sketch reports its sentinels — min +Inf, max -Inf — and the intake stores count-0
+// buckets deliberately. encoding/json refuses a non-finite float, so one of them anywhere in the
+// window would make marshalling the *whole* response fail: a 500 where a heatmap should be.
 //
 // Two things are asserted, because either alone would let it back: the bucket is
 // skipped, and the response marshals.
@@ -331,9 +323,7 @@ func TestDistribution_ACountZeroBucketIsNotAnUnservableResponse(t *testing.T) {
 	}
 }
 
-// γ is a property of the sketches that merged into one bucket, not of the
-// response. Two groups can carry different accuracies — reconfigure one host —
-// and a single top-level γ described the first and was applied to the rest.
+// γ is a property of the sketches that merged into one bucket, not of the response.
 func TestDistribution_GammaIsPerBucket(t *testing.T) {
 	coarse, err := sketch.NewWithGamma(1.1)
 	if err != nil {
@@ -368,8 +358,6 @@ func TestDistribution_GammaIsPerBucket(t *testing.T) {
 }
 
 // A modifier describes something done to a line, and a distribution has none.
-// Refused rather than ignored: accepting `.as_rate()` and doing nothing about it
-// is the silent half-answer modifier.go's own doc comment argues against.
 func TestDistribution_ModifiersAreRefusedNotIgnored(t *testing.T) {
 	e := sketchEnv(t, map[string]map[int64]*sketch.Sketch{"host:a": {0: sketchOf(t, 1, 2)}})
 	for _, q := range []string{
@@ -396,9 +384,8 @@ func TestDistribution_ModifiersAreRefusedNotIgnored(t *testing.T) {
 	}
 }
 
-// A bin whose bound is past what a float64 can say leaves as null, and the
-// shipped decoder has to accept what the encoder emits. It did not: the bounds
-// were called unreachable, they are not, and the round trip failed on them.
+// A bin whose bound is past what a float64 can say leaves as null, and the shipped decoder has
+// to accept what the encoder emits.
 func TestBin_AnUnrepresentableBoundRoundTrips(t *testing.T) {
 	// sketch.Add clamps to ±2^31, so this index is reachable.
 	s := sketch.NewDefault()

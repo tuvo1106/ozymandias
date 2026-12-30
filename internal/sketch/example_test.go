@@ -22,10 +22,9 @@ func ExampleSketch_Quantile() {
 	// count=1000 min=1 max=1000
 }
 
-// Why sketches exist: percentiles do not average, but sketches merge. Nine
-// hundred fast requests on one host and a hundred slow ones on another make a
-// fleet whose p95 is the slow host's latency — an answer neither host holds and
-// that the mean of their two p95s misses by half.
+// Why sketches exist: percentiles do not average, but sketches merge. Nine hundred fast requests on
+// one host and a hundred slow ones on another make a fleet whose p95 is the slow host's latency —
+// an answer neither host holds and that the mean of their two p95s misses by half.
 func ExampleSketch_Merge() {
 	fast, slow := sketch.NewDefault(), sketch.NewDefault()
 	for i := 0; i < 900; i++ {

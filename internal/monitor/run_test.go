@@ -77,14 +77,8 @@ func runScheduler(t *testing.T, s *Scheduler, clk *testutil.FakeClock) func() {
 	}
 }
 
-// stepUntil advances clk a second at a time (only while gate allows, if
-// given) until cond holds, failing after a minute of real time.
-//
-// Never one big jump: the scheduler reads Now, computes its next due time and
-// then re-arms its timer relative to the clock *at that moment*. An Advance
-// landing between the two pushes the deadline out by the whole jump, so a
-// single 10s Advance could miss every tick (it did, in CI). One-second steps
-// bound that overshoot to a second and keep going until the work happens.
+// stepUntil advances clk a second at a time (only while gate allows, if given) until cond
+// holds, failing after a minute of real time.
 func stepUntil(t *testing.T, clk *testutil.FakeClock, gate, cond func() bool, what string) {
 	t.Helper()
 	deadline := time.Now().Add(time.Minute)
@@ -146,9 +140,8 @@ func TestManyMonitorsManyGroups(t *testing.T) {
 	}
 }
 
-// TestPoolBoundAndOverrunSkip: with every evaluation blocked, no more than
-// Workers run at once, and a monitor due while still running skips the tick
-// and counts it.
+// With every evaluation blocked, no more than Workers run at
+// once, and a monitor due while still running skips the tick and counts it.
 func TestPoolBoundAndOverrunSkip(t *testing.T) {
 	testutil.CheckGoroutines(t)
 	h := newHarness(t)

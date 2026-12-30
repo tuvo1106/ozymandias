@@ -11,10 +11,8 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// benchCorpus fills a store with realistic-looking request logs: a few hundred
-// distinct message templates, ids that are different every time, and one rare
-// token in a handful of places. The store is sealed into small blocks so there
-// are many to skip.
+// benchCorpus fills a store with realistic-looking request logs: a few hundred distinct message
+// templates, ids that are different every time, and one rare token in a handful of places.
 func benchCorpus(tb testing.TB, dir string, blooms bool) (*Store, []string) {
 	tb.Helper()
 	saved := newChunkVersion
@@ -70,10 +68,9 @@ func chunkBytes(tb testing.TB, dir string) (total, blooms int64) {
 	return total, blooms
 }
 
-// TestBloom_MeasuredSkipRateAndOverhead records the numbers docs/notes/M4.md
-// reports, and asserts the claims they back: a rare word reads a small fraction
-// of the blocks, a common one skips nothing, and the filters cost a bounded
-// share of the disk.
+// TestBloom_MeasuredSkipRateAndOverhead records the numbers docs/notes/M4.md reports, and
+// asserts the claims they back: a rare word reads a small fraction of the blocks, a common one
+// skips nothing, and the filters cost a bounded share of the disk.
 func TestBloom_MeasuredSkipRateAndOverhead(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds a 60k-log corpus")
@@ -144,9 +141,8 @@ func BenchmarkSearch_RareWord(b *testing.B) {
 	}
 }
 
-// BenchmarkAppend is the write path with the WAL fsync off (NoSync), so it
-// measures the store's own work: encoding, the head, the WAL write. A real
-// deployment adds one fsync per request (docs/notes/M4.md has that number).
+// BenchmarkAppend is the write path with the WAL fsync off (NoSync), so it measures the
+// store's own work: encoding, the head, the WAL write.
 func BenchmarkAppend(b *testing.B) {
 	s, _ := openStore(b, b.TempDir(), func(o *Options) { o.BlockBytes = 256 << 10 })
 	defer func() { _ = s.Close() }()

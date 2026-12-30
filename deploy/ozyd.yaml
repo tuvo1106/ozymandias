@@ -4,9 +4,8 @@
 # ones this file actually sets; commented ones document the default.
 #
 # Precedence (lowest → highest):  built-in defaults < this file < environment.
-# Any leaf can be overridden from the environment as OZY_<PATH>, the YAML
-# path upper-cased and joined with "_", e.g. OZY_HTTP_ADDR=:9400.
-# Lists are comma-separated in the environment.
+# Any leaf can be overridden from the environment as OZY_<PATH>, the YAML path upper-cased and
+# joined with "_", e.g. OZY_HTTP_ADDR=:9400. Lists are comma-separated in the environment.
 #
 # Unknown keys in this file are an error (a typo must not silently fall back
 # to a default). Unknown OZY_* variables are only a warning.
@@ -25,18 +24,15 @@ http:
   # closes. Zero shuts down at once. Must not be negative.
   # drain_delay: 0s
 
-# Root of all on-disk state: meta.db (metric types, dashboards, monitors, API
-# keys), tsdb/ (the metric store: wal/ and blocks/), and the log, sketch and
-# trace stores and the queue. Created at startup if missing; must be writable.
-# The container overrides this to /data (a named volume).
+# Root of all on-disk state: meta.db (metric types, dashboards, monitors, API keys), tsdb/ (the
+# metric store: wal/ and blocks/), and the log, sketch and trace stores and the queue. Created at
+# startup if missing; must be writable. The container overrides this to /data (a named volume).
 data_dir: ./data/ozyd
 
-# Value of the `host` tag on ozyd's own metrics (ozy.*). Empty means the OS
-# hostname. Set it to the agent's hostname: in a container the OS hostname is
-# a random id, new on every recreate, and on macOS it can be "name.local" or
-# whatever the network's DHCP calls the machine. A name that cannot be a tag
-# (a comma, surrounding whitespace, a trailing ':', over 195 bytes) fails
-# startup (exit 2).
+# Value of the `host` tag on ozyd's own metrics (ozy.*). Empty means the OS hostname. Set it to the
+# agent's hostname: in a container the OS hostname is a random id, new on every recreate, and on
+# macOS it can be "name.local" or whatever the network's DHCP calls the machine. A name that cannot
+# be a tag (a comma, surrounding whitespace, a trailing ':', over 195 bytes) fails startup (exit 2).
 #
 # `make up` and `make dev` always set OZY_HOSTNAME (scripts/hostname.sh,
 # unless you export it), and the environment beats this file, so under those
@@ -44,41 +40,35 @@ data_dir: ./data/ozyd
 hostname: ""
 
 storage:
-  # Which metric store to run. "tsdb" is the real engine: a write-ahead log, an
-  # in-memory head and immutable blocks under data_dir/tsdb/. "naive" is a
-  # SQLite store in data_dir/metrics-naive.db, kept as the oracle the TSDB's
-  # differential tests are held to, and as somewhere to stand if you hit a
-  # storage bug.
+  # Which metric store to run. "tsdb" is the real engine: a write-ahead log, an in-memory head and
+  # immutable blocks under data_dir/tsdb/. "naive" is a SQLite store in data_dir/metrics-naive.db,
+  # kept as the oracle the TSDB's differential tests are held to, and as somewhere to stand if you
+  # hit a storage bug.
   metric_store: tsdb
 
-  # How much time one on-disk block covers. Larger means fewer files and
-  # better compression; smaller means retention frees disk sooner, because a
-  # block is deleted whole or not at all.
+  # How much time one on-disk block covers. Larger means fewer files and better compression; smaller
+  # means retention frees disk sooner, because a block is deleted whole or not at all.
   #
-  # It also decides how far back a sample may be written: roughly
-  # 1.5 x block_range behind a series' newest sample, after which it is
-  # refused and counted in ozy.tsdb.ooo_rejected. Shortening this for a
-  # test will start rejecting anything backdated. See docs/operations.md.
+  # It also decides how far back a sample may be written: roughly 1.5 x block_range behind a series'
+  # newest sample, after which it is refused and counted in ozy.tsdb.ooo_rejected. Shortening this
+  # for a test will start rejecting anything backdated. See docs/operations.md.
   # block_range: 2h
 
-  # Blocks whose newest sample is older than this are deleted. A negative
-  # value keeps everything.
+  # Blocks whose newest sample is older than this are deleted. A negative value keeps everything.
   # retention: 360h
 
-  # Hard cap on total size under data_dir; the oldest blocks are deleted when
-  # it is exceeded. 0 disables it. This is a backstop against a full disk, not
-  # a retention policy — it evicts by age with no regard for what the data is,
-  # so a cardinality spike can silently cost you history.
+  # Hard cap on total size under data_dir; the oldest blocks are deleted when it is exceeded. 0
+  # disables it. This is a backstop against a full disk, not a retention policy — it evicts by age
+  # with no regard for what the data is, so a cardinality spike can silently cost you history.
   # max_bytes: 0
 
   # Widest a compacted block may become. Must be at least block_range, or no
   # compaction could ever run.
   # max_block_range: 54h
 
-  # Cardinality limit per metric name. New series beyond it are refused and
-  # counted in ozy.tsdb.series_limit_rejected — almost always a tag
-  # carrying an unbounded value. Negative means unlimited, which is a decision
-  # to make deliberately.
+  # Cardinality limit per metric name. New series beyond it are refused and counted in
+  # ozy.tsdb.series_limit_rejected — almost always a tag carrying an unbounded value. Negative means
+  # unlimited, which is a decision to make deliberately.
   # max_series_per_metric: 10000
 
   # fsync the write-ahead log before the data is let go of. Direct mode: before
@@ -86,8 +76,7 @@ storage:
   # batch's queue offset, once per batch of up to 64 records, so a queued ozyd pays
   # one fsync per batch where a direct one pays one per request (ADR-0063). On by
   # default: the alternative is telling a client its data is safe before it is.
-  # Off trades the window below for throughput and, queued, syncs nothing before
-  # the commit.
+  # Off trades the window below for throughput and, queued, syncs nothing before the commit.
   # wal_sync_on_append: true
 
   # Group-commit period when wal_sync_on_append is off: how long an
@@ -102,10 +91,9 @@ log:
   format: text
 
 provisioning:
-  # Directories of dashboard (M3) and monitor (M6) JSON definitions, upserted
-  # by `uid` at startup. Several are allowed, so an app can mount its own
-  # directory next to ozymandias's — a later directory wins, which is how an
-  # app deliberately overrides a stock dashboard.
+  # Directories of dashboard and monitor JSON definitions, upserted by `uid` at startup.
+  # Several are allowed, so an app can mount its own directory next to ozymandias's — a later
+  # directory wins, which is how an app deliberately overrides a stock dashboard.
   #
   # Only *.json directly in each directory; subdirectories are not scanned, so
   # a work-in-progress can sit next to the real ones. A missing directory is
@@ -121,7 +109,7 @@ provisioning:
   #   - ./deploy/dashboards
   #   - /etc/ozy/dashboards.d   # an app's own, mounted
   #
-  # Monitor definitions (M6), upserted by `uid` the same way. A list of its own
+  # Monitor definitions, upserted by `uid` the same way. A list of its own
   # because each provisioner reads every *.json in its directories as its own
   # kind. The container uses /etc/ozy/monitors.
   monitor_paths:
@@ -146,10 +134,9 @@ logs:
   # max_streams: 5000
 
 traces:
-  # How long a trace is kept, counted from the hour it was first seen. Negative
-  # keeps everything. Zero is rejected (it would read as "off" and mean
-  # something else). Request/error/latency statistics are metrics, kept for
-  # storage.retention, not for this.
+  # How long a trace is kept, counted from the hour it was first seen. Negative keeps everything.
+  # Zero is rejected (it would read as "off" and mean something else). Request/error/latency
+  # statistics are metrics, kept for storage.retention, not for this.
   retention: 168h
   # Skip fsync: a crash can lose spans ozyd already acknowledged. For
   # benchmarks and throwaway dev stacks, never for data you want back.
@@ -173,10 +160,9 @@ monitors:
 # @name ("... @discord-ops"). A message with no mention notifies nobody; its
 # transitions still show in the UI.
 #
-# Secrets are never written here: every *_env field names an environment
-# variable that holds the value, and a notifier whose variable is unset stays
-# configured but fails each delivery with a notify_failed event naming the
-# variable. See docs/operations.md#notifiers.
+# Secrets are never written here: every *_env field names an environment variable that holds the
+# value, and a notifier whose variable is unset stays configured but fails each delivery with a
+# notify_failed event naming the variable. See docs/operations.md#notifiers.
 notifiers:
   # ozyd's own log. Cannot fail; the shipped ozymandias monitors use it.
   log: {type: log}
@@ -203,9 +189,9 @@ notifiers:
   #     from: ozymandias@localhost
 
 pipeline:
-  # direct: a request is stored before it is answered (the pre-M7 path).
-  # queued: a request is made durable in a queue and answered; consumers feed
-  # the stores. 202 then means "durable", not "queryable" (docs/wire-protocol.md).
+  # direct: a request is stored before it is answered. queued: a request is made durable in a queue
+  # and answered, and consumers feed the stores: 202 then means "durable", not "queryable"
+  # (docs/wire-protocol.md).
   mode: queued
   queue:
     # Per-topic size cap. A full topic answers 429 + Retry-After and never drops
@@ -231,10 +217,9 @@ query:
   # queue_wait: 2s
 
 auth:
-  # Off by default: ozyd then checks nothing, and the key endpoints do not exist.
-  # On, /v1/* needs an X-Ozy-Key and /api/*, /debug/* need the admin login
-  # (docs/operations.md#securing-ozyd, ADR-0059). Starting with this on and no
-  # password is an error, not an open server.
+  # Off by default: ozyd then checks nothing, and the key endpoints do not exist. On, /v1/* needs an
+  # X-Ozy-Key and /api/*, /debug/* need the admin login (docs/operations.md#securing-ozyd,
+  # ADR-0059). Starting with this on and no password is an error, not an open server.
   enabled: false
   # Name of the environment variable holding the admin password. Not OZY_*: that
   # prefix is for config overrides. Empty is OZYMANDIAS_ADMIN_PASSWORD.

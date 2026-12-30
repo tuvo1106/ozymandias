@@ -6,11 +6,10 @@
 // files (testdata/) are loaded by both SDKs' test suites too, so the three
 // implementations of the protocol cannot drift apart unnoticed.
 //
-// The protocol, not any SDK, is ozymandias's public interface: anything that
-// can send a UDP datagram or an HTTP POST can report metrics. That is why
-// validation lives here, at the boundary, and is strict about structure but
-// forgiving about cosmetics — NormalizeMetricName and NormalizeTag repair
-// what can be repaired (a '-' in a name becomes '_') and reject only what
+// The protocol, not any SDK, is ozymandias's public interface: anything that can send a UDP
+// datagram or an HTTP POST can report metrics. That is why validation lives here, at the boundary,
+// and is strict about structure but forgiving about cosmetics — NormalizeMetricName and
+// NormalizeTag repair what can be repaired (a '-' in a name becomes '_') and reject only what
 // can't, so a sloppy client loses a character, not its data.
 //
 // What is here, by hop:
@@ -21,7 +20,6 @@
 //   - logs.go: hop E, agent → ozyd POST /v1/logs.
 //   - traces.go: hops B and F, SDK → agent and agent → ozyd POST /v1/traces.
 //
-// The statsd datagram (hop A) is parsed in internal/agent/statsd, next to
-// the UDP server whose hot path it is; its shared goldens live here in
-// testdata/statsd/.
+// The statsd datagram (hop A) is parsed in internal/agent/statsd, next to the UDP server whose hot
+// path it is; its shared goldens live here in testdata/statsd/.
 package wire

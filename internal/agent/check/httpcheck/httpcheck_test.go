@@ -373,9 +373,8 @@ func TestNew_DiscoveredLeavesOutTheURL(t *testing.T) {
 	}
 }
 
-// Review finding: after a redirect, days_left read the last response's
-// certificate while carrying the configured URL's tag. A TLS host that
-// redirects to a plain-HTTP one still reports its own certificate.
+// Review finding: after a redirect, days_left read the last response's certificate while
+// carrying the configured URL's tag.
 func TestCheck_DaysLeftIsTheConfiguredHosts(t *testing.T) {
 	plain := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	defer plain.Close()
@@ -397,10 +396,9 @@ func TestCheck_DaysLeftIsTheConfiguredHosts(t *testing.T) {
 	}
 }
 
-// Review finding: a failed verification was matched to the configured URL
-// by comparing text, and net/http's error masks a password and canonicalises
-// the URL, so with either, days_left vanished when the certificate failed —
-// the moment it exists for.
+// Review finding: a failed verification was matched to the configured URL by comparing text,
+// and net/http's error masks a password and canonicalises the URL, so with either, days_left
+// vanished when the certificate failed — the moment it exists for.
 func TestCheck_DaysLeftSurvivesAPasswordInTheURL(t *testing.T) {
 	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	srv.Config.ErrorLog = log.New(io.Discard, "", 0)

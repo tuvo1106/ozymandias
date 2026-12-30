@@ -19,10 +19,7 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// L6: eight appenders posting to /v1/logs, searchers and tails running the
-// whole time, under -race. At the end every log the intake acknowledged is
-// found by a search (exactly once), the tails saw logs while it ran, and
-// closing them leaves no goroutine behind.
+// L6: eight appenders posting to /v1/logs, searchers and tails running the whole time, under -race.
 func TestLogs_StressAppendersSearchersAndTails(t *testing.T) {
 	testutil.CheckGoroutines(t)
 	srv, err := New(testConfig(t), Options{Logger: quiet})
@@ -162,8 +159,7 @@ func TestLogs_StressAppendersSearchersAndTails(t *testing.T) {
 	testutil.Eventually(t, 5*time.Second, func() bool { return srv.logHub.Stats().Subscribers == 0 }, "tail subscriptions not released")
 }
 
-// Silent emptiness: a metric that is registered but never appears reads as
-// "nothing is wrong". The log store's self-metrics must be in /debug/vars.
+// Silent emptiness: a metric that is registered but never appears reads as "nothing is wrong".
 func TestLogs_StoreSelfMetricsAreReported(t *testing.T) {
 	srv, err := New(testConfig(t), Options{Logger: quiet})
 	if err != nil {

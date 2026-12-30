@@ -13,21 +13,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/testutil"
 )
 
-// The dashboards API's whole bodies, pinned the way TestQuery_Golden pins the
-// query API's (L7: dashboard JSON schema goldens).
-//
-// A dashboard is a stored document that the UI renders, exports and imports, so
-// its JSON shape is a contract with every saved row and every exported file: a
-// field that stops being emitted, a null that becomes "", a timestamp that
-// changes format. The unit tests in dashboards_test.go assert one property each;
-// these assert all of it. The requests run in order against one handler, because
-// a dashboard has to exist before it can be read, listed or updated.
-//
-// The clock moves a minute between the create and the update, so the update's
-// golden shows `updated_at` advancing while `created_at` stays: with a frozen
-// clock the two are equal and a handler that stopped bumping `updated_at`, or
-// overwrote `created_at`, would still match. Timestamps are UTC (docs/api.md),
-// so the files are the same in every zone the suite runs in.
+// The dashboards API's whole bodies, pinned the way TestQuery_Golden pins the query API's (L7:
+// dashboard JSON schema goldens).
 func TestDashboards_Golden(t *testing.T) {
 	db, err := meta.Open(filepath.Join(t.TempDir(), "meta.db"))
 	if err != nil {

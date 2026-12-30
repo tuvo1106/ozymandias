@@ -1,6 +1,5 @@
-// Builds dist/esm and dist/cjs from src/ with plain tsc (no bundler: the SDK
-// has no dependencies to bundle and keeping one file per module keeps stack
-// traces readable in the host app).
+// Builds dist/esm and dist/cjs from src/ with plain tsc (no bundler: the SDK has no dependencies to
+// bundle and keeping one file per module keeps stack traces readable in the host app).
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

@@ -1,44 +1,14 @@
 """arq: carry a trace across the Redis queue, from the request that enqueued a job to the job.
 
-Mental model
-------------
-HTTP has headers; a job queue has only the job's arguments. arq pickles
-``enqueue_job(function, *args, **kwargs)`` into Redis and a worker, in another process,
-calls ``function(ctx, *args, **kwargs)`` later. So the trace context rides in a reserved
-keyword argument, ``_ozymandias``, and the two ends agree on it::
+The context travels in a reserved keyword argument, ``_ozymandias``, a dict of plain values. The
+``arq.enqueue`` span is the parent of ``arq.job``, which records the time in the queue as
+``queue.wait_ms``.
 
-    API process                                         worker process
-    ───────────                                         ──────────────
-    http.request
-      └─ arq.enqueue  (producer)  ── _ozymandias ──►    arq.job  (consumer)
-         kwargs += {trace_id,                            pops the kwarg, extracts it,
-                    parent_id,                           starts a child span, calls your
-                    sampling_priority}                   function WITHOUT it
+``inject_job_kwargs`` (or ``patch()``) adds the argument, and :func:`traced` / :func:`traced_job`
+removes it. **Wrap the worker's functions and deploy workers before the API**: an unwrapped one
+gets an argument it does not declare and fails with a ``TypeError``.
 
-The ``arq.enqueue`` span is the *parent* of ``arq.job``: its id is the ``parent_id`` in
-the carrier. The gap between the two spans is the time the job sat in the queue, and
-the job span also records it as the metric ``queue.wait_ms`` (from arq's own
-``ctx["enqueue_time"]``), so a slow queue is a number and not a guess.
-
-The carrier is plain ``str``/``int`` values in a ``dict``: it pickles on any
-arq serializer and survives a round trip unchanged (``extract(inject(ctx)) == ctx``).
-
-Two halves, and the order they ship in matters
-----------------------------------------------
-``inject_job_kwargs`` (or the ``patch()``, which applies it to every ``enqueue_job``) adds
-a kwarg your job functions do not declare; :func:`traced` / :func:`traced_job` is what
-removes it. **Wrap the worker's functions and deploy workers before the API**, or a worker
-without the wrapper calls ``fn(ctx, _ozymandias={...})`` and the job fails with a
-``TypeError``. A job enqueued by an older, untraced API (no carrier) still runs under a
-traced worker: that is the legacy case and it simply starts a new root trace.
-
-Cron jobs have no enqueuer, so they carry no context and start a new root trace per
-run. An ``arq.Retry`` is a request to run again, not a failure, so it does not mark the
-span as an error.
-
-Rejected alternative: patching ``Worker.run_job`` to strip the kwarg automatically. That
-would make a missed wrapper harmless, but it patches a long internal method whose body
-changes between arq releases; two explicit, small, public helpers are easier to trust.
+A job without a carrier, such as a cron job, starts a new trace. An ``arq.Retry`` is not an error.
 """
 
 from __future__ import annotations

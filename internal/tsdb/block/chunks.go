@@ -28,10 +28,9 @@ const (
 	chunksHeaderLen = 5
 )
 
-// EncodingGorilla marks a chunk written by [chunkenc]. The byte exists so
-// another encoding (a constant-value chunk, say) can live in the same file, and
-// so a reader that meets one it does not know can say so instead of decoding
-// garbage.
+// EncodingGorilla marks a chunk written by [chunkenc]. The byte exists so another encoding (a
+// constant-value chunk, say) can live in the same file, and so a reader that meets one it does not
+// know can say so instead of decoding garbage.
 const EncodingGorilla uint8 = 1
 
 var castagnoli = crc32.MakeTable(crc32.Castagnoli)
@@ -58,8 +57,7 @@ func newChunkWriter(dir string) (*chunkWriter, error) {
 	return &chunkWriter{f: f, off: chunksHeaderLen}, nil
 }
 
-// write appends one chunk and returns the offset and total record length to
-// reference it by.
+// write appends one chunk and returns the offset and total record length to reference it by.
 func (w *chunkWriter) write(encoding uint8, data []byte) (off, length uint64, err error) {
 	at := w.off
 	w.buf = w.buf[:0]
@@ -84,13 +82,8 @@ func (w *chunkWriter) close() error {
 	return w.f.Close()
 }
 
-// chunkReader reads chunk records at the offsets the index gives it.
-//
-// It holds an open file rather than the bytes: a block's chunks are the bulk
-// of its size, and a query usually wants a handful of series out of thousands.
-// Production systems mmap the file and let the page cache decide what stays
-// resident; pread is the same idea without the tricky parts, and the
-// difference is measurable but not structural.
+// chunkReader reads chunk records at the offsets the index gives. It holds an open file, not
+// the bytes: a query wants a few series out of thousands.
 type chunkReader struct {
 	f    *os.File
 	size int64
@@ -129,10 +122,7 @@ func openChunkReader(dir string) (*chunkReader, error) {
 // make us allocate gigabytes before the crc gets a chance to reject it.
 const maxChunkLen = 1 << 20
 
-// at reads the chunk record of recLen bytes starting at off, verifying its
-// checksum. The index stores both numbers so this is a single pread: the
-// length prefix in the file is what makes the file walkable on its own (for
-// repair and for `tsdb inspect`), not what a normal read depends on.
+// at reads the chunk record of recLen bytes at off with one pread, and verifies its checksum.
 func (r *chunkReader) at(off, recLen uint64) (uint8, []byte, error) {
 	if recLen < 6 || recLen > maxChunkLen { // uvarint + encoding + crc at minimum
 		return 0, nil, fmt.Errorf("%w: chunk at %d claims a record of %d bytes", ErrCorrupt, off, recLen)

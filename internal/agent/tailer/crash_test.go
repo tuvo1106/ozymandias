@@ -15,11 +15,9 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// crashSink accepts logs and, at its crashAt-th Send, freezes what a SIGKILL at
-// that instant would leave: the registry file as it is on disk (a kill lands
-// after the send returned and before the offset is committed) and how many
-// logs the downstream had by then. Everything after that instant never
-// happened, so the test discards it.
+// crashSink accepts logs and, at its crashAt-th Send, freezes what a SIGKILL at that instant
+// would leave: the registry file as it is on disk (a kill lands after the send returned and
+// before the offset is committed) and how many logs the downstream had by then.
 type crashSink struct {
 	mu        sync.Mutex
 	got       []string
@@ -55,9 +53,8 @@ func (s *crashSink) delivered() []string {
 	return append([]string(nil), s.got...)
 }
 
-// L5: kill the agent at any point of any poll, restart it from whatever the
-// registry held on disk, and every line arrives at least once, with each
-// crash costing at most one batch of duplicates.
+// L5: kill the agent at any point of any poll, restart it from whatever the registry held on disk,
+// and every line arrives at least once, with each crash costing at most one batch of duplicates.
 func TestFiles_ACrashAtAnyPointLosesNothingAndRepeatsAtMostOneBatchPerCrash(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		dir, err := os.MkdirTemp("", "crash")

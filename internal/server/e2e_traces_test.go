@@ -15,11 +15,9 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/testutil"
 )
 
-// The trace path in one process, every layer production code: spans posted to a
-// real agent, statistics computed from all of them, a sample forwarded to a real
-// ozyd, stored, and read back through the APM API. It pins the argument the whole
-// design rests on: the request count a service page shows is the traffic that
-// happened, not the fraction the sampler kept.
+// The trace path in one process, every layer production code: spans posted to a real agent,
+// statistics computed from all of them, a sample forwarded to a real ozyd, stored, and read
+// back through the APM API.
 func TestEndToEnd_TracesStatsBeforeSamplingAndOneTraceAcrossServices(t *testing.T) {
 	clk := testutil.NewFakeClock(time.Unix(1790000000, 0))
 	srv, err := New(testConfig(t), Options{Logger: quiet, Clock: clk})

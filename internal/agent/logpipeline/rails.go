@@ -21,10 +21,9 @@ import (
 // and a busy server interleaves the lines of concurrent requests. Reading one
 // request as one event is what makes `@controller:OrdersController
 // @duration:>200` a query: it cannot be answered from five separate lines.
-// The usual multiline trick (a line that does not start an event belongs to
-// the previous one) fails here, because the previous line is another
-// request's. The lines have to be correlated by the id, which is what
-// railsGrouper does.
+// The usual multiline trick (a line that does not start an event belongs to the previous one) fails
+// here, because the previous line is another request's. The lines have to be correlated by the id,
+// which is what railsGrouper does.
 //
 // A second tag, `[trace_id=<32 hex digits>]`, links the request to its trace:
 // OpenTelemetry's Ruby gems do not touch the log, so the app adds it to log_tags.
@@ -65,10 +64,9 @@ type railsGrouper struct {
 	timeout time.Duration
 	groups  map[string]*railsGroup
 	opened  uint64 // the next group's seq
-	// order is the open groups oldest first, so eviction finds the oldest
-	// without scanning the map. Finished groups stay in it until they reach
-	// the front (or a compaction drops them); a group is live only while
-	// groups[id] is that same group.
+	// order is the open groups oldest first, so eviction finds the oldest without scanning the map.
+	// Finished groups stay in it until they reach the front (or a compaction drops them); a group
+	// is live only while groups[id] is that same group.
 	order []*railsGroup
 }
 
@@ -76,10 +74,8 @@ func newRailsGrouper(timeout time.Duration) *railsGrouper {
 	return &railsGrouper{timeout: timeout, groups: map[string]*railsGroup{}}
 }
 
-// consume offers a line to the grouper. handled is false if the line is not a
-// request-id-prefixed line, and the caller should parse it as an ordinary
-// line. When handled, done holds the finished requests (zero or one, plus
-// any flushed to make room), as field sets ready for the remappers.
+// consume offers a line to the grouper. If not handled, it has no request id and is an
+// ordinary line. done holds the finished requests, ready for the remappers.
 func (g *railsGrouper) consume(line string, m Meta) (done []groupedEvent, handled bool) {
 	pm := railsPrefix.FindStringSubmatch(line)
 	if pm == nil {
@@ -151,9 +147,8 @@ func (g *railsGrouper) flushAll() []groupedEvent {
 	return incomplete(all)
 }
 
-// dropQueueIfEmpty releases the eviction queue once no group is open: every
-// entry in it is then finished, and holding them would keep their fields
-// alive for as long as the source stays quiet.
+// dropQueueIfEmpty releases the eviction queue once no group is open: every entry in it is then
+// finished, and holding them would keep their fields alive for as long as the source stays quiet.
 func (g *railsGrouper) dropQueueIfEmpty() {
 	if len(g.groups) == 0 {
 		g.order = nil

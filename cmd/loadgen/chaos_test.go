@@ -241,9 +241,8 @@ func fakeQueryAPI(t *testing.T, windows *[][2]int64) *httptest.Server {
 	}))
 }
 
-// The drill's time range grows with how fast ozyd acknowledges; the oracle must not depend on it
-// fitting in one query. The windows must tile the range: nothing counted twice, nothing skipped,
-// and none the API would refuse.
+// The drill's time range grows with how fast ozyd acknowledges; the oracle must not depend on
+// it fitting in one query.
 func TestStoredPoints_AsksInWindowsThatTileTheRangeExactly(t *testing.T) {
 	for _, tc := range []struct{ from, to int64 }{
 		{100, 340},      // fits in one window

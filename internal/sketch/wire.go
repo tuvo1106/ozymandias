@@ -8,10 +8,9 @@ import (
 
 // ToWire renders the sketch in the shape wire-protocol §D carries.
 //
-// γ goes with it because γ is what the bucket indices mean; see [wire.Sketch].
-// An empty sketch reports min and max as zero rather than its ±Inf sentinels,
-// which have no JSON form — [FromWire] restores the sentinels from the zero
-// count, so the round trip is exact.
+// γ goes with it because γ is what the bucket indices mean; see [wire.Sketch]. An empty sketch
+// reports min and max as zero rather than its ±Inf sentinels, which have no JSON form — [FromWire]
+// restores the sentinels from the zero count, so the round trip is exact.
 func (s *Sketch) ToWire() wire.Sketch {
 	w := wire.Sketch{
 		Gamma:   s.gamma,
@@ -36,13 +35,8 @@ func toWireBins(bins []Bin) []wire.SketchBin {
 	return out
 }
 
-// FromWire rebuilds a sketch from a §D payload.
-//
-// The payload is bytes from another process, so every field goes through the
-// same validation an operator-facing decoder would apply — [wire.ValidateSketch]
-// first, then the package's own entry points, which reject an index or a count
-// the store cannot represent. A sketch that comes back from here is as
-// trustworthy as one built by [Sketch.Add].
+// FromWire rebuilds a sketch from a §D payload, validating everything: the bytes come from another
+// process.
 func FromWire(w wire.Sketch) (*Sketch, error) {
 	if err := wire.ValidateSketch(&w); err != nil {
 		return nil, fmt.Errorf("sketch: %w", err)

@@ -1,15 +1,8 @@
 /**
- * Client for ozyd's tracing API: trace search, one trace, the service map and
- * the service / resource RED tables (docs/api.md, "Tracing (APM)").
+ * Client for ozyd's tracing API (docs/api.md, "Tracing (APM)"). Every response is checked.
  *
- * Two units meet here and must not be confused. Request windows (`from`, `to`)
- * are unix MILLISECONDS, like the logs API. Times *inside* a trace or span
- * (`start`, `duration`) are MICROSECONDS, as on the wire; only the latency
- * percentiles of a service table are in milliseconds (`p95_ms`). Two sources
- * too: traces and the map come from the sampled trace store, the tables from
- * metrics computed before sampling, so a table's request count is exact while
- * a count of listed traces is a sample. Every response is checked against the
- * contract, so drift is a readable error rather than `undefined` in a chart.
+ * Two units: request windows are unix MILLISECONDS, times inside a trace or span MICROSECONDS, as
+ * on the wire. Two sources: traces and the map are a sample, the tables' counts are exact.
  */
 import { ApiError, getJSON } from "./metricsApi";
 

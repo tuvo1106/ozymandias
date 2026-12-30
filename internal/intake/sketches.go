@@ -20,15 +20,8 @@ type SketchStore interface {
 	Append(ctx context.Context, entries []sketchstore.Entry) (sketchstore.AppendResult, error)
 }
 
-// sketches handles POST /v1/sketches (§D).
-//
-// A sketch lands in two stores, and the order matters. The four exact
-// aggregates go to the TSDB first as ordinary series; only the series it
-// accepted get their sketch written. The TSDB is append-only and the sketch
-// store is last-write-wins, so letting the stricter one rule keeps one
-// decision about what is too old rather than two that can disagree — and
-// `<metric>.count` is what a percentile query selects on, so a bucket the
-// TSDB refused could not be found anyway. See docs/adr/0015.
+// sketches handles POST /v1/sketches (§D). The exact aggregates go to the TSDB first, and only the
+// series it accepted get their sketch: a percentile selects on `<metric>.count` (ADR-0015).
 func (in *Intake) sketches(w http.ResponseWriter, r *http.Request) {
 	if in.queued() && in.shedding(w, TopicSketches) {
 		return
@@ -103,11 +96,8 @@ func (in *Intake) ingestSketches(ctx context.Context, valid []wire.SketchSeries,
 	return in.storeSketches(ctx, accepted, decoded, errs)
 }
 
-// admitSketches is the part of a sketch request that needs only the metadata
-// registry: the type check and the payload decode. What it keeps is exactly
-// what queued mode puts on the queue. decoded[i] is the sketches of
-// accepted[i]; the two are built together so a series refused by the registry
-// never reaches either store.
+// admitSketches does the type check and the payload decode, which is what queued mode puts on
+// the queue. decoded[i] is the sketches of accepted[i].
 func (in *Intake) admitSketches(ctx context.Context, valid []wire.SketchSeries, now time.Time, errs []string) (accepted []wire.SketchSeries, decoded [][]sketchstore.Point, _ []string, _ error) {
 	for _, s := range valid {
 		s.Tags = in.filterTags(s.Metric, s.Tags)
@@ -203,19 +193,8 @@ func (in *Intake) storeSketches(ctx context.Context, accepted []wire.SketchSerie
 	return resp, nil
 }
 
-// storedPoints narrows a series' sketches to the buckets whose `.count`
-// sample the store actually holds.
-//
-// It reads back rather than predicting. What the TSDB accepts depends on the
-// series' newest sample and on how far its oldest writable block reaches —
-// state this package does not have and should not model, because a second
-// copy of that rule is a second rule. Asking the store which buckets are
-// there is the same question a query will ask later, so the answer is
-// consistent by construction.
-//
-// Only a series the TSDB named as rejected gets here, so the extra Select is
-// on the uncommon path: an agent draining a backlog into buckets that have
-// already been written.
+// storedPoints narrows a series' sketches to the buckets whose `.count` the store holds. It
+// reads back, because a copy of the TSDB's rules here could disagree with them.
 func (in *Intake) storedPoints(ctx context.Context, s wire.SketchSeries, points []sketchstore.Point) ([]sketchstore.Point, error) {
 	if len(points) == 0 {
 		return nil, nil
@@ -264,9 +243,8 @@ func (in *Intake) storedPoints(ctx context.Context, s wire.SketchSeries, points 
 	return kept, nil
 }
 
-// observeSketch records the metric and its four derived names in the
-// registry. It returns a reason to reject the series, or an error if the
-// registry itself is unavailable.
+// observeSketch records the metric and its four derived names in the registry. It returns a reason
+// to reject the series, or an error if the registry itself is unavailable.
 func (in *Intake) observeSketch(ctx context.Context, s wire.SketchSeries, now time.Time) (string, error) {
 	// A suffix can take a name past the length limit.
 	for _, sc := range scalars {
@@ -313,11 +291,8 @@ func decodeSketchPoints(s wire.SketchSeries) ([]sketchstore.Point, string) {
 	return points, ""
 }
 
-// scalarSeries builds the four ordinary series for one sketch series.
-//
-// A bucket that observed nothing contributes its count and no more: min and
-// max of no observations are not zero, and writing zero would put a point on
-// a chart that nothing measured.
+// scalarSeries builds the four ordinary series of one sketch series. An empty bucket
+// contributes only its count: its min and max are not zero.
 func scalarSeries(s wire.SketchSeries) []tsdb.SeriesSamples {
 	out := make([]tsdb.SeriesSamples, 0, len(scalars))
 	for _, sc := range scalars {

@@ -5,9 +5,8 @@ import type { BatchResult } from "../../lib/dashboardsApi";
 import { DashboardGrid } from "./DashboardGrid";
 import { QueryValueWidget, TableWidget, TimeseriesWidget, ToplistWidget } from "./widgets";
 
-// Both chart wrappers, because uPlot calls matchMedia when its module loads
-// and jsdom has none. They are exercised in the browser; what these tests are
-// about is which widget draws what.
+// Both chart wrappers, because uPlot calls matchMedia when its module loads and jsdom has none.
+// They are exercised in the browser; what these tests are about is which widget draws what.
 vi.mock("../../charts/TimeseriesChart", () => ({
   TimeseriesChart: ({ labels }: { labels: string[] }) => <div data-testid="chart">{labels.join(" | ")}</div>,
 }));

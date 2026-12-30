@@ -323,8 +323,7 @@ func (e encoder) logs(in []batch[logRecord]) []byte {
 	return e.marshal(req)
 }
 
-// Generators of the model. Repeated keys are avoided inside a map value only,
-// because a Go map cannot hold them.
+// Generators of the model.
 var (
 	genText  = rapid.String()
 	genValue = rapid.Custom(func(t *rapid.T) any { return drawValue(t, 3) })

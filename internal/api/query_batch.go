@@ -11,82 +11,57 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/query/metricql/eval"
 )
 
-// maxBatchBodyBytes bounds a POSTed batch.
-//
-// Larger than [maxBodyBytes] because a batch legitimately carries fifty queries
-// where a single request carries one, and small enough that it is still a
-// dashboard rather than an upload: fifty of metricql's 8 KiB limit is 400 KiB,
-// and this leaves room for the window and the variables around them.
+// maxBatchBodyBytes bounds a POSTed batch: fifty queries of metricql's 8 KiB, and room around them.
 const maxBatchBodyBytes = 512 << 10
 
-// batchRequest is a dashboard's worth of queries over one window.
-//
-// The window, the interval and the variables belong to the batch rather than to
-// each query, which is not a simplification — it is the thing that makes the
-// endpoint worth having. Queries planned onto different grids share no work (see
-// [eval.Batch]), and a dashboard has one time picker and one template-variable
-// bar, so one window per batch is also what a dashboard means.
+// batchRequest is a dashboard's queries over one window. The window, interval and variables
+// are the batch's, since queries on different grids share no work.
 type batchRequest struct {
 	Queries []querySpec `json:"queries"`
 
 	// From and To are pointers for the same reason they are on a single query:
-	// an explicit 0 is the epoch, which the window rules allow, and an absent
-	// field is "you choose". [queryRequest.window] resolves both, and is shared
-	// so that one endpoint cannot drift from the other about what the default
-	// range is.
+	// an explicit 0 is the epoch, which the window rules allow, and an absent field is "you
+	// choose". [queryRequest.window] resolves both, and is shared so that one endpoint cannot drift
+	// from the other about what the default range is.
 	From     *int64              `json:"from"`
 	To       *int64              `json:"to"`
 	Interval int64               `json:"interval"`
 	Vars     map[string][]string `json:"vars"`
 }
 
-// batchResult is one query's answer within a batch.
-//
-// A status and a code per entry, inside a 200, because a dashboard is a set of
-// independent questions: one widget asking for a percentile of a gauge must not
-// blank the other eleven, and a client needs to tell that widget's own error
-// apart from a server that is failing. The code is the status this query would
-// have been answered with on /api/v1/query — 400 for the query's fault, 503 for
-// out of time, 500 for ours — so a client has one rule for both endpoints
-// instead of a second vocabulary for this one.
+// batchResult is one query's answer. Its code is the status that the query would have had on
+// /api/v1/query.
 type batchResult struct {
-	// Index is the query's position in the request. Present although the array
-	// is already in that order, because a result is passed around on its own
-	// once a client has fanned these out to widgets, and "which query was this"
-	// should survive that.
+	// Index is the query's position in the request. Present although the array is already in that
+	// order, because a result is passed around on its own once a client has fanned these out to
+	// widgets, and "which query was this" should survive that.
 	Index int `json:"index"`
-	// Status is "ok" or "error", so a client can branch without consulting the
-	// code table.
+	// Status is "ok" or "error", so a client can branch without consulting the code table.
 	Status string `json:"status"`
-	// Query is the canonical text of what was evaluated, present on a failure
-	// too: for a structured entry it is the translation, and for a broken one it
-	// is the only way to see which query the error belongs to when the index has
-	// been lost.
+	// Query is the canonical text of what was evaluated, present on a failure too: for a structured
+	// entry it is the translation, and for a broken one it is the only way to see which query the
+	// error belongs to when the index has been lost.
 	Query string `json:"query"`
 
 	// Interval is the bucket width this query was evaluated on.
 	//
-	// Per result rather than per batch, which is not what this endpoint first
-	// did. The batch supplies one interval and almost always every query shares
-	// it — but `.rollup(method, seconds)` sets the grid of the query it is
-	// written on (ADR-0016), so `sum:x{*}` and `sum:x{*}.rollup(sum, 600)` in
-	// one batch are evaluated on 10s and 600s buckets. Reporting one interval
-	// for the batch meant the response stated a bucket width that some of its
-	// own results did not have, and there was nowhere to find the real one. A
-	// query that does this shares no work with the others, which is a reason to
-	// avoid writing it, not a reason for the answer to be wrong.
+	// Per result rather than per batch, which is not what this endpoint first did. The batch
+	// supplies one interval and almost always every query shares it — but `.rollup(method,
+	// seconds)` sets the grid of the query it is written on (ADR-0016), so `sum:x{*}` and
+	// `sum:x{*}.rollup(sum, 600)` in one batch are evaluated on 10s and 600s buckets. Reporting one
+	// interval for the batch meant the response stated a bucket width that some of its own results
+	// did not have, and there was nowhere to find the real one. A query that does this shares no
+	// work with the others, which is a reason to avoid writing it, not a reason for the answer to
+	// be wrong.
 	//
-	// Zero on a failure: there is no grid, and inventing one would be worse
-	// than saying nothing.
+	// Zero on a failure: there is no grid, and inventing one would be worse than saying nothing.
 	Interval int64 `json:"interval"`
 
-	// Series and Warnings are always present, empty rather than absent or
-	// null, on a failure as much as on a success: "this widget has nothing to
-	// draw" and "this field does not exist in your version" are different
-	// answers and a client should not have to guess which it got. They were
-	// `omitempty` in the first draft, which quietly made every empty one of
-	// them absent and contradicted the comment saying otherwise — the tests
-	// below are what noticed.
+	// Series and Warnings are always present, empty rather than absent or null, on a failure as
+	// much as on a success: "this widget has nothing to draw" and "this field does not exist in
+	// your version" are different answers and a client should not have to guess which it got. They
+	// were `omitempty` in the first draft, which quietly made every empty one of them absent and
+	// contradicted the comment saying otherwise — the tests below are what noticed.
 	Series   []eval.Series `json:"series"`
 	Warnings []string      `json:"warnings"`
 
@@ -105,20 +80,8 @@ func failed(i int, query string, code int, err error) batchResult {
 	}
 }
 
-// queryBatch handles POST /api/v1/query/batch: a whole dashboard in one request.
-//
-// # Why a 200 can contain failures
-//
-// The request either is or is not a batch of queries, and that is what the HTTP
-// status answers. Whether each *query* worked is a property of that query, and
-// there are two of them in flight at once — the alternative, failing the request
-// on the first bad query, means one typo in one widget returns nothing for the
-// eleven that were fine, which is the behaviour this endpoint exists to avoid.
-//
-// Request-level problems are still request-level: a body that is not JSON, no
-// queries at all, more than [eval.MaxQueriesPerBatch], a window that cannot be
-// planned. Those are 400s, because there is no per-query answer to put an error
-// in.
+// queryBatch handles POST /api/v1/query/batch. A failed query is reported in its own entry of
+// a 200, so that a typo in one widget does not blank the rest; only a bad batch is a 400.
 func (m *Metrics) queryBatch(w http.ResponseWriter, r *http.Request) {
 	var body batchRequest
 	if err := readBodyLimit(w, r, maxBatchBodyBytes, &body); err != nil {
@@ -196,19 +159,8 @@ func (m *Metrics) queryBatch(w http.ResponseWriter, r *http.Request) {
 	}{"ok", from, to, results})
 }
 
-// abandoned reports whether the caller hung up on this batch: a time-range
-// change, a closed tab.
-//
-// Both halves matter, as they do on /api/v1/query. A request context that is
-// done is not enough — a client that disconnects in the window between the last
-// query answering and this check would have a fully computed batch thrown away.
-// A cancelled query is not enough either — a store that cancelled its own work
-// while the request is still live has *failed*, and reporting that as the
-// client's departure would hide it.
-//
-// A function rather than two clauses inline, because the interesting case is the
-// one that cannot be reached through HTTP without a race, and a condition nobody
-// can test is a condition nobody can check I got right.
+// abandoned reports whether the caller hung up. Both halves matter: a done context may come after a
+// complete answer, and a cancelled query may be a store that gave up on a live request.
 func abandoned(requestErr error, out []eval.Outcome) bool {
 	if requestErr == nil {
 		return false
@@ -218,14 +170,8 @@ func abandoned(requestErr error, out []eval.Outcome) bool {
 	})
 }
 
-// batchOutcome fills in one query's answer, keeping the index and canonical text
-// the caller's loop already put there.
-//
-// The error rules are [statusFor]'s, and the reason they are repeated here rather
-// than shared with the single-query handler is that there is nowhere to write a
-// 500's real message except the log: this endpoint answers 200, so an internal
-// failure cannot be reported by the status line, and a store error naming a file
-// or a query plan is still not the caller's business.
+// batchOutcome fills in one query's answer by [statusFor]'s rules. An internal error's text
+// goes to the log, since the batch answers 200.
 func (m *Metrics) batchOutcome(into batchResult, o eval.Outcome) batchResult {
 	if o.Err == nil {
 		into.Status = "ok"

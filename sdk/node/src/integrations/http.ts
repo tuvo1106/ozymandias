@@ -1,50 +1,16 @@
 /**
- * Node HTTP server integration: one `http.request` span and the request
- * metrics per request, as Connect-style middleware (Express, Connect, or a
- * plain `node:http` handler).
+ * Node HTTP server integration: one `http.request` span and the request metrics per request, as
+ * Connect-style middleware (Express, Connect or plain `node:http`).
  *
- * Why middleware and not patching `http.Server`: the same reason as next.ts.
- * There is no require hook in this SDK, and an app adds one line
- * (`app.use(traceRequests())`) where a patch would have to guess which server
- * is the app's. The middleware speaks Node's `IncomingMessage` /
- * `ServerResponse`, so it does not import Express; it only reads the two
- * fields Express adds to the request (`route`, `baseUrl`) when they exist.
+ * - The span is active for everything `next()` runs, and ends on the response's `finish` or
+ *   `close`. A connection closed before any header is a `499`, and not an error.
+ * - The route is read at the end: Express's matched pattern, or `unmatched`, so a scanner is one
+ *   series. Other frameworks pass `route: (req) => pattern`.
+ * - Express keeps a mount's matched text, not its pattern, so values can survive in `route`. Past
+ *   `maxRoutes` (200) a new one is reported as `other`: a tag is a series.
+ * - Express hides a handler's error from the middleware; {@link traceErrors} records it.
  *
- * Mental model, the same as the Python ASGI/WSGI middlewares:
- *
- * - The span starts when the request reaches the middleware and is made the
- *   active span (AsyncLocalStorage) for everything `next()` runs, so spans the
- *   handlers start (queries, outgoing fetches) are its children, across
- *   `await`.
- * - It ends on the response's `finish` (handed to the OS) or `close` (the
- *   connection went first). The status is `res.statusCode` then. A connection
- *   that closed before any header was sent is `499`, the client's doing, and
- *   not an error; one that closed mid-body keeps the status already sent.
- * - The route is read at the end, after routing: Express's matched
- *   `req.route.path` behind the `req.baseUrl` of the routers it went through.
- *   No match is `route:unmatched`, so a scanner is one series. Other
- *   frameworks pass `route: (req) => pattern`.
- *
- * Emitted metrics (`http.request.count` c, `http.request.duration` d ms),
- * tags `route`, `method`, `status`, `status_class`: the names and tags the
- * Python middlewares emit, so one dashboard reads both.
- *
- * **The bound on `route`.** Express keeps the *matched text* of a mount, not
- * its pattern: under `app.use("/:org/users", users)` the base is
- * `/acme/users`. A parameter value is put back as `:name` when Express still
- * lists it in `req.params` (a router with `mergeParams`), and the rest goes
- * through {@link normalizePath}, which turns ids into `:id`; a slug in a mount
- * path can survive both. So each middleware also caps the number of distinct
- * routes it reports (`maxRoutes`, default 200): past it, a new route is
- * reported as `other`. A tag is a series, and an unbounded one is a bill.
- *
- * Errors: Express answers a thrown handler error with a 500 page and the
- * middleware never sees the error. {@link traceErrors}, added after the
- * routes, records it so the span names it.
- *
- * Rejected alternative: patching Express's router (dd-trace's approach), which
- * does recover the mount pattern. It needs a require hook and tracks Express
- * internals across majors, the two things this SDK chose not to do.
+ * The metrics match the Python middlewares', so one dashboard reads both.
  *
  * @module
  */
@@ -128,13 +94,11 @@ function pathOnly(url: unknown): string {
 }
 
 /**
- * Express's route for a finished request: the routers' base, with known
- * parameter values put back as `:name` and the remaining ids normalized,
- * followed by the matched route's own pattern. Undefined when nothing matched.
+ * Express's route for a finished request, with parameter values put back as `:name`, or undefined
+ * if nothing matched.
  *
- * Known limit: parameter values are put back by value, not position, so a literal base segment equal
- * to a parameter's value (a router at `/users/:user` hit as `/users/users/42`) is labelled `:user`
- * too. The label stays bounded; it is only a wrong name for that one request shape.
+ * They are put back by value, so under `/users/:user` the request `/users/users/42` names the first
+ * segment `:user` too.
  */
 export function expressRoute(req: IncomingMessage): string | undefined {
   const r = req as IncomingMessage & ExpressFields;
@@ -167,8 +131,8 @@ function statusOf(res: ServerResponse): number {
 }
 
 /**
- * Returns Connect-style middleware that traces and counts every request it
- * sees. Add it first, so it times everything after it:
+ * Middleware that traces and counts every request it sees. Add it first, so that it times
+ * everything after it:
  *
  * ```ts
  * app.use(traceRequests({ excludePaths: ["/healthz"] }));
@@ -176,12 +140,7 @@ function statusOf(res: ServerResponse): number {
  * app.use(traceErrors());
  * ```
  *
- * For a plain `node:http` server: `(req, res) => mw(req, res, () => handler(req, res))`.
- * With neither tracing nor metrics enabled it only calls `next()`. Never
- * throws on its own account; a handler's own exception passes through.
- *
- * @param opts - exclusions, a route function for non-Express apps, the route cap, metric names.
- * @returns `(req, res, next) => void`.
+ * For plain `node:http`: `(req, res) => mw(req, res, () => handler(req, res))`.
  */
 export function traceRequests(
   opts: TraceRequestsOptions = {},
@@ -327,12 +286,8 @@ export function traceRequests(
 }
 
 /**
- * Returns an Express error handler that hands the error to the request's span
- * and passes it on unchanged (`next(err)`), so the span of a 500 says why.
- * Add it after the routes and before your own error handlers. It has four
- * parameters because that is how Express recognises an error handler.
- *
- * @returns `(err, req, res, next) => void`.
+ * An Express error handler that records the error on the request's span and passes it on. Add it
+ * after the routes, before your own error handlers. Express recognizes it by its four parameters.
  */
 export function traceErrors(): (
   err: unknown,

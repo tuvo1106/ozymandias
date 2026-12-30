@@ -10,13 +10,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/query/metricql"
 )
 
-// call evaluates a function.
-//
-// The parser has already checked the name and the shape of the arguments
-// against the table behind [metricql.Lookup], so anything reaching here is
-// spelled right and every switch arm below has a matching entry in it. A
-// function in one and not the other is the bug that arrangement exists to make
-// impossible, and the default arm is what says so out loud.
+// call evaluates a function. The parser has checked its name and arguments against the same
+// table, so the default arm is a bug.
 func (e *Evaluator) call(ctx context.Context, c *metricql.Call, g grid, st *state) (frame, error) {
 	// timeshift changes what its argument is evaluated over, so it runs first.
 	if c.Func == "timeshift" {
@@ -117,12 +112,7 @@ func positiveLog(fn func(float64) float64) func(float64) float64 {
 	}
 }
 
-// diff is the change from the previous bucket. The first bucket has no
-// predecessor, so it is null rather than the value itself — a running total's
-// first reading is not its increment.
-//
-// A null on either side makes the difference null: the gap might have held a
-// change of any size.
+// diff is the change from the previous bucket. Null if either is, and in the first.
 func diff(v []float64) []float64 {
 	out := make([]float64, len(v))
 	for i := range v {
@@ -159,12 +149,8 @@ func movingAvg(v []float64, n int) []float64 {
 	return out
 }
 
-// top keeps the n highest (or lowest) lines, ranked by reducing each to one
-// number.
-//
-// It exists because a chart of four hundred containers is not a chart. Ranking
-// happens after everything else, so `top(…, 5)` is the five busiest lines of
-// the query as written rather than of the raw series.
+// top keeps the n highest (or lowest) lines, ranked by reducing each to one number, after
+// everything else.
 func top(f frame, label string, c *metricql.Call) (frame, error) {
 	if f.isScalar {
 		return frame{scalar: f.scalar, isScalar: true, metric: label}, nil
@@ -253,14 +239,8 @@ func reduce(v []float64, how string) float64 {
 	}
 }
 
-// timeshift evaluates its argument over a window moved by a number of seconds
-// and reports it against the original one, so last week's line can be drawn
-// under this week's.
-//
-// The shift is applied to the grid rather than to the result, because the data
-// for a different window has to be *read* from that window. The returned
-// points then carry the original timestamps: a chart overlays them, and that
-// is the whole point of the function.
+// timeshift evaluates its argument over a moved window and reports it against the original
+// timestamps. The grid is shifted, not the result, because the data has to be read from there.
 func (e *Evaluator) timeshift(ctx context.Context, c *metricql.Call, g grid, st *state) (frame, error) {
 	offset := int64(literal(c.Args[1]))
 	// Off the grid it would compare windows of different shapes.
@@ -284,18 +264,8 @@ func (e *Evaluator) timeshift(ctx context.Context, c *metricql.Call, g grid, st 
 	return f, nil
 }
 
-// histogramQuantile interpolates a quantile from Prometheus-style cumulative
-// buckets, whose upper bounds are a tag on the series.
-//
-// This is the path for a metric scraped from an exporter, where the buckets are
-// all there is. The pXX aggregators are the path for a metric that arrives as a
-// sketch. Both exist so that the same data can be measured two ways and the
-// error between them reported rather than assumed — see docs/notes.
-//
-// The interpolation is linear within the bucket the quantile falls in, which is
-// what Prometheus does and is wrong by up to the bucket's width. That is the
-// method's error, not an implementation shortcut: a cumulative histogram does
-// not record where inside a bucket its observations were.
+// histogramQuantile interpolates a quantile from Prometheus-style cumulative buckets, linearly
+// within one, as Prometheus does. It is wrong by up to the bucket's width; pXX on a sketch is not.
 func histogramQuantile(f frame, label string, q float64, g grid) (frame, error) {
 	if q < 0 || q > 1 {
 		return frame{}, badf("histogram_quantile needs a quantile in [0,1], not %v", q)
@@ -377,14 +347,8 @@ func histogramQuantile(f frame, label string, q float64, g grid) (frame, error) 
 // in, matching what the openmetrics check emits.
 const upperBound = "upper_bound"
 
-// parseBound reads a bucket boundary. "+Inf" is the last bucket of every
-// Prometheus histogram and has to be accepted; a negative bound is legal and
-// appears on any histogram of a signed quantity.
-//
-// [strconv.ParseFloat] rather than a scan, because a scan stops at the first
-// byte it cannot use and reports success: "10abc" would become 10, and a
-// mis-scraped boundary would quietly skew every quantile computed from it
-// instead of failing. NaN parses and is refused — a bucket has to sort.
+// parseBound reads a bucket boundary, "+Inf" and negatives included. ParseFloat, not a scan,
+// which would read "10abc" as 10. NaN is refused, because a bucket has to sort.
 func parseBound(s string) (float64, error) {
 	v, err := strconv.ParseFloat(s, 64)
 	if err != nil || math.IsNaN(v) {
@@ -393,20 +357,8 @@ func parseBound(s string) (float64, error) {
 	return v, nil
 }
 
-// interpolate finds the quantile in one bucket's worth of cumulative counts.
-//
-// bounds is ascending and counts is cumulative — counts[i] observations at or
-// below bounds[i] — which is what a Prometheus `_bucket` series holds. The
-// total is the last bucket, which is the +Inf one.
-//
-// The lowest bucket has no lower edge recorded anywhere, so **zero is assumed**
-// to be its floor. That is what Prometheus assumes and it is right for the
-// things histograms usually measure — durations, sizes, counts — but it is an
-// assumption, not a measurement: a quantile landing in the first bucket of a
-// histogram of temperatures would be interpolated from a floor nobody stated.
-// The one case where the assumption is visibly wrong is a first bucket whose
-// upper bound is itself at or below zero, and there the bound is returned as-is
-// rather than interpolated backwards from an imaginary zero.
+// interpolate finds the quantile in cumulative counts: counts[i] observations at or below
+// bounds[i], ascending. The lowest bucket's floor is assumed to be zero, as in Prometheus.
 func interpolate(bounds, counts []float64, q float64) float64 {
 	total := math.NaN()
 	for i := len(counts) - 1; i >= 0; i-- {

@@ -1,18 +1,7 @@
 /**
- * One dashboard, drawn.
- *
- * The page owns three things and delegates the rest: the URL (which holds the
- * time range, the live flag and every variable), the one batch request its
- * widgets are drawn from, and the chrome around the grid. It is the only
- * place that fetches *metric* data — a query widget that fetched for itself
- * would defeat the shared selection the batch endpoint exists for (ADR-0018),
- * and twelve widgets polling independently is twelve times the load for the
- * same picture.
- *
- * The feed widgets (monitor_summary, alert_value, service_summary) are the
- * exception: they draw from the monitor and APM APIs, which the batch does not
- * serve, so they fetch for themselves on their own poll (FeedWidgets.tsx). The
- * page's refresh, live toggle and dimming do not reach them.
+ * One dashboard, drawn. The page owns the URL and the one batch request its widgets share
+ * (ADR-0018); a widget that fetched for itself would defeat that. Only the feed widgets do
+ * (FeedWidgets.tsx).
  */
 import { useMemo } from "react";
 import { useSearchParams } from "react-router";
@@ -40,9 +29,8 @@ import { VariableBar } from "./VariableBar";
 export interface DashboardViewProps {
   dashboard: Dashboard;
   /**
-   * Distinguishes this dashboard's cursor group and its cache entries — one
-   * dashboard's charts share a crosshair, and one dashboard's answers are
-   * filed under its own widget ids.
+   * Distinguishes this dashboard's cursor group and its cache entries — one dashboard's charts
+   * share a crosshair, and one dashboard's answers are filed under its own widget ids.
    */
   syncKey: string;
   /** Rendered at the end of the header: an edit link, a copy link. */
@@ -167,9 +155,8 @@ export interface DashboardControlsProps {
 }
 
 /**
- * The bar above a dashboard: its variables, the time picker and auto-refresh.
- * Shared by the view and the editor, because the editor's preview answers the
- * same question the view does and should be scoped the same way.
+ * The bar above a dashboard: variables, time picker, auto-refresh. The editor's preview uses it
+ * too.
  */
 export function DashboardControls({
   dashboard,
@@ -233,9 +220,8 @@ export function DashboardControls({
 }
 
 /**
- * The warnings every answering widget shares, said once above the grid. See
- * [[sharedWarnings]] for when a warning qualifies — and why nothing does
- * while any widget is still waiting.
+ * The warnings every answering widget shares, said once above the grid. See [[sharedWarnings]] for
+ * when a warning qualifies — and why nothing does while any widget is still waiting.
  */
 export function SharedWarnings({ warnings }: { warnings: readonly string[] }) {
   if (warnings.length === 0) return null;

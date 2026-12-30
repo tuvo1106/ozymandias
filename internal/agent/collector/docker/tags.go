@@ -14,18 +14,11 @@ const (
 	LabelService        = "ozy.service"
 )
 
-// Rewrite renames containers whose name matches Match to Replace, before
-// the name becomes a tag. The whole name is replaced, whatever part of it
-// Match matched: `^judge-` with Replace `judge` renames judge-8f3a to judge.
-// Replace is a Go regexp template, so ${1} is the match's first group; that
-// is how a rule keeps a name (`^(ozy-smoke-[a-z]+)$` → `${1}`) while still
-// dropping its id.
+// Rewrite renames containers whose name matches Match to Replace, a Go regexp template, before it
+// becomes a tag. The whole name is replaced: `^judge-` with `judge` turns judge-8f3a into judge.
 //
-// It exists for containers that are many and short-lived by design — a judge
-// sandbox per submission — where tagging each by its own name would create a
-// series per container and bury the metric under them. A rewritten
-// container also loses its container_id tag, which would defeat the point:
-// the rewrite says "these are one thing", and the id says the opposite.
+// It is for many short-lived containers. A rewritten one also loses its container_id tag, which
+// would keep the series apart.
 type Rewrite struct {
 	Match   *regexp.Regexp
 	Replace string
@@ -37,14 +30,7 @@ type tagger struct {
 	cap      *NameCap
 }
 
-// tags returns the tags for a container, from its name, id, image reference
-// and labels:
-//
-//	container_name, container_id (short; not for a rewritten name),
-//	image_name, image_tag (not for a digest or bare id), compose_project,
-//	compose_service, service (label ozy.service, else project-service).
-//
-// A tag whose value is empty is left out rather than sent as "key:".
+// tags returns a container's tags. An empty value is left out rather than sent as "key:".
 func (t tagger) tags(name, id, image string, labels map[string]string) []string {
 	out := make([]string, 0, 8)
 	add := func(k, v string) {
@@ -86,10 +72,9 @@ func (t tagger) tags(name, id, image string, labels map[string]string) []string 
 	return out
 }
 
-// Tags returns the tags the collector puts on a container's metrics, for
-// other components that report about a container (autodiscovery tags a
-// check it started for one the same way, so its metrics join the
-// container's on a dashboard).
+// Tags returns the tags the collector puts on a container's metrics, for other components that
+// report about a container (autodiscovery tags a check it started for one the same way, so its
+// metrics join the container's on a dashboard).
 func Tags(c dockerapi.Container, rewrites []Rewrite, nameCap *NameCap) []string {
 	return tagger{rewrites: rewrites, cap: nameCap}.tags(c.Name(), c.ID, c.Image, c.Labels)
 }

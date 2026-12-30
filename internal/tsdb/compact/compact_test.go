@@ -358,18 +358,6 @@ func TestNext_PicksTheOldestEligibleRun(t *testing.T) {
 	}
 }
 
-// TestNext_FindsARunThatRollupBlocksAreInterleavedWith.
-//
-// Next scans a list ordered by MinTime alone, and a rollup block sits beside
-// its source at the same time range. So once rollups exist the order is
-// raw(t0), roll(t0), raw(t1), roll(t1), ... and a scan that *stopped* at the
-// first block of another resolution ended every run after one block. No run
-// ever reached MinBlocks, and compaction stopped permanently — for both
-// resolutions at once — while the file count kept growing.
-//
-// It is latent today only because levels happen to be segregated in time.
-// This is the arrangement M2 part two produces, asserted now so that landing
-// rollups does not quietly turn compaction off.
 func TestNext_FindsARunThatRollupBlocksAreInterleavedWith(t *testing.T) {
 	parent := t.TempDir()
 	r := ref("m", "env:prod")

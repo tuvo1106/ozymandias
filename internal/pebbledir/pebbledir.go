@@ -172,10 +172,9 @@ func (d *DB) register(r *selfmetrics.Registry, walGap bool) {
 	}
 }
 
-// inspect looks at the database before Pebble touches it, for the damage Pebble would act on wrongly. cause is why it must
-// be set aside, or nil. walGap says the write-ahead log is damaged in the middle: that is reported and not a reason to
-// set the database aside, because a power cut can leave the same picture (pages of an unsynced log reach the disk in any
-// order) and the tables are whole.
+// inspect looks for damage that Pebble would act on wrongly. cause is why the database must be
+// set aside, or nil. walGap, damage in the middle of the log, is only reported: a power cut
+// can leave it too, and the tables are whole.
 func (d *DB) inspect() (walGap bool, cause, err error) {
 	names, err := d.fs.List(d.dir)
 	if errors.Is(err, os.ErrNotExist) {
@@ -329,15 +328,13 @@ func (d *DB) Note(err error) error {
 // CorruptReads is how many reads met damage.
 func (d *DB) CorruptReads() int64 { return d.corruptReads.Load() }
 
-// Do runs fn, which calls into Pebble, and returns what it returns. **Every call into an open database goes through here**
-// (or through [DB.Write], for writes), because Pebble has answers that a server cannot use: when the disk refuses a write to
-// its log or manifest, or a table is gone, it calls Fatalf, and goes on as if nothing had happened if that returns; or it panics
-// with its main lock held, after which whatever takes that lock waits for ever: writes, but also closing an iterator, Metrics,
-// Checkpoint and Close.
+// Do runs fn, which calls into Pebble. **Every call into an open database goes through here**, or
+// through [DB.Write]: when the disk fails, Pebble calls Fatalf, or panics with its main lock held,
+// after which whatever takes that lock waits for ever.
 //
-// So fn runs on a goroutine of its own, and its caller is let go when the database stops being usable, with an error. The
-// goroutine may be left behind, stuck or still finishing: fn must hand its results over by returning them, and must not call back into its caller
-// unless it can be told to stop. A panic that is a bug reaches the caller.
+// So fn runs on its own goroutine, and the caller is let go with an error once the database is
+// unusable. The goroutine may stay behind: fn must return its results, and not call back into its
+// caller unless it can be told to stop. A panic that is a bug reaches the caller.
 func Do[T any](d *DB, fn func() (T, error)) (T, error) {
 	var zero T
 	if err := d.Unusable(); err != nil {
@@ -421,11 +418,9 @@ func (d *DB) stop(cause error) {
 	}
 }
 
-// onFatal is Pebble saying it cannot continue. It must not return, and a panic on one of Pebble's own goroutines would end ozyd.
-// So for what the disk did it stops the database and ends the goroutine it is on (whose deferred unlocks run); if that is one
-// of [Do]'s, Do reports it. Nothing acknowledged is lost: the log is kept until a flush is recorded in the manifest.
-//
-// Anything else is a bug in Pebble or here, and panics.
+// onFatal is Pebble saying it cannot continue. It must not return. For what the disk did, it
+// stops the database and ends its own goroutine, whose deferred unlocks run. Anything else is
+// a bug, and panics.
 func (d *DB) onFatal(msg string) {
 	switch {
 	case strings.HasPrefix(msg, "MANIFEST "), strings.HasPrefix(msg, "pebble: fatal commit error"), missingLog.MatchString(msg):

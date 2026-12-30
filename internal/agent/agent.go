@@ -35,18 +35,15 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// Component is how the agent identifies itself in health output and on its
-// self-metrics.
+// Component is how the agent identifies itself in health output and on its self-metrics.
 const Component = "agent"
 
-// Options carries the agent's dependencies. Zero values get production
-// defaults.
+// Options carries the agent's dependencies. Zero values get production defaults.
 type Options struct {
 	Logger   *slog.Logger          // default: slog.Default()
 	Registry *selfmetrics.Registry // default: a new registry
 	Clock    clock.Clock           // default: clock.Real()
-	// Hostname resolves the OS hostname when the config leaves it empty.
-	// Default: os.Hostname.
+	// Hostname resolves the OS hostname when the config leaves it empty. Default: os.Hostname.
 	Hostname func() (string, error)
 	// Collectors run alongside the configured ones — for tests, and for an
 	// embedder with a source the config has no section for.
@@ -88,10 +85,9 @@ type Agent struct {
 	logs         *logsRuntime // nil when logs.enabled is false
 }
 
-// New resolves the hostname, binds the statsd socket (and the OTLP port) and builds the
-// pipeline and HTTP routes. Binding here rather than in Run means a port
-// conflict fails startup with a clear error. Call Run to start, or Close to
-// release the socket without running.
+// New resolves the hostname, binds the statsd socket (and the OTLP port) and builds the pipeline
+// and HTTP routes. Binding here rather than in Run means a port conflict fails startup with a clear
+// error. Call Run to start, or Close to release the socket without running.
 func New(cfg config.Agent, opts Options) (*Agent, error) {
 	if opts.Logger == nil {
 		opts.Logger = slog.Default()
@@ -289,8 +285,7 @@ func (a *Agent) setupOTLP(spans *tracerecv.Handler) error {
 	return nil
 }
 
-// statsdKinds maps statsd types to aggregation kinds. Timing is a histogram
-// of milliseconds.
+// statsdKinds maps statsd types to aggregation kinds. Timing is a histogram of milliseconds.
 var statsdKinds = [...]aggregator.Kind{
 	statsd.Counter:      aggregator.Counter,
 	statsd.Gauge:        aggregator.Gauge,
@@ -331,12 +326,7 @@ func (a *Agent) fromDockerEvent(s docker.Sample) {
 	a.agg.Add(aggregator.Sample{Name: s.Name, Kind: kind, Value: s.Value, Tags: s.Tags}, a.clock.Now())
 }
 
-// flush hands one aggregator flush, plus the agent's own metrics, to the
-// forwarder.
-//
-// The self-metrics ride with the series rather than being reported
-// separately, so an agent whose only traffic is distributions still says it
-// is alive on the same cadence as one whose traffic is counters.
+// flush hands one aggregator flush and the agent's own metrics to the forwarder.
 func (a *Agent) flush(series []wire.Series, sketches []wire.SketchSeries) {
 	a.fwd.Submit(append(series, a.self.Collect(a.clock.Now())...))
 	if len(sketches) > 0 {
@@ -378,17 +368,9 @@ func (a *Agent) Close() error {
 	return errors.Join(errs...)
 }
 
-// Run serves until ctx is cancelled, then shuts down in pipeline order so
-// nothing received is lost on the way out:
-//
-//  1. stop accepting: collectors stop at once (a run in progress is
-//     cancelled and what it had read is still sent; one stuck in a syscall
-//     is abandoned after 2s), HTTP drains within http.shutdown_timeout, and
-//     the statsd socket closes after its queue is parsed;
-//  2. the aggregator does a final flush of every open bucket that has
-//     begun (ADR-0029);
-//  3. the forwarder makes one last delivery attempt within
-//     forwarder.shutdown_timeout.
+// Run serves until ctx is cancelled, then shuts down in pipeline order: stop accepting, flush every
+// open bucket that has begun (ADR-0029), and make one last delivery attempt. A collector stuck in a
+// syscall is abandoned after 2s.
 func (a *Agent) Run(ctx context.Context, ln net.Listener) error {
 	if ln == nil {
 		var err error

@@ -5,9 +5,8 @@ import (
 	"testing"
 )
 
-// Add is on the agent's hot path: every distribution observation from every
-// client passes through it, and the agent is supposed to be the cheap part of
-// the system. What it costs is one log, one ceil and a slice index.
+// Add is on the agent's hot path: every distribution observation from every client passes
+// through it, and the agent is supposed to be the cheap part of the system.
 func BenchmarkAdd(b *testing.B) {
 	rng := rand.New(rand.NewSource(1))
 	values := make([]float64, 1024)
@@ -52,9 +51,8 @@ func BenchmarkMerge(b *testing.B) {
 	}
 }
 
-// Quantile walks the buckets once, so it costs the width of the store rather
-// than the number of observations — a sketch of a billion points answers as
-// fast as a sketch of a thousand.
+// Quantile walks the buckets once, so it costs the width of the store rather than the number
+// of observations — a sketch of a billion points answers as fast as a sketch of a thousand.
 func BenchmarkQuantile(b *testing.B) {
 	rng := rand.New(rand.NewSource(4))
 	s := NewDefault()

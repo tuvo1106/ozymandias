@@ -15,29 +15,11 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb/naive"
 )
 
-// TestDB_MatchesTheNaiveStore is M2's central correctness argument.
+// TestDB_MatchesTheNaiveStore asks the TSDB and the naive store the same random questions and
+// compares every answer, across a restart too.
 //
-// The naive store is a thousand lines of SQL and straight-line Go: one row per
-// sample, selection by scanning a metric's series and applying
-// [tsdb.Matcher]'s reference semantics. The TSDB is Gorilla chunks, a
-// write-ahead log, an inverted index, immutable blocks and a merge across all
-// of them. They are supposed to be indistinguishable through
-// [tsdb.MetricStore], and the only way to believe that is to ask them the same
-// random questions and compare every answer.
-//
-// The operations include the ones the interface is most likely to differ on:
-// out-of-order and duplicate samples (ADR-0011), batches mixing good and bad
-// series, and queries whose windows fall between samples. It finishes with a
-// restart, because what a store returns after a reopen is part of its
-// contract too.
-//
-// Block cuts are deliberately *not* in the operation set. Once a range is
-// written to a block the TSDB refuses samples older than it — the data is in
-// an immutable file — and the naive store has no blocks and so no such
-// boundary. That is a real difference in what the two can promise, not a bug
-// in either, and hiding it by teaching the oracle about block ranges would
-// make the oracle a model of the TSDB instead of an independent check.
-// TestDB_AQueryDoesNotNoticeTheCut covers the cut directly instead.
+// Block cuts are left out: a cut makes the TSDB refuse older samples, and the naive store has
+// no such boundary. TestDB_AQueryDoesNotNoticeTheCut covers them.
 func TestDB_MatchesTheNaiveStore(t *testing.T) {
 	root := t.TempDir()
 	var run int

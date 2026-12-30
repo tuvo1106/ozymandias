@@ -11,9 +11,8 @@ import (
 
 // WAL record types. The log itself is generic; these are the TSDB's.
 const (
-	// RecordSeries defines a series id. It must appear in the log before any
-	// sample that refers to the id, which is what makes checkpointing keep
-	// series records and drop sample records.
+	// RecordSeries defines a series id. It must appear in the log before any sample that refers to
+	// the id, which is what makes checkpointing keep series records and drop sample records.
 	RecordSeries uint8 = 1
 	// RecordSamples carries one Append batch.
 	RecordSamples uint8 = 2
@@ -56,10 +55,6 @@ func decodeSeries(b []byte) (uint64, tsdb.SeriesRef, error) {
 // encodeSamples encodes a batch:
 //
 //	uvarint count | (uvarint id | varint t | float64 v)…
-//
-// Timestamps are absolute rather than delta-encoded: a WAL record is read
-// once and thrown away, so the space saved would not pay for the coupling
-// between records that delta encoding introduces.
 func encodeSamples(buf []byte, samples []Sample) []byte {
 	buf = binary.AppendUvarint(buf, uint64(len(samples)))
 	for _, s := range samples {
@@ -156,25 +151,12 @@ func (d *decoder) str() string {
 	return s
 }
 
-// keepForCheckpoint is the policy Truncate uses, given the timestamp the head
-// now refuses samples before.
+// keepForCheckpoint is Truncate's policy, given the time before which the head refuses
+// samples. Series records always survive: samples name their series by an id that only they
+// define. A sample record survives whole if any of its samples is live.
 //
-// Series records always survive: a sample record names its series by an id
-// that only a series record defines, so dropping one strands every sample
-// pointing at it.
-//
-// Sample records survive if they still hold a sample the head has — which is
-// the part that is easy to get wrong. It is tempting to drop them all on the
-// grounds that a truncation only follows a block cut, so everything older is
-// on disk. That is false the moment the log rolls a segment: the head keeps
-// up to 1.5 block ranges of data, which at any real write rate spans several
-// 32 MiB segments, and those samples exist *only* in the log and in memory.
-// Dropping the segment drops the only durable copy.
-//
-// A record is kept whole if any of its samples is still live, so a record
-// straddling the boundary is copied forward with a few dead samples in it.
-// Replay refuses those by the same bounds check that refuses anything a block
-// already covers, so the cost is bytes, not correctness.
+// Dropping the rest because "a cut put it on disk" is wrong: the head's 1.5 block ranges span
+// several segments, and those samples are only in the log.
 func keepForCheckpoint(minValid int64) func(wal.Record) bool {
 	var buf []Sample
 	return func(r wal.Record) bool {

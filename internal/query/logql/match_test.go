@@ -8,8 +8,7 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// logFrom builds a log from JSON attrs, as the wire decoder would (numbers
-// as json.Number).
+// logFrom builds a log from JSON attrs, as the wire decoder would (numbers as json.Number).
 func logFrom(t interface {
 	Helper()
 	Fatal(args ...any)

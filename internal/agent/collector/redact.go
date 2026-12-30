@@ -6,12 +6,8 @@ import (
 	"net/url"
 )
 
-// ParseCheckURL parses a check's target URL, which must be absolute http or
-// https with a host: a relative URL or another scheme would fail on every
-// run rather than at startup. Its error names the URL redacted
-// ([RedactURL]), since startup errors are logged too. Every check that
-// takes a URL uses it, so they accept the same URLs and hide the same
-// parts.
+// ParseCheckURL parses a check's target, which must be absolute http or https with a host. Its
+// error names the URL redacted, because startup errors are logged too.
 func ParseCheckURL(raw string) (*url.URL, error) {
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
@@ -20,17 +16,9 @@ func ParseCheckURL(raw string) (*url.URL, error) {
 	return u, nil
 }
 
-// RedactURL renders a URL for a log line or an error: the password becomes
-// "xxxxx" (as url.URL.Redacted does) and the query and fragment are cut,
-// leaving "?…" where a query was. A check's URL is configuration, and
-// configuration carries secrets in both places — basic-auth passwords in
-// the userinfo, API tokens in the query — while its errors end up in the
-// agent's log and wherever that log is shipped. url.Redacted alone is not
-// enough: it keeps the query. The scheme, host and path stay, which is
-// what someone reading the log needs to know which target failed.
-//
-// Text that does not parse as a URL is replaced whole, since there is no
-// telling which part of it is a secret.
+// RedactURL renders a URL for a log or an error: the password becomes "xxxxx" and the query and
+// fragment are cut, since tokens live there (url.Redacted keeps them). Text that does not parse is
+// replaced whole.
 func RedactURL(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -50,15 +38,9 @@ func redacted(u *url.URL) string {
 	return s
 }
 
-// RedactURLError rewrites the URL inside every *url.Error in err's chain
-// with [RedactURL]. net/http's client wraps its failures in one and
-// strips only the password, so a request that fails after following a
-// redirect to https://host/cb?token=… would otherwise print the token.
-// The error is changed in place: it was made for this request alone.
-//
-// Call it on the error as the client returns it, before wrapping it:
-// fmt.Errorf formats its message when it is made, so redacting the chain
-// afterwards leaves the secret in the wrapper's text.
+// RedactURLError redacts, in place, the URL in every *url.Error of err's chain: net/http strips
+// only the password, and a redirect's token would be printed. Call it before wrapping err, because
+// fmt.Errorf formats its text at once.
 func RedactURLError(err error) error {
 	var ue *url.Error
 	for e := err; errors.As(e, &ue); e = ue.Err {
@@ -67,12 +49,9 @@ func RedactURLError(err error) error {
 	return err
 }
 
-// RequestError is err, a request to the check's URL failing, made fit for a
-// message that already names that URL as shown ([RedactURL] of it): every
-// URL in the chain is redacted, and the outermost *url.Error, which only
-// repeats the method and URL, is dropped when its URL is the one shown. A
-// request that failed elsewhere, after a redirect, keeps its wrapper, so
-// the log says which URL failed — redacted like the rest.
+// RequestError redacts err for a message that already names the check's URL as shown, and drops the
+// outer *url.Error when it only repeats that URL. After a redirect it stays, to say which URL
+// failed.
 func RequestError(shown string, err error) error {
 	err = RedactURLError(err)
 	// Outermost only: an inner *url.Error cannot be unwrapped out of the message around it.

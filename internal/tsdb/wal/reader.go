@@ -12,14 +12,10 @@ import (
 	"path/filepath"
 )
 
-// Reader replays a log: every checkpoint in order, then every segment in
-// order. Use it before writing, to rebuild state and to learn where the good
-// data ends.
+// Reader replays a log: every checkpoint, then every segment.
 //
 //	r, err := wal.NewReader(dir)
-//	for r.Next() {
-//	    rec := r.Record()
-//	}
+//	for r.Next() { rec := r.Record() }
 //	if err := r.Err(); err != nil { … }
 //	end := r.End() // pass to Truncate to drop a torn tail
 type Reader struct {
@@ -31,15 +27,13 @@ type Reader struct {
 	br   *bufio.Reader
 	off  int64
 	last bool // reading the final file, where a partial record is expected
-	// strict disables the torn-tail allowance. Checkpointing sets it: when a
-	// single segment is replayed in order to copy records forward, it is the
-	// "last" file by construction, and treating damage in it as an expected
-	// crash artefact would quietly launder corruption into the checkpoint —
-	// where nothing would ever question it again.
+	// strict disables the torn-tail allowance. Checkpointing sets it: when a single segment is
+	// replayed in order to copy records forward, it is the "last" file by construction, and
+	// treating damage in it as an expected crash artefact would quietly launder corruption into the
+	// checkpoint — where nothing would ever question it again.
 	strict bool
 
-	// startOff is where reading begins in the first file; non-zero only for
-	// a [NewSegmentReader].
+	// startOff is where reading begins in the first file; non-zero only for a [NewSegmentReader].
 	startOff int64
 
 	rec Record
@@ -48,16 +42,9 @@ type Reader struct {
 	end Position
 }
 
-// NewSegmentReader reads one segment starting at byte offset off, which must
-// be the start of a record (an earlier Position.Offset, or 0).
-//
-// It is strict: any damage is ErrCorrupt, never a torn tail. That is right for
-// its one caller, the queue, which reads a segment the writer may still be
-// appending to and so must never read past the last *synced* record — and
-// everything before that point is whole by construction. A reader that met a
-// short record there would be looking at lost acknowledged data, not at a crash
-// in progress. Stopping at the synced end is the caller's job: this reader
-// returns false at the end of the bytes it finds.
+// NewSegmentReader reads one segment from byte offset off, the start of a record. Any damage is
+// ErrCorrupt, never a torn tail: its caller, the queue, must stop at the synced end by itself, and
+// everything before that is whole.
 func NewSegmentReader(dir string, seg int, off int64) *Reader {
 	return &Reader{
 		dir:      dir,
@@ -205,17 +192,9 @@ func (r *Reader) readRecord() (bool, bool) {
 	return true, false
 }
 
-// torn decides what damage means. In the last file, *near its end*, it is the
-// expected result of a crash mid-write: stop quietly. Anywhere else the log is
-// missing data it already acknowledged, and that must be reported rather than
-// skipped.
-//
-// Being in the last file is not on its own enough. A crash can only tear the
-// record being appended, so the damage it leaves is within one record of the end
-// of the file; damage further back has whole records written *after* it, which a
-// sequential append cannot produce. Treating that as a torn tail would discard
-// everything after it with no error, and Repair's TruncateTail would then make
-// it permanent.
+// torn decides what damage means. Near the end of the last file it is a crash mid-write: stop
+// quietly. Anywhere else, acknowledged data is missing, and that is an error: a torn tail has
+// no whole records behind it.
 func (r *Reader) torn(cause error, damageEnds int64) bool {
 	if r.last && !r.strict && r.endsAt(damageEnds) {
 		return true // stop replay, no error
@@ -224,13 +203,8 @@ func (r *Reader) torn(cause error, damageEnds int64) bool {
 	return true
 }
 
-// endsAt reports whether the open file stops at or before the end of the
-// damaged region — the test for "nothing was written after this".
-//
-// A file it cannot stat is not given the benefit of the doubt: the point of
-// the check is to refuse to discard data on an assumption it could not
-// verify. That covers a nil file too — (*os.File).Stat reports ErrInvalid
-// rather than panicking — so there is no separate case for it.
+// endsAt reports whether the open file ends within the damaged region: nothing was written
+// after it. A file that cannot be examined does not.
 func (r *Reader) endsAt(damageEnds int64) bool {
 	info, err := r.f.Stat()
 	if err != nil {

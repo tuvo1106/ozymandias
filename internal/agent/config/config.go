@@ -21,8 +21,7 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// EnvPrefix prefixes every agent environment override, e.g.
-// OZY_AGENT_INTAKE_URL.
+// EnvPrefix prefixes every agent environment override, e.g. OZY_AGENT_INTAKE_URL.
 const EnvPrefix = "OZY_AGENT_"
 
 // Intake says where the agent forwards what it collects.
@@ -44,8 +43,7 @@ type Statsd struct {
 	// ReadBuffer is the socket receive buffer (SO_RCVBUF) in bytes: what
 	// absorbs a burst while the readers are busy.
 	ReadBuffer int `yaml:"read_buffer"`
-	// Readers and Workers are the goroutines reading the socket and parsing
-	// datagrams.
+	// Readers and Workers are the goroutines reading the socket and parsing datagrams.
 	Readers int `yaml:"readers"`
 	Workers int `yaml:"workers"`
 	// QueueSize bounds datagrams waiting between readers and workers; beyond
@@ -59,8 +57,7 @@ type OTLP struct {
 	// Enabled turns the receiver on. Off by default: a machine may already run
 	// an OpenTelemetry Collector on the port.
 	Enabled bool `yaml:"enabled"`
-	// Addr is the listen address. OpenTelemetry SDKs send to port 4318 unless told
-	// otherwise.
+	// Addr is the listen address. OpenTelemetry SDKs send to port 4318 unless told otherwise.
 	Addr string `yaml:"addr"`
 }
 
@@ -89,8 +86,7 @@ type Traces struct {
 type Aggregator struct {
 	// FlushInterval is the bucket width, in whole seconds.
 	FlushInterval time.Duration `yaml:"flush_interval"`
-	// ContextExpiry is how long an idle series is remembered (and a counter
-	// zero-filled).
+	// ContextExpiry is how long an idle series is remembered (and a counter zero-filled).
 	ContextExpiry time.Duration `yaml:"context_expiry"`
 	// HistogramMaxSamples caps the values kept per histogram per bucket.
 	HistogramMaxSamples int `yaml:"histogram_max_samples"`
@@ -110,9 +106,8 @@ type Forwarder struct {
 	// are kept for the next start. Empty is memory only. (Logs never use it:
 	// the log file is their buffer.)
 	BufferPath string `yaml:"buffer_path"`
-	// MaxDiskBytes caps each of the buffer's three endpoint spools (series,
-	// sketches, spans); past it the oldest data is dropped and counted. Zero is
-	// the default, 512 MiB.
+	// MaxDiskBytes caps each of the buffer's three endpoint spools (series, sketches, spans); past
+	// it the oldest data is dropped and counted. Zero is the default, 512 MiB.
 	MaxDiskBytes int64 `yaml:"max_disk_bytes"`
 }
 
@@ -237,16 +232,9 @@ type Check struct {
 	Instances []map[string]any `yaml:"instances"`
 }
 
-// UnmarshalYAML keeps each instance setting as the YAML node it was
-// written as, rather than a Go value YAML guessed a type for: decoded into
-// any, a password 0123 is the number 83 and a database name 1e3 is 1000,
-// before the check ever sees it. The check decodes the node into its own
-// config struct (collector.Instance.Decode), which types it by the field —
-// text for a string, a number for an int — exactly as written.
-//
-// A decode inside UnmarshalYAML does not inherit the outer decoder's
-// KnownFields, so the keys are checked here: instnaces: would otherwise
-// load as no instances at all, without a word.
+// UnmarshalYAML keeps each instance setting as its YAML node, for the check to decode by its
+// field's type: guessed, a password 0123 would be the number 83. The keys are checked here, because
+// the outer decoder's KnownFields does not reach this far.
 func (c *Check) UnmarshalYAML(n *yaml.Node) error {
 	if n.Kind == yaml.MappingNode {
 		for i := 0; i+1 < len(n.Content); i += 2 {
@@ -296,28 +284,24 @@ type DockerCollector struct {
 	// MaxConcurrency bounds stats (and inspect) requests in flight, which
 	// bounds the load one run puts on the daemon.
 	MaxConcurrency int `yaml:"max_concurrency"`
-	// ContainerNameRewrite renames matching containers before the name
-	// becomes a tag, and drops their container_id: for containers that are
-	// many and short-lived by design. The first matching rule wins.
-	// Fragments append.
+	// ContainerNameRewrite renames matching containers before the name becomes a tag, and drops
+	// their container_id: for containers that are many and short-lived by design. The first
+	// matching rule wins. Fragments append.
 	ContainerNameRewrite []NameRewrite `yaml:"container_name_rewrite"`
-	// MaxContainerNames caps the distinct container_name values the agent
-	// reports; names past it become "other" (docker.OverflowName). Zero is
-	// unlimited. It is the backstop for names no container_name_rewrite rule
-	// covers, such as Docker's generated ones (ADR-0036).
+	// MaxContainerNames caps the distinct container_name values the agent reports; names past it
+	// become "other" (docker.OverflowName). Zero is unlimited. It is the backstop for names no
+	// container_name_rewrite rule covers, such as Docker's generated ones (ADR-0036).
 	MaxContainerNames int `yaml:"max_container_names"`
 	// Autodiscovery runs checks for containers that ask for them with
 	// ozy.check.<check>.<setting> labels. It needs the Docker collector.
 	Autodiscovery bool `yaml:"autodiscovery"`
-	// AutodiscoveryNetwork is the Docker network %%host%% takes a
-	// container's address on: one the agent is on too. Empty, a container
-	// must be on a single network.
+	// AutodiscoveryNetwork is the Docker network %%host%% takes a container's address on: one the
+	// agent is on too. Empty, a container must be on a single network.
 	AutodiscoveryNetwork string `yaml:"autodiscovery_network"`
 }
 
-// Rewrites compiles each ContainerNameRewrite rule, in order: the one
-// place a rule is checked (used by Validate and by the agent), so the
-// pattern and its replacement cannot come apart.
+// Rewrites compiles each ContainerNameRewrite rule, in order: the one place a rule is checked (used
+// by Validate and by the agent), so the pattern and its replacement cannot come apart.
 func (d DockerCollector) Rewrites() ([]docker.Rewrite, error) {
 	out := make([]docker.Rewrite, len(d.ContainerNameRewrite))
 	for i, r := range d.ContainerNameRewrite {
@@ -340,12 +324,8 @@ func (d DockerCollector) Rewrites() ([]docker.Rewrite, error) {
 	return out, nil
 }
 
-// checkTemplate refuses a replacement that names a group the pattern does
-// not have. Go's regexp template expands such a reference to nothing, with
-// no error: `$1_sandbox` is the group named "1_sandbox", and `${2}` of a
-// one-group pattern is empty, so the rule would quietly misname every
-// container it matches. The syntax is regexp.Expand's: $$ is a literal $,
-// and $name or ${name} a group by number or name.
+// checkTemplate refuses a replacement that names a group the pattern does not have, which
+// regexp expands to nothing: `$1_sandbox` is the group "1_sandbox".
 func checkTemplate(rx *regexp.Regexp, tmpl string) error {
 	isName := func(c byte) bool {
 		return c == '_' || '0' <= c && c <= '9' || 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z'
@@ -404,26 +384,15 @@ type HostCollector struct {
 	Enabled bool `yaml:"enabled"`
 	// Interval overrides collectors.interval; zero means use it.
 	Interval time.Duration `yaml:"interval"`
-	// ExcludeInterfaces are regular expressions; a network interface whose
-	// name matches any is not reported. Setting this replaces the default.
-	// Set it in YAML: the environment splits lists on commas, which would
-	// cut a {m,n} quantifier in two.
+	// ExcludeInterfaces are regular expressions; a network interface whose name matches any is not
+	// reported. Setting this replaces the default. Set it in YAML: the environment splits lists on
+	// commas, which would cut a {m,n} quantifier in two.
 	ExcludeInterfaces []string `yaml:"exclude_interfaces"`
 }
 
-// DefaultExcludeInterfaces are virtual interfaces that would each be eight
-// series and say nothing a real one does not:
-//
-//   - macOS's VPN and system tunnels (utun), Apple Wireless Direct Link
-//     (awdl, llw), the Apple Silicon internal NICs (anpi) and the legacy
-//     IPv6 tunnels (gif, stf) — a Mac has a dozen;
-//   - Docker's on Linux: a veth per container, with a random name, so a
-//     host that starts a hundred containers a day would gain eight hundred
-//     series a day that stop the moment each container does; and the
-//     docker0 and br-* bridges, whose traffic the real NIC already counts.
-//     container.net.* reports each container's traffic by name.
-//
-// Loopback and real NICs are kept.
+// DefaultExcludeInterfaces are virtual interfaces, each worth eight series that say nothing:
+// macOS's tunnels and internal NICs, and Docker's veths (a random name per container) and bridges,
+// whose traffic the real NIC counts already.
 var DefaultExcludeInterfaces = []string{`^(utun|awdl|llw|anpi|gif|stf)[0-9]+$`, `^(veth[0-9a-f]+|docker0|br-[0-9a-f]+)$`}
 
 // Agent is the agent's configuration.

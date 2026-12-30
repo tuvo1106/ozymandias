@@ -15,10 +15,9 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// crashCopy copies the data directory as it is on disk right now, which is
-// what a process killed at this instant would leave: files closed or not,
-// whatever the store had written and not yet written. Opening the copy is
-// recovery from that crash.
+// crashCopy copies the data directory as it is on disk right now, which is what a process
+// killed at this instant would leave: files closed or not, whatever the store had written and
+// not yet written.
 func crashCopy(t testing.TB, src string) string {
 	t.Helper()
 	dst, err := os.MkdirTemp("", "logstore-crash")
@@ -150,9 +149,8 @@ func TestRecovery_CrashBetweenBlockAndWALTruncateDoesNotDuplicate(t *testing.T) 
 	}
 }
 
-// A block half-written when the process died: its entries must come back from
-// the WAL, which is still whole because the WAL is only truncated after the
-// block is durable.
+// A block half-written when the process died: its entries must come back from the WAL, which
+// is still whole because the WAL is only truncated after the block is durable.
 func TestRecovery_TornChunkTailIsReplayedFromTheWAL(t *testing.T) {
 	dir := t.TempDir()
 	s := openSynced(t, dir)
@@ -375,8 +373,7 @@ func TestStore_ExpiresWholeDaysPastRetention(t *testing.T) {
 	}
 }
 
-// waitTicker waits until the store's loop has armed its ticker, so an Advance
-// is not missed.
+// waitTicker waits until the store's loop has armed its ticker, so an Advance is not missed.
 func waitTicker(t testing.TB, clk *testutil.FakeClock) {
 	t.Helper()
 	waitFor(t, func() bool { return clk.Waiters() >= 1 }, "the store's ticker was never armed")

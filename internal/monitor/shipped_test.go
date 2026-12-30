@@ -13,9 +13,7 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/monitor/spec"
 )
 
-// TestShippedMonitorsLoad: every file in deploy/monitors/ provisions, and
-// mentions only notifiers the reference config has. A shipped monitor that
-// fails to load is one nobody will know is missing.
+// Every file in deploy/monitors/ provisions, and mentions only notifiers the reference config has.
 func TestShippedMonitorsLoad(t *testing.T) {
 	for _, r := range shippedRows(t) {
 		c, err := CompileRow(r)
@@ -30,10 +28,8 @@ func TestShippedMonitorsLoad(t *testing.T) {
 	}
 }
 
-// shippedRows provisions deploy/monitors/ the way ozyd does, with the
-// notifiers deploy/ozyd.yaml configures, and returns the stored rows. Every
-// file must load: a shipped monitor that fails is one nobody will know is
-// missing.
+// shippedRows provisions deploy/monitors/ the way ozyd does, with the notifiers
+// deploy/ozyd.yaml configures, and returns the stored rows.
 func shippedRows(t *testing.T) []meta.MonitorRow {
 	t.Helper()
 	db, err := meta.Open(filepath.Join(t.TempDir(), "meta.db"))
@@ -63,10 +59,7 @@ type shippedErrorRate struct {
 	service string
 }
 
-// shippedErrorRates returns every shipped monitor whose query selects 5xx
-// statuses, by uid. Found by what the
-// query is, not by file name, so no app is named here
-// (docs/plan/extensibility.md).
+// shippedErrorRates returns every shipped monitor whose query selects 5xx statuses, by uid.
 func shippedErrorRates(t *testing.T) map[string]shippedErrorRate {
 	t.Helper()
 	rows := shippedRows(t)
@@ -92,15 +85,7 @@ func shippedErrorRates(t *testing.T) map[string]shippedErrorRate {
 	return out
 }
 
-// TestShippedErrorRatesReadWholeRatios evaluates every shipped 5xx monitor on
-// synthetic traffic. A window reduction applies to the expression's
-// per-bucket values, so `sum(last_5m)` of a ratio on ten-second buckets adds
-// thirty percentages: 1% errors read as 30. The shipped monitors roll both
-// terms up to two-minute buckets, so each bucket is one ratio, and take the
-// max over the last three, so a burst of four minutes or more fills a whole
-// bucket wherever the bucket boundaries fall (swept below). The direct ratio, unlike its
-// complement, reads 100 when every request fails rather than nothing
-// (docs/dashboards.md).
+// TestShippedErrorRatesReadWholeRatios evaluates every shipped 5xx monitor on synthetic traffic.
 func TestShippedErrorRatesReadWholeRatios(t *testing.T) {
 	for uid, m := range shippedErrorRates(t) {
 		t.Run(uid, func(t *testing.T) { checkErrorRate(t, m.c, m.service) })
@@ -202,12 +187,8 @@ func checkErrorRate(t *testing.T, c *spec.Compiled, svc string) {
 	}
 }
 
-// TestShippedMessagesNameTheirGroupAndRecover renders every shipped monitor's
-// message for each transition it can make, with a group built from its own
-// `by` clause. A message must name the environment it is about (two stacks
-// reporting to one ozyd are otherwise indistinguishable), print group values
-// rather than raw keys, carry no template artifacts, and not send the alert's
-// words as the recovery.
+// TestShippedMessagesNameTheirGroupAndRecover renders every shipped monitor's message for each
+// transition it can make, with a group built from its own `by` clause.
 func TestShippedMessagesNameTheirGroupAndRecover(t *testing.T) {
 	byClause := regexp.MustCompile(`by \{([^}]*)\}|\.by\("([^"]+)"\)`)
 	for _, r := range shippedRows(t) {

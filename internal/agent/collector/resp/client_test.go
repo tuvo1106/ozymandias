@@ -13,9 +13,8 @@ import (
 	"time"
 )
 
-// step is one exchange the fake server expects: a command, then a raw reply.
-// hang makes it read the command and never answer; drop makes it write reply
-// and then close the connection.
+// step is one exchange the fake server expects: a command, then a raw reply. hang makes it
+// read the command and never answer; drop makes it write reply and then close the connection.
 type step struct {
 	want  []string
 	reply string
@@ -23,9 +22,7 @@ type step struct {
 	drop  bool
 }
 
-// fakeServer serves one connection from script, then closes. It reports a
-// command that does not match the script as a test error: the point of a
-// scripted server is that the client said exactly this.
+// fakeServer serves one connection from script, then closes.
 func fakeServer(t *testing.T, network string, script ...step) string {
 	t.Helper()
 	addr := "127.0.0.1:0"
@@ -133,9 +130,8 @@ func TestDial_AuthRefused(t *testing.T) {
 	}
 }
 
-// Without AUTH, a protected server answers the first command with NOAUTH;
-// that is a server error on a usable connection, and the check can report
-// "needs a password" rather than "unreachable".
+// Without AUTH, a protected server answers the first command with NOAUTH; that is a server error on
+// a usable connection, and the check can report "needs a password" rather than "unreachable".
 func TestDo_NoAuth(t *testing.T) {
 	addr := fakeServer(t, "tcp",
 		step{want: []string{"INFO"}, reply: "-NOAUTH Authentication required.\r\n"},
@@ -187,9 +183,8 @@ func TestDial_UnixSocket(t *testing.T) {
 	}
 }
 
-// A slow server costs the deadline, not forever — and the connection is
-// then unusable, because a late reply would be read as the answer to the
-// next command.
+// A slow server costs the deadline, not forever — and the connection is then unusable, because
+// a late reply would be read as the answer to the next command.
 func TestDo_DeadlineThenBroken(t *testing.T) {
 	addr := fakeServer(t, "tcp", step{want: []string{"INFO"}, hang: true})
 	c, err := Dial(ctx, addr, Options{})

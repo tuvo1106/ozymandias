@@ -51,15 +51,13 @@ const touchEvery = time.Minute
 type entry struct {
 	principal *Principal
 	revoked   bool
-	// touched is the unix nanos of the last last_used_at write. Atomic so that
-	// authenticating stays on the read lock: a mutex here would serialize every
-	// ingest request in the process.
+	// touched is the unix nanos of the last last_used_at write. Atomic so that authenticating stays
+	// on the read lock: a mutex here would serialize every ingest request in the process.
 	touched atomic.Int64
 }
 
-// Keyring authenticates presented keys. It holds every key in memory, so a
-// request costs a hash and a few comparisons and no SQLite read; Create and
-// Revoke update it as well as the database.
+// Keyring authenticates presented keys. It holds every key in memory, so a request costs a hash and
+// a few comparisons and no SQLite read; Create and Revoke update it as well as the database.
 type Keyring struct {
 	store    KeyStore
 	clk      clock.Clock
@@ -123,13 +121,8 @@ func (k *Keyring) add(r meta.APIKey) {
 	k.byHash[h] = e
 }
 
-// Authenticate returns the principal for a presented key.
-//
-// It looks the key's SHA-256 up in a map. A lookup that returns early on a
-// near match would leak timing if it were keyed by the secret; keyed by the hash
-// of a random 256-bit secret it leaks nothing an attacker can use (a prefix of
-// the hash says nothing about the key), and it costs one hash however many keys,
-// revoked ones included, have ever been made.
+// Authenticate returns the principal for a presented key, looked up by its SHA-256. The lookup is
+// not constant-time, and need not be: the hash of a random 256-bit key says nothing about the key.
 func (k *Keyring) Authenticate(presented string) (*Principal, bool) {
 	if !strings.HasPrefix(presented, keyPrefix) {
 		return nil, false
@@ -167,8 +160,7 @@ func (k *Keyring) Close() {
 	k.wg.Wait()
 }
 
-// ErrInvalid marks a Create refused for what the caller asked, as opposed to a
-// failure of ours.
+// ErrInvalid marks a Create refused for what the caller asked, as opposed to a failure of ours.
 var ErrInvalid = errors.New("invalid key request")
 
 // Create makes a key. The returned secret is the only time it exists in the clear.

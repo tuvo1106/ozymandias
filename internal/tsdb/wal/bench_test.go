@@ -5,8 +5,7 @@ import (
 	"testing"
 )
 
-// The write path's cost is dominated by one decision: whether each batch is
-// fsynced. These two benchmarks are that decision, measured.
+// The write path's cost is dominated by one decision: whether each batch is fsynced.
 func BenchmarkWAL_Log(b *testing.B) {
 	for _, sync := range []bool{false, true} {
 		for _, size := range []int{64, 4096} {
