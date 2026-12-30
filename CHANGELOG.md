@@ -10,6 +10,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - The flame graph repaints when the system theme changes. It kept the old colours until something else redrew it.
+- An agent that fails to start, or is closed without running, closes its disk buffer.
 - A start of ozyd that failed on an unreadable tag rule, in queued mode, left the queue open. It matters only to a program that embeds
   the server and tries again: the process otherwise exits.
 
