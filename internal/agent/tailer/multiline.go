@@ -12,9 +12,8 @@ const (
 	// MaxMultilineLines and MaxMultilineBytes cap one event.
 	MaxMultilineLines = 500
 	MaxMultilineBytes = 256 << 10
-	// MultilineFlushAfter is how long a pending event waits for a
-	// continuation before it is emitted: a log that ends with a traceback
-	// must not wait for the next line to appear.
+	// MultilineFlushAfter is how long a pending event waits for a continuation before it is
+	// emitted: a log that ends with a traceback must not wait for the next line to appear.
 	MultilineFlushAfter = time.Second
 )
 

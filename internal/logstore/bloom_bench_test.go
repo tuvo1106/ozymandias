@@ -11,9 +11,8 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// benchCorpus fills a store with realistic-looking request logs: a few hundred distinct
-// message templates, ids that are different every time, and one rare token in a handful of
-// places.
+// benchCorpus fills a store with realistic-looking request logs: a few hundred distinct message
+// templates, ids that are different every time, and one rare token in a handful of places.
 func benchCorpus(tb testing.TB, dir string, blooms bool) (*Store, []string) {
 	tb.Helper()
 	saved := newChunkVersion

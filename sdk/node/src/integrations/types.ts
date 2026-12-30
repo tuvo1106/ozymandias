@@ -1,8 +1,7 @@
 /**
- * The public integration protocol (M5 spec section 2). An integration is the
- * only place that knows about a library; it uses nothing but the public
- * tracer API, so a third party can write one with exactly the same power as
- * the built-in ones.
+ * The public integration protocol (M5 spec section 2). An integration is the only place that knows
+ * about a library; it uses nothing but the public tracer API, so a third party can write one with
+ * exactly the same power as the built-in ones.
  *
  * @module
  */

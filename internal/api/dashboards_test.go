@@ -416,8 +416,7 @@ func TestDashboards_ADefinitionFromAFileRoundTrips(t *testing.T) {
 	}
 }
 
-// A stored definition that is not a JSON object must not become a 200 with an unparseable
-// body.
+// A stored definition that is not a JSON object must not become a 200 with an unparseable body.
 func TestDashboards_AnUnusableStoredDefinitionIs500NotAnEmpty200(t *testing.T) {
 	h, db := dashboardsAPI(t)
 	if _, _, err := db.UpsertProvisionedDashboard(context.Background(), meta.DashboardRow{
@@ -560,8 +559,7 @@ func TestDashboards_ARowClaimingTheMetadataIsRefused(t *testing.T) {
 	}
 }
 
-// The ordering behind the refusal: the definition's fields are spliced first and the metadata
-// last.
+// The ordering behind the refusal: the definition's fields are spliced first and the metadata last.
 func TestStoredDashboard_TheMetadataIsSplicedLast(t *testing.T) {
 	raw, err := storedDashboard{
 		ID: 1, Provisioned: true, Definition: json.RawMessage(`{"title":"x"}`),
@@ -688,11 +686,10 @@ func TestStoredDashboard_InvalidOutputCannotReachAClient(t *testing.T) {
 
 // One unusable row must not make every dashboard unreachable.
 //
-// The list is what a picker is built on, so encoding the slice in one call turned
-// a single hand-edited row into "nobody can open anything". Each row is
-// marshalled separately now, and the bad one is named rather than silently
-// dropped — a dashboard that exists and cannot be rendered is worth knowing
-// about.
+// The list is what a picker is built on, so encoding the slice in one call turned a single
+// hand-edited row into "nobody can open anything". Each row is marshalled separately now, and the
+// bad one is named rather than silently dropped — a dashboard that exists and cannot be rendered is
+// worth knowing about.
 func TestDashboards_OneUnreadableRowDoesNotSinkTheList(t *testing.T) {
 	h, db := dashboardsAPI(t)
 	ctx := context.Background()

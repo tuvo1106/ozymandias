@@ -10,9 +10,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb"
 )
 
-// A cut during a query must not hide samples from it, which holds only if Select reads the
-// head before the blocks. Nothing is appended meanwhile, so any count but the one written is
-// the bug.
+// A cut during a query must not hide samples from it, which holds only if Select reads the head
+// before the blocks. Nothing is appended meanwhile, so any count but the one written is the bug.
 func TestDB_AQueryNeverFallsIntoTheGapBetweenTheHeadAndANewBlock(t *testing.T) {
 	const (
 		nSeries    = 4

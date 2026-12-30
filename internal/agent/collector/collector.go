@@ -11,21 +11,18 @@ import (
 type Kind int
 
 const (
-	// Gauge is a level at the moment of collection: memory used, load
-	// average, a percentage.
+	// Gauge is a level at the moment of collection: memory used, load average, a percentage.
 	Gauge Kind = iota
-	// Rate is a per-second rate over the collector's interval, computed by
-	// the collector from two readings of a cumulative counter (see [Rates]).
-	// Collectors report rates rather than raw counter values because a raw
-	// cumulative value means nothing on its own — it depends on when the
-	// kernel, container or process started counting.
+	// Rate is a per-second rate over the collector's interval, computed by the collector from two
+	// readings of a cumulative counter (see [Rates]). Collectors report rates rather than raw
+	// counter values because a raw cumulative value means nothing on its own — it depends on when
+	// the kernel, container or process started counting.
 	//
-	// On the wire a Rate is a gauge, not the wire's rate type (ADR-0026).
-	// The query engine rolls a rate series up the way it rolls up a count —
-	// by summing the bucket's points — so a per-second value sent as a rate
-	// would read as n× itself for a bucket holding n points, and a chart
-	// would change with the zoom. A per-second value is a level: averaged
-	// over a bucket it is the bucket's rate, at any width.
+	// On the wire a Rate is a gauge, not the wire's rate type (ADR-0026). The query engine rolls a
+	// rate series up the way it rolls up a count — by summing the bucket's points — so a per-second
+	// value sent as a rate would read as n× itself for a bucket holding n points, and a chart would
+	// change with the zoom. A per-second value is a level: averaged over a bucket it is the
+	// bucket's rate, at any width.
 	Rate
 	// Count is a number of events that happened during the interval, for things
 	// observed as events rather than read from a counter (a container exiting).
@@ -51,33 +48,28 @@ func (k Kind) String() string {
 	return "unknown"
 }
 
-// Metric is one value a collector reports. The scheduler adds the host tag,
-// the agent's global tags and the timestamp, so a collector says only what it
-// measured.
+// Metric is one value a collector reports. The scheduler adds the host tag, the agent's global tags
+// and the timestamp, so a collector says only what it measured.
 type Metric struct {
 	Name  string
 	Kind  Kind
 	Value float64
-	// Tags are "key:value" strings. The scheduler normalizes them as the
-	// intake would; a tag that cannot be normalized is dropped and counted,
-	// not the whole metric.
+	// Tags are "key:value" strings. The scheduler normalizes them as the intake would; a tag that
+	// cannot be normalized is dropped and counted, not the whole metric.
 	Tags []string
-	// Keep are tags that say whose series this is — added by the check
-	// instance wrapper: the instance's own tags, its container's, its
-	// replica's. They are sent like Tags, but the tag cap
-	// (wire.MaxTagsPerPoint) removes Tags first, so a page with fifty
-	// labels cannot push out the tag that keeps two replicas apart.
+	// Keep are tags that say whose series this is — added by the check instance wrapper: the
+	// instance's own tags, its container's, its replica's. They are sent like Tags, but the tag cap
+	// (wire.MaxTagsPerPoint) removes Tags first, so a page with fifty labels cannot push out the
+	// tag that keeps two replicas apart.
 	Keep []string
-	// Sketch holds a Distribution's observations; nil for other kinds. The
-	// scheduler encodes it at once, so the collector may reuse it after
-	// emit returns.
+	// Sketch holds a Distribution's observations; nil for other kinds. The scheduler encodes it at
+	// once, so the collector may reuse it after emit returns.
 	Sketch *sketch.Sketch
 }
 
-// Emit hands one metric to the scheduler. It is safe for concurrent use (a
-// collector may fan out, as the docker one does per container), but only
-// until Collect returns: a late call is dropped and counted, because the
-// batch it belonged to has already been sent.
+// Emit hands one metric to the scheduler. It is safe for concurrent use (a collector may fan out,
+// as the docker one does per container), but only until Collect returns: a late call is dropped and
+// counted, because the batch it belonged to has already been sent.
 type Emit func(Metric)
 
 // Collector is one source of pull-based metrics: the host, the Docker daemon,
@@ -100,12 +92,10 @@ type Emit func(Metric)
 //   - Collect is never called concurrently with itself, so a collector may
 //     keep state between runs (previous counter readings) without locking.
 type Collector interface {
-	// Name identifies the collector in logs and on its self-metrics
-	// (collector:<name>). Stable, lower-case, short, and unique among the
-	// scheduler's collectors: two with one name would share one set of
-	// counters, and a failing instance could not be told from a healthy
-	// one. Several instances of one check name themselves apart
-	// (redis:cache, redis:queue).
+	// Name identifies the collector in logs and on its self-metrics (collector:<name>). Stable,
+	// lower-case, short, and unique among the scheduler's collectors: two with one name would share
+	// one set of counters, and a failing instance could not be told from a healthy one. Several
+	// instances of one check name themselves apart (redis:cache, redis:queue).
 	Name() string
 	// Interval is how often to run. Zero means the scheduler's default.
 	Interval() time.Duration

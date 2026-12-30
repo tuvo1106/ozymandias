@@ -9,12 +9,11 @@ import (
 	"time"
 )
 
-// Docker's log stream, when the container has no terminal, is a sequence of
-// frames: an 8-byte header [stream, 0, 0, 0, size uint32 big-endian] and then
-// size bytes of payload. stream is 1 for stdout and 2 for stderr. A frame is
-// not a line: a long line is split across frames, and one frame can hold
-// several lines, so lines are reassembled per stream (stdout and stderr
-// interleave, and a half line of one must not be joined to the other).
+// Docker's log stream, when the container has no terminal, is a sequence of frames: an 8-byte
+// header [stream, 0, 0, 0, size uint32 big-endian] and then size bytes of payload. stream is 1 for
+// stdout and 2 for stderr. A frame is not a line: a long line is split across frames, and one frame
+// can hold several lines, so lines are reassembled per stream (stdout and stderr interleave, and a
+// half line of one must not be joined to the other).
 //
 // A container started with a TTY (`docker run -t`) streams raw text instead,
 // with stderr already merged into stdout by the terminal.

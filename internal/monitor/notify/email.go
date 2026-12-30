@@ -93,10 +93,9 @@ func (e *Email) Notify(ctx context.Context, n Notification) error {
 // EmailMessage builds the RFC 5322 message: UTF-8 text, quoted-printable, with
 // the subject encoded so a group key with non-ASCII in it survives.
 //
-// Header injection is the thing to get right. Every header value that comes
-// from outside — a monitor name, a group value — goes through
-// mime.QEncoding, which never emits a raw CR or LF, so a monitor named
-// "x\r\nBcc: someone" is a strange subject and not a second recipient.
+// Header injection is the thing to get right. Every header value that comes from outside — a
+// monitor name, a group value — goes through mime.QEncoding, which never emits a raw CR or LF, so a
+// monitor named "x\r\nBcc: someone" is a strange subject and not a second recipient.
 func EmailMessage(from string, to []string, n Notification) ([]byte, error) {
 	if _, err := mail.ParseAddress(from); err != nil {
 		return nil, fmt.Errorf("from %q: %w", from, err)

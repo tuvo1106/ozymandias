@@ -27,18 +27,16 @@ import (
 
 // Defaults for [Options].
 const (
-	// DefaultBlockBytes is the raw size at which a stream's head block is
-	// sealed: big enough that zstd has something to compress and a block
-	// holds a useful time slice, small enough that a read decodes little to
-	// find a few lines.
+	// DefaultBlockBytes is the raw size at which a stream's head block is sealed: big enough that
+	// zstd has something to compress and a block holds a useful time slice, small enough that a
+	// read decodes little to find a few lines.
 	DefaultBlockBytes = 256 << 10
 	// DefaultBlockAge seals a head that is not filling, so a quiet stream's
 	// logs reach a chunk (and stop pinning WAL segments) in bounded time.
 	DefaultBlockAge = 5 * time.Minute
 	// DefaultRetention is how long a day of logs is kept.
 	DefaultRetention = 7 * 24 * time.Hour
-	// DefaultTick is how often the background loop looks for heads to seal
-	// and chunks to expire.
+	// DefaultTick is how often the background loop looks for heads to seal and chunks to expire.
 	DefaultTick = 10 * time.Second
 
 	walRecordLogs uint8 = 1
@@ -79,11 +77,10 @@ type Options struct {
 	// ADR-0063), where one fsync then covers many Appends. Everything else about durability is
 	// unchanged: sealed blocks and the catalog still fsync. NoSync wins when both are set.
 	DeferSync bool
-	// DedupeHead makes Append drop a log that the stream's head already holds
-	// (same timestamp and encoded body), so a queue consumer's redelivered batch
-	// is stored once. Off by default: with it a sender's two genuine, identical
-	// lines in one millisecond arriving in separate requests would collapse into
-	// one, and in direct mode nothing redelivers.
+	// DedupeHead makes Append drop a log that the stream's head already holds (same timestamp and
+	// encoded body), so a queue consumer's redelivered batch is stored once. Off by default: with
+	// it a sender's two genuine, identical lines in one millisecond arriving in separate requests
+	// would collapse into one, and in direct mode nothing redelivers.
 	DedupeHead bool
 	// MaxStreams bounds the distinct (service, source, host, env, status)
 	// combinations. A stream costs a catalog row, a head and an open chunk file,
@@ -122,9 +119,8 @@ type stream struct {
 	open      *chunkState
 }
 
-// headKey identifies an entry in a stream's head: its timestamp and a 64-bit
-// hash of its encoded body. Two different logs colliding needs the same
-// millisecond and a 2^-64 hash accident.
+// headKey identifies an entry in a stream's head: its timestamp and a 64-bit hash of its encoded
+// body. Two different logs colliding needs the same millisecond and a 2^-64 hash accident.
 type headKey struct {
 	ts int64
 	h  uint64
@@ -156,17 +152,14 @@ type chunkState struct {
 //
 // # Locking
 //
-// Two locks, with a deliberate split. wmu serializes the write side — Append,
-// sealing, retention, Close — which is what lets a seal write a block to disk
-// without anyone else mutating the head it is reading. smu protects what a
-// search reads (the stream map, each head, each chunk's published blocks) and
-// is held only to *publish* a change, never across disk I/O. A search takes a
-// snapshot under smu.RLock and then reads blocks lock-free, because a
-// published block is immutable. The one rule that makes this correct: a seal
-// writes and fsyncs its block first, and only then, under smu.Lock, adds it
-// to the chunk's published list and empties the head, in one step. A search
-// therefore sees every log exactly once: in the head or in a block, never
-// both and never neither.
+// Two locks, with a deliberate split. wmu serializes the write side — Append, sealing, retention,
+// Close — which is what lets a seal write a block to disk without anyone else mutating the head it
+// is reading. smu protects what a search reads (the stream map, each head, each chunk's published
+// blocks) and is held only to *publish* a change, never across disk I/O. A search takes a snapshot
+// under smu.RLock and then reads blocks lock-free, because a published block is immutable. The one
+// rule that makes this correct: a seal writes and fsyncs its block first, and only then, under
+// smu.Lock, adds it to the chunk's published list and empties the head, in one step. A search
+// therefore sees every log exactly once: in the head or in a block, never both and never neither.
 type Store struct {
 	opts   Options
 	clk    clock.Clock
@@ -190,9 +183,8 @@ type Store struct {
 	stop chan struct{}
 	done chan struct{}
 
-	// afterBlock, if set (tests only), runs in seal after a block is durable
-	// and published but before the WAL is truncated: the window in which a
-	// crash leaves an entry in both places.
+	// afterBlock, if set (tests only), runs in seal after a block is durable and published but
+	// before the WAL is truncated: the window in which a crash leaves an entry in both places.
 	afterBlock func()
 }
 
@@ -242,10 +234,9 @@ func (s *Store) Usage() Usage {
 // ErrClosed is returned by operations on a closed store.
 var ErrClosed = errors.New("logstore: closed")
 
-// Open opens (creating if needed) the store in opts.Dir and recovers it: the
-// chunk files are indexed from their footers (or by walking their blocks), the
-// WAL's torn tail is cut off, and every logged entry that no sealed block
-// already holds is replayed into its stream's head.
+// Open opens (creating if needed) the store in opts.Dir and recovers it: the chunk files are
+// indexed from their footers (or by walking their blocks), the WAL's torn tail is cut off, and
+// every logged entry that no sealed block already holds is replayed into its stream's head.
 func Open(opts Options) (*Store, error) {
 	if opts.Dir == "" {
 		return nil, errors.New("logstore: Dir is required")
@@ -302,9 +293,8 @@ func Open(opts Options) (*Store, error) {
 var dayDir = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 var chunkFile = regexp.MustCompile(`^(\d+)\.chunk$`)
 
-// recover rebuilds the in-memory state: streams from the catalog, chunk
-// indexes from the chunk files (which are the source of truth for what is
-// stored), then the unsealed tail from the WAL.
+// recover rebuilds the in-memory state: streams from the catalog, chunk indexes from the chunk
+// files (which are the source of truth for what is stored), then the unsealed tail from the WAL.
 func (s *Store) recover() error {
 	rows, err := s.cat.streams()
 	if err != nil {
@@ -527,10 +517,9 @@ func decodeWALRecord(p []byte) (uint64, [][]byte, error) {
 	return base, bodies, nil
 }
 
-// Append stores a batch. When it returns nil every log is in the WAL and
-// fsynced (unless NoSync): a crash after this point loses none of them. The
-// logs must already be valid (wire.DecodeLogs); Append derives each one's
-// stream from its labels.
+// Append stores a batch. When it returns nil every log is in the WAL and fsynced (unless NoSync): a
+// crash after this point loses none of them. The logs must already be valid (wire.DecodeLogs);
+// Append derives each one's stream from its labels.
 func (s *Store) Append(ctx context.Context, batch []wire.Log) error {
 	if len(batch) == 0 {
 		return nil
@@ -858,17 +847,15 @@ func (s *Store) expire(now time.Time) error {
 	return errors.Join(errs...)
 }
 
-// Backup writes a consistent copy of the store into dst, which must be empty or
-// absent. It holds the write lock for the copy, so ingest into this store waits
-// for it; reads do not.
+// Backup writes a consistent copy of the store into dst, which must be empty or absent. It holds
+// the write lock for the copy, so ingest into this store waits for it; reads do not.
 //
-// The copy is what a crash would leave, which is a state Open recovers from: the
-// WAL is cut under its lock and copied to that length, each chunk that is still
-// being appended to is copied up to its last whole block (a chunk without a
-// footer is valid, its blocks are found by walking), the stream catalog is
-// written with VACUUM INTO, and a chunk whose footer is written is copied whole.
-// Chunk files are copied and never hard-linked: reopening a closed chunk for
-// appending cuts its footer off in place, which would change a linked file.
+// The copy is what a crash would leave, which is a state Open recovers from: the WAL is cut under
+// its lock and copied to that length, each chunk that is still being appended to is copied up to
+// its last whole block (a chunk without a footer is valid, its blocks are found by walking), the
+// stream catalog is written with VACUUM INTO, and a chunk whose footer is written is copied whole.
+// Chunk files are copied and never hard-linked: reopening a closed chunk for appending cuts its
+// footer off in place, which would change a linked file.
 func (s *Store) Backup(dst string) error {
 	s.wmu.Lock()
 	defer s.wmu.Unlock()

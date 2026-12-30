@@ -16,10 +16,9 @@ import (
 // Row is a definition on its way into storage: the columns a database needs,
 // plus the bytes it will not interpret.
 //
-// It exists so that this package does not import a storage package. A
-// dashboard is a *definition*; where the rows live is somebody else's problem,
-// and a domain type that knows about SQLite is a domain type that has to change
-// when the SQLite does.
+// It exists so that this package does not import a storage package. A dashboard is a *definition*;
+// where the rows live is somebody else's problem, and a domain type that knows about SQLite is a
+// domain type that has to change when the SQLite does.
 type Row struct {
 	UID         string
 	Title       string
@@ -42,9 +41,8 @@ type Store interface {
 type ProvisionResult struct {
 	// Loaded is every file that produced a dashboard.
 	Loaded int
-	// Changed is how many of those were new or different. Zero on a restart
-	// that changed nothing, which is the normal case and worth being able to
-	// see.
+	// Changed is how many of those were new or different. Zero on a restart that changed nothing,
+	// which is the normal case and worth being able to see.
 	Changed int
 	// Failed is the files that could not be used. Provisioning does not stop
 	// for them — see [Provision].
@@ -55,13 +53,11 @@ type ProvisionResult struct {
 //
 // # Why one bad file does not stop the rest
 //
-// Provisioning runs during startup, and the directories come from config: an
-// app repo mounts its own, so a file ozyd has never seen can appear because
-// somebody deployed a different service. Refusing to start would make one
-// team's typo an outage for everybody's monitoring — at the exact moment the
-// monitoring is most wanted. So a file that cannot be parsed or validated is
-// logged with its path and the reason, counted, and skipped. The dashboards
-// that are fine are loaded.
+// Provisioning runs during startup, and the directories come from config: an app repo mounts its
+// own, so a file ozyd has never seen can appear because somebody deployed a different service.
+// Refusing to start would make one team's typo an outage for everybody's monitoring — at the exact
+// moment the monitoring is most wanted. So a file that cannot be parsed or validated is logged with
+// its path and the reason, counted, and skipped. The dashboards that are fine are loaded.
 //
 // A *directory* that does not exist is also not an error, for the same reason
 // in reverse: `provisioning.paths` naming a directory an app has not mounted

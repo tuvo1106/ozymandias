@@ -56,8 +56,7 @@ function life(transitions: Transition[], end: Status | null, lo: number, hi: num
 }
 
 /**
- * Each group's status over [from, to], from its transitions and its current
- * state.
+ * Each group's status over [from, to], from its transitions and its current state.
  *
  * Read backwards from now: a group's status at the end is its current state,
  * and each transition (newest first) says what it was before. Two events end
@@ -71,9 +70,8 @@ function life(transitions: Transition[], end: Status | null, lo: number, hi: num
  *   unknown until the group is seen again (a later state's `since`, or a
  *   later transition).
  *
- * A state that began inside the range with no transition to explain it is
- * unknown before then: the group was created, and what came before is not
- * this monitor's answer.
+ * A state that began inside the range with no transition to explain it is unknown before then: the
+ * group was created, and what came before is not this monitor's answer.
  *
  * Groups appear in `states` order (worst first), then any group known only
  * from its transitions or its expiry.

@@ -12,10 +12,9 @@ import (
 
 // Select implements [tsdb.MetricStore].
 //
-// A query is answered from however many sources overlap its window: the blocks
-// whose time range intersects it, plus the head. Each source is asked the same
-// question and the answers are merged by series identity — which is why series
-// identity is a string key rather than a per-source id.
+// A query is answered from however many sources overlap its window: the blocks whose time range
+// intersects it, plus the head. Each source is asked the same question and the answers are merged
+// by series identity — which is why series identity is a string key rather than a per-source id.
 //
 // The sources are *usually* disjoint in time (a block covers what the head has
 // already given up), so merging is usually concatenation in source order. Two
@@ -28,13 +27,11 @@ import (
 //     deleting its sources leaves exactly that until the next startup, and
 //     rollup blocks will sit beside their sources at the same range by design.
 //
-// Overlap is not the same as duplication: an overlapping source can hold
-// samples at instants the first source has nothing for, and those have to
-// survive. So samples are collected from every source and, if any arrived out
-// of order, sorted and deduplicated by timestamp. The sort is stable and the
-// sources are added oldest first, so the first source to offer an instant is
-// the one whose value is kept — which keeps a query stable across the block
-// handover instead of flickering.
+// Overlap is not the same as duplication: an overlapping source can hold samples at instants the
+// first source has nothing for, and those have to survive. So samples are collected from every
+// source and, if any arrived out of order, sorted and deduplicated by timestamp. The sort is stable
+// and the sources are added oldest first, so the first source to offer an instant is the one whose
+// value is kept — which keeps a query stable across the block handover instead of flickering.
 func (db *DB) Select(ctx context.Context, sel tsdb.Selector, fromMs, toMs int64) (tsdb.SeriesSet, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -171,21 +168,18 @@ func (db *DB) acquireBlocks() ([]*block.Block, func()) {
 // SeriesCounts implements [tsdb.MetricStore].
 //
 // A count of distinct series, which is not the sum of the sources' postings:
-// a series still being written after a block cut is in the block *and* the
-// head, and one that has been compacted is briefly in a merged block beside
-// its sources. Summing lengths would count it once per place — the same
-// overcount [DB.Stats] makes, and here it would be the number the page exists
-// to show. So each metric's series are gathered by key.
+// a series still being written after a block cut is in the block *and* the head, and one that has
+// been compacted is briefly in a merged block beside its sources. Summing lengths would count it
+// once per place — the same overcount [DB.Stats] makes, and here it would be the number the page
+// exists to show. So each metric's series are gathered by key.
 //
-// The work is the index: every series of every matching metric, resolved to
-// its identity once per source that holds it, and no sample read. One
-// metric's keys are held at a time. That means the blocks are acquired once
-// per metric rather than once per call — the head has to be read before the
-// block list is taken (see [DB.eachSeries]), and reading the whole head
-// first to acquire once would hold every matching metric's keys at once, a
-// second copy of the head's identities. Acquiring and releasing 30 blocks
-// measured 239 ns and two allocations on a laptop, so 2,000 metrics pay about
-// half a millisecond for it; the key strings are the cost that matters.
+// The work is the index: every series of every matching metric, resolved to its identity once per
+// source that holds it, and no sample read. One metric's keys are held at a time. That means the
+// blocks are acquired once per metric rather than once per call — the head has to be read before
+// the block list is taken (see [DB.eachSeries]), and reading the whole head first to acquire once
+// would hold every matching metric's keys at once, a second copy of the head's identities.
+// Acquiring and releasing 30 blocks measured 239 ns and two allocations on a laptop, so 2,000
+// metrics pay about half a millisecond for it; the key strings are the cost that matters.
 func (db *DB) SeriesCounts(ctx context.Context, prefix string) ([]tsdb.MetricSeriesCount, error) {
 	names, err := db.MetricNames(ctx, prefix, 0)
 	if err != nil {

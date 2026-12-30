@@ -19,8 +19,7 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// LogQuerier is what the logs API needs of the store (implemented by
-// internal/logstore).
+// LogQuerier is what the logs API needs of the store (implemented by internal/logstore).
 type LogQuerier interface {
 	Search(ctx context.Context, q logql.Node, from, to int64, opts logstore.SearchOpts) (*logstore.SearchResult, error)
 	Aggregate(ctx context.Context, q logql.Node, from, to int64, a logstore.AggSpec) (*logstore.AggResult, error)
@@ -29,17 +28,15 @@ type LogQuerier interface {
 
 // Logs serves the log endpoints (docs/api.md): list, histogram, facets and live tail.
 //
-// Times are unix MILLISECONDS here, unlike the metrics API's seconds: a log's
-// timestamp is in milliseconds, so are the histogram's buckets and the
-// pagination cursor, and a page of logs fed back as a window should not need
-// a unit conversion that is easy to get wrong by 1000.
+// Times are unix MILLISECONDS here, unlike the metrics API's seconds: a log's timestamp is in
+// milliseconds, so are the histogram's buckets and the pagination cursor, and a page of logs fed
+// back as a window should not need a unit conversion that is easy to get wrong by 1000.
 type Logs struct {
 	Store  LogQuerier
 	Hub    *loghub.Hub
 	Clock  clock.Clock
 	Logger *slog.Logger
-	// ScanBudget bounds the raw bytes one query may decompress; zero is the
-	// store's default.
+	// ScanBudget bounds the raw bytes one query may decompress; zero is the store's default.
 	ScanBudget int64
 	// Heartbeat is how often an idle tail sends a comment, so proxies and
 	// browsers keep the connection open. Default 15s.

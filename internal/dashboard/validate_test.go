@@ -131,9 +131,8 @@ func TestValidate_FieldsBelongToTheirType(t *testing.T) {
 	}
 }
 
-// A widget that shows one number per group has to say which number. Picking
-// one silently would make a chart and a toplist of the same query disagree for
-// a reason the reader cannot see.
+// A widget that shows one number per group has to say which number. Picking one silently would make
+// a chart and a toplist of the same query disagree for a reason the reader cannot see.
 func TestValidate_TheOneNumberWidgetsNeedAReducer(t *testing.T) {
 	for _, typ := range []Type{TypeQueryValue, TypeToplist, TypeTable} {
 		t.Run(string(typ), func(t *testing.T) {
@@ -684,9 +683,8 @@ func TestValidate_TheAggregatorHasToMatchTheWidget(t *testing.T) {
 	}
 }
 
-// The feed widgets draw from their own API, so each is valid with only its
-// own field, refuses queries, and refuses every other type's field; and their
-// fields are refused on every other type.
+// The feed widgets draw from their own API, so each is valid with only its own field, refuses
+// queries, and refuses every other type's field; and their fields are refused on every other type.
 func TestValidate_FeedWidgets(t *testing.T) {
 	feed := func(w Widget) Dashboard {
 		w.ID, w.Layout = "f", Layout{X: 0, Y: 3, W: 6, H: 3}

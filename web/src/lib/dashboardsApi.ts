@@ -1,17 +1,15 @@
 /**
- * Client for ozyd's dashboard endpoints and for the batch query a dashboard
- * runs on.
+ * Client for ozyd's dashboard endpoints and for the batch query a dashboard runs on.
  *
  * Same contract as metricsApi.ts and for the same reason: every response is
  * checked for shape before it reaches a component, so a server that has
  * drifted shows up as a sentence in the page rather than as a crash inside a
  * chart. The fetch implementation is an argument so tests need no server.
  *
- * The one thing worth knowing about the batch: **a failed query is not a
- * failed request**. `/api/v1/query/batch` answers 200 with a per-query status,
- * because one typo in one widget must not blank the other eleven (ADR-0017).
- * So `fetchBatch` rejects only when the *request* failed, and a caller reads
- * each result's own `status`.
+ * The one thing worth knowing about the batch: **a failed query is not a failed request**.
+ * `/api/v1/query/batch` answers 200 with a per-query status, because one typo in one widget must
+ * not blank the other eleven (ADR-0017). So `fetchBatch` rejects only when the *request* failed,
+ * and a caller reads each result's own `status`.
  */
 import { ApiError, getJSON, postJSON, putJSON, type Series } from "./metricsApi";
 import type { Dashboard, StoredDashboard } from "./dashboard";
@@ -47,11 +45,10 @@ function isSeries(v: unknown): v is Series {
  * A definition is checked only as far as the UI depends on it: a title and an
  * array of widgets with the fields the renderer reads.
  *
- * Not a full schema check, deliberately. The server validates on the way in
- * against rules TypeScript cannot express (every `$var` declared, the grid,
- * the aggregator a heatmap needs), so re-implementing half of them here would
- * be a second source of truth that drifts. What this catches is the case the
- * renderer cannot survive: something that is not a dashboard at all.
+ * Not a full schema check, deliberately. The server validates on the way in against rules
+ * TypeScript cannot express (every `$var` declared, the grid, the aggregator a heatmap needs), so
+ * re-implementing half of them here would be a second source of truth that drifts. What this
+ * catches is the case the renderer cannot survive: something that is not a dashboard at all.
  */
 function isDashboardish(v: unknown): v is Dashboard {
   return (
@@ -120,10 +117,9 @@ export async function fetchDashboard(
 /**
  * What a successful save answered with.
  *
- * `unreadable` is a success: the server said 2xx, so the row is written, and
- * only its description of the row could not be read. Reporting it as a
- * failure invites the author to save again, which for a create is a second
- * dashboard.
+ * `unreadable` is a success: the server said 2xx, so the row is written, and only its description
+ * of the row could not be read. Reporting it as a failure invites the author to save again, which
+ * for a create is a second dashboard.
  */
 export type Saved =
   | { kind: "stored"; dashboard: StoredDashboard }
@@ -189,9 +185,8 @@ export interface ServiceDashboard {
 /**
  * Fetches every template instantiated for one service.
  *
- * A list, because nothing says a deployment has one template — an app repo
- * mounting its own provisioning directory beside the stock one is the case
- * provisioning exists for.
+ * A list, because nothing says a deployment has one template — an app repo mounting its own
+ * provisioning directory beside the stock one is the case provisioning exists for.
  */
 export async function fetchServiceDashboards(
   service: string,
@@ -270,11 +265,10 @@ export const MAX_QUERIES_PER_BATCH = 50;
 /**
  * Runs a batch of queries over one window.
  *
- * `vars` binds each template variable to zero or more `key:value` tags — zero
- * meaning "every value", which is what a cleared selector means. The window
- * and the variables belong to the batch rather than to a query, because a
- * dashboard has one time picker and two queries on different grids share no
- * work (ADR-0016, ADR-0018).
+ * `vars` binds each template variable to zero or more `key:value` tags — zero meaning "every
+ * value", which is what a cleared selector means. The window and the variables belong to the batch
+ * rather than to a query, because a dashboard has one time picker and two queries on different
+ * grids share no work (ADR-0016, ADR-0018).
  */
 export async function fetchBatch(
   queries: readonly string[],
@@ -306,27 +300,23 @@ export async function fetchBatch(
  * One bin of a sketch: `[lower, upper, count]` — the half-open value range
  * `(lower, upper]` and how many observations fell in it.
  *
- * Resolved bounds rather than the sketch's bucket index, because an index is
- * meaningless without γ (api.md). A tuple rather than an object because there
- * are up to 200000 of them in one answer and three keys repeated that many
- * times is most of the payload.
+ * Resolved bounds rather than the sketch's bucket index, because an index is meaningless without γ
+ * (api.md). A tuple rather than an object because there are up to 200000 of them in one answer and
+ * three keys repeated that many times is most of the payload.
  */
 export type SketchBin = [lower: number, upper: number, count: number];
 
 /**
- * A bound the server could not write as a number arrives as `null` and is read
- * here as `NaN`. It means "past what a float64 can say", which is reachable —
- * γ^k overflows above bucket index ≈35490 at the default accuracy, and the
- * wire format accepts any index inside ±2^31 — so refusing the bin would throw
- * away the whole distribution over one bound nobody can plot anyway.
+ * A bound the server could not write as a number arrives as `null` and is read here as `NaN`. It
+ * means "past what a float64 can say", which is reachable — γ^k overflows above bucket index ≈35490
+ * at the default accuracy, and the wire format accepts any index inside ±2^31 — so refusing the bin
+ * would throw away the whole distribution over one bound nobody can plot anyway.
  *
- * NaN, and *not* the ±Inf the server's own `Bin.UnmarshalJSON` reads the same
- * null as, because the two sides want opposite things from it. The server is
- * putting a bound back into a sketch, where "unbounded on that side" is the
- * true meaning. This side is placing it on an axis, and ±Inf would drag
- * [[valueExtent]] out to infinity and take the whole chart with it — whereas
- * every comparison against NaN is false, so the bin simply declines to be
- * plotted and [[unboundedCount]] says so.
+ * NaN, and *not* the ±Inf the server's own `Bin.UnmarshalJSON` reads the same null as, because the
+ * two sides want opposite things from it. The server is putting a bound back into a sketch, where
+ * "unbounded on that side" is the true meaning. This side is placing it on an axis, and ±Inf would
+ * drag [[valueExtent]] out to infinity and take the whole chart with it — whereas every comparison
+ * against NaN is false, so the bin simply declines to be plotted and [[unboundedCount]] says so.
  */
 function binBound(v: unknown): number {
   return typeof v === "number" ? v : NaN;
@@ -337,9 +327,8 @@ export interface SketchBucket {
   /** Bucket start, unix **milliseconds** — unlike the window, which is seconds. */
   t: number;
   /**
-   * The ratio between this bucket's bin bounds: the relative accuracy of the
-   * sketches that merged into it is α = (γ-1)/(γ+1). Per bucket, not per
-   * response — two buckets need not agree (api.md).
+   * The ratio between this bucket's bin bounds: the relative accuracy of the sketches that merged
+   * into it is α = (γ-1)/(γ+1). Per bucket, not per response — two buckets need not agree (api.md).
    */
   gamma: number;
   /** Exact, not estimated. Null where the server could not encode the number. */
@@ -382,10 +371,9 @@ function isSketchBin(v: unknown): v is [unknown, unknown, number] {
 }
 
 /**
- * `count`, `sum`, `min` and `max` are read as nullable because the server
- * writes null for a value that is not finite — an empty sketch reports its min
- * as +Inf. Reading them as numbers would make that a silent zero, which is a
- * tooltip claiming the fastest request took no time at all.
+ * `count`, `sum`, `min` and `max` are read as nullable because the server writes null for a value
+ * that is not finite — an empty sketch reports its min as +Inf. Reading them as numbers would make
+ * that a silent zero, which is a tooltip claiming the fastest request took no time at all.
  */
 function nullableNumber(v: unknown): number | null {
   return typeof v === "number" && Number.isFinite(v) ? v : null;
@@ -414,10 +402,9 @@ function isSketchSeries(v: unknown): v is SketchSeries {
 /**
  * Runs one `dist:` query and returns the sketch behind it.
  *
- * Unlike the batch, **a refused query here is a refused request**: this
- * endpoint answers one query, so there is no per-query status to put a failure
- * in and a 400 is the whole answer. The heatmap widget therefore draws the
- * thrown error, which is the same picture a batch widget draws from its
+ * Unlike the batch, **a refused query here is a refused request**: this endpoint answers one query,
+ * so there is no per-query status to put a failure in and a 400 is the whole answer. The heatmap
+ * widget therefore draws the thrown error, which is the same picture a batch widget draws from its
  * result's own `status` (ADR-0017) by a different route.
  */
 export async function fetchSketch(

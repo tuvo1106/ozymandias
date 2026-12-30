@@ -37,9 +37,8 @@ func invert(ts int64) uint64 { return ^uint64(ts) }
 
 func uninvert(u uint64) int64 { return int64(^u) }
 
-// clean removes the one byte the key layout reserves as a separator. env and
-// service come from an app; a NUL in one must not be able to shift where the
-// other begins.
+// clean removes the one byte the key layout reserves as a separator. env and service come from an
+// app; a NUL in one must not be able to shift where the other begins.
 func clean(s string) string {
 	if strings.IndexByte(s, 0) < 0 {
 		return s

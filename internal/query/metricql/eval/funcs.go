@@ -265,8 +265,7 @@ func (e *Evaluator) timeshift(ctx context.Context, c *metricql.Call, g grid, st 
 }
 
 // histogramQuantile interpolates a quantile from Prometheus-style cumulative buckets, linearly
-// within one, as Prometheus does. It is wrong by up to the bucket's width; pXX on a sketch is
-// not.
+// within one, as Prometheus does. It is wrong by up to the bucket's width; pXX on a sketch is not.
 func histogramQuantile(f frame, label string, q float64, g grid) (frame, error) {
 	if q < 0 || q > 1 {
 		return frame{}, badf("histogram_quantile needs a quantile in [0,1], not %v", q)

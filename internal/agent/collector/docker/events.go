@@ -25,11 +25,10 @@ const (
 	DistributionSample
 )
 
-// Sample is one event-driven measurement. Events arrive one at a time and
-// at any moment, which is what the statsd aggregator is built for — many
-// samples per interval, bucketed — so the watcher hands samples to it
-// rather than to the scheduler, whose collectors produce one value per
-// series per run.
+// Sample is one event-driven measurement. Events arrive one at a time and at any moment, which is
+// what the statsd aggregator is built for — many samples per interval, bucketed — so the watcher
+// hands samples to it rather than to the scheduler, whose collectors produce one value per series
+// per run.
 type Sample struct {
 	Name  string
 	Kind  SampleKind
@@ -51,10 +50,9 @@ type WatcherOptions struct {
 	Logger   *slog.Logger          // default slog.Default()
 }
 
-// Watcher follows the daemon's event stream for what polling misses: a
-// container that lives for two seconds starts and dies between two 15s
-// polls and is never listed, but its start and die are in the stream. On
-// each die it reports
+// Watcher follows the daemon's event stream for what polling misses: a container that lives for two
+// seconds starts and dies between two 15s polls and is never listed, but its start and die are in
+// the stream. On each die it reports
 //
 //   - container.exits, a count tagged exit_code and oom_killed, and
 //   - container.lifetime, a distribution of seconds from start to die,
@@ -69,9 +67,8 @@ type Watcher struct {
 	onStart                     func(id string)
 	reconnects, events, skipped *selfmetrics.Counter
 
-	// started and oom are keyed by container id and emptied on die; a
-	// container whose die was missed (the agent was down) is forgotten
-	// after maxTracked.
+	// started and oom are keyed by container id and emptied on die; a container whose die was
+	// missed (the agent was down) is forgotten after maxTracked.
 	started map[string]time.Time
 	oom     map[string]bool
 	last    dockerapi.Event // the newest event seen, by time: where a resume starts
@@ -79,9 +76,8 @@ type Watcher struct {
 	// since is inclusive, so a resume delivers them all again, and several
 	// can share a time — a daemon that sends only whole seconds, or a burst.
 	atLast map[string]bool
-	// began is when the first connection was attempted: the resume point
-	// until an event has been seen, so a disconnect before the first event
-	// still replays what happened meanwhile.
+	// began is when the first connection was attempted: the resume point until an event has been
+	// seen, so a disconnect before the first event still replays what happened meanwhile.
 	began time.Time
 }
 
@@ -127,10 +123,9 @@ const (
 	maxBackoff = 30 * time.Second
 )
 
-// Run follows the stream until ctx is cancelled, reconnecting with backoff
-// when it ends. A reconnect asks for events since the last one seen, so a
-// dropped connection loses nothing the daemon still remembers; the events
-// the resume replays are recognised and skipped.
+// Run follows the stream until ctx is cancelled, reconnecting with backoff when it ends. A
+// reconnect asks for events since the last one seen, so a dropped connection loses nothing the
+// daemon still remembers; the events the resume replays are recognised and skipped.
 //
 // The daemon being unreachable (not running, socket not mounted) is logged
 // once, not on every retry, like a failing collector.
@@ -177,9 +172,8 @@ func (w *Watcher) Run(ctx context.Context) {
 	}
 }
 
-// replayOf reports whether a resume delivered ev again, and otherwise records it. The resume
-// point is the newest event by time, not the last delivered: concurrent events arrive out of
-// order.
+// replayOf reports whether a resume delivered ev again, and otherwise records it. The resume point
+// is the newest event by time, not the last delivered: concurrent events arrive out of order.
 func (w *Watcher) replayOf(ev dockerapi.Event) bool {
 	k := ev.Action + "\x00" + ev.Actor.ID
 	switch {
@@ -230,9 +224,8 @@ func (w *Watcher) handle(ctx context.Context, ev dockerapi.Event) error {
 	return nil
 }
 
-// died reports one container's exit. Its tags come from the event, which
-// carries the container's name, image and labels as attributes — the
-// container itself may already be gone (--rm).
+// died reports one container's exit. Its tags come from the event, which carries the container's
+// name, image and labels as attributes — the container itself may already be gone (--rm).
 func (w *Watcher) died(ctx context.Context, ev dockerapi.Event) {
 	id := ev.Actor.ID
 	attrs := ev.Actor.Attributes

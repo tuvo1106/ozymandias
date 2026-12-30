@@ -104,9 +104,8 @@ type lexer struct {
 	pos int
 }
 
-// whitespace is what separates tokens, and — because [lexer.nextValue] trims
-// it — what a tag value may not begin or end with. One definition, so the two
-// cannot drift apart.
+// whitespace is what separates tokens, and — because [lexer.nextValue] trims it — what a tag value
+// may not begin or end with. One definition, so the two cannot drift apart.
 const whitespace = " \t\n\r"
 
 func (l *lexer) skipSpace() {
@@ -225,9 +224,8 @@ func (l *lexer) variable(start int) (token, error) {
 	return token{kind: tokVar, text: strings.ToLower(l.src[from:l.pos]), pos: start}, nil
 }
 
-// quoted scans a double-quoted string with \\ and \" escapes. It is the one
-// place the language has quoting at all, for the string arguments of
-// functions like top(…, "mean", "desc").
+// quoted scans a double-quoted string with \\ and \" escapes. It is the one place the language has
+// quoting at all, for the string arguments of functions like top(…, "mean", "desc").
 func (l *lexer) quoted(start int) (token, error) {
 	l.pos++
 	var b strings.Builder
@@ -260,8 +258,7 @@ func (l *lexer) quoted(start int) (token, error) {
 func isLetter(c byte) bool { return ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z') }
 func isDigit(c byte) bool  { return '0' <= c && c <= '9' }
 
-// isNameChar is the metric-name and identifier alphabet, matching
-// pkg/wire.ValidMetricName.
+// isNameChar is the metric-name and identifier alphabet, matching pkg/wire.ValidMetricName.
 func isNameChar(c byte) bool { return isLetter(c) || isDigit(c) || c == '_' || c == '.' }
 
 // isKeyChar is the tag-key alphabet, matching pkg/wire's, plus upper case

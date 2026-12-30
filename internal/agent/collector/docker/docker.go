@@ -54,9 +54,8 @@ type Collector struct {
 	// images are the images counted last run, so one whose last container
 	// stopped reads 0 once rather than just stopping.
 	images map[string]bool
-	// seen is what runs keep about each listed container: its tags and the
-	// baselines rates and CPU % are measured from. Guarded by the run's
-	// lock; forgotten when the container leaves the list.
+	// seen is what runs keep about each listed container: its tags and the baselines rates and CPU
+	// % are measured from. Guarded by the run's lock; forgotten when the container leaves the list.
 	seen map[string]*seen
 
 	// livesMu guards lives, which the event watcher also touches.
@@ -64,9 +63,8 @@ type Collector struct {
 	lives   map[string]*life
 }
 
-// life is a container's lifecycle. A container that restarts in place keeps its id, so every
-// start moves gen on: samples from two generations are never compared, because the counters
-// began again.
+// life is a container's lifecycle. A container that restarts in place keeps its id, so every start
+// moves gen on: samples from two generations are never compared, because the counters began again.
 type life struct {
 	started time.Time // zero until inspected
 	image   string    // Config.Image, from the same inspect
@@ -81,19 +79,17 @@ type seen struct {
 	tags        []string
 	tagKey      string
 	name, image string
-	// cpu is the previous CPU sample (one-shot stats carry one, and CPU %
-	// needs two), taken in restart generation gen, like the container's
-	// rate readings.
+	// cpu is the previous CPU sample (one-shot stats carry one, and CPU % needs two), taken in
+	// restart generation gen, like the container's rate readings.
 	cpu    dockerapi.CPUStats
 	hasCPU bool
 	gen    uint64
 }
 
-// ContainerStarted forgets a container's cached start time and moves its
-// generation on, so the next run inspects it again and measures from new
-// baselines. The event watcher calls it on every start event; without it,
-// uptime would keep counting from the first start — hiding exactly the
-// crash loop uptime is read to find.
+// ContainerStarted forgets a container's cached start time and moves its generation on, so the next
+// run inspects it again and measures from new baselines. The event watcher calls it on every start
+// event; without it, uptime would keep counting from the first start — hiding exactly the crash
+// loop uptime is read to find.
 //
 // Only a container a run has already met has anything to forget: a start
 // of one never seen adds nothing, so starts arriving while the list keeps
@@ -179,11 +175,10 @@ func (r *run) add(m collector.Metric, tagKey string) {
 	}
 }
 
-// Collect lists the running containers, reads each one's stats with bounded
-// concurrency, and emits them. A container that stops between the list and
-// its stats call (404, or an empty sample) is skipped silently: that is the
-// normal race, not a failure. Any other per-container error is returned
-// after the rest are emitted.
+// Collect lists the running containers, reads each one's stats with bounded concurrency, and emits
+// them. A container that stops between the list and its stats call (404, or an empty sample) is
+// skipped silently: that is the normal race, not a failure. Any other per-container error is
+// returned after the rest are emitted.
 func (c *Collector) Collect(ctx context.Context, emit collector.Emit) error {
 	list, err := c.api.ListContainers(ctx)
 	if err != nil {
@@ -304,9 +299,8 @@ func (c *Collector) inspected(ctx context.Context, id string) (started time.Time
 	return l.started, l.image, gen
 }
 
-// one reads a container's stats and adds its metrics to res. The rates
-// tracker is not safe for concurrent use, so rates are computed under res's
-// lock.
+// one reads a container's stats and adds its metrics to res. The rates tracker is not safe for
+// concurrent use, so rates are computed under res's lock.
 func (c *Collector) one(ctx context.Context, ct dockerapi.Container, started time.Time, image string, gen uint64, res *run) error {
 	s, err := c.api.Stats(ctx, ct.ID)
 	if errors.Is(err, dockerapi.ErrNotFound) {

@@ -16,14 +16,12 @@ const NEW = "new";
  * "Save to dashboard": choose a dashboard, and open it in the editor with a
  * widget for the charted query added and unsaved (`?add=`, ADR-0022).
  *
- * Nothing is written from here. The editor shows where the widget lands and
- * saves it through the one save path, with every answer that path gives —
- * refused, conflict, deleted meanwhile, no answer — instead of this page
- * growing a second, smaller set of them.
+ * Nothing is written from here. The editor shows where the widget lands and saves it through the
+ * one save path, with every answer that path gives — refused, conflict, deleted meanwhile, no
+ * answer — instead of this page growing a second, smaller set of them.
  *
- * It saves the query that is *charted*, not the draft in the box: the chart
- * is what the author has seen, and a draft may not even parse. When they
- * differ it says so.
+ * It saves the query that is *charted*, not the draft in the box: the chart is what the author has
+ * seen, and a draft may not even parse. When they differ it says so.
  */
 export function SaveToDashboard({ q, edited }: SaveToDashboardProps) {
   const list = useDashboardList();

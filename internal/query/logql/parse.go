@@ -24,12 +24,11 @@ func (e *Error) Error() string { return fmt.Sprintf("col %d: %s", e.Col, e.Msg) 
 // Parse parses a log search. The empty query (or only spaces) is valid and
 // returns a nil Node: it matches every log.
 //
-// The grammar is context-sensitive, so there is no separate lexer. `a:b` is a
-// key-value term only when `a` is a reserved key; `-` negates only at the
-// start of a term; `>`, `<` and `[` mean "comparison" only right after
-// `@path:`. A scanner that did not know where it was would have to quote far
-// more than anyone wants to type. What it costs is that every such rule has
-// to be said in one place, here.
+// The grammar is context-sensitive, so there is no separate lexer. `a:b` is a key-value term only
+// when `a` is a reserved key; `-` negates only at the start of a term; `>`, `<` and `[` mean
+// "comparison" only right after `@path:`. A scanner that did not know where it was would have to
+// quote far more than anyone wants to type. What it costs is that every such rule has to be said in
+// one place, here.
 func Parse(q string) (Node, error) {
 	p := &parser{s: q}
 	p.skipSpace()

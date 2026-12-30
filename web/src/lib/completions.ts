@@ -1,11 +1,10 @@
 /**
  * What the query editor offers at the caret, and what choosing it does.
  *
- * [[completionContext]] says *where* the caret is; this says *what goes
- * there*. Some positions are answered from the grammar's own vocabulary
- * (aggregators, functions, modifiers — metricqlVocabulary.json, generated
- * from the Go parser), some from the dashboard (template variables), and
- * some from the store (metrics, tag keys, tag values).
+ * [[completionContext]] says *where* the caret is; this says *what goes there*. Some positions are
+ * answered from the grammar's own vocabulary (aggregators, functions, modifiers —
+ * metricqlVocabulary.json, generated from the Go parser), some from the dashboard (template
+ * variables), and some from the store (metrics, tag keys, tag values).
  *
  * The last kind is where a list goes wrong quietly, so its states are a
  * union rather than an array: "no suggestions" is a claim about the store,
@@ -125,10 +124,9 @@ export interface Lookup {
 /**
  * The list for a position the store answers.
  *
- * `lookup.data` must be the answer to the question this context asks — the
- * hook withholds a placeholder answer from a previous prefix, because
- * filtering the answer for `x` by the prefix `ht` would announce that no
- * metric starts with `ht`.
+ * `lookup.data` must be the answer to the question this context asks — the hook withholds a
+ * placeholder answer from a previous prefix, because filtering the answer for `x` by the prefix
+ * `ht` would announce that no metric starts with `ht`.
  */
 export function storeCompletions(ctx: CompletionContext, lookup: Lookup): CompletionList {
   if (ctx.kind === "tagKey" || ctx.kind === "groupKey" || ctx.kind === "tagValue") {
@@ -169,9 +167,8 @@ export function storeCompletions(ctx: CompletionContext, lookup: Lookup): Comple
 /**
  * The text after choosing a completion, and where the caret goes.
  *
- * The completion's closing punctuation is not doubled: choosing a metric in
- * `sum:ht|{*}` inserts `http.request.count`, not `http.request.count{{*}`,
- * because the brace is already there.
+ * The completion's closing punctuation is not doubled: choosing a metric in `sum:ht|{*}` inserts
+ * `http.request.count`, not `http.request.count{{*}`, because the brace is already there.
  */
 export function applyCompletion(
   text: string,

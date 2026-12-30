@@ -9,10 +9,9 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/agent/collector"
 )
 
-// DefaultChecks is the registry of the checks this agent ships: every name
-// that may appear under collectors.checks or in an ozy.check.<name>.* label.
-// Adding a check is a package with a New(collector.Instance) function and
-// one line here.
+// DefaultChecks is the registry of the checks this agent ships: every name that may appear under
+// collectors.checks or in an ozy.check.<name>.* label. Adding a check is a package with a
+// New(collector.Instance) function and one line here.
 func DefaultChecks() collector.Registry {
 	return collector.Registry{
 		"openmetrics":  openmetrics.New,

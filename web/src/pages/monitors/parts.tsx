@@ -1,7 +1,6 @@
 /**
- * Pieces the monitor pages share: the status pill, the group counts and the
- * status timeline. The chart is in MonitorChart.tsx, so the list page does
- * not load uPlot.
+ * Pieces the monitor pages share: the status pill, the group counts and the status timeline. The
+ * chart is in MonitorChart.tsx, so the list page does not load uPlot.
  */
 import { STATUS_COLOR, STATUS_PILL } from "../../lib/status";
 import { STATUSES, type Status, type StoredMonitor } from "../../lib/monitorsApi";

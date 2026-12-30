@@ -1,6 +1,5 @@
-// Package chunkenc implements Gorilla-style compression for time series: a
-// chunk of up to 120 samples of one series, stored as delta-of-delta
-// timestamps and XOR-encoded float values.
+// Package chunkenc implements Gorilla-style compression for time series: a chunk of up to 120
+// samples of one series, stored as delta-of-delta timestamps and XOR-encoded float values.
 //
 // # The mental model
 //
@@ -16,12 +15,10 @@
 //     sign, exponent and leading mantissa bits, so a XOR b is mostly zeros.
 //     Store only the window of bits that actually changed.
 //
-// Neither trick is free-form: both encode a *variable* number of bits, so the
-// chunk is a bitstream, not a byte slice. Reading it back requires replaying
-// it from the start, one sample at a time, which is exactly why a chunk is
-// capped at 120 samples — an iterator should never have to decode more than a
-// bounded amount of work to reach the end, and a partial chunk is still cheap
-// to scan.
+// Neither trick is free-form: both encode a *variable* number of bits, so the chunk is a bitstream,
+// not a byte slice. Reading it back requires replaying it from the start, one sample at a time,
+// which is exactly why a chunk is capped at 120 samples — an iterator should never have to decode
+// more than a bounded amount of work to reach the end, and a partial chunk is still cheap to scan.
 //
 // # What a chunk is not
 //
@@ -44,9 +41,8 @@
 //	per sample   XOR with the previous value: a 0 bit if identical, else the
 //	             changed window, reusing the previous window when it fits
 //
-// The timestamp buckets are wider than the paper's, which assumed second
-// resolution; milliseconds need the extra room (Prometheus made the same
-// adjustment).
+// The timestamp buckets are wider than the paper's, which assumed second resolution; milliseconds
+// need the extra room (Prometheus made the same adjustment).
 //
 // [docs/formats/chunk.md]: https://github.com/tuvo1106/ozymandias/blob/main/docs/formats/chunk.md
 package chunkenc

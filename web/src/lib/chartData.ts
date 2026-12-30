@@ -1,14 +1,12 @@
 /**
  * Shaping query results for the timeseries chart.
  *
- * uPlot wants *columnar, aligned* data: one shared x array, and for each
- * series a y array of the same length (`[xs, ys1, ys2, …]`). The query API
- * returns *row* data per series, and series need not share timestamps (a
- * series that started mid-window, or a server that omits trailing buckets).
- * alignSeries bridges the two by taking the union of all timestamps and
- * filling holes with null — which uPlot draws as a gap, the same thing an
- * empty bucket from the server means. Interpolating across holes instead
- * would invent data the system never received.
+ * uPlot wants *columnar, aligned* data: one shared x array, and for each series a y array of the
+ * same length (`[xs, ys1, ys2, …]`). The query API returns *row* data per series, and series need
+ * not share timestamps (a series that started mid-window, or a server that omits trailing buckets).
+ * alignSeries bridges the two by taking the union of all timestamps and filling holes with null —
+ * which uPlot draws as a gap, the same thing an empty bucket from the server means. Interpolating
+ * across holes instead would invent data the system never received.
  */
 import type { Series } from "./metricsApi";
 
@@ -35,16 +33,14 @@ export function alignSeries(series: readonly Series[]): AlignedData {
  * Whether any value in a series stands alone — a number with null on both
  * sides (or at an end with null beside it).
  *
- * A line is drawn *between* values, so a value with no neighbour has no
- * segment to appear in and the series renders as an empty chart. That is the
- * worst thing a chart can do: the reader concludes the service sent nothing,
- * when it sent exactly one thing.
+ * A line is drawn *between* values, so a value with no neighbour has no segment to appear in and
+ * the series renders as an empty chart. That is the worst thing a chart can do: the reader
+ * concludes the service sent nothing, when it sent exactly one thing.
  *
- * uPlot's own rule for showing point markers counts the x axis — it hides them
- * once the chart has more x values than it has room for markers — so on a wide
- * window at a fine interval it hides them precisely when they are the only
- * thing that would be visible. This asks the question the drawing actually
- * depends on instead: are there values a line cannot reach?
+ * uPlot's own rule for showing point markers counts the x axis — it hides them once the chart has
+ * more x values than it has room for markers — so on a wide window at a fine interval it hides them
+ * precisely when they are the only thing that would be visible. This asks the question the drawing
+ * actually depends on instead: are there values a line cannot reach?
  */
 export function hasIsolatedValues(ys: readonly (number | null | undefined)[]): boolean {
   for (let i = 0; i < ys.length; i++) {
@@ -67,9 +63,8 @@ export function seriesLabel(series: Pick<Series, "metric" | "tags">): string {
 }
 
 /**
- * Formats a value for the legend and axis: up to 3 decimals for small
- * numbers, fewer as magnitude grows, with k/M/G/T suffixes past 10 000.
- * Null (an empty bucket) is an em dash.
+ * Formats a value for the legend and axis: up to 3 decimals for small numbers, fewer as magnitude
+ * grows, with k/M/G/T suffixes past 10 000. Null (an empty bucket) is an em dash.
  */
 export function formatValue(v: number | null | undefined): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return "—";
@@ -104,9 +99,8 @@ export const OVERFLOW_COLOR = "var(--color-series-rest)";
  *
  * The palette is in index.css, in a fixed order checked for colour-vision
  * deficiency on neighbouring pairs, with a value per theme. It has no red:
- * red means something is wrong. Colours are never cycled, because a repeated
- * one makes two series indistinguishable; the rest share a neutral grey and
- * rely on the legend.
+ * red means something is wrong. Colours are never cycled, because a repeated one makes two series
+ * indistinguishable; the rest share a neutral grey and rely on the legend.
  */
 export function seriesColor(i: number): string {
   return i < SERIES_COLORS ? `var(--color-series-${i + 1})` : OVERFLOW_COLOR;

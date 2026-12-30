@@ -26,9 +26,8 @@ const (
 // get one from [Registry.Counter].
 type Counter struct{ v atomic.Int64 }
 
-// Add increases the counter by n. Negative n is ignored: a counter that goes
-// down would read as a reset downstream and corrupt every rate computed from
-// it.
+// Add increases the counter by n. Negative n is ignored: a counter that goes down would read as a
+// reset downstream and corrupt every rate computed from it.
 func (c *Counter) Add(n int64) {
 	if n > 0 {
 		c.v.Add(n)
@@ -61,10 +60,9 @@ type Point struct {
 	// released marks an instrument every holder has released: this is its
 	// last value, and the Reporter drops it once it has sent it.
 	released bool
-	// gen is the instrument's generation when snapshotted. A Counter or
-	// Gauge call takes a new one, so drop can tell an instrument released,
-	// taken back and released again since the snapshot — whose new
-	// increments the snapshot does not hold — from one untouched since.
+	// gen is the instrument's generation when snapshotted. A Counter or Gauge call takes a new one,
+	// so drop can tell an instrument released, taken back and released again since the snapshot —
+	// whose new increments the snapshot does not hold — from one untouched since.
 	gen uint64
 }
 
@@ -123,11 +121,10 @@ func (r *Registry) GaugeFunc(name string, fn func() float64, tags ...string) {
 	r.funcs[key(name, norm)] = &entry[func() float64]{name: name, tags: norm, inst: fn}
 }
 
-// CounterFunc registers a counter whose cumulative value fn reads at
-// snapshot time, from something that already counts (the runtime's GC
-// cycles). Like a Counter it is reported as the increase since the last
-// report, so a restart does not read as a fall. Registering the same
-// identity again replaces fn.
+// CounterFunc registers a counter whose cumulative value fn reads at snapshot time, from something
+// that already counts (the runtime's GC cycles). Like a Counter it is reported as the increase
+// since the last report, so a restart does not read as a fall. Registering the same identity again
+// replaces fn.
 func (r *Registry) CounterFunc(name string, fn func() float64, tags ...string) {
 	norm := normalizeTags(tags)
 	r.mu.Lock()
@@ -148,12 +145,11 @@ func getOrCreate[T any](m map[string]*entry[T], name string, tags []string, mk f
 	return e.inst
 }
 
-// Release gives up one hold on the counter or gauge name with tags, taken
-// by a Counter or Gauge call. Once every hold is given up, the instrument
-// is reported one last time and then removed, so a process whose
-// instruments come and go — one set per discovered check, tagged with its
-// container's name — holds only the live ones. Without it the registry, and
-// the Reporter's memory of each counter, grow with every name ever seen.
+// Release gives up one hold on the counter or gauge name with tags, taken by a Counter or Gauge
+// call. Once every hold is given up, the instrument is reported one last time and then removed, so
+// a process whose instruments come and go — one set per discovered check, tagged with its
+// container's name — holds only the live ones. Without it the registry, and the Reporter's memory
+// of each counter, grow with every name ever seen.
 //
 // Instruments nobody releases (almost all of them: a process-lifetime
 // counter is never given up) are unaffected. A Counter or Gauge call for a

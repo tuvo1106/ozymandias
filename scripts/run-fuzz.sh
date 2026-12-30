@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Runs every Go fuzz target for FUZZTIME each (docs/plan/testing.md L4).
-# CI uses 10s; `make fuzz-long` uses 10m. `go test -fuzz` accepts exactly one
-# target per invocation, hence the loop.
+# Runs every Go fuzz target for FUZZTIME each (docs/plan/testing.md L4). CI uses 10s; `make
+# fuzz-long` uses 10m. `go test -fuzz` accepts exactly one target per invocation, hence the loop.
 #
 # Usage: FUZZTIME=30s [FUZZ_SHARD=1/2] [FUZZ_LIST=1] scripts/run-fuzz.sh
 #   FUZZ_SHARD=k/n  only every n-th target, starting at the k-th: shards 1/n to n/n

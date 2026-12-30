@@ -69,10 +69,9 @@ func toJSONL(t testing.TB, logs []wire.Log) []byte {
 	return b.Bytes()
 }
 
-// Every built-in source, over its fixture, against a committed golden of the
-// logs it produces. A golden of the whole output is what lets a reviewer read
-// what each line became: it is the documentation of the grok patterns.
-// Regenerate with -update-golden and read the diff.
+// Every built-in source, over its fixture, against a committed golden of the logs it produces. A
+// golden of the whole output is what lets a reviewer read what each line became: it is the
+// documentation of the grok patterns. Regenerate with -update-golden and read the diff.
 func TestGolden_EverySource(t *testing.T) {
 	for _, c := range []struct {
 		source, file string

@@ -11,10 +11,9 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/selfmetrics"
 )
 
-// Consumer pacing. A batch is the unit of commit: one offset-file fsync per
-// batch, so a bigger batch amortizes the fsync and a smaller one bounds how
-// much is redelivered after a crash. Redelivery is harmless (every store is
-// idempotent), so the batch is sized for throughput.
+// Consumer pacing. A batch is the unit of commit: one offset-file fsync per batch, so a bigger
+// batch amortizes the fsync and a smaller one bounds how much is redelivered after a crash.
+// Redelivery is harmless (every store is idempotent), so the batch is sized for throughput.
 const (
 	consumeBatch   = 64
 	retryMin       = 100 * time.Millisecond
@@ -34,14 +33,12 @@ func ConsumerName(topic string) string { return consumerPrefix + "-" + topic }
 // each record, sync the stores that deferred their fsync, then commit the
 // batch's last offset. It returns nil on a clean stop.
 //
-// The order is the whole point. Commit comes after apply, so a crash between
-// them redelivers the batch (at-least-once) and idempotent stores make that
-// invisible; commit-before-apply would turn the same crash into silent loss.
-// The same goes for the sync: a store that left its fsync out of Append has
-// only written the batch into the operating system's cache, so committing the
-// offset before Sync would let a power cut take records the queue has already
-// let go of. Sync comes after the whole batch, so one fsync covers up to
-// consumeBatch records (ADR-0063).
+// The order is the whole point. Commit comes after apply, so a crash between them redelivers the
+// batch (at-least-once) and idempotent stores make that invisible; commit-before-apply would turn
+// the same crash into silent loss. The same goes for the sync: a store that left its fsync out of
+// Append has only written the batch into the operating system's cache, so committing the offset
+// before Sync would let a power cut take records the queue has already let go of. Sync comes after
+// the whole batch, so one fsync covers up to consumeBatch records (ADR-0063).
 //
 // A failed Sync is retried with the whole batch applied again first. After a
 // failed fsync the kernel may have dropped the dirty pages it could not write, so
@@ -54,12 +51,11 @@ func ConsumerName(topic string) string { return consumerPrefix + "-" + topic }
 // pending is set to the produce time of each batch's first record; the server
 // reads it for ozy.queue.lag_seconds, which is 0 when nothing is uncommitted.
 //
-// A store error is not the record's fault, so the consumer does not skip: it
-// retries the same record with backoff and the topic backs up behind it. That
-// is the right behaviour for a full disk or a stalled compaction (intake turns
-// the backlog into 429s long before the queue cap), and the wrong one for a
-// record the store will never accept — which is why a record that does not
-// even decode is counted and committed past (errPoison), not retried.
+// A store error is not the record's fault, so the consumer does not skip: it retries the same
+// record with backoff and the topic backs up behind it. That is the right behaviour for a full disk
+// or a stalled compaction (intake turns the backlog into 429s long before the queue cap), and the
+// wrong one for a record the store will never accept — which is why a record that does not even
+// decode is counted and committed past (errPoison), not retried.
 func (in *Intake) RunConsumer(ctx context.Context, topic string, c *queue.Consumer, pending *atomic.Int64) error {
 	poisoned := in.opts.Metrics.Counter("ozy.consumer.poison_records", "topic:"+topic)
 	failures := in.opts.Metrics.Counter("ozy.consumer.queue_errors", "topic:"+topic)
@@ -171,9 +167,8 @@ func syncAll(syncers []Syncer) error {
 	return errors.Join(errs...)
 }
 
-// applyWithRetry retries a store failure until it succeeds or ctx ends.
-// A nil result means applied; errPoison is returned as is; any other
-// non-nil error means ctx ended.
+// applyWithRetry retries a store failure until it succeeds or ctx ends. A nil result means applied;
+// errPoison is returned as is; any other non-nil error means ctx ended.
 func (in *Intake) applyWithRetry(ctx context.Context, topic string, payload []byte) error {
 	delay := retryMin
 	for {

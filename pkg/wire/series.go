@@ -17,9 +17,8 @@ const (
 	MaxDecompressedBytes = 16 << 20
 	// MaxSeriesPerRequest bounds one /v1/series body; the forwarder splits.
 	MaxSeriesPerRequest = 5000
-	// MaxFutureSkew is how far ahead of the receiver's clock a point may be.
-	// Beyond that it is a clock bug, and accepting it would pin a series'
-	// "latest" value in the future.
+	// MaxFutureSkew is how far ahead of the receiver's clock a point may be. Beyond that it is a
+	// clock bug, and accepting it would pin a series' "latest" value in the future.
 	MaxFutureSkew = 10 * time.Minute
 
 	HeaderAgentVersion = "X-Ozy-Agent-Version"

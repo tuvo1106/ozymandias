@@ -14,12 +14,10 @@ const (
 	LabelService        = "ozy.service"
 )
 
-// Rewrite renames containers whose name matches Match to Replace, before
-// the name becomes a tag. The whole name is replaced, whatever part of it
-// Match matched: `^judge-` with Replace `judge` renames judge-8f3a to judge.
-// Replace is a Go regexp template, so ${1} is the match's first group; that
-// is how a rule keeps a name (`^(ozy-smoke-[a-z]+)$` → `${1}`) while still
-// dropping its id.
+// Rewrite renames containers whose name matches Match to Replace, before the name becomes a tag.
+// The whole name is replaced, whatever part of it Match matched: `^judge-` with Replace `judge`
+// renames judge-8f3a to judge. Replace is a Go regexp template, so ${1} is the match's first group;
+// that is how a rule keeps a name (`^(ozy-smoke-[a-z]+)$` → `${1}`) while still dropping its id.
 //
 // It exists for containers that are many and short-lived by design — a judge
 // sandbox per submission — where tagging each by its own name would create a
@@ -79,10 +77,9 @@ func (t tagger) tags(name, id, image string, labels map[string]string) []string 
 	return out
 }
 
-// Tags returns the tags the collector puts on a container's metrics, for
-// other components that report about a container (autodiscovery tags a
-// check it started for one the same way, so its metrics join the
-// container's on a dashboard).
+// Tags returns the tags the collector puts on a container's metrics, for other components that
+// report about a container (autodiscovery tags a check it started for one the same way, so its
+// metrics join the container's on a dashboard).
 func Tags(c dockerapi.Container, rewrites []Rewrite, nameCap *NameCap) []string {
 	return tagger{rewrites: rewrites, cap: nameCap}.tags(c.Name(), c.ID, c.Image, c.Labels)
 }

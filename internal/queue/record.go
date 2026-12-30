@@ -26,9 +26,8 @@ const recordHeader = 8 + 8
 // limit less the queue's header.
 const MaxPayload = wal.MaxRecordSize - recordHeader
 
-// ErrCorrupt is returned when a topic's files hold something the queue could
-// not have written: a record of the wrong type or size, or offsets that do not
-// run consecutively.
+// ErrCorrupt is returned when a topic's files hold something the queue could not have written: a
+// record of the wrong type or size, or offsets that do not run consecutively.
 var ErrCorrupt = errors.New("queue: corrupt topic")
 
 // Record is one delivered record.
@@ -83,8 +82,7 @@ func decodeRecord(r wal.Record) (Record, error) {
 }
 
 // offsetFileSize is next u64 | crc32c(next) u32, big-endian. It is the next offset to read, so
-// "nothing yet" is 0. The checksum is there because a flipped bit would skip or replay
-// records.
+// "nothing yet" is 0. The checksum is there because a flipped bit would skip or replay records.
 const offsetFileSize = 8 + 4
 
 var castagnoli = crc32.MakeTable(crc32.Castagnoli)

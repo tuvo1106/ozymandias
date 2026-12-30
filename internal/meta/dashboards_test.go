@@ -291,8 +291,7 @@ func TestDashboards_ADuplicateUIDIsItsOwnError(t *testing.T) {
 	}
 }
 
-// Provisioning must not take over a uid that belongs to a dashboard somebody made through the
-// API.
+// Provisioning must not take over a uid that belongs to a dashboard somebody made through the API.
 func TestDashboards_ProvisioningWillNotStealAnAPIDashboardsUID(t *testing.T) {
 	ctx := context.Background()
 	d := dashDB(t)

@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Prints the Docker socket's group as the Docker VM sees it, for the agent's
-# group_add (ADR-0028). It is read from a throwaway container because the
-# VM's /var/run is not the Mac's.
+# Prints the Docker socket's group as the Docker VM sees it, for the agent's group_add (ADR-0028).
+# It is read from a throwaway container because the VM's /var/run is not the Mac's.
 #
 # The container is named, and deploy/agent.yaml rewrites that name to drop
 # container_id, because the agent reports every container's exit: an

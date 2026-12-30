@@ -15,9 +15,8 @@ const MinLiteral = 3
 // grow past this is dropped in favour of a weaker (smaller) one.
 const maxAlts = 16
 
-// Need says what text a block of logs must contain for a query to possibly
-// match any log in it. It is how a per-block bloom filter skips a block
-// without decompressing it.
+// Need says what text a block of logs must contain for a query to possibly match any log in it. It
+// is how a per-block bloom filter skips a block without decompressing it.
 //
 // Alts is a disjunction of conjunctions: the block can match only if, for some
 // alternative, EVERY literal in it occurs (case-folded) in the block's text. A
@@ -33,10 +32,9 @@ type Need struct{ Alts [][]string }
 // None reports whether the Need constrains nothing.
 func (n Need) None() bool { return len(n.Alts) == 0 }
 
-// Needs derives the Need of a query's scan filter (the part of the query the
-// index did not answer). Labels, NOT and numeric comparisons constrain
-// nothing: a bloom filter holds text, and "absent" is not something it can
-// prove.
+// Needs derives the Need of a query's scan filter (the part of the query the index did not answer).
+// Labels, NOT and numeric comparisons constrain nothing: a bloom filter holds text, and "absent" is
+// not something it can prove.
 func Needs(q Node) Need {
 	switch q := q.(type) {
 	case nil:
@@ -101,9 +99,8 @@ func andNeeds(args []Node) Need {
 	return Need{Alts: acc}
 }
 
-// orNeeds: a log may match through any arm, so a block is skippable only if
-// every arm is. One arm that constrains nothing makes the whole disjunction
-// unconstrained.
+// orNeeds: a log may match through any arm, so a block is skippable only if every arm is. One arm
+// that constrains nothing makes the whole disjunction unconstrained.
 func orNeeds(args []Node) Need {
 	var alts [][]string
 	for _, a := range args {

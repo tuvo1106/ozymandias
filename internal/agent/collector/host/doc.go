@@ -1,6 +1,5 @@
-// Package host is the collector for the machine the agent runs on: CPU,
-// load, memory, swap, disk space, disk I/O, network traffic and uptime,
-// reported as system.* (docs/metrics-catalog.md).
+// Package host is the collector for the machine the agent runs on: CPU, load, memory, swap, disk
+// space, disk I/O, network traffic and uptime, reported as system.* (docs/metrics-catalog.md).
 //
 // # Where the numbers come from
 //
@@ -15,16 +14,14 @@
 //     skips a reading across a counter reset instead of reporting a
 //     negative spike.
 //
-// Memory, swap, disk space, load and uptime are already levels and are
-// reported as gauges.
+// Memory, swap, disk space, load and uptime are already levels and are reported as gauges.
 //
 // # Which machine
 //
 // Inside a container these describe whatever kernel the container shares:
-// under Colima or Docker Desktop, the Linux VM, not the Mac. Running the
-// agent natively (`make dev`) reports the Mac itself. Disk space and
-// network in a container are the container's own view (its mounts and its
-// network namespace) unless it is given the host's.
+// under Colima or Docker Desktop, the Linux VM, not the Mac. Running the agent natively (`make
+// dev`) reports the Mac itself. Disk space and network in a container are the container's own view
+// (its mounts and its network namespace) unless it is given the host's.
 //
 // # Choices worth knowing
 //

@@ -93,9 +93,8 @@ func protoLogs(body []byte) ([]batch[logRecord], error) {
 // a log, or all the points of a metric.
 type appendRecords[T any] func(b []byte, from *scope, out []T, n *budget) ([]T, error)
 
-// protoBatches walks the three levels the requests share: request, resource,
-// scope. A resource may follow its records on the wire, so a batch is complete
-// only when its message ends.
+// protoBatches walks the three levels the requests share: request, resource, scope. A resource may
+// follow its records on the wire, so a batch is complete only when its message ends.
 func protoBatches[T any](body []byte, decode appendRecords[T]) ([]batch[T], error) {
 	var out []batch[T]
 	n := &budget{}

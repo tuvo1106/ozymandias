@@ -463,8 +463,7 @@ func TestSketch_QuantileWithATotalCountBelowOne(t *testing.T) {
 	}
 }
 
-// AddBin and SetAggregates are the decoder's way in, so their input is bytes from another
-// process.
+// AddBin and SetAggregates are the decoder's way in, so their input is bytes from another process.
 func TestSketch_DecoderEntryPointsRejectCorruptInput(t *testing.T) {
 	t.Run("bins", func(t *testing.T) {
 		for _, tc := range []struct {

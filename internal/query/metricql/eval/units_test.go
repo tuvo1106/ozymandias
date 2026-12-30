@@ -216,8 +216,7 @@ func TestEval_NoQuery(t *testing.T) {
 	}
 }
 
-// A bare number is a line: a widget whose query is `100` draws a threshold
-// across the whole window.
+// A bare number is a line: a widget whose query is `100` draws a threshold across the whole window.
 func TestEval_AScalarIsALine(t *testing.T) {
 	res := run(t, fixture(), "100", 0, 59, 30)
 	if len(res.Series) != 1 || len(res.Series[0].Points) != 2 {

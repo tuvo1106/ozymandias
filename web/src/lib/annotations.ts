@@ -2,10 +2,9 @@
  * Things drawn on a timeseries chart that are not series: threshold bands,
  * recovery lines, a shaded time span, vertical event markers.
  *
- * The chart draws them on its canvas in uPlot hooks (TimeseriesChart.tsx); the
- * geometry is here, as pure functions, because it is where the mistakes are
- * (a band whose far edge is infinite, a y axis that leaves the threshold off
- * screen) and jsdom has no canvas to catch them on.
+ * The chart draws them on its canvas in uPlot hooks (TimeseriesChart.tsx); the geometry is here, as
+ * pure functions, because it is where the mistakes are (a band whose far edge is infinite, a y axis
+ * that leaves the threshold off screen) and jsdom has no canvas to catch them on.
  */
 
 /** A horizontal band in y units. ±Infinity runs to the plot's edge. */
@@ -42,9 +41,8 @@ export interface ChartAnnotations {
   spans?: Span[];
   markers?: Marker[];
   /**
-   * Values the y axis must include. A threshold of 20 over a line at 5 is the
-   * picture a monitor editor exists to show ("nowhere near"), and uPlot's
-   * auto-range would crop the threshold away.
+   * Values the y axis must include. A threshold of 20 over a line at 5 is the picture a monitor
+   * editor exists to show ("nowhere near"), and uPlot's auto-range would crop the threshold away.
    */
   yInclude?: number[];
 }
@@ -60,10 +58,9 @@ export function clipBand(from: number, to: number, min: number, max: number): [n
 }
 
 /**
- * The y range covering the data's [min, max] and every finite value in
- * `include`, with 5% padding on each side so a line on a threshold is not
- * drawn on the frame. Null min/max (no data) leaves only `include`; with
- * nothing at all, or a single value, the range is widened by 1 so it has
+ * The y range covering the data's [min, max] and every finite value in `include`, with 5% padding
+ * on each side so a line on a threshold is not drawn on the frame. Null min/max (no data) leaves
+ * only `include`; with nothing at all, or a single value, the range is widened by 1 so it has
  * height.
  */
 export function yRangeIncluding(

@@ -49,9 +49,8 @@ function find(name: string): Integration | undefined {
 }
 
 /**
- * Patches the named integrations (all of them when `names` is omitted).
- * An unknown name, an unavailable target or a throwing `patch()` skips that
- * integration and never reaches the caller.
+ * Patches the named integrations (all of them when `names` is omitted). An unknown name, an
+ * unavailable target or a throwing `patch()` skips that integration and never reaches the caller.
  *
  * @param names - integration names, or undefined for every one.
  * @returns the names that were patched.

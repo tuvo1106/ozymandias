@@ -103,12 +103,10 @@ func expandTemplate(t string, fields map[string]any) string {
 	})
 }
 
-// GrokSpec is a custom pattern from configuration, tried before the built-in
-// ones for its source.
+// GrokSpec is a custom pattern from configuration, tried before the built-in ones for its source.
 type GrokSpec struct {
-	// Pattern is a regular expression with named groups. Names ending in
-	// _int or _float are converted; message, level, timestamp, trace_id and
-	// span_id feed the log's own fields.
+	// Pattern is a regular expression with named groups. Names ending in _int or _float are
+	// converted; message, level, timestamp, trace_id and span_id feed the log's own fields.
 	Pattern string `yaml:"pattern"`
 	// Message builds the message from the fields: "${method} ${path}".
 	Message string `yaml:"message"`
@@ -122,14 +120,12 @@ func newGrok(id, pattern, message string) (*grok, error) {
 	return &grok{id: id, re: re, message: message}, nil
 }
 
-// The message group is (?s:.*) so that a multi-line event (a traceback the
-// tailer joined to its first line) still matches its first line's pattern, with
-// the whole of it as the message.
+// The message group is (?s:.*) so that a multi-line event (a traceback the tailer joined to its
+// first line) still matches its first line's pattern, with the whole of it as the message.
 //
-// The built-in patterns. Each is anchored and ordered most specific first
-// within its source, because the first that matches wins: uvicorn's access
-// line is also an `INFO: …` line, so the access pattern must be tried before
-// the generic one.
+// The built-in patterns. Each is anchored and ordered most specific first within its source,
+// because the first that matches wins: uvicorn's access line is also an `INFO: …` line, so the
+// access pattern must be tried before the generic one.
 const levels = `DEBUG|INFO|WARNING|WARN|ERROR|CRITICAL|FATAL`
 
 var builtinGroks = map[string]struct{ pattern, message string }{

@@ -106,8 +106,7 @@ func TestChunk_ResumeIsIndistinguishableFromOneRun(t *testing.T) {
 	})
 }
 
-// Every prefix of a real chunk either decodes
-// to a prefix of the samples or reports an error.
+// Every prefix of a real chunk either decodes to a prefix of the samples or reports an error.
 func TestChunk_TruncationIsAnErrorNotGarbageProperty(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		times := genTimestamps().Draw(t, "times")

@@ -2,14 +2,13 @@
  * A select over a fixed set of values that can also show the two things a
  * plain `<select>` cannot: *no value*, and *a value this build does not know*.
  *
- * The browser's behaviour is the reason this exists. A controlled `<select>`
- * whose value matches none of its options **displays its first option** — so
- * a reducer stored as `"p42"` would read as "last" in the editor while the
- * definition still said `"p42"`, and saving would send the value nobody saw.
- * Here an unknown value gets an option of its own, labelled as what it is and
- * selected, plus a sentence saying so; absence gets its own option too, with a
- * label that says what absence *means* for this field ("line (the default)",
- * or "choose one" where the field is required and nothing is assumed).
+ * The browser's behaviour is the reason this exists. A controlled `<select>` whose value matches
+ * none of its options **displays its first option** — so a reducer stored as `"p42"` would read as
+ * "last" in the editor while the definition still said `"p42"`, and saving would send the value
+ * nobody saw. Here an unknown value gets an option of its own, labelled as what it is and selected,
+ * plus a sentence saying so; absence gets its own option too, with a label that says what absence
+ * *means* for this field ("line (the default)", or "choose one" where the field is required and
+ * nothing is assumed).
  */
 import { useId } from "react";
 import type { EnumReading } from "../lib/dashboardEditor";
@@ -22,9 +21,8 @@ export interface EnumSelectProps<T extends string> {
   /** A person's label for each option; the value itself when omitted. */
   optionLabel?: (v: T) => string;
   /**
-   * What the absent state is called, and whether the author may choose it.
-   * Omitted: the field is required, absent shows as "choose one" and cannot
-   * be chosen back once something is.
+   * What the absent state is called, and whether the author may choose it. Omitted: the field is
+   * required, absent shows as "choose one" and cannot be chosen back once something is.
    */
   absent?: { label: string };
   /** Called with a chosen value, or undefined for the absent option. */

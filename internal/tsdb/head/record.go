@@ -11,9 +11,8 @@ import (
 
 // WAL record types. The log itself is generic; these are the TSDB's.
 const (
-	// RecordSeries defines a series id. It must appear in the log before any
-	// sample that refers to the id, which is what makes checkpointing keep
-	// series records and drop sample records.
+	// RecordSeries defines a series id. It must appear in the log before any sample that refers to
+	// the id, which is what makes checkpointing keep series records and drop sample records.
 	RecordSeries uint8 = 1
 	// RecordSamples carries one Append batch.
 	RecordSamples uint8 = 2

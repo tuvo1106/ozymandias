@@ -10,10 +10,9 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// NormalizeStatus maps whatever an app calls a severity onto the five wire
-// statuses. It accepts names in any case (INFO, Warning, fatal), syslog
-// numbers (0 emergency .. 7 debug), and the 10..60 numbers pino and bunyan
-// use. It reports false for a value it does not recognize, so a caller can
+// NormalizeStatus maps whatever an app calls a severity onto the five wire statuses. It accepts
+// names in any case (INFO, Warning, fatal), syslog numbers (0 emergency .. 7 debug), and the 10..60
+// numbers pino and bunyan use. It reports false for a value it does not recognize, so a caller can
 // fall back to another field or a default instead of inventing a level.
 func NormalizeStatus(v any) (string, bool) {
 	switch v := v.(type) {
@@ -49,9 +48,8 @@ var statusNames = map[string]string{
 	"error": wire.StatusError, "err": wire.StatusError, "exception": wire.StatusError, "severe": wire.StatusError,
 	"critical": wire.StatusCritical, "crit": wire.StatusCritical, "fatal": wire.StatusCritical, "alert": wire.StatusCritical,
 	"emerg": wire.StatusCritical, "emergency": wire.StatusCritical, "panic": wire.StatusCritical,
-	// PostgreSQL's severities beyond the shared names: the lines that follow an
-	// ERROR (DETAIL, HINT, STATEMENT, CONTEXT) are information about it, and
-	// DEBUG1 to DEBUG5 are debug levels.
+	// PostgreSQL's severities beyond the shared names: the lines that follow an ERROR (DETAIL,
+	// HINT, STATEMENT, CONTEXT) are information about it, and DEBUG1 to DEBUG5 are debug levels.
 	"statement": wire.StatusInfo, "detail": wire.StatusInfo, "hint": wire.StatusInfo, "context": wire.StatusInfo,
 	"debug1": wire.StatusDebug, "debug2": wire.StatusDebug, "debug3": wire.StatusDebug, "debug4": wire.StatusDebug, "debug5": wire.StatusDebug,
 	// Redis marks a line with one character: . debug, - verbose, * notice, # warning.
@@ -107,9 +105,8 @@ func parseTimestamp(v any) (int64, bool) {
 	return 0, false
 }
 
-// timeLayouts are tried in order. Go accepts a comma as the fractional-second
-// separator when parsing, so Python's default asctime ("2026-10-04 12:00:00,123")
-// needs no layout of its own.
+// timeLayouts are tried in order. Go accepts a comma as the fractional-second separator when
+// parsing, so Python's default asctime ("2026-10-04 12:00:00,123") needs no layout of its own.
 var timeLayouts = []string{
 	time.RFC3339Nano,
 	"2006-01-02T15:04:05.999999999", // no zone: read as UTC
@@ -157,9 +154,8 @@ func epochToMs(f float64) (int64, bool) {
 	return 0, false
 }
 
-// normalizeTraceID returns a 32-character lowercase hex id from 32 or 16 hex characters, or
-// from a decimal 64-bit id (dd.trace_id). The field's name says which: 16 digits can be
-// either.
+// normalizeTraceID returns a 32-character lowercase hex id from 32 or 16 hex characters, or from a
+// decimal 64-bit id (dd.trace_id). The field's name says which: 16 digits can be either.
 func normalizeTraceID(v any, decimal bool) (string, bool) {
 	s := strings.TrimSpace(stringOf(v))
 	if s == "" {

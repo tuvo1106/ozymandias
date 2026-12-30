@@ -274,8 +274,7 @@ func TestToSketch_Errors(t *testing.T) {
 }
 
 // LabelKey is order-blind, leaves out the label it is told to, and cannot be forged: a value
-// carrying separator bytes or a length-looking prefix still differs from the label set it
-// imitates.
+// carrying separator bytes or a length-looking prefix still differs from the label set it imitates.
 func TestLabelKey(t *testing.T) {
 	ab := []Label{{"a", "1"}, {"b", "2"}}
 	if LabelKey(ab, "") != LabelKey([]Label{{"b", "2"}, {"a", "1"}}, "") {

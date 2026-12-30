@@ -622,8 +622,7 @@ func TestAggregator_NothingBeforeTheFirstWholeBucket(t *testing.T) {
 	}
 }
 
-// An agent stopped within its first interval holds only its floor bucket, which starts after
-// now.
+// An agent stopped within its first interval holds only its floor bucket, which starts after now.
 func TestAggregator_FinalFlushWritesNoFutureBucket(t *testing.T) {
 	a := newAgg(t, Options{Started: at(3)})
 	a.Add(Sample{Name: "hits", Kind: Counter, Value: 2}, at(4))

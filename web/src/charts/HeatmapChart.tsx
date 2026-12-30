@@ -1,14 +1,13 @@
 /**
  * A React wrapper around uPlot for heatmaps.
  *
- * uPlot draws lines, not rectangles — so what it is used for here is
- * everything *around* the rectangles: a time axis identical to the line charts
- * beside it, a value axis that knows how to be logarithmic, the size handling,
- * and the shared cursor, since a dashboard's crosshair must cross the heatmap
- * too or it stops being a crosshair. The cells themselves are painted in a
- * `draw` hook, which uPlot calls with the canvas and the scales already set
- * up. That is uPlot's own recommended shape for this, and it is a great deal
- * less code than a second axis implementation that would drift from the first.
+ * uPlot draws lines, not rectangles — so what it is used for here is everything *around* the
+ * rectangles: a time axis identical to the line charts beside it, a value axis that knows how to be
+ * logarithmic, the size handling, and the shared cursor, since a dashboard's crosshair must cross
+ * the heatmap too or it stops being a crosshair. The cells themselves are painted in a `draw` hook,
+ * which uPlot calls with the canvas and the scales already set up. That is uPlot's own recommended
+ * shape for this, and it is a great deal less code than a second axis implementation that would
+ * drift from the first.
  *
  * The one series handed to uPlot carries no points. It exists because a uPlot
  * needs a y scale and a scale needs a series to belong to; its range is forced
@@ -135,10 +134,9 @@ function buildOptions(
  * Draws a distribution over time. Nothing is drawn for a bucket with no
  * observations, which is what makes a quiet period look quiet.
  *
- * How many observations the axis could not show is *not* reported from here.
- * Writing React state from inside a paint is how a redraw becomes a loop, and
- * the number does not need a canvas — [[offAxisCount]] computes it from the
- * data, and the widget says it beside the chart.
+ * How many observations the axis could not show is *not* reported from here. Writing React state
+ * from inside a paint is how a redraw becomes a loop, and the number does not need a canvas —
+ * [[offAxisCount]] computes it from the data, and the widget says it beside the chart.
  */
 export function HeatmapChart({ buckets, interval, xRange, yRange, log = false, unit, height, syncKey }: HeatmapChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);

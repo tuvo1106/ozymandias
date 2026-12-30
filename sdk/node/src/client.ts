@@ -42,10 +42,9 @@ export interface MetricOptions {
   /** Tags for this call, `key:value` or bare `key`; sent before global tags. */
   tags?: string[];
   /**
-   * Fraction of calls to actually send, in (0, 1]. Below 1 the SDK sends with
-   * that probability and writes `|@rate` so the agent scales counts by
-   * `1/rate`. Values ≥ 1 (and the default) mean "always send"; 0, negative
-   * and NaN mean "never send".
+   * Fraction of calls to actually send, in (0, 1]. Below 1 the SDK sends with that probability and
+   * writes `|@rate` so the agent scales counts by `1/rate`. Values ≥ 1 (and the default) mean
+   * "always send"; 0, negative and NaN mean "never send".
    */
   sampleRate?: number;
 }
@@ -60,12 +59,11 @@ export interface StatsdStats {
    * Messages the SDK knows it did not send: no agent configured yet, queue
    * full, the send call itself failed, or a NaN/Inf value.
    *
-   * Not a delivery guarantee in the other direction. UDP has no
-   * acknowledgement, so a message counted `sent` was handed to the kernel and
-   * nothing more. When the agent's port is closed, the kernel learns that
-   * asynchronously (ICMP port-unreachable) *after* the send succeeded: those
-   * messages stay counted `sent` and the failure shows up in `errors`
-   * instead. Read the two together — a healthy client has `errors` at 0.
+   * Not a delivery guarantee in the other direction. UDP has no acknowledgement, so a message
+   * counted `sent` was handed to the kernel and nothing more. When the agent's port is closed, the
+   * kernel learns that asynchronously (ICMP port-unreachable) *after* the send succeeded: those
+   * messages stay counted `sent` and the failure shows up in `errors` instead. Read the two
+   * together — a healthy client has `errors` at 0.
    */
   dropped: number;
   /**

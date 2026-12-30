@@ -1,8 +1,7 @@
-// Package aggregator turns a stream of individual measurements into one
-// point per series per bucket (10 seconds by default). Aggregating at the
-// edge is what lets thousands of events per second become a handful of
-// points on the wire: the agent sends "42 requests in these 10 seconds", not
-// 42 messages.
+// Package aggregator turns a stream of individual measurements into one point per series per bucket
+// (10 seconds by default). Aggregating at the edge is what lets thousands of events per second
+// become a handful of points on the wire: the agent sends "42 requests in these 10 seconds", not 42
+// messages.
 //
 // Each series ("context") is a metric name plus a sorted, de-duplicated tag
 // set — the agent adds its host and configured tags, and normalizes

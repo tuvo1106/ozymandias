@@ -24,9 +24,8 @@ import (
 // ozy.check.<check>.<setting>.
 const LabelPrefix = "ozy.check."
 
-// DefaultInterval is how often the container list is read. Short enough
-// that a check starts within seconds of its container; one list call is
-// cheap for the daemon.
+// DefaultInterval is how often the container list is read. Short enough that a check starts within
+// seconds of its container; one list call is cheap for the daemon.
 const DefaultInterval = 10 * time.Second
 
 // Lister is the part of the Docker API discovery uses.
@@ -51,17 +50,15 @@ type Options struct {
 	// NameCap is the Docker collector's, so a check's tags name the container
 	// the way its own metrics do.
 	NameCap *docker.NameCap
-	// Network is the Docker network %%host%% takes a container's address
-	// on: the one the agent shares with the containers it checks. Empty,
-	// a container on one network uses that one, and one on several is
-	// refused, since any choice might be an address the agent cannot reach.
+	// Network is the Docker network %%host%% takes a container's address on: the one the agent
+	// shares with the containers it checks. Empty, a container on one network uses that one, and
+	// one on several is refused, since any choice might be an address the agent cannot reach.
 	Network string
-	// Reserved are the names of the collectors the agent runs anyway — the
-	// built-ins and the configured checks. A discovered instance may not
-	// take one: the two would share one set of self-metrics, and a failing
-	// configured check's errors could no longer be told from the
-	// container's. Discovered instances may share a name with each other;
-	// that is what folding replicas means.
+	// Reserved are the names of the collectors the agent runs anyway — the built-ins and the
+	// configured checks. A discovered instance may not take one: the two would share one set of
+	// self-metrics, and a failing configured check's errors could no longer be told from the
+	// container's. Discovered instances may share a name with each other; that is what folding
+	// replicas means.
 	Reserved []string
 	Interval time.Duration         // default DefaultInterval
 	Clock    clock.Clock           // default clock.Real()
@@ -69,8 +66,7 @@ type Options struct {
 	Registry *selfmetrics.Registry // default: a new registry
 }
 
-// Discovery keeps the scheduler's discovered instances in step with the
-// running containers' labels.
+// Discovery keeps the scheduler's discovered instances in step with the running containers' labels.
 type Discovery struct {
 	opts    Options
 	log     *slog.Logger
@@ -134,15 +130,13 @@ func (d *Discovery) Run(ctx context.Context) {
 	}
 }
 
-// Sync reads the running containers once and starts and stops instances
-// to match. A failed list changes nothing: a daemon that is briefly away
-// should not stop every discovered check.
+// Sync reads the running containers once and starts and stops instances to match. A failed list
+// changes nothing: a daemon that is briefly away should not stop every discovered check.
 //
-// Each instance's settings are resolved again every sync. The same
-// settings leave it alone; different ones (the container restarted in
-// place with a new address) rebuild it; settings that failed before are
-// not retried or logged again until they change — a container listed
-// before it had an address is tried again once it has one.
+// Each instance's settings are resolved again every sync. The same settings leave it alone;
+// different ones (the container restarted in place with a new address) rebuild it; settings that
+// failed before are not retried or logged again until they change — a container listed before it
+// had an address is tried again once it has one.
 func (d *Discovery) Sync(ctx context.Context) {
 	list, err := d.opts.API.ListContainers(ctx)
 	if err != nil {
@@ -341,8 +335,7 @@ func (d *Discovery) freeSlot(folded string, old *member) int {
 	return n
 }
 
-// fingerprint is a stable text for resolved settings, or for the error
-// resolving them.
+// fingerprint is a stable text for resolved settings, or for the error resolving them.
 func fingerprint(resolved map[string]string, err error) string {
 	if err != nil {
 		return "error: " + err.Error()
@@ -394,9 +387,8 @@ func (d *Discovery) resolveAll(ct dockerapi.Container, labels map[string]string)
 	return out, nil
 }
 
-// instance builds the collector for one check on one container. Unnamed, it takes the
-// rewritten container name, so that containers folded into one name share one set of
-// self-metrics.
+// instance builds the collector for one check on one container. Unnamed, it takes the rewritten
+// container name, so that containers folded into one name share one set of self-metrics.
 func (d *Discovery) instance(ct dockerapi.Container, check string, resolved map[string]string, tags []string) (collector.Collector, error) {
 	settings := make(map[string]any, len(resolved)+1)
 	for k, v := range resolved {
@@ -408,8 +400,7 @@ func (d *Discovery) instance(ct dockerapi.Container, check string, resolved map[
 	return d.opts.Checks.NewDiscovered(check, settings, tags, d.opts.Clock, d.opts.Logger)
 }
 
-// containerName is the container_name tag Tags gave ct: its name after
-// the rewrites.
+// containerName is the container_name tag Tags gave ct: its name after the rewrites.
 func containerName(ct dockerapi.Container, tags []string) string {
 	for _, t := range tags {
 		if n, ok := strings.CutPrefix(t, "container_name:"); ok {

@@ -9,10 +9,9 @@
 # how instrumented apps' containers reach the agent by name:
 # OZY_AGENT_HOST=agent (docs/onboarding.md).
 #
-# Colima note: its default ssh port forwarder does NOT forward UDP from the
-# Mac into containers, so a host process (e.g. a dev server) can't reach
-# :8125/udp here. Run the agent natively (`make dev`) or switch Colima to
-# `portForwarder: grpc` — see docs/operations.md.
+# Colima note: its default ssh port forwarder does NOT forward UDP from the Mac into containers, so
+# a host process (e.g. a dev server) can't reach :8125/udp here. Run the agent natively (`make dev`)
+# or switch Colima to `portForwarder: grpc` — see docs/operations.md.
 #
 # The agent reads the Docker daemon's socket for container metrics
 # (ADR-0028): mounted read-only, and reachable by the non-root agent through
@@ -43,11 +42,10 @@ services:
       # Discord, if you set it (docs/operations.md#notifiers); unset, the
       # discord-ops notifier fails each delivery saying so.
       DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
-      # Auth (docs/operations.md#securing-ozyd). No value here on purpose: each is
-      # passed on only if it is set where compose runs. A default of "false"
-      # would override auth.enabled: true in ozyd.yaml and leave ozyd open.
-      # Keep them in deploy/.env: only exported, the next `make up` from another
-      # terminal would turn auth off.
+      # Auth (docs/operations.md#securing-ozyd). No value here on purpose: each is passed on only if
+      # it is set where compose runs. A default of "false" would override auth.enabled: true in
+      # ozyd.yaml and leave ozyd open. Keep them in deploy/.env: only exported, the next `make up`
+      # from another terminal would turn auth off.
       OZY_AUTH_ENABLED:
       OZYMANDIAS_ADMIN_PASSWORD:
     extra_hosts:

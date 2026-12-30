@@ -1,14 +1,12 @@
 /**
- * Configuration: `init()` arguments layered over `OZY_*` environment
- * variables, over defaults.
+ * Configuration: `init()` arguments layered over `OZY_*` environment variables, over defaults.
  *
- * The precedence rule is "an argument that is set wins, otherwise the
- * environment, otherwise the default" — the rule both SDKs follow (M1 spec), so a
- * service can be configured entirely from its deployment (env) while tests
- * and scripts can pin values in code. An empty string counts as *unset* in
- * both layers: container orchestrators commonly render `FOO=` for a variable
- * that has no value, and treating that as "the host is the empty string"
- * would turn a disabled SDK into a broken one.
+ * The precedence rule is "an argument that is set wins, otherwise the environment, otherwise the
+ * default" — the rule both SDKs follow (M1 spec), so a service can be configured entirely from its
+ * deployment (env) while tests and scripts can pin values in code. An empty string counts as
+ * *unset* in both layers: container orchestrators commonly render `FOO=` for a variable that has no
+ * value, and treating that as "the host is the empty string" would turn a disabled SDK into a
+ * broken one.
  *
  * The single most important decision made here is {@link ResolvedConfig.enabled}:
  * without an agent host the SDK is inert — no socket, timer or exit hook is
@@ -25,10 +23,9 @@ export const DEFAULT_STATSD_PORT = 8125;
 /** Default agent trace-intake port (wire-protocol hop B). */
 export const DEFAULT_TRACE_PORT = 8126;
 /**
- * Default maximum datagram payload: one Ethernet MTU (1500) minus IPv4 (20)
- * and UDP (8) headers, minus 40 bytes of slack for IP options/tunnels — the
- * extended StatsD convention. Bigger datagrams would be fragmented, and losing any
- * fragment loses the whole datagram.
+ * Default maximum datagram payload: one Ethernet MTU (1500) minus IPv4 (20) and UDP (8) headers,
+ * minus 40 bytes of slack for IP options/tunnels — the extended StatsD convention. Bigger datagrams
+ * would be fragmented, and losing any fragment loses the whole datagram.
  */
 export const DEFAULT_MAX_PAYLOAD_BYTES = 1432;
 /** Default upper bound on how long a message sits in the buffer. */

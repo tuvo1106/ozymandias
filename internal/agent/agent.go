@@ -35,18 +35,15 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// Component is how the agent identifies itself in health output and on its
-// self-metrics.
+// Component is how the agent identifies itself in health output and on its self-metrics.
 const Component = "agent"
 
-// Options carries the agent's dependencies. Zero values get production
-// defaults.
+// Options carries the agent's dependencies. Zero values get production defaults.
 type Options struct {
 	Logger   *slog.Logger          // default: slog.Default()
 	Registry *selfmetrics.Registry // default: a new registry
 	Clock    clock.Clock           // default: clock.Real()
-	// Hostname resolves the OS hostname when the config leaves it empty.
-	// Default: os.Hostname.
+	// Hostname resolves the OS hostname when the config leaves it empty. Default: os.Hostname.
 	Hostname func() (string, error)
 	// Collectors run alongside the configured ones — for tests, and for an
 	// embedder with a source the config has no section for.
@@ -88,10 +85,9 @@ type Agent struct {
 	logs         *logsRuntime // nil when logs.enabled is false
 }
 
-// New resolves the hostname, binds the statsd socket (and the OTLP port) and builds the
-// pipeline and HTTP routes. Binding here rather than in Run means a port
-// conflict fails startup with a clear error. Call Run to start, or Close to
-// release the socket without running.
+// New resolves the hostname, binds the statsd socket (and the OTLP port) and builds the pipeline
+// and HTTP routes. Binding here rather than in Run means a port conflict fails startup with a clear
+// error. Call Run to start, or Close to release the socket without running.
 func New(cfg config.Agent, opts Options) (*Agent, error) {
 	if opts.Logger == nil {
 		opts.Logger = slog.Default()
@@ -289,8 +285,7 @@ func (a *Agent) setupOTLP(spans *tracerecv.Handler) error {
 	return nil
 }
 
-// statsdKinds maps statsd types to aggregation kinds. Timing is a histogram
-// of milliseconds.
+// statsdKinds maps statsd types to aggregation kinds. Timing is a histogram of milliseconds.
 var statsdKinds = [...]aggregator.Kind{
 	statsd.Counter:      aggregator.Counter,
 	statsd.Gauge:        aggregator.Gauge,

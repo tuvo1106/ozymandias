@@ -9,15 +9,13 @@ import (
 
 // Replay rebuilds a head from a write-ahead log directory.
 //
-// It is the other half of the durability bargain: Append wrote the record
-// before acknowledging, and this reads it back. What it restores is exactly
-// what was acknowledged — samples logged but not yet synced may be missing,
-// and that is the promise, not a bug.
+// It is the other half of the durability bargain: Append wrote the record before acknowledging, and
+// this reads it back. What it restores is exactly what was acknowledged — samples logged but not
+// yet synced may be missing, and that is the promise, not a bug.
 //
-// Series ids are taken from the log rather than reassigned, so ids stay stable
-// across restarts and sample records keep pointing at the right series.
-// Samples the head would now reject (out of order, out of bounds) are counted
-// and skipped: replay is not a second chance to accept bad data.
+// Series ids are taken from the log rather than reassigned, so ids stay stable across restarts and
+// sample records keep pointing at the right series. Samples the head would now reject (out of
+// order, out of bounds) are counted and skipped: replay is not a second chance to accept bad data.
 func Replay(h *Head, dir string) (Stats, error) {
 	r, err := wal.NewReader(dir)
 	if err != nil {
@@ -75,9 +73,8 @@ func Replay(h *Head, dir string) (Stats, error) {
 	return st, nil
 }
 
-// restoreSeries returns the head's series for ref, creating it with the log's id if needed.
-// One key can appear under several ids, and each must resolve to the same series, or its
-// samples are lost.
+// restoreSeries returns the head's series for ref, creating it with the log's id if needed. One key
+// can appear under several ids, and each must resolve to the same series, or its samples are lost.
 func (h *Head) restoreSeries(id uint64, ref tsdb.SeriesRef) *memSeries {
 	key := ref.Key()
 	sh := h.shardFor(key)

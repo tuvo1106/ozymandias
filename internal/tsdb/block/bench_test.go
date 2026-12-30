@@ -77,8 +77,7 @@ func BenchmarkOpen(b *testing.B) {
 	}
 }
 
-// Querying: the case the per-chunk time ranges exist for is a short window
-// against a wide block.
+// Querying: the case the per-chunk time ranges exist for is a short window against a wide block.
 func BenchmarkSelect(b *testing.B) {
 	parent := b.TempDir()
 	m, err := Write(parent, benchSeries(1000, 240), WriterOptions{})

@@ -21,10 +21,9 @@ type T interface {
 // condition costs little wall time, long enough not to spin a core.
 const pollInterval = 5 * time.Millisecond
 
-// Eventually polls cond until it returns true, failing the test with msg (a
-// fmt format plus args) if timeout passes first. It is for conditions that
-// depend on real concurrency outside the test's control — a server goroutine,
-// a socket. For anything driven by time, use [FakeClock] instead.
+// Eventually polls cond until it returns true, failing the test with msg (a fmt format plus args)
+// if timeout passes first. It is for conditions that depend on real concurrency outside the test's
+// control — a server goroutine, a socket. For anything driven by time, use [FakeClock] instead.
 func Eventually(t T, timeout time.Duration, cond func() bool, msg string, args ...any) {
 	t.Helper()
 	deadline := time.Now().Add(timeout)
@@ -40,9 +39,8 @@ func Eventually(t T, timeout time.Duration, cond func() bool, msg string, args .
 	}
 }
 
-// WriteFiles creates each file under dir (making parent directories as
-// needed) and fails the test on any error. Keys are slash-separated relative
-// paths; values are file contents.
+// WriteFiles creates each file under dir (making parent directories as needed) and fails the test
+// on any error. Keys are slash-separated relative paths; values are file contents.
 func WriteFiles(t T, dir string, files map[string]string) {
 	t.Helper()
 	for name, content := range files {

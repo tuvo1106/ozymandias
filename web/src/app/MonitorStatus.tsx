@@ -1,7 +1,6 @@
 /**
- * The two places the shell shows monitor health: a badge on the Monitors nav
- * item counting triggered monitors, and a banner across every page when
- * evaluation has stopped.
+ * The two places the shell shows monitor health: a badge on the Monitors nav item counting
+ * triggered monitors, and a banner across every page when evaluation has stopped.
  *
  * The banner is the self-watchdog's voice (docs/api.md#get-apiv1monitorsstatus):
  * when no monitor has evaluated for a while, nothing will alert, and the one

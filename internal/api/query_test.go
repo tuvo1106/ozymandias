@@ -444,9 +444,8 @@ func TestQuery_AnOversizedBodySaysSo(t *testing.T) {
 	}
 }
 
-// The lexer lower-cases a tag key as it reads one, so the structured path must
-// too — otherwise it refuses a request that `q=` accepts, while its comment
-// claims to apply the parser's own rules.
+// The lexer lower-cases a tag key as it reads one, so the structured path must too — otherwise it
+// refuses a request that `q=` accepts, while its comment claims to apply the parser's own rules.
 func TestQuery_StructuredKeysAreLowerCasedLikeTheLexerDoes(t *testing.T) {
 	h, _ := metricsAPI(t)
 	code, out := get(t, h, "/api/v1/query?metric=http.request.count&filter=Env:dev&by=Route&agg=sum"+window)

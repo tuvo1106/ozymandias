@@ -14,8 +14,7 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/buildinfo"
 )
 
-// logsRuntime is the log collection half of the agent: file and container
-// tailers feeding one sink.
+// logsRuntime is the log collection half of the agent: file and container tailers feeding one sink.
 type logsRuntime struct {
 	files  *tailer.Files
 	docker *tailer.Docker
@@ -23,8 +22,7 @@ type logsRuntime struct {
 	poll   time.Duration
 }
 
-// newLogSink returns a sink that delivers logs to ozyd, for the tailers and the
-// OTLP receiver.
+// newLogSink returns a sink that delivers logs to ozyd, for the tailers and the OTLP receiver.
 func (a *Agent) newLogSink() *forwarder.LogSink {
 	return forwarder.NewLogSink(forwarder.LogSinkOptions{
 		URL:      strings.TrimSuffix(a.cfg.Intake.URL, "/"),

@@ -77,9 +77,8 @@ func TestAppend_RedeliveryAfterRestartIsStoredOnce(t *testing.T) {
 	}
 }
 
-// The known limit, pinned so it is a decision and not a surprise: once a batch's entries have
-// been sealed into a block the head no longer remembers them, and a redelivery is stored
-// again.
+// The known limit, pinned so it is a decision and not a surprise: once a batch's entries have been
+// sealed into a block the head no longer remembers them, and a redelivery is stored again.
 func TestAppend_RedeliveryAfterSealIsNotRecognized(t *testing.T) {
 	s, _ := openStore(t, t.TempDir(), dedupe)
 	defer func() { _ = s.Close() }()

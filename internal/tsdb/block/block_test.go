@@ -441,8 +441,7 @@ func TestBlock_ADeletionStoppedAnywhereIsFinishedAtStartup(t *testing.T) {
 	}
 }
 
-// One entry that will not go does not
-// leave the others behind, as with os.RemoveAll.
+// One entry that will not go does not leave the others behind, as with os.RemoveAll.
 func TestBlock_ADeletionKeepsGoingPastAnEntryItCannotRemove(t *testing.T) {
 	parent, b, _ := writeFixture(t, 2)
 	dir := b.Dir()

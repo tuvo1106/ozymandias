@@ -12,9 +12,8 @@ import (
 	"path/filepath"
 )
 
-// Reader replays a log: every checkpoint in order, then every segment in
-// order. Use it before writing, to rebuild state and to learn where the good
-// data ends.
+// Reader replays a log: every checkpoint in order, then every segment in order. Use it before
+// writing, to rebuild state and to learn where the good data ends.
 //
 //	r, err := wal.NewReader(dir)
 //	for r.Next() {
@@ -31,15 +30,13 @@ type Reader struct {
 	br   *bufio.Reader
 	off  int64
 	last bool // reading the final file, where a partial record is expected
-	// strict disables the torn-tail allowance. Checkpointing sets it: when a
-	// single segment is replayed in order to copy records forward, it is the
-	// "last" file by construction, and treating damage in it as an expected
-	// crash artefact would quietly launder corruption into the checkpoint —
-	// where nothing would ever question it again.
+	// strict disables the torn-tail allowance. Checkpointing sets it: when a single segment is
+	// replayed in order to copy records forward, it is the "last" file by construction, and
+	// treating damage in it as an expected crash artefact would quietly launder corruption into the
+	// checkpoint — where nothing would ever question it again.
 	strict bool
 
-	// startOff is where reading begins in the first file; non-zero only for
-	// a [NewSegmentReader].
+	// startOff is where reading begins in the first file; non-zero only for a [NewSegmentReader].
 	startOff int64
 
 	rec Record
@@ -51,13 +48,12 @@ type Reader struct {
 // NewSegmentReader reads one segment starting at byte offset off, which must
 // be the start of a record (an earlier Position.Offset, or 0).
 //
-// It is strict: any damage is ErrCorrupt, never a torn tail. That is right for
-// its one caller, the queue, which reads a segment the writer may still be
-// appending to and so must never read past the last *synced* record — and
-// everything before that point is whole by construction. A reader that met a
-// short record there would be looking at lost acknowledged data, not at a crash
-// in progress. Stopping at the synced end is the caller's job: this reader
-// returns false at the end of the bytes it finds.
+// It is strict: any damage is ErrCorrupt, never a torn tail. That is right for its one caller, the
+// queue, which reads a segment the writer may still be appending to and so must never read past the
+// last *synced* record — and everything before that point is whole by construction. A reader that
+// met a short record there would be looking at lost acknowledged data, not at a crash in progress.
+// Stopping at the synced end is the caller's job: this reader returns false at the end of the bytes
+// it finds.
 func NewSegmentReader(dir string, seg int, off int64) *Reader {
 	return &Reader{
 		dir:      dir,

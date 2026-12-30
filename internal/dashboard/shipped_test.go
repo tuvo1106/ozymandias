@@ -71,8 +71,7 @@ func TestShippedDashboards(t *testing.T) {
 // is how the log store's gauges are registered.
 var selfMetric = regexp.MustCompile(`(?:Counter|CounterFunc|Gauge|GaugeFunc)\("(ozy\.[a-z0-9_.]+)"|"(ozy\.[a-z0-9_.]+)":\s+func\(`)
 
-// assertMetricsExist checks that a shipped dashboard asks for metrics this build actually
-// emits.
+// assertMetricsExist checks that a shipped dashboard asks for metrics this build actually emits.
 func assertMetricsExist(t *testing.T, widget, query string) {
 	t.Helper()
 	emitted := emittedSelfMetrics(t)

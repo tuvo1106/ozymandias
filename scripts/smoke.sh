@@ -112,10 +112,9 @@ for svc in ozyd agent; do
 done
 
 # --- M1: statsd in, query out --------------------------------------------------
-# Every send below runs *inside* a container on the ozymandias network, not from
-# the Mac: Colima's ssh port forwarder drops UDP, so `nc` on the host would
-# silently send into a void (docs/operations.md). busybox is the smallest image
-# with an `nc` that speaks UDP.
+# Every send below runs *inside* a container on the ozymandias network, not from the Mac: Colima's
+# ssh port forwarder drops UDP, so `nc` on the host would silently send into a void
+# (docs/operations.md). busybox is the smallest image with an `nc` that speaks UDP.
 #
 # `-w1`, not `-w0`: busybox reads -w0 as "wait forever" (BSD nc reads it as
 # "don't wait"), so -w0 hangs the container. -w1 costs a second per datagram,
@@ -133,15 +132,13 @@ statsd_burst() { # <datagrams> <lines each> <line> — separate datagrams, one c
       i=$((i + 1))
     done'
 }
-# query_sum <metric> — Σ since this run started, "null" if the metric is unknown.
-# Scoped to the run, not to a fixed window: two smoke runs in a row would
-# otherwise sum to 50 and fail. One interval of slack, because the bucket that
-# holds the first sample starts before we do.
-# ozyd_now is ozyd's clock (its Date header): the VM's, which stamps every
-# point and can drift from the Mac's while the Mac sleeps — by hours, until
-# the VM steps it back. Query windows use it, not `date`, or a skewed VM
-# puts this run's points outside them. now_s falls back to the Mac's clock
-# when ozyd does not answer.
+# query_sum <metric> — Σ since this run started, "null" if the metric is unknown. Scoped to the run,
+# not to a fixed window: two smoke runs in a row would otherwise sum to 50 and fail. One interval of
+# slack, because the bucket that holds the first sample starts before we do. ozyd_now is ozyd's
+# clock (its Date header): the VM's, which stamps every point and can drift from the Mac's while the
+# Mac sleeps — by hours, until the VM steps it back. Query windows use it, not `date`, or a skewed
+# VM puts this run's points outside them. now_s falls back to the Mac's clock when ozyd does not
+# answer.
 ozyd_now() {
   curl -fsS --max-time 2 -o /dev/null -D - "$OZY_URL/healthz" | tr -d '\r' |
     python3 -c 'import sys, email.utils
@@ -171,8 +168,7 @@ d = json.load(sys.stdin)
 pts = [p[1] for s in d.get("series", []) for p in s["points"] if p[1] is not None]
 print(pts[-1] if pts else "null")'
 }
-# within <value> <want> <tolerance-fraction> — the sketch guarantee, checked
-# rather than assumed.
+# within <value> <want> <tolerance-fraction> — the sketch guarantee, checked rather than assumed.
 within() {
   python3 -c 'import sys
 got, want, tol = sys.argv[1], float(sys.argv[2]), float(sys.argv[3])
@@ -229,19 +225,16 @@ check "its tag key is listed"              body_has "$OZY_URL/api/v1/tags?metric
 check "its tag value is listed"            body_has "$OZY_URL/api/v1/tags/values?metric=smoke.test&key=source" '"smoke"'
 check "its series are counted"             body_has "$OZY_URL/api/v1/metrics/cardinality?prefix=smoke.test" '"name":"smoke.test"'
 check "its tag keys are counted"           body_has "$OZY_URL/api/v1/tags/cardinality?metric=smoke.test" '"key":"source"'
-# ozyd's self-metrics carry host:<OZY_HOSTNAME>. Unset in a container, that
-# would be the container id, and every `make up` would add a host value (and a
-# copy of every self-metric series) to the store. The volume keeps old values,
-# so listing tag values proves nothing; ask which hosts ozyd reported from in
-# the last 25s, which must be the Mac's name alone.
+# ozyd's self-metrics carry host:<OZY_HOSTNAME>. Unset in a container, that would be the container
+# id, and every `make up` would add a host value (and a copy of every self-metric series) to the
+# store. The volume keeps old values, so listing tag values proves nothing; ask which hosts ozyd
+# reported from in the last 25s, which must be the Mac's name alone.
 #
-# "Now" is ozyd's, from its Date header, not the Mac's: ozyd stamps points
-# with the VM's clock, which can drift from the Mac's after a sleep, and
-# neither "the newest bucket" nor a wide window survives the VM clock being
-# corrected backwards (old points would then be the newest for a while).
-# Right after a recreate the old container's last bucket is still in the
-# window; the retries outlast it. Tag values are lower-cased on the wire.
-# (ozyd_now is defined with query_sum, near the top.)
+# "Now" is ozyd's, from its Date header, not the Mac's: ozyd stamps points with the VM's clock,
+# which can drift from the Mac's after a sleep, and neither "the newest bucket" nor a wide window
+# survives the VM clock being corrected backwards (old points would then be the newest for a while).
+# Right after a recreate the old container's last bucket is still in the window; the retries outlast
+# it. Tag values are lower-cased on the wire. (ozyd_now is defined with query_sum, near the top.)
 recent_ozyd_hosts() {
   local now body
   now=$(ozyd_now 2>/dev/null) && [[ -n $now ]] || { echo "(ozyd unreachable)"; return; }
@@ -267,10 +260,9 @@ ozyd_host_is_the_macs() {
 check "ozyd tags its own metrics with the Mac's name" ozyd_host_is_the_macs
 check "the histogram became percentiles"   body_has "$OZY_URL/api/v1/metrics?prefix=cron.job.duration" '"cron.job.duration.95percentile"'
 
-# A distribution is the other half of M2: the sketch goes to Pebble whole and
-# its four exact aggregates go to the TSDB as ordinary series. Both are
-# checked, because a p95 that is right while the count is wrong means the two
-# stores have drifted apart.
+# A distribution is the other half of M2: the sketch goes to Pebble whole and its four exact
+# aggregates go to the TSDB as ordinary series. Both are checked, because a p95 that is right while
+# the count is wrong means the two stores have drifted apart.
 check "p50 of the distribution"            wait_agg smoke.latency p50 50 0.01
 check "p95 of the distribution"            wait_agg smoke.latency p95 95 0.01
 check "p99 of the distribution"            wait_agg smoke.latency p99 99 0.01
@@ -282,10 +274,9 @@ check "a distribution refuses avg"         test "$(curl -s -o /dev/null -w '%{ht
 check "the agent counts what it parsed"    body_has "$AGENT_URL/debug/vars" 'ozy.agent.statsd.messages_received'
 
 # --- M2: the real TSDB ---------------------------------------------------------
-# The engine is meant to be invisible from out here — M1's checks above ran
-# against it already. What is left to prove is that it is the engine actually
-# running, that it reports what it refused, and that a block cut and a restart
-# do not change an answer.
+# The engine is meant to be invisible from out here — M1's checks above ran against it already. What
+# is left to prove is that it is the engine actually running, that it reports what it refused, and
+# that a block cut and a restart do not change an answer.
 gauge_value() { # <metric> <tag> — an ozyd self-metric from /debug/vars
   curl -fsS --max-time 5 "$OZY_URL/debug/vars" |
     tr '{' '\n' | grep -F "\"$1\"" | grep -F "$2" | sed 's/.*"value"://; s/[^0-9.-].*//'
@@ -305,9 +296,8 @@ check "the sketch store reports its size"  test "$(gauge_value ozy.sketchstore.s
 check "no series hashed to the same id"    test "$(gauge_value ozy.sketchstore.id_collisions '')" = "0"
 
 # --- M3: the query language ----------------------------------------------------
-# The endpoint now evaluates metricql, so what is worth proving out here is the
-# part the M1 parameters could not express at all, and that the two spellings
-# reach the same engine.
+# The endpoint now evaluates metricql, so what is worth proving out here is the part the M1
+# parameters could not express at all, and that the two spellings reach the same engine.
 
 # query_expr <expr> [extra curl args…] — the last non-null point of the first
 # line of a metricql query, or "null".
@@ -383,9 +373,8 @@ check "a cleared variable means all"       test "$(query_expr \
 # body is built by a shell the way a client's would be, and the shape a client
 # decodes — in particular that one broken query does not take the others down.
 #
-# The body is built in a variable first, for the reason spelled out above the
-# single-query POST: a `\"` inside a command substitution reaches curl as a
-# literal backslash.
+# The body is built in a variable first, for the reason spelled out above the single-query POST: a
+# `\"` inside a command substitution reaches curl as a literal backslash.
 batch_body="{\"queries\": ["
 batch_body="$batch_body {\"q\": \"sum:smoke.latency.count{*}\"},"
 batch_body="$batch_body {\"q\": \"avg:smoke.latency.count{*} by {host}\"},"
@@ -423,11 +412,10 @@ check "each result reports its grid"       test "$(batch_field \
 check "the batch does not claim one grid"  test "$(batch_field '"interval" in d')" = "False"
 
 # --- M3: the distribution endpoint ---------------------------------------------
-# The heatmap's data. Three things no unit test covers: the real sketch store
-# behind it (a sketch is filed under the bare metric while selection runs against
-# `<metric>.count` — get that wrong and you get an empty answer, not an error),
-# the real agent's sketches rather than a fixture's, and the shape a client
-# decodes.
+# The heatmap's data. Three things no unit test covers: the real sketch store behind it (a sketch is
+# filed under the bare metric while selection runs against `<metric>.count` — get that wrong and you
+# get an empty answer, not an error), the real agent's sketches rather than a fixture's, and the
+# shape a client decodes.
 sketch_field() { # <python expression over the decoded response, as `d`>
   curl -fsS --max-time 10 \
     "$OZY_URL/api/v1/query/sketch?q=dist:smoke.latency%7B*%7D&from=$((M1_T0 - 10))&to=$(now_s)" |
@@ -436,9 +424,8 @@ d = json.load(sys.stdin)
 print($1)"
 }
 check "a distribution has a shape"         test "$(sketch_field 'len(d["series"]) > 0')" = "True"
-# Non-vacuity, first: every check below is an `all(...)` over the bins, and
-# `all()` of nothing is True. Without this line an empty response would pass the
-# whole section.
+# Non-vacuity, first: every check below is an `all(...)` over the bins, and `all()` of nothing is
+# True. Without this line an empty response would pass the whole section.
 check "it has bins to draw"                test "$(sketch_field 'd["bins"] > 0')" = "True"
 check "its bins are [lower, upper, count]" test "$(sketch_field \
   'all(len(b) == 3 for s in d["series"] for k in s["buckets"] for b in k["bins"])')" = "True"
@@ -450,9 +437,8 @@ check "its bins ascend by value"           test "$(sketch_field \
 # The aggregates are carried, not estimated: every observation is in some bin.
 check "its bins hold every observation"    test "$(sketch_field \
   'all(abs(sum(b[2] for b in k["bins"]) - k["count"]) < 1e-9 for s in d["series"] for k in s["buckets"])')" = "True"
-# Per bucket, not per response: two groups can carry different relative
-# accuracies, so one number for the whole answer described the first and was
-# applied to the rest.
+# Per bucket, not per response: two groups can carry different relative accuracies, so one number
+# for the whole answer described the first and was applied to the rest.
 check "each bucket reports its error bar"  test "$(sketch_field \
   'all(k["gamma"] > 1 for s in d["series"] for k in s["buckets"])')" = "True"
 check "the response claims no one gamma"   test "$(sketch_field '"gamma" in d')" = "False"
@@ -464,10 +450,9 @@ sketch_err() { # <query> <endpoint> — the error message
 }
 check "a number is sent to /query"         test -n "$(sketch_err 'p95:smoke.latency%7B*%7D' 'query/sketch' | grep 'api/v1/query')"
 check "a distribution is sent to /sketch"  test -n "$(sketch_err 'dist:smoke.latency%7B*%7D' 'query' | grep 'api/v1/query/sketch')"
-# POST with variables is the verb the heatmap widget uses, and nothing above
-# covers it: a dashboard's `dist:` query carries `$service`/`$env` and the
-# bindings are an object, which is why it is not a query string.
-# Built in a variable first — see the note above the single-query POST.
+# POST with variables is the verb the heatmap widget uses, and nothing above covers it: a
+# dashboard's `dist:` query carries `$service`/`$env` and the bindings are an object, which is why
+# it is not a query string. Built in a variable first — see the note above the single-query POST.
 sketch_post_body="{\"q\": \"dist:smoke.latency{\$scope}\", \"from\": $((M1_T0 - 10)), \"to\": $(now_s), \"vars\": {\"scope\": []}}"
 sketch_post_field() { # <python expression over the decoded response, as `d`>
   curl -fsS --max-time 10 "$OZY_URL/api/v1/query/sketch" -d "$sketch_post_body" |
@@ -479,11 +464,10 @@ check "POST /sketch takes bound variables" test "$(sketch_post_field 'len(d["ser
 check "and answers with an interval"       test "$(sketch_post_field 'd["interval"] > 0')" = "True"
 
 # --- M3: dashboards ------------------------------------------------------------
-# Provisioning happens at startup, inside the container, from a directory baked
-# into the image. That is three things the unit tests cannot check: that the
-# directory is actually in the image, that OZY_PROVISIONING_PATHS points at it,
-# and that a definition written by hand passes the validator running in the
-# binary that shipped.
+# Provisioning happens at startup, inside the container, from a directory baked into the image. That
+# is three things the unit tests cannot check: that the directory is actually in the image, that
+# OZY_PROVISIONING_PATHS points at it, and that a definition written by hand passes the validator
+# running in the binary that shipped.
 
 # json_field <url> <python expression over `d`> — one value, as text.
 json_field() {
@@ -532,11 +516,10 @@ check "validate names the column of a parse error" test "$(curl -fsS --max-time 
   python3 -c 'import json,sys; print(json.load(sys.stdin)["error"]["col"])')" = "14"
 
 # --- M3: dashboard templates ---------------------------------------------------
-# A template is the one dashboard nobody writes: it is provisioned once and
-# served per service. Three things only an end-to-end check covers — that the
-# shipped template is in the image and validates in the binary that shipped,
-# that service discovery finds a service through the real tag index (including a
-# distribution, whose tags live on its `.count`), and that instantiation binds
+# A template is the one dashboard nobody writes: it is provisioned once and served per service.
+# Three things only an end-to-end check covers — that the shipped template is in the image and
+# validates in the binary that shipped, that service discovery finds a service through the real tag
+# index (including a distribution, whose tags live on its `.count`), and that instantiation binds
 # the variable rather than rewriting the query.
 
 # wait_service <name> — poll until discovery sees it. The metrics it is
@@ -552,8 +535,7 @@ wait_service() {
 check "the service template was provisioned" \
   test "$(json_field "$OZY_URL/api/v1/dashboards" \
     '[x["uid"] for x in d["dashboards"] if x.get("uid")=="service"][0]')" = "service"
-# A template is not shown as itself, so it says so in the definition the list
-# serves.
+# A template is not shown as itself, so it says so in the definition the list serves.
 check "and is marked as a template" \
   test "$(json_field "$OZY_URL/api/v1/dashboards" \
     '[x.get("template") for x in d["dashboards"] if x.get("uid")=="service"][0]')" = "True"
@@ -641,9 +623,8 @@ wait_positive() { # <query>
 host_q="{host:$(scripts/hostname.sh | tr '[:upper:]' '[:lower:]')}"
 check "the host collector reports memory"      wait_positive "max:system.mem.total$host_q"
 check "and disk space, per device"             wait_positive "max:system.disk.total$host_q by {device}"
-# Only block devices: a folder shared in from the Mac is not a disk, and its
-# path would be a tag value. Read from the newest bucket, so a series left by
-# an older build does not count.
+# Only block devices: a folder shared in from the Mac is not a disk, and its path would be a tag
+# value. Read from the newest bucket, so a series left by an older build does not count.
 newest_devices() {
   local now; now=$(ozyd_now 2>/dev/null); [[ -n $now ]] || now=$(date +%s) # the VM clock, see ozyd_now
   curl -fsS --max-time 2 -G "$OZY_URL/api/v1/query" --data-urlencode "q=max:system.disk.total$host_q by {device}" \
@@ -667,11 +648,10 @@ sum_window() { # <query> [seconds, default 300] — the sum of every point in th
     python3 -c 'import json,sys
 print(sum(p[1] for s in json.load(sys.stdin).get("series", []) for p in s["points"] if p[1] is not None))'
 }
-# Errors are a count: one failing run is a single point, which the newest
-# value would miss, so sum a window. 90s: several runs of this agent, but not
-# the one before `make up` replaced it.
-# No series at all also sums to 0, so the collector's runs must be there in
-# the same window: zero errors from runs that happened, not from silence.
+# Errors are a count: one failing run is a single point, which the newest value would miss, so sum a
+# window. 90s: several runs of this agent, but not the one before `make up` replaced it. No series
+# at all also sums to 0, so the collector's runs must be there in the same window: zero errors from
+# runs that happened, not from silence.
 no_errors() { # <collector>
   local runs errs
   # A collector that just started (a discovered check) may have run before
@@ -690,14 +670,12 @@ no_errors() { # <collector>
 check "without errors"                         no_errors host
 check "and no docker errors"                    no_errors docker
 
-# The Docker collector and the event watcher (ADR-0028). A container that
-# lives long enough to be polled shows up in container.*; one that exits at
-# once is never polled, and is counted only because the watcher saw its die.
-# The names are fixed, and deploy/agent.yaml rewrites them to drop
-# container_id, so every smoke run adds to the same few series rather than
-# minting new ones; the window starts when this section did (less one
-# bucket, since points are stamped at their bucket's start), so a previous
-# run's containers, minutes older, are not counted.
+# The Docker collector and the event watcher (ADR-0028). A container that lives long enough to be
+# polled shows up in container.*; one that exits at once is never polled, and is counted only
+# because the watcher saw its die. The names are fixed, and deploy/agent.yaml rewrites them to drop
+# container_id, so every smoke run adds to the same few series rather than minting new ones; the
+# window starts when this section did (less one bucket, since points are stamped at their bucket's
+# start), so a previous run's containers, minutes older, are not counted.
 wait_since() { # <query> <seconds> — until the section's sum is positive
   local v i now
   for ((i = 0; i < $2; i++)); do
@@ -884,11 +862,10 @@ check "the OpenTelemetry log carries its trace" wait_otel "$OZY_URL/api/v1/logs?
 check "the agent reports its trace metrics" body_has "$AGENT_URL/debug/vars" 'ozy.agent.traces'
 
 # --- M6: monitors --------------------------------------------------------------
-# A monitor on a gauge of this run's own, a webhook listener on the host (the
-# compose file points the `hook` notifier at host.docker.internal:9999), and
-# two deliveries: ALERT when the gauge goes to 10, one recovery when it goes
-# back to 0. The listener has its own deadline, so a failing run cannot leave it
-# behind.
+# A monitor on a gauge of this run's own, a webhook listener on the host (the compose file points
+# the `hook` notifier at host.docker.internal:9999), and two deliveries: ALERT when the gauge goes
+# to 10, one recovery when it goes back to 0. The listener has its own deadline, so a failing run
+# cannot leave it behind.
 hookout=$(mktemp)
 python3 -u - "$hookout" <<'PY' &
 import http.server, signal, sys

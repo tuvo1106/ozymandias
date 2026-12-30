@@ -14,10 +14,9 @@ const MetricName = "__name__"
 // MemPostings is an in-memory inverted index: for every (key, value) pair, the
 // sorted ids of the series carrying it.
 //
-// This is the data structure that makes a tag query cheap. Answering
-// `{env:prod, service:web}` without it means examining every series; with it,
-// it is an intersection of two sorted id lists, and the cost is proportional
-// to the smaller one rather than to the database.
+// This is the data structure that makes a tag query cheap. Answering `{env:prod, service:web}`
+// without it means examining every series; with it, it is an intersection of two sorted id lists,
+// and the cost is proportional to the smaller one rather than to the database.
 //
 // It is also where cardinality hurts: every distinct value is another list,
 // and a tag like `user_id` makes one list per user, each holding a single id.
@@ -27,8 +26,7 @@ const MetricName = "__name__"
 type MemPostings struct {
 	// m[key][value] = sorted series ids.
 	m map[string]map[string][]uint64
-	// all is every id, sorted — the universe that a negative matcher
-	// subtracts from.
+	// all is every id, sorted — the universe that a negative matcher subtracts from.
 	all []uint64
 }
 
@@ -60,8 +58,7 @@ func (p *MemPostings) add(key, value string, id uint64) {
 }
 
 // appendSorted adds id to a sorted list. A list handed to a reader is never rewritten, because
-// readers walk it without the lock. Appending past the end is safe; an insert builds a new
-// list.
+// readers walk it without the lock. Appending past the end is safe; an insert builds a new list.
 func appendSorted(list []uint64, id uint64) []uint64 {
 	if n := len(list); n == 0 || list[n-1] < id {
 		return append(list, id)

@@ -7,10 +7,9 @@ import (
 	"math/bits"
 )
 
-// MaxSamplesPerChunk is where a chunk is cut. Chunks are read by replaying
-// the bitstream from the start, so the cap bounds the work an iterator does
-// to reach the last sample — and bounds how much is re-read when a query
-// touches only the tail of a chunk.
+// MaxSamplesPerChunk is where a chunk is cut. Chunks are read by replaying the bitstream from the
+// start, so the cap bounds the work an iterator does to reach the last sample — and bounds how much
+// is re-read when a query touches only the tail of a chunk.
 const MaxSamplesPerChunk = 120
 
 // headerLen is the uint16 sample count that prefixes every chunk.
@@ -60,9 +59,8 @@ func (c *Chunk) NumSamples() int {
 // Full reports whether the chunk has reached MaxSamplesPerChunk.
 func (c *Chunk) Full() bool { return c.NumSamples() >= MaxSamplesPerChunk }
 
-// Appender adds samples to a chunk. One appender per chunk; it holds the
-// encoder state (previous timestamp, delta, value and XOR window) that the
-// next sample is encoded against.
+// Appender adds samples to a chunk. One appender per chunk; it holds the encoder state (previous
+// timestamp, delta, value and XOR window) that the next sample is encoded against.
 type Appender struct {
 	c *Chunk
 
@@ -121,10 +119,9 @@ func (c *Chunk) own(n int) {
 	c.borrowed = false
 }
 
-// Append adds one sample. Timestamps must strictly increase: an out-of-order
-// or duplicate timestamp is a programming error at this layer (the head
-// enforces the rule with a real policy) and is rejected rather than encoded,
-// because the delta-of-delta scheme cannot represent going backwards.
+// Append adds one sample. Timestamps must strictly increase: an out-of-order or duplicate timestamp
+// is a programming error at this layer (the head enforces the rule with a real policy) and is
+// rejected rather than encoded, because the delta-of-delta scheme cannot represent going backwards.
 func (a *Appender) Append(t int64, v float64) error {
 	n := a.c.NumSamples()
 	if n >= MaxSamplesPerChunk {

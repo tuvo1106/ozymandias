@@ -34,10 +34,9 @@ type WriterOptions struct {
 // Writer builds one block. Series are added in any order — the index sorts
 // them — and each series' samples must be in ascending time order.
 //
-// Chunks stream to disk as they fill, so writing a block costs one chunk of
-// memory per call plus the index; only the index is held whole. That is the
-// asymmetry the format is built around: the index is small because of the
-// symbol table, and the data is large but write-once.
+// Chunks stream to disk as they fill, so writing a block costs one chunk of memory per call plus
+// the index; only the index is held whole. That is the asymmetry the format is built around: the
+// index is small because of the symbol table, and the data is large but write-once.
 type Writer struct {
 	parent string
 	tmpDir string
@@ -74,8 +73,7 @@ func NewWriter(parent string, opts WriterOptions) (*Writer, error) {
 	}, nil
 }
 
-// AddSeries writes one series' samples, which must be sorted by time and
-// non-empty.
+// AddSeries writes one series' samples, which must be sorted by time and non-empty.
 func (w *Writer) AddSeries(ref tsdb.SeriesRef, samples []tsdb.Sample) error {
 	if w.closed {
 		return errors.New("block: writer is closed")
@@ -128,11 +126,10 @@ func (w *Writer) writeChunk(samples []tsdb.Sample) (chunkRef, error) {
 
 // Close finalizes the block and makes it visible, returning its meta.
 //
-// The order is the whole durability argument: chunks and index are written and
-// fsynced, then meta.json, then the temp directory is renamed. Rename is
-// atomic, so a block either appears complete or does not appear at all. A
-// crash before the rename leaves a `.tmp` directory, which startup deletes;
-// nothing can observe a half-written block.
+// The order is the whole durability argument: chunks and index are written and fsynced, then
+// meta.json, then the temp directory is renamed. Rename is atomic, so a block either appears
+// complete or does not appear at all. A crash before the rename leaves a `.tmp` directory, which
+// startup deletes; nothing can observe a half-written block.
 func (w *Writer) Close() (Meta, error) {
 	if w.closed {
 		return Meta{}, errors.New("block: writer is closed")
@@ -226,14 +223,12 @@ func Write(parent string, series []tsdb.SeriesSamples, opts WriterOptions) (Meta
 // a block that lost its meta.json, which is damage, so it is left for [OpenAll]
 // to quarantine and is not deleted here. A quarantined directory is never touched.
 //
-// The suffix has to be enough on its own. meta.json is written last *inside*
-// the temporary directory, so a crash in the window between that write and the
-// rename leaves a .tmp directory that is complete in every respect except the
-// one that counts — and judging it by its contents would keep it forever,
-// invisible to [OpenAll] and to queries but charged against the size cap.
-// The rename is the commit, not the meta.json, and the data is still in the
-// write-ahead log either way: the log is only truncated once the block is in
-// place.
+// The suffix has to be enough on its own. meta.json is written last *inside* the temporary
+// directory, so a crash in the window between that write and the rename leaves a .tmp directory
+// that is complete in every respect except the one that counts — and judging it by its contents
+// would keep it forever, invisible to [OpenAll] and to queries but charged against the size cap.
+// The rename is the commit, not the meta.json, and the data is still in the write-ahead log either
+// way: the log is only truncated once the block is in place.
 func CleanTmp(parent string) (removed []string, err error) {
 	entries, err := os.ReadDir(parent)
 	if err != nil {

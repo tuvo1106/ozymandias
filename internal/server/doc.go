@@ -1,10 +1,8 @@
-// Package server assembles ozyd: it owns the HTTP listener and wires the
-// components behind it — intake (/v1/*), the query API (/api/v1/*), the
-// embedded web UI, health and self-metrics.
+// Package server assembles ozyd: it owns the HTTP listener and wires the components behind it —
+// intake (/v1/*), the query API (/api/v1/*), the embedded web UI, health and self-metrics.
 //
-// ozyd is a modular monolith (ADR-0004): one process, with hard seams between
-// intake and the stores, so a queue can sit between them, or not
-// (pipeline.mode), without either side knowing. This package is the only place
-// those components are wired together; each of them knows nothing about the
-// others.
+// ozyd is a modular monolith (ADR-0004): one process, with hard seams between intake and the
+// stores, so a queue can sit between them, or not (pipeline.mode), without either side knowing.
+// This package is the only place those components are wired together; each of them knows nothing
+// about the others.
 package server

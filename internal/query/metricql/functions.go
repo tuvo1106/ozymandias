@@ -41,9 +41,8 @@ func (k ArgKind) values() []string {
 	}
 }
 
-// Signature is a function's shape: what each argument position accepts, and
-// how many of them are required. Arguments past Required are optional and
-// must still come in order.
+// Signature is a function's shape: what each argument position accepts, and how many of them are
+// required. Arguments past Required are optional and must still come in order.
 type Signature struct {
 	Args     []ArgKind
 	Required int
@@ -75,11 +74,10 @@ var functions = map[string]Signature{
 	// Across series.
 	"top": {Args: []ArgKind{ArgExpr, ArgNumber, ArgReducer, ArgOrder}, Required: 2},
 
-	// histogram_quantile(q, <bucket query> by {upper_bound,…}) interpolates a
-	// quantile from Prometheus-style cumulative buckets. It is the path for
-	// metrics scraped from an exporter, where the buckets are all there is;
-	// the pXX aggregators are the path for metrics that arrive as sketches.
-	// Having both lets the same data be measured two ways.
+	// histogram_quantile(q, <bucket query> by {upper_bound,…}) interpolates a quantile from
+	// Prometheus-style cumulative buckets. It is the path for metrics scraped from an exporter,
+	// where the buckets are all there is; the pXX aggregators are the path for metrics that arrive
+	// as sketches. Having both lets the same data be measured two ways.
 	"histogram_quantile": {Args: []ArgKind{ArgNumber, ArgExpr}, Required: 2},
 }
 

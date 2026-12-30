@@ -9,11 +9,10 @@ import (
 // Lookup is the read side of an inverted index: everything the set operations
 // need, and nothing about how the lists are stored.
 //
-// It exists because there are two indexes — the head's in-memory one and the
-// one inside an on-disk block — and only one definition of what a matcher
-// means. Sharing [Select] between them is what guarantees that a query does
-// not change its answer when its data ages from the head into a block, which
-// would be a very hard bug to see.
+// It exists because there are two indexes — the head's in-memory one and the one inside an on-disk
+// block — and only one definition of what a matcher means. Sharing [Select] between them is what
+// guarantees that a query does not change its answer when its data ages from the head into a block,
+// which would be a very hard bug to see.
 type Lookup interface {
 	// Postings returns the sorted ids carrying key:value, or nil. The returned
 	// slice must not be modified by the caller.
@@ -31,11 +30,10 @@ type Lookup interface {
 
 // Select returns the sorted ids of the series in l matching sel.
 //
-// Positive matchers are intersected smallest-list-first, because the result
-// can never be larger than the smallest input and starting there does the
-// least work. Negative matchers are applied afterwards as subtractions, since
-// they can only shrink the set and computing them eagerly would mean building
-// the complement of a possibly huge list.
+// Positive matchers are intersected smallest-list-first, because the result can never be larger
+// than the smallest input and starting there does the least work. Negative matchers are applied
+// afterwards as subtractions, since they can only shrink the set and computing them eagerly would
+// mean building the complement of a possibly huge list.
 func Select(l Lookup, sel tsdb.Selector) []uint64 {
 	var positive [][]uint64
 	// Empty is every series here, unlike [tsdb.Selector.Matches].

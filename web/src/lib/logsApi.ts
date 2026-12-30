@@ -2,11 +2,10 @@
  * Client for ozyd's log API: search pages, the histogram, facets and the
  * live-tail event stream (docs/api.md).
  *
- * Times on this API are unix MILLISECONDS, unlike the metrics API's seconds: a
- * log's timestamp, a histogram bar and a paging cursor are all milliseconds,
- * and a page fed back as a window needs no conversion. Every response is
- * checked against the contract before it reaches a component, so a drifted
- * server is a readable error rather than `undefined` inside a row renderer.
+ * Times on this API are unix MILLISECONDS, unlike the metrics API's seconds: a log's timestamp, a
+ * histogram bar and a paging cursor are all milliseconds, and a page fed back as a window needs no
+ * conversion. Every response is checked against the contract before it reaches a component, so a
+ * drifted server is a readable error rather than `undefined` inside a row renderer.
  */
 import { ApiError, getJSON } from "./metricsApi";
 import { notifyIfLoggedOut } from "./authApi";
@@ -183,9 +182,8 @@ export interface TailHandlers {
 }
 
 /**
- * Opens the live tail for a query and returns a function that closes it.
- * Malformed events are ignored (a tail that throws on one bad frame would
- * stop showing logs).
+ * Opens the live tail for a query and returns a function that closes it. Malformed events are
+ * ignored (a tail that throws on one bad frame would stop showing logs).
  */
 export function openTail(
   q: string,

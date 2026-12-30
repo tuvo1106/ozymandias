@@ -1,14 +1,12 @@
 /**
  * A number input for a field where absent and zero mean different things.
  *
- * The typed text is this component's own state, and the definition is only
- * written when the text *is* something: blank writes "absent", a number in
- * range writes the number, anything else — a lone `-`, `1e`, `11` where the
- * limit is 10 — is left in the box with the reason beside it and not written
- * at all. Writing it would put a `NaN` in the definition, which
- * `JSON.stringify` saves as `null`, which the server reads as zero. The note
- * says which value the definition still holds, since text on its way to being
- * invalid may have been valid a keystroke ago.
+ * The typed text is this component's own state, and the definition is only written when the text
+ * *is* something: blank writes "absent", a number in range writes the number, anything else — a
+ * lone `-`, `1e`, `11` where the limit is 10 — is left in the box with the reason beside it and not
+ * written at all. Writing it would put a `NaN` in the definition, which `JSON.stringify` saves as
+ * `null`, which the server reads as zero. The note says which value the definition still holds,
+ * since text on its way to being invalid may have been valid a keystroke ago.
  */
 import { useId, useState } from "react";
 import { readNumber } from "../lib/dashboardEditor";

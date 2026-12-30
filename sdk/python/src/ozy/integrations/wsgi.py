@@ -79,9 +79,8 @@ ROUTE_KEY = "ozy.route"
 ERROR_KEY = "ozy.error"
 """``environ`` key a framework adapter sets to an exception it turned into a 5xx page."""
 
-# Set by the first (outermost) middleware to see a request, so a second one on the same
-# request passes it through: an app wrapped by hand *and* by the flask integration is
-# counted once.
+# Set by the first (outermost) middleware to see a request, so a second one on the same request
+# passes it through: an app wrapped by hand *and* by the flask integration is counted once.
 _SEEN_KEY = "ozy.wsgi"
 
 # The propagation headers as WSGI spells them: ``x-ozy-trace-id`` -> ``HTTP_X_OZY_TRACE_ID``.

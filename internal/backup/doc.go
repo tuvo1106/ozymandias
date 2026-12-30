@@ -4,11 +4,10 @@
 //
 // # What a backup is
 //
-// A backup is a directory with one subdirectory per store, laid out as
-// data_dir is, and a MANIFEST.json listing every file with its size and
-// SHA-256. The stores write their own parts (each knows what is immutable and
-// what is being appended to, and what its own lock is); this package makes the
-// whole thing checkable. Restoring a backup is copying the tree into an empty
+// A backup is a directory with one subdirectory per store, laid out as data_dir is, and a
+// MANIFEST.json listing every file with its size and SHA-256. The stores write their own parts
+// (each knows what is immutable and what is being appended to, and what its own lock is); this
+// package makes the whole thing checkable. Restoring a backup is copying the tree into an empty
 // data_dir and starting ozyd, which recovers it as it recovers from a crash:
 // that is the property each store's backup has to give.
 //
@@ -25,11 +24,10 @@
 //     cut): on restore they are delivered again, and every store applies a
 //     record idempotently.
 //
-// The other order would lose data: a store cut first and a queue cut second can
-// record an offset as committed whose records the store's snapshot never saw.
-// The one gap is the log store's: its head dedupe does not see a log that was
-// sealed into a chunk between the two cuts, so such a log can be stored twice
-// after a restore (docs/notes/M7.md, "log redelivery after a seal").
+// The other order would lose data: a store cut first and a queue cut second can record an offset as
+// committed whose records the store's snapshot never saw. The one gap is the log store's: its head
+// dedupe does not see a log that was sealed into a chunk between the two cuts, so such a log can be
+// stored twice after a restore (docs/notes/M7.md, "log redelivery after a seal").
 //
 // Hard links are used where a file is immutable (blocks, SSTables) and the
 // backup is on the same filesystem; a copy where it is not. A hard-linked file

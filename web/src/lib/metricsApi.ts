@@ -2,11 +2,10 @@
  * Client for ozyd's metrics query API: metric-name and tag autocomplete,
  * and `/api/v1/query` with a metricql `q`.
  *
- * Every function validates the response shape before returning it. The UI is
- * built against a contract, not against whatever the server happens to send,
- * so a drifted server shows up as a readable error in the page rather than as
- * `undefined is not a function` deep inside the chart. Like health.ts, the
- * fetch implementation is an argument so tests run without a server.
+ * Every function validates the response shape before returning it. The UI is built against a
+ * contract, not against whatever the server happens to send, so a drifted server shows up as a
+ * readable error in the page rather than as `undefined is not a function` deep inside the chart.
+ * Like health.ts, the fetch implementation is an argument so tests run without a server.
  */
 import type { ResolvedRange } from "./timeRange";
 
@@ -53,10 +52,9 @@ export interface QueryResult {
 type FetchLike = typeof fetch;
 
 /**
- * Issues a request and turns every failure into an ApiError with a message fit
- * for the page: the server's own `{"error": …}` text when it sent one,
- * otherwise the status line or the network error. Aborts pass through
- * untouched so callers (TanStack Query) can recognise and ignore them.
+ * Issues a request and turns every failure into an ApiError with a message fit for the page: the
+ * server's own `{"error": …}` text when it sent one, otherwise the status line or the network
+ * error. Aborts pass through untouched so callers (TanStack Query) can recognise and ignore them.
  */
 async function requestJSON(url: string, init: RequestInit, fetchImpl: FetchLike): Promise<unknown> {
   let res: Response;
@@ -168,10 +166,9 @@ export interface QueryBody {
 }
 
 /**
- * The body for a query and a resolved window; the interval is left to the
- * server (range/300 rounded to 10 s). POST, as [[postJSON]] says why: the
- * query is free text the author typed, possibly over several lines, and does
- * not belong in a URL.
+ * The body for a query and a resolved window; the interval is left to the server (range/300 rounded
+ * to 10 s). POST, as [[postJSON]] says why: the query is free text the author typed, possibly over
+ * several lines, and does not belong in a URL.
  */
 export function queryBody(q: string, range: ResolvedRange): QueryBody {
   return { q, from: range.from, to: range.to };
@@ -210,11 +207,10 @@ export function isQueryResult(v: unknown): v is QueryResult {
 }
 
 /**
- * Runs an M1 link's structured parameters (`metric=…&filter=…`, as
- * explorerState's legacyParams carries them) and validates the result, whose `query` is
- * the server's translation. GET, because that is the verb those parameters
- * were written for and the only one they fit: they are short, and already a
- * query string.
+ * Runs an M1 link's structured parameters (`metric=…&filter=…`, as explorerState's legacyParams
+ * carries them) and validates the result, whose `query` is the server's translation. GET, because
+ * that is the verb those parameters were written for and the only one they fit: they are short, and
+ * already a query string.
  */
 export async function fetchLegacyQuery(
   legacy: string,

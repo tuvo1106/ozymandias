@@ -8,10 +8,9 @@ import { TimeRangePicker } from "../metrics/TimeRangePicker";
 export const BTN = "rounded-md border border-edge bg-panel px-2 py-1 hover:bg-raised aria-pressed:border-accent aria-pressed:bg-accent/10";
 
 /**
- * The APM view state, read from and written to the URL. `update` merges a
- * patch and pushes a history entry, so the back button undoes a filter.
- * The trace view does not use it: its URL holds the selected span and tab,
- * not a search.
+ * The APM view state, read from and written to the URL. `update` merges a patch and pushes a
+ * history entry, so the back button undoes a filter. The trace view does not use it: its URL holds
+ * the selected span and tab, not a search.
  */
 export function useApmState(): { state: ApmState; update: (patch: Partial<ApmState>) => void; params: URLSearchParams } {
   const [params, setParams] = useSearchParams();

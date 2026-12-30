@@ -3,18 +3,15 @@
  * underlines where ozyd says the query stops parsing.
  *
  * Three parts, each owned elsewhere so this file is only wiring:
- * [[completionContext]] decides what position the caret is in,
- * [[useCompletions]] decides what goes there (and whether it can know yet),
- * and [[useQueryValidation]] asks `POST /api/v1/query/validate` about the
- * text. What this file adds is the rendering, and the rule that each state
- * those return has its own picture: a list that is loading does not look
- * like a list that is empty, and a query nobody could check does not look
- * like one that parses.
+ * [[completionContext]] decides what position the caret is in, [[useCompletions]] decides what goes
+ * there (and whether it can know yet), and [[useQueryValidation]] asks `POST
+ * /api/v1/query/validate` about the text. What this file adds is the rendering, and the rule that
+ * each state those return has its own picture: a list that is loading does not look like a list
+ * that is empty, and a query nobody could check does not look like one that parses.
  *
- * A textarea rather than an input because the grammar allows a query to span
- * lines, and a long filter is easier to read that way. Enter inserts a
- * newline unless a suggestion is highlighted; Tab and Enter take the
- * highlighted one; Ctrl+Space opens the list where it would not open itself.
+ * A textarea rather than an input because the grammar allows a query to span lines, and a long
+ * filter is easier to read that way. Enter inserts a newline unless a suggestion is highlighted;
+ * Tab and Enter take the highlighted one; Ctrl+Space opens the list where it would not open itself.
  */
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { applyCompletion, type Completion, type CompletionList } from "../../../lib/completions";
@@ -30,10 +27,9 @@ export interface QueryEditorProps {
   /** The dashboard's template variable names, for `$` completion. */
   variables: readonly string[];
   /**
-   * Called on Ctrl+Enter (⌘+Enter on a Mac), for a page where the query is
-   * run rather than followed. Plain Enter stays a newline, or a choice when
-   * the list is open: a query can span lines, and a key that sometimes
-   * inserts and sometimes runs would run half-written queries.
+   * Called on Ctrl+Enter (⌘+Enter on a Mac), for a page where the query is run rather than
+   * followed. Plain Enter stays a newline, or a choice when the list is open: a query can span
+   * lines, and a key that sometimes inserts and sometimes runs would run half-written queries.
    */
   onSubmit?: () => void;
 }
@@ -210,9 +206,8 @@ function Suggestions({
 }
 
 /**
- * The line under the box: what ozyd said about this exact text. One branch
- * per [[ValidationState]], and the switch has no default so a new state is a
- * compile error here rather than a blank line.
+ * The line under the box: what ozyd said about this exact text. One branch per [[ValidationState]],
+ * and the switch has no default so a new state is a compile error here rather than a blank line.
  */
 function Verdict({
   id,

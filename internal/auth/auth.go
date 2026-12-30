@@ -90,9 +90,8 @@ func (a *Auth) Rejected() *Rejections { return a.rej }
 
 type ctxKey struct{}
 
-// ContextWith returns ctx carrying p as the request's principal, as the gate does.
-// It exists for packages that test what they do with a principal without standing up
-// the gate and a keyring.
+// ContextWith returns ctx carrying p as the request's principal, as the gate does. It exists for
+// packages that test what they do with a principal without standing up the gate and a keyring.
 func ContextWith(ctx context.Context, p *Principal) context.Context {
 	return context.WithValue(ctx, ctxKey{}, p)
 }
@@ -112,9 +111,8 @@ const (
 	admin
 )
 
-// classify decides what a request must present, by what the path *is*.
-// Anything not known to be public or ingest is admin: a new endpoint is
-// protected until someone says otherwise.
+// classify decides what a request must present, by what the path *is*. Anything not known to be
+// public or ingest is admin: a new endpoint is protected until someone says otherwise.
 func classify(r *http.Request) route {
 	p := r.URL.Path
 	switch {

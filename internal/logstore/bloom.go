@@ -10,41 +10,35 @@ import (
 )
 
 // A block's bloom filter answers one question without decompressing the block:
-// "can this word occur in any of these logs?" A "no" is certain, a "yes" is
-// not, and that asymmetry is the whole design. The store's ordinary search
-// decompresses a block to find out (the cost of a bare-word search in a
-// label-indexed store: every block of every selected stream), and a bloom
+// "can this word occur in any of these logs?" A "no" is certain, a "yes" is not, and that asymmetry
+// is the whole design. The store's ordinary search decompresses a block to find out (the cost of a
+// bare-word search in a label-indexed store: every block of every selected stream), and a bloom
 // filter turns most of those decompressions into a small read.
 //
 // # Why trigrams, not words
 //
-// A free-text term is a case-insensitive SUBSTRING: `time` finds "timeout".
-// A filter of whole words cannot answer that without changing what a search
-// means, so the filter holds every three-byte window of the block's
-// lowercased text instead. A substring of three or more bytes occurs in a
-// text only if all its windows do, so absent windows prove absence. A term
-// with a wildcard contributes each literal run, and a term shorter than three
-// bytes (or a number, a NOT, a label) constrains nothing and skips nothing.
-// What this buys is soundness for the existing semantics; what it costs is
-// size: distinct trigrams outnumber distinct words several times over, which
-// is why the filter is sized by the distinct windows actually present and
-// accepts a few percent of false positives (a window absent from the block is
-// reported present about one time in thirty, and a term of n bytes needs n-2
-// of them to be wrong at once).
+// A free-text term is a case-insensitive SUBSTRING: `time` finds "timeout". A filter of whole words
+// cannot answer that without changing what a search means, so the filter holds every three-byte
+// window of the block's lowercased text instead. A substring of three or more bytes occurs in a
+// text only if all its windows do, so absent windows prove absence. A term with a wildcard
+// contributes each literal run, and a term shorter than three bytes (or a number, a NOT, a label)
+// constrains nothing and skips nothing. What this buys is soundness for the existing semantics;
+// what it costs is size: distinct trigrams outnumber distinct words several times over, which is
+// why the filter is sized by the distinct windows actually present and accepts a few percent of
+// false positives (a window absent from the block is reported present about one time in thirty, and
+// a term of n bytes needs n-2 of them to be wrong at once).
 //
-// What goes in is everything a free-text or attribute term can match: the
-// message and every string, number and boolean attribute value, lowercased
-// the way the matcher lowercases. Attribute NAMES are not in it, and neither
-// are labels (the index answers those).
+// What goes in is everything a free-text or attribute term can match: the message and every string,
+// number and boolean attribute value, lowercased the way the matcher lowercases. Attribute NAMES
+// are not in it, and neither are labels (the index answers those).
 //
 // # The blob
 //
 //	k u8 | bits (a multiple of 8) | crc32c u32 (of k and bits)
 //
-// The checksum is the safety property. A flipped bit that turns a 1 into a 0
-// would make the filter deny something that is there, and a skipped block is
-// a silently missing log. So a blob that does not verify is ignored, and the
-// block is read the slow way.
+// The checksum is the safety property. A flipped bit that turns a 1 into a 0 would make the filter
+// deny something that is there, and a skipped block is a silently missing log. So a blob that does
+// not verify is ignored, and the block is read the slow way.
 const (
 	bloomK            = 4
 	bloomBitsPerItem  = 8
@@ -132,9 +126,8 @@ type bloomView struct {
 	m    uint64
 }
 
-// parseBloom checks a blob and returns a view of it. ok is false for a blob
-// that is the wrong shape or fails its checksum, which callers treat as "no
-// filter".
+// parseBloom checks a blob and returns a view of it. ok is false for a blob that is the wrong shape
+// or fails its checksum, which callers treat as "no filter".
 func parseBloom(blob []byte) (bloomView, bool) {
 	if len(blob) < 1+minBloomBytes+bloomTrailerBytes || blob[0] != bloomK {
 		return bloomView{}, false

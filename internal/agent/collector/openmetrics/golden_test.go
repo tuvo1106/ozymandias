@@ -13,10 +13,9 @@ import (
 
 var updateGolden = flag.Bool("update-golden", false, "rewrite the committed golden files")
 
-// TestGolden parses canned pages shaped like real exporters' output —
-// node_exporter, redis_exporter, a Rails app via yabeda, a Go app via
-// client_golang, and an OpenMetrics page with every family type — and
-// compares a readable dump of the result with the committed .golden file.
+// TestGolden parses canned pages shaped like real exporters' output — node_exporter,
+// redis_exporter, a Rails app via yabeda, a Go app via client_golang, and an OpenMetrics page with
+// every family type — and compares a readable dump of the result with the committed .golden file.
 // The pages are synthetic: no real hostnames, addresses or identifiers.
 //
 // Regenerate with `go test ./internal/agent/collector/openmetrics -update-golden`

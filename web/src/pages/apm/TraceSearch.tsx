@@ -31,11 +31,10 @@ function Filter({ label, value, onCommit, width = "w-32", placeholder }: { label
 const ms = (v: string): number | undefined => (v !== "" && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : undefined);
 
 /**
- * Trace search: filters in the URL, a duration scatter over the searched
- * window, and the matching entry spans as a virtual list that pages by cursor
- * as it is scrolled. The search is over the *kept* traces: a selective filter
- * over a long window may stop early with a cursor ("examined" says how much
- * was scanned), and "Search further" continues from it.
+ * Trace search: filters in the URL, a duration scatter over the searched window, and the matching
+ * entry spans as a virtual list that pages by cursor as it is scrolled. The search is over the
+ * *kept* traces: a selective filter over a long window may stop early with a cursor ("examined"
+ * says how much was scanned), and "Search further" continues from it.
  */
 export function TraceSearch() {
   const { state, update } = useApmState();

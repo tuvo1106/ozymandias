@@ -1,12 +1,11 @@
 /**
  * Next.js App Router integration: explicit route wrapping.
  *
- * Why wrapping and not patching: Next bundles server code, so a `require`
- * hook (how dd-trace works, via require-in-the-middle / import-in-the-middle)
- * never sees most modules, and reaching into Next's internals would break on
- * every minor release. An app that already funnels its handlers through one
- * door can add one call there instead. Nothing in this module knows about a
- * particular app: it understands the web-standard `Request` / `Response`.
+ * Why wrapping and not patching: Next bundles server code, so a `require` hook (how dd-trace works,
+ * via require-in-the-middle / import-in-the-middle) never sees most modules, and reaching into
+ * Next's internals would break on every minor release. An app that already funnels its handlers
+ * through one door can add one call there instead. Nothing in this module knows about a particular
+ * app: it understands the web-standard `Request` / `Response`.
  *
  * - {@link traceRoute} is the primitive: extract propagation headers, open an
  *   `http.request` span with a normalized resource, run the handler, record
@@ -52,13 +51,11 @@ function pathOf(url: string): { path: string; clean: string } {
 /**
  * Runs `fn` inside an `http.request` span for `req`.
  *
- * The resource is `"<METHOD> <route>"`, where the route is `routeHint` when
- * the caller knows the pattern (`/api/comics/[id]`) and the normalized path
- * otherwise, so cardinality stays bounded whichever the app supplies. The
- * query string is never recorded. A response with status >= 500 marks the
- * span failed; a thrown error marks it failed with status 500 (what Next will
- * answer) and is re-thrown unchanged. Upstream propagation headers make the
- * span a child of the caller's span.
+ * The resource is `"<METHOD> <route>"`, where the route is `routeHint` when the caller knows the
+ * pattern (`/api/comics/[id]`) and the normalized path otherwise, so cardinality stays bounded
+ * whichever the app supplies. The query string is never recorded. A response with status >= 500
+ * marks the span failed; a thrown error marks it failed with status 500 (what Next will answer) and
+ * is re-thrown unchanged. Upstream propagation headers make the span a child of the caller's span.
  *
  * Never throws on its own account: if span setup fails, `fn` still runs.
  *

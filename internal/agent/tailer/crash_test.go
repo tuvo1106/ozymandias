@@ -53,9 +53,8 @@ func (s *crashSink) delivered() []string {
 	return append([]string(nil), s.got...)
 }
 
-// L5: kill the agent at any point of any poll, restart it from whatever the
-// registry held on disk, and every line arrives at least once, with each
-// crash costing at most one batch of duplicates.
+// L5: kill the agent at any point of any poll, restart it from whatever the registry held on disk,
+// and every line arrives at least once, with each crash costing at most one batch of duplicates.
 func TestFiles_ACrashAtAnyPointLosesNothingAndRepeatsAtMostOneBatchPerCrash(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		dir, err := os.MkdirTemp("", "crash")

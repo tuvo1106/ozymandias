@@ -34,8 +34,7 @@ type batch[T any] struct {
 	records  []T
 }
 
-// scope is the instrumentation scope: which library, or part of the app, made the
-// records.
+// scope is the instrumentation scope: which library, or part of the app, made the records.
 type scope struct {
 	name, version string
 	attrs         []attr

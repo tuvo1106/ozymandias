@@ -164,8 +164,7 @@ func TestMuteSuppressesNotifyButAdvancesState(t *testing.T) {
 	}
 }
 
-// A reloaded state carries
-// LastNotified, so the timer continues rather than restarting.
+// A reloaded state carries LastNotified, so the timer continues rather than restarting.
 func TestRenotifyResumesFromPersistedState(t *testing.T) {
 	cfg := Config{Levels: above, MinFailures: 1, Renotify: 10 * time.Minute}
 	g := New(t0)

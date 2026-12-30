@@ -37,8 +37,7 @@ func ref(metric string, tags ...string) tsdb.SeriesRef {
 	return tsdb.NewSeriesRef(metric, tags)
 }
 
-// sketchOf builds a sketch over values, failing the test rather than the
-// caller's line of sight.
+// sketchOf builds a sketch over values, failing the test rather than the caller's line of sight.
 func sketchOf(t *testing.T, values ...float64) *sketch.Sketch {
 	t.Helper()
 	s := sketch.NewDefault()
@@ -621,8 +620,7 @@ func TestStore_SweepingWhileAppending(t *testing.T) {
 	}
 }
 
-// A point that cannot be encoded fails the whole series rather than writing the ones before
-// it.
+// A point that cannot be encoded fails the whole series rather than writing the ones before it.
 func TestStore_ABadPointWritesNoneOfItsSeries(t *testing.T) {
 	s := open(t, Options{})
 	r := ref("d", "k:v")

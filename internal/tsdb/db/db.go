@@ -35,10 +35,9 @@ const (
 	// DefaultSyncInterval is the group-commit period: how long an
 	// acknowledged sample can sit in the page cache when SyncOnAppend is off.
 	DefaultSyncInterval = 100 * time.Millisecond
-	// cutThreshold is how much wider than one block range the head may grow
-	// before its oldest range is cut out. The margin exists so that a sample
-	// arriving slightly late still has somewhere to land: cutting the instant
-	// a range completes would reject anything a millisecond behind.
+	// cutThreshold is how much wider than one block range the head may grow before its oldest range
+	// is cut out. The margin exists so that a sample arriving slightly late still has somewhere to
+	// land: cutting the instant a range completes would reject anything a millisecond behind.
 	cutThreshold = 3 // times BlockRange, halved — i.e. 1.5x
 )
 
@@ -46,9 +45,8 @@ const (
 type Options struct {
 	// Dir holds wal/ and blocks/. Created if missing.
 	Dir string
-	// BlockRange is how much time one block covers. Chunks are cut at its
-	// boundaries, so changing it on an existing directory is safe but old
-	// blocks keep their original range.
+	// BlockRange is how much time one block covers. Chunks are cut at its boundaries, so changing
+	// it on an existing directory is safe but old blocks keep their original range.
 	BlockRange time.Duration
 	// Retention deletes blocks whose newest sample is older than this. Zero
 	// uses the default; negative keeps everything.
@@ -56,10 +54,9 @@ type Options struct {
 	// MaxBytes caps the database's total size. When it is exceeded the oldest
 	// blocks are deleted until it is not. Zero means no cap.
 	//
-	// It is a backstop for a disk filling up, not a retention policy: it
-	// deletes by age with no regard for what the data is, so a cardinality
-	// spike can silently evict history. Retention is the setting to reach for
-	// first.
+	// It is a backstop for a disk filling up, not a retention policy: it deletes by age with no
+	// regard for what the data is, so a cardinality spike can silently evict history. Retention is
+	// the setting to reach for first.
 	MaxBytes int64
 	// MaxBlockRange caps how wide a compacted block may become; zero uses
 	// [compact.DefaultMaxBlockRange].
@@ -69,13 +66,12 @@ type Options struct {
 	// WALSegmentSize is the size at which the write-ahead log starts a new
 	// segment; zero uses [wal.DefaultSegmentSize] (32 MiB).
 	//
-	// It is exposed mainly so a test can make segments roll without writing
-	// 32 MiB first. That is not a small detail: the premise a block cut rests
-	// on is that the head's oldest samples are in the *current* segment, and
-	// on any real write rate they are several segments back. A test that
-	// cannot roll a segment cheaply cannot reach that case at all, and the one
-	// that tried had to race the maintenance loop to a byte threshold, which
-	// made its cost depend on how fast the machine was.
+	// It is exposed mainly so a test can make segments roll without writing 32 MiB first. That is
+	// not a small detail: the premise a block cut rests on is that the head's oldest samples are in
+	// the *current* segment, and on any real write rate they are several segments back. A test that
+	// cannot roll a segment cheaply cannot reach that case at all, and the one that tried had to
+	// race the maintenance loop to a byte threshold, which made its cost depend on how fast the
+	// machine was.
 	//
 	// Lowering it in production trades replay time for finer-grained
 	// truncation; there is no reason to.
@@ -89,8 +85,7 @@ type Options struct {
 	SyncInterval time.Duration
 	// Clock is the time source; nil means [clock.Real].
 	Clock clock.Clock
-	// Logger receives block cuts, compactions and retention deletions. Nil
-	// discards them.
+	// Logger receives block cuts, compactions and retention deletions. Nil discards them.
 	Logger *slog.Logger
 }
 
@@ -115,11 +110,10 @@ func (o *Options) setDefaults() {
 // DB is the real time series database: a write-ahead log, an in-memory head,
 // and a set of immutable blocks on disk.
 //
-// It is the [tsdb.MetricStore] the rest of ozymandias talks to, and the place
-// where the pieces below it meet. The division of labour is the one every
-// LSM-shaped store uses: the WAL makes a write durable immediately but is
-// useless for reading, the head makes it queryable but is lost on a crash, and
-// blocks make it both — at the cost of being written only in batches.
+// It is the [tsdb.MetricStore] the rest of ozymandias talks to, and the place where the pieces
+// below it meet. The division of labour is the one every LSM-shaped store uses: the WAL makes a
+// write durable immediately but is useless for reading, the head makes it queryable but is lost on
+// a crash, and blocks make it both — at the cost of being written only in batches.
 type DB struct {
 	opts      Options
 	dir       string
@@ -151,12 +145,11 @@ var _ tsdb.MetricStore = (*DB)(nil)
 
 // Open opens or creates the database in opts.Dir.
 //
-// The startup sequence matters. Leftovers from an interrupted delete or block
-// write are cleared first, because a half-written block must never be read.
-// Then blocks are opened, so the head knows which time ranges are already
-// persisted. Only then is the WAL replayed: its samples are the ones that had
-// not yet reached a block, and any that a block already covers are refused by
-// the head's own bounds check rather than duplicated.
+// The startup sequence matters. Leftovers from an interrupted delete or block write are cleared
+// first, because a half-written block must never be read. Then blocks are opened, so the head knows
+// which time ranges are already persisted. Only then is the WAL replayed: its samples are the ones
+// that had not yet reached a block, and any that a block already covers are refused by the head's
+// own bounds check rather than duplicated.
 func Open(opts Options) (*DB, error) {
 	opts.setDefaults()
 	if opts.Dir == "" {
@@ -417,12 +410,11 @@ func (db *DB) Stats() tsdb.StoreStats {
 // Backup writes a consistent copy of the store into dst, which must be empty
 // or absent, while the store keeps accepting writes.
 //
-// Blocks are immutable, so they are hard-linked (copied across filesystems).
-// The write-ahead log grows, so it is cut under its lock and each file copied
-// to the length it had then: that prefix replays to every sample acknowledged
-// before the cut. The block-cut lock is held throughout, so no compaction or
-// retention pass deletes a block between the two steps, and no cut truncates
-// the log under the copy.
+// Blocks are immutable, so they are hard-linked (copied across filesystems). The write-ahead log
+// grows, so it is cut under its lock and each file copied to the length it had then: that prefix
+// replays to every sample acknowledged before the cut. The block-cut lock is held throughout, so no
+// compaction or retention pass deletes a block between the two steps, and no cut truncates the log
+// under the copy.
 func (db *DB) Backup(dst string) error {
 	db.cutMu.Lock()
 	defer db.cutMu.Unlock()
@@ -461,10 +453,9 @@ func (db *DB) Blocks() []*block.Block {
 
 // Close stops maintenance, flushes the log and releases every file.
 //
-// It deliberately does not cut a block. The WAL holds everything the head
-// holds; replay is how that comes back, and writing a partial block on the way
-// out would mean doing the riskiest operation in the codebase at the least
-// convenient moment.
+// It deliberately does not cut a block. The WAL holds everything the head holds; replay is how that
+// comes back, and writing a partial block on the way out would mean doing the riskiest operation in
+// the codebase at the least convenient moment.
 func (db *DB) Close() error {
 	// Two goroutines can both get here.
 	var ran bool

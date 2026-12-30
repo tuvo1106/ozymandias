@@ -108,9 +108,8 @@ interface MetricListProps {
 }
 
 /**
- * The list, or which kind of nothing it is: counting, failed, an empty
- * store, nothing under this prefix — or the previous prefix's list, dimmed
- * and named, while this one is counted.
+ * The list, or which kind of nothing it is: counting, failed, an empty store, nothing under this
+ * prefix — or the previous prefix's list, dimmed and named, while this one is counted.
  */
 function MetricList({ prefix, query, selected, onSelect }: MetricListProps) {
   const answer = query.data;
@@ -174,10 +173,9 @@ function MetricList({ prefix, query, selected, onSelect }: MetricListProps) {
 }
 
 /**
- * The chosen metric's tag keys, or which kind of nothing: none chosen,
- * counting, failed, a metric this store does not have, or one whose series
- * carry no tags — two answers the keys alone cannot tell apart, which is why
- * the answer carries the metric's own series count.
+ * The chosen metric's tag keys, or which kind of nothing: none chosen, counting, failed, a metric
+ * this store does not have, or one whose series carry no tags — two answers the keys alone cannot
+ * tell apart, which is why the answer carries the metric's own series count.
  */
 function TagPanel({ metric }: { metric: string }) {
   const query = useQuery<MetricTags>({

@@ -2,9 +2,8 @@ package chunkenc
 
 import "testing"
 
-// The two hot paths: appending a sample to the head's live chunk, and decoding
-// a chunk during a query. Everything above them in the store is bookkeeping by
-// comparison.
+// The two hot paths: appending a sample to the head's live chunk, and decoding a chunk during a
+// query. Everything above them in the store is bookkeeping by comparison.
 
 func BenchmarkAppender_Append(b *testing.B) {
 	cases := []struct {

@@ -23,9 +23,8 @@ const (
 const (
 	DefaultIntervalS = 30
 	DefaultDelayS    = 30
-	// MaxMessageBytes bounds the message template. A message is a sentence
-	// and a runbook link; the bound is what keeps a template's rendering cost
-	// (see [Template]) small.
+	// MaxMessageBytes bounds the message template. A message is a sentence and a runbook link; the
+	// bound is what keeps a template's rendering cost (see [Template]) small.
 	MaxMessageBytes = 4000
 )
 
@@ -55,15 +54,13 @@ type Options struct {
 	// buckets — still being flushed by agents and forwarded — are not read
 	// half-full. See docs/adr/0047-monitors-evaluate-behind-now.md.
 	EvaluationDelayS *int `json:"evaluation_delay_s,omitempty"`
-	// RequireFullWindow skips a group whose window has a gap, rather than
-	// reducing what is there.
+	// RequireFullWindow skips a group whose window has a gap, rather than reducing what is there.
 	RequireFullWindow bool `json:"require_full_window,omitempty"`
 	// NotifyNoData turns a group that had data and stopped into NO_DATA after
 	// NoDataTimeframeM minutes without a point.
 	NotifyNoData     bool `json:"notify_no_data,omitempty"`
 	NoDataTimeframeM int  `json:"no_data_timeframe_m,omitempty"`
-	// RenotifyIntervalM re-sends while a group stays in ALERT or NO_DATA. Zero
-	// is off.
+	// RenotifyIntervalM re-sends while a group stays in ALERT or NO_DATA. Zero is off.
 	RenotifyIntervalM int `json:"renotify_interval_m,omitempty"`
 	// MinConsecutiveFailures is how many evaluations in a row must breach
 	// critical before ALERT. Default 1.
@@ -104,9 +101,8 @@ type Compiled struct {
 	MinFailures     int
 }
 
-// Parse decodes and compiles a definition. Unknown fields are refused: a
-// misspelt `notify_nodata` would otherwise be a monitor that silently never
-// reports no-data.
+// Parse decodes and compiles a definition. Unknown fields are refused: a misspelt `notify_nodata`
+// would otherwise be a monitor that silently never reports no-data.
 func Parse(data []byte) (*Compiled, error) {
 	var m Monitor
 	dec := json.NewDecoder(bytes.NewReader(data))

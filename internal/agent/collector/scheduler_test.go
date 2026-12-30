@@ -508,10 +508,9 @@ func TestScheduler_Distributions(t *testing.T) {
 	testutil.Eventually(t, time.Second, func() bool { return counter(reg2, "ozy.agent.collector.dropped", "h2") == 1 }, "dropped")
 }
 
-// Review finding: a collector removed mid-run (its container went, its
-// settings changed) or stopped by shutdown saw its context cancelled, and
-// what it emitted then — a check's can_connect 0 for a cancelled dial — was
-// sent as a reading. A stopped run sends nothing; it counts as dropped.
+// Review finding: a collector removed mid-run (its container went, its settings changed) or stopped
+// by shutdown saw its context cancelled, and what it emitted then — a check's can_connect 0 for a
+// cancelled dial — was sent as a reading. A stopped run sends nothing; it counts as dropped.
 func TestScheduler_ARunCutShortByRemovalIsNotSent(t *testing.T) {
 	testutil.CheckGoroutines(t)
 	fc := testutil.NewFakeClock(t0)

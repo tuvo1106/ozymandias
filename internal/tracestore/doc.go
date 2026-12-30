@@ -2,12 +2,11 @@
 // questions APM asks: fetch a whole trace by id, search entry spans by
 // service, resource, duration and error, and derive the service map.
 //
-// The mental model is one primary table and a few narrow indexes. The primary
-// table holds every span under (trace id, span id), so a trace is one prefix
-// scan. The indexes cover only entry spans (the first span a service sees of a
-// request), because a request is the unit APM lists and an entry span is one per
-// request per service: the indexes are a small fraction of the spans they point
-// at. Key layout, with the reason for each choice, is in docs/formats/tracestore-keys.md.
+// The mental model is one primary table and a few narrow indexes. The primary table holds every
+// span under (trace id, span id), so a trace is one prefix scan. The indexes cover only entry spans
+// (the first span a service sees of a request), because a request is the unit APM lists and an
+// entry span is one per request per service: the indexes are a small fraction of the spans they
+// point at. Key layout, with the reason for each choice, is in docs/formats/tracestore-keys.md.
 //
 // Three decisions shape the rest:
 //

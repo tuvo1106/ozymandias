@@ -1,20 +1,17 @@
 /**
  * Process-wide state, kept on `globalThis[Symbol.for("ozy")]`.
  *
- * Why not module-level variables: a module is not guaranteed to be a
- * singleton. Next.js (dev server, and separate server/edge/instrumentation
- * bundles) can evaluate the same package twice, and a package that ships both
- * ESM and CJS builds can be loaded once through `import` and once through
- * `require` (the "dual package hazard"). Each copy would get its own client,
- * its own socket and its own `init()` — and `init()` called in one copy would
- * leave the other silently disabled. `Symbol.for` returns the same symbol
- * from every copy (it is a process-global registry), so every copy reads and
- * writes one shared state object.
+ * Why not module-level variables: a module is not guaranteed to be a singleton. Next.js (dev
+ * server, and separate server/edge/instrumentation bundles) can evaluate the same package twice,
+ * and a package that ships both ESM and CJS builds can be loaded once through `import` and once
+ * through `require` (the "dual package hazard"). Each copy would get its own client, its own socket
+ * and its own `init()` — and `init()` called in one copy would leave the other silently disabled.
+ * `Symbol.for` returns the same symbol from every copy (it is a process-global registry), so every
+ * copy reads and writes one shared state object.
  *
- * The state holds *instances*, and a copy of the module calls methods on an
- * instance another copy created. That is fine while all copies are the same
- * version; `version` records the state layout so a future incompatible layout
- * can detect an older one instead of misreading it.
+ * The state holds *instances*, and a copy of the module calls methods on an instance another copy
+ * created. That is fine while all copies are the same version; `version` records the state layout
+ * so a future incompatible layout can detect an older one instead of misreading it.
  *
  * @module
  */

@@ -18,28 +18,25 @@
 //	                                                               events,
 //	                                                               outbox
 //
-// Nothing is adopted in memory until the commit succeeds. A database failure
-// mid-transition therefore leaves the scheduler believing exactly what the
-// database believes, and the same transition is recomputed — and announced —
-// on the next evaluation. A restart reloads the same rows, so it is
-// indistinguishable from no restart: an ALERT already announced is not
-// announced again, and a renotify timer continues from last_notified_ts.
+// Nothing is adopted in memory until the commit succeeds. A database failure mid-transition
+// therefore leaves the scheduler believing exactly what the database believes, and the same
+// transition is recomputed — and announced — on the next evaluation. A restart reloads the same
+// rows, so it is indistinguishable from no restart: an ALERT already announced is not announced
+// again, and a renotify timer continues from last_notified_ts.
 //
 // # Scheduling
 //
-// Each monitor runs every evaluation_interval_s at a phase fixed by a hash of
-// its uid ([Offset]), so monitors spread over the interval rather than all
-// querying at once. A bounded pool runs evaluations; a monitor whose previous
-// evaluation is still running when it is due again skips that tick and counts
-// ozy.monitor.eval_skipped, rather than queueing behind itself.
+// Each monitor runs every evaluation_interval_s at a phase fixed by a hash of its uid ([Offset]),
+// so monitors spread over the interval rather than all querying at once. A bounded pool runs
+// evaluations; a monitor whose previous evaluation is still running when it is due again skips that
+// tick and counts ozy.monitor.eval_skipped, rather than queueing behind itself.
 //
 // # Watching the watcher
 //
-// If monitors exist and none has completed an evaluation for a while, alerting
-// is down and every monitor's silence is meaningless. [Scheduler.Health] says
-// so, the scheduler logs it loudly once, the UI shows a banner, and
-// ozy.monitor.last_eval_age_seconds is there for anything outside ozymandias
-// to watch.
+// If monitors exist and none has completed an evaluation for a while, alerting is down and every
+// monitor's silence is meaningless. [Scheduler.Health] says so, the scheduler logs it loudly once,
+// the UI shows a banner, and ozy.monitor.last_eval_age_seconds is there for anything outside
+// ozymandias to watch.
 //
 // # Backtests use the same code
 //

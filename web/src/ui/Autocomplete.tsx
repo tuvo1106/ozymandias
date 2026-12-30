@@ -2,13 +2,11 @@
  * A text input with a suggestion list: the ARIA "combobox with listbox
  * popup" pattern, kept deliberately small.
  *
- * The component is controlled and knows nothing about where suggestions come
- * from: the parent owns the typed text, fetches (debounced) suggestions for it
- * and passes them in. That keeps server state in TanStack Query and leaves
- * this file pure UI. Arrow keys move the highlight, Enter picks the
- * highlighted suggestion (or submits the typed text when none is
- * highlighted, so a name the server doesn't know yet can still be entered,
- * e.g. a `*` wildcard), Escape closes the list.
+ * The component is controlled and knows nothing about where suggestions come from: the parent owns
+ * the typed text, fetches (debounced) suggestions for it and passes them in. That keeps server
+ * state in TanStack Query and leaves this file pure UI. Arrow keys move the highlight, Enter picks
+ * the highlighted suggestion (or submits the typed text when none is highlighted, so a name the
+ * server doesn't know yet can still be entered, e.g. a `*` wildcard), Escape closes the list.
  */
 import { useId, useState, type KeyboardEvent } from "react";
 

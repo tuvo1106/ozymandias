@@ -27,9 +27,8 @@ const (
 	MaxMarkdown = 16 << 10
 )
 
-// ErrInvalid is what every refusal in this package wraps, so an HTTP layer can
-// answer 400 for a bad definition without matching on message text — the same
-// reason [eval.ErrBadQuery] exists.
+// ErrInvalid is what every refusal in this package wraps, so an HTTP layer can answer 400 for a bad
+// definition without matching on message text — the same reason [eval.ErrBadQuery] exists.
 var ErrInvalid = errors.New("invalid dashboard")
 
 func invalidf(format string, a ...any) error {
@@ -38,15 +37,13 @@ func invalidf(format string, a ...any) error {
 
 // Validate reports whether this definition is worth storing.
 //
-// It collects every problem rather than stopping at the first, because the
-// caller is usually a person editing JSON: telling them about one missing
-// field at a time turns one fix into six round trips. The errors are joined,
-// so the message names all of them.
+// It collects every problem rather than stopping at the first, because the caller is usually a
+// person editing JSON: telling them about one missing field at a time turns one fix into six round
+// trips. The errors are joined, so the message names all of them.
 //
-// What it does *not* check is anything that depends on the data — see the
-// package comment. A query that parses is valid even if the metric does not
-// exist yet, because the dashboard for a service is often written before the
-// service ships.
+// What it does *not* check is anything that depends on the data — see the package comment. A query
+// that parses is valid even if the metric does not exist yet, because the dashboard for a service
+// is often written before the service ships.
 func (d *Dashboard) Validate() error {
 	var errs []error
 
@@ -123,10 +120,9 @@ func (d *Dashboard) Validate() error {
 	return errors.Join(errs...)
 }
 
-// TemplateVarService is the variable a template dashboard is instantiated
-// over. It is a constant rather than configuration because the URL it produces
-// (/dashboards/service/<name>) has to be predictable for a link in a runbook
-// to keep working.
+// TemplateVarService is the variable a template dashboard is instantiated over. It is a constant
+// rather than configuration because the URL it produces (/dashboards/service/<name>) has to be
+// predictable for a link in a runbook to keep working.
 const TemplateVarService = "service"
 
 // validate checks one widget, returning every problem with it.
@@ -213,8 +209,7 @@ func isFeedWidget(t Type) bool {
 	return t == TypeMonitorSummary || t == TypeAlertValue || t == TypeServiceSummary
 }
 
-// monitorStatuses are the statuses a monitor_filter may name, as the monitor
-// API spells them.
+// monitorStatuses are the statuses a monitor_filter may name, as the monitor API spells them.
 var monitorStatuses = []string{"OK", "WARN", "ALERT", "NO_DATA"}
 
 // validateFeed checks a monitor_summary, alert_value or service_summary, none of which takes
@@ -291,9 +286,8 @@ func aType(t Type) string {
 	return "a " + string(t)
 }
 
-// EnvRefused are the characters a service_summary's env cannot hold: the APM
-// API refuses the same set (internal/api/apm.go, matcher), because a metric
-// query cannot express them.
+// EnvRefused are the characters a service_summary's env cannot hold: the APM API refuses the same
+// set (internal/api/apm.go, matcher), because a metric query cannot express them.
 const EnvRefused = ",{}\n\r"
 
 // limitBelongs is the one statement of which types take a limit.
@@ -430,9 +424,8 @@ func validUID(s string) bool {
 	return true
 }
 
-// validVarName matches the grammar's `ident`, because that is what a `$name`
-// in a query is lexed as: a name this accepts but the lexer does not would be
-// a declaration no query could reference.
+// validVarName matches the grammar's `ident`, because that is what a `$name` in a query is lexed
+// as: a name this accepts but the lexer does not would be a declaration no query could reference.
 func validVarName(s string) bool {
 	if s == "" || len(s) > 64 {
 		return false

@@ -570,9 +570,8 @@ func TestDeliver_BatchesAreBoundedByBytesNotOnlyCount(t *testing.T) {
 	}
 }
 
-// A rotated file's last lines go out before the replacement's even
-// when the filesystem gave the replacement the lower inode, which is what made
-// TestFiles_RotationByRename... flake on CI.
+// A rotated file's last lines go out before the replacement's even when the filesystem gave the
+// replacement the lower inode, which is what made TestFiles_RotationByRename... flake on CI.
 func TestReadOrderIsAgeNotInode(t *testing.T) {
 	old := &tracked{id: fileID{dev: 1, ino: 900}, age: t0, seq: 1, path: "app.log.1"}
 	repl := &tracked{id: fileID{dev: 1, ino: 12}, age: t0.Add(time.Minute), seq: 2, path: "app.log"}
@@ -583,9 +582,8 @@ func TestReadOrderIsAgeNotInode(t *testing.T) {
 	}
 }
 
-// Two files appearing in the
-// same scan (a restart mid-rotation, two rotations between scans) are read by
-// age, not by path: a.log sorts first but is the newer.
+// Two files appearing in the same scan (a restart mid-rotation, two rotations between scans) are
+// read by age, not by path: a.log sorts first but is the newer.
 func TestFiles_FilesFoundInOneScanAreReadOldestFirst(t *testing.T) {
 	r := newRig(t, FileSource{})
 	r.write("seed.log", "")

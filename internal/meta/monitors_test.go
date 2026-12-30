@@ -173,9 +173,8 @@ func TestMonitors_CommitAndStates(t *testing.T) {
 	}
 }
 
-// A failure partway through a commit leaves no
-// state, no event and no queued notification — the property that stops a
-// notification being sent for a state that was never persisted.
+// A failure partway through a commit leaves no state, no event and no queued notification — the
+// property that stops a notification being sent for a state that was never persisted.
 func TestMonitors_CommitIsAtomic(t *testing.T) {
 	ctx := context.Background()
 	d := dashDB(t)

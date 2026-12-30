@@ -30,17 +30,15 @@ const IndexFilename = "index.dat"
 //	TOC       u64 symbols | u64 series | u64 postings | u64 table
 //	crc32c    u32 over everything above
 //
-// Two ideas carry most of the weight. *Symbols*: tag strings repeat across
-// series — `env`, `prod`, a handful of route names — so each distinct string
-// is stored once and referenced by its ordinal, which is the difference
-// between a block whose index rivals its data and one whose index is a tenth
-// of it. *The offset table*: a sorted (key,value) → postings-offset map, so a
-// lookup is a binary search rather than a scan, and the postings themselves
-// are only touched for the pairs a query actually mentions.
+// Two ideas carry most of the weight. *Symbols*: tag strings repeat across series — `env`, `prod`,
+// a handful of route names — so each distinct string is stored once and referenced by its ordinal,
+// which is the difference between a block whose index rivals its data and one whose index is a
+// tenth of it. *The offset table*: a sorted (key,value) → postings-offset map, so a lookup is a
+// binary search rather than a scan, and the postings themselves are only touched for the pairs a
+// query actually mentions.
 //
-// Symbols are sorted, so a symbol's ordinal orders the same way the string
-// does. The table can therefore be searched on ordinals, without dereferencing
-// a single string.
+// Symbols are sorted, so a symbol's ordinal orders the same way the string does. The table can
+// therefore be searched on ordinals, without dereferencing a single string.
 const (
 	indexMagic   uint32 = 0x4f5a4958 // "OZIX"
 	indexVersion uint8  = 1
@@ -168,9 +166,8 @@ type postingList struct {
 	ids        []uint64
 }
 
-// invert builds the postings lists, including the metric name under the
-// [index.MetricName] pseudo key so that "which series are named X" is the same
-// kind of lookup as any tag.
+// invert builds the postings lists, including the metric name under the [index.MetricName] pseudo
+// key so that "which series are named X" is the same kind of lookup as any tag.
 func invert(series []blockSeries) []postingList {
 	m := map[string]map[string][]uint64{}
 	add := func(k, v string, id uint64) {

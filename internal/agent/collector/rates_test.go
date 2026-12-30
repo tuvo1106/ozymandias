@@ -101,8 +101,7 @@ func TestRates_Properties(t *testing.T) {
 	})
 }
 
-// Sweep keeps a key at least ForgetAfter, and three gaps when runs are
-// further apart than that.
+// Sweep keeps a key at least ForgetAfter, and three gaps when runs are further apart than that.
 func TestRates_SweepScalesWithTheGap(t *testing.T) {
 	r := NewRates()
 	at := time.Unix(1790000000, 0)

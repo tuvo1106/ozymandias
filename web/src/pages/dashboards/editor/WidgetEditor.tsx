@@ -2,13 +2,12 @@
  * The panel that edits one widget: every field docs/dashboards.md defines for
  * its type, and nothing it does not.
  *
- * What is offered comes from [[TYPE_RULES]], so a field appears exactly where
- * the server accepts it. What the widget *carries* is a separate question,
- * and the panel answers both: a field the type does not use is listed with
- * the server's reason and a Remove button ([[unusedFields]]), a key this
- * build does not read is listed as kept ([[unknownKeys]]), and an enum value
- * this build does not know is shown as itself ([[EnumSelect]]). None of
- * those is dropped on the author's behalf.
+ * What is offered comes from [[TYPE_RULES]], so a field appears exactly where the server accepts
+ * it. What the widget *carries* is a separate question, and the panel answers both: a field the
+ * type does not use is listed with the server's reason and a Remove button ([[unusedFields]]), a
+ * key this build does not read is listed as kept ([[unknownKeys]]), and an enum value this build
+ * does not know is shown as itself ([[EnumSelect]]). None of those is dropped on the author's
+ * behalf.
  */
 import type { Dispatch } from "react";
 import type { ConditionalFormat, Dashboard, DashboardQuery, Widget } from "../../../lib/dashboard";

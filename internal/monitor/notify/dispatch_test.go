@@ -436,8 +436,7 @@ func TestRescanErrorIsSurvivable(t *testing.T) {
 	stop()
 }
 
-// A cancelled dispatcher stops waiting between
-// attempts instead of sleeping out the backoff.
+// A cancelled dispatcher stops waiting between attempts instead of sleeping out the backoff.
 func TestShutdownDuringBackoff(t *testing.T) {
 	testutil.CheckGoroutines(t)
 	ob := &memOutbox{}

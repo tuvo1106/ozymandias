@@ -10,16 +10,14 @@ import (
 // Redacted is what a secret is replaced with.
 const Redacted = "[REDACTED]"
 
-// secretWords are the words that mark a field as holding something that must
-// never reach the log store, as they appear in a key (`password`,
-// `access_token`, `customer_phone`). They are deliberately few and are matched
-// as whole words between separators, so `microphone` and `secretary` are not
-// secrets and `token_count` is not a token. The two words that name a kind of
-// secret only at the end of a key (`token`, `access_key`) are matched after any
-// prefix, so `csrftoken` and `authtoken` are caught: a false positive hides a
-// harmless value, a false negative leaks a secret, and the costs are not equal.
-// Anything an app calls something else is a per-app rule
-// (deploy/agent.d/<app>.yaml), not a default.
+// secretWords are the words that mark a field as holding something that must never reach the log
+// store, as they appear in a key (`password`, `access_token`, `customer_phone`). They are
+// deliberately few and are matched as whole words between separators, so `microphone` and
+// `secretary` are not secrets and `token_count` is not a token. The two words that name a kind of
+// secret only at the end of a key (`token`, `access_key`) are matched after any prefix, so
+// `csrftoken` and `authtoken` are caught: a false positive hides a harmless value, a false negative
+// leaks a secret, and the costs are not equal. Anything an app calls something else is a per-app
+// rule (deploy/agent.d/<app>.yaml), not a default.
 const (
 	wordsAnywhere = `password|passwd|secret|api[_-]?key|private[_-]?key|credential|cookie|authorization|phone|ssn|card[_-]?number|cvv|cvc`
 	wordsAtEnd    = `token|access[_-]?key`

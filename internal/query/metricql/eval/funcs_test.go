@@ -220,9 +220,8 @@ func TestEval_Timeshift(t *testing.T) {
 	}
 }
 
-// A clamped read is held to the window of the grid being
-// read, so timeshift reads the request's window moved by the shift, the same answer as
-// unclamped on an aligned window.
+// A clamped read is held to the window of the grid being read, so timeshift reads the request's
+// window moved by the shift, the same answer as unclamped on an aligned window.
 func TestEval_TimeshiftUnderClampToWindow(t *testing.T) {
 	n, err := metricql.Parse("timeshift(sum:req.count{route:/x} by {route}, -60)")
 	if err != nil {
@@ -237,9 +236,8 @@ func TestEval_TimeshiftUnderClampToWindow(t *testing.T) {
 	}
 }
 
-// Forwards, the
-// clamp's upper bound is the one that binds, so it too must move with the
-// grid; held to the request's own end, the shifted read is cut to nothing.
+// Forwards, the clamp's upper bound is the one that binds, so it too must move with the grid; held
+// to the request's own end, the shifted read is cut to nothing.
 func TestEval_ClampedTimeshiftForwardReadsItsWholeShiftedWindow(t *testing.T) {
 	n, err := metricql.Parse("timeshift(sum:req.count{route:/x} by {route}, 60)")
 	if err != nil {

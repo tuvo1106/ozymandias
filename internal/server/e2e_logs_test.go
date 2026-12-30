@@ -21,10 +21,9 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/testutil"
 )
 
-// The log path in one process, every layer production code: a line appended
-// to a file is tailed by a real agent, run through its pipeline, posted to a
-// real ozyd, stored, and found by the search API; a live tail open at the time
-// sees it; and a secret in it never reaches the store.
+// The log path in one process, every layer production code: a line appended to a file is tailed by
+// a real agent, run through its pipeline, posted to a real ozyd, stored, and found by the search
+// API; a live tail open at the time sees it; and a secret in it never reaches the store.
 func TestEndToEnd_FileToSearchAndTail(t *testing.T) {
 	clk := testutil.NewFakeClock(time.Unix(1790000000, 0))
 	srv, err := New(testConfig(t), Options{Logger: quiet, Clock: clk})

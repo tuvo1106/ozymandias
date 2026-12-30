@@ -21,10 +21,9 @@ const (
 // Valid reports whether s is one of the four statuses.
 func (s Status) Valid() bool { return s == OK || s == Warn || s == Alert || s == NoData }
 
-// Group is everything remembered about one (monitor, group) between
-// evaluations. It is the row the monitor_states table persists, and the whole
-// input the next step needs besides the new observation: nothing else is
-// consulted, which is what makes [Step] replayable.
+// Group is everything remembered about one (monitor, group) between evaluations. It is the row the
+// monitor_states table persists, and the whole input the next step needs besides the new
+// observation: nothing else is consulted, which is what makes [Step] replayable.
 type Group struct {
 	Status Status
 	// Since is when Status was entered.
@@ -40,9 +39,8 @@ type Group struct {
 	// Zero means never — and a group that never had data is never NO_DATA:
 	// "the heartbeat stopped" needs a heartbeat to have started.
 	LastData time.Time
-	// LastNotified is when a notification for this group was last sent (or,
-	// precisely, committed for sending). Zero means never. Renotify timers run
-	// from it, so they survive a restart.
+	// LastNotified is when a notification for this group was last sent (or, precisely, committed
+	// for sending). Zero means never. Renotify timers run from it, so they survive a restart.
 	LastNotified time.Time
 }
 
@@ -55,10 +53,9 @@ func New(now time.Time) Group {
 type Observation struct {
 	// Now is the wall time of the evaluation.
 	Now time.Time
-	// WindowEnd is the end of the window the value was computed over: Now
-	// minus the evaluation delay. No-data age is measured against it, since
-	// LastData is a data timestamp and comparing it with the wall clock would
-	// count the delay as silence.
+	// WindowEnd is the end of the window the value was computed over: Now minus the evaluation
+	// delay. No-data age is measured against it, since LastData is a data timestamp and comparing
+	// it with the wall clock would count the delay as silence.
 	WindowEnd time.Time
 	// Present is false when the group returned no value this evaluation.
 	Present bool
@@ -94,8 +91,7 @@ const (
 
 // Result is what a step decided.
 type Result struct {
-	// From and To are the statuses either side of the step; equal when nothing
-	// changed.
+	// From and To are the statuses either side of the step; equal when nothing changed.
 	From, To Status
 	Notify   Notify
 }
@@ -105,11 +101,10 @@ func (r Result) Changed() bool { return r.From != r.To }
 
 // Step advances one group by one observation.
 //
-// It is a pure function of (previous state, observation, config): no clock,
-// no store, no randomness. Everything the scheduler does around it — persist,
-// emit an event, send — is driven by the Result, so replaying a value sequence
-// replays the events exactly, and a restart that reloads the previous state
-// cannot tell it was restarted.
+// It is a pure function of (previous state, observation, config): no clock, no store, no
+// randomness. Everything the scheduler does around it — persist, emit an event, send — is driven by
+// the Result, so replaying a value sequence replays the events exactly, and a restart that reloads
+// the previous state cannot tell it was restarted.
 //
 // The transitions are the table in docs/plan/M6-monitors.md §2, and
 // DESIGN.md#monitor-state-machine draws them.

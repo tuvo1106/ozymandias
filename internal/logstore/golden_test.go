@@ -19,13 +19,12 @@ func goldenBlocks() [][]rawEntry {
 	}
 }
 
-// What a golden is for here: the compressed bytes depend on the zstd library's
-// version, so this does not compare them. It checks that the committed file,
-// written once, still reads: that a future reader can open a v1 chunk, finds
-// the same blocks, and decodes the same entries. The bytes that are the
-// format's own (the header, the index and the trailer) are checked exactly in
-// TestGolden_LayoutBytes. Regenerate with -update-golden and treat needing to
-// as a format change that needs a version bump and a note in docs/formats.
+// What a golden is for here: the compressed bytes depend on the zstd library's version, so this
+// does not compare them. It checks that the committed file, written once, still reads: that a
+// future reader can open a v1 chunk, finds the same blocks, and decodes the same entries. The bytes
+// that are the format's own (the header, the index and the trailer) are checked exactly in
+// TestGolden_LayoutBytes. Regenerate with -update-golden and treat needing to as a format change
+// that needs a version bump and a note in docs/formats.
 func TestGolden_V1ChunkStillReads(t *testing.T) {
 	path := filepath.Join("testdata", "golden", "v1.chunk")
 	if *updateGolden {

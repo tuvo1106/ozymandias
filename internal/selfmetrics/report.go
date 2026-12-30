@@ -9,10 +9,9 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// Reporter turns registry snapshots into wire series, so a binary's own
-// metrics travel the same path as any app's. Counters in the registry are
-// cumulative since process start; the wire's count type is "events in this
-// interval", so the Reporter remembers each counter's last value and emits
+// Reporter turns registry snapshots into wire series, so a binary's own metrics travel the same
+// path as any app's. Counters in the registry are cumulative since process start; the wire's count
+// type is "events in this interval", so the Reporter remembers each counter's last value and emits
 // the difference.
 type Reporter struct {
 	reg      *Registry
@@ -25,21 +24,19 @@ type Reporter struct {
 	first  int64              // no snapshot is stamped before this (NotBefore)
 }
 
-// FirstBucket is the first bucket (unix seconds, interval wide) a process
-// started at started may stamp: the one after the second it started in,
-// even when that second is a boundary, since the process before it may have
-// stopped in the same second and reported that bucket. The one rule for
-// the agent's aggregator and this reporter (ADR-0029), which must agree or
-// one of them is refused again after a restart.
+// FirstBucket is the first bucket (unix seconds, interval wide) a process started at started may
+// stamp: the one after the second it started in, even when that second is a boundary, since the
+// process before it may have stopped in the same second and reported that bucket. The one rule for
+// the agent's aggregator and this reporter (ADR-0029), which must agree or one of them is refused
+// again after a restart.
 func FirstBucket(started time.Time, interval int64) int64 {
 	s := started.Unix()
 	return s - (s%interval+interval)%interval + interval
 }
 
-// NotBefore stops the reporter stamping any bucket that began at or before
-// started: the process before this one (a restart) may have reported that
-// bucket, and the store refuses a second point at a timestamp it has. The
-// same floor as the agent's aggregator (ADR-0029); a Collect before it
+// NotBefore stops the reporter stamping any bucket that began at or before started: the process
+// before this one (a restart) may have reported that bucket, and the store refuses a second point
+// at a timestamp it has. The same floor as the agent's aggregator (ADR-0029); a Collect before it
 // reports nothing, and what it held is reported at the next.
 func (r *Reporter) NotBefore(started time.Time) {
 	r.mu.Lock()
@@ -57,19 +54,16 @@ func NewReporter(reg *Registry, interval time.Duration, tags ...string) *Reporte
 	return &Reporter{reg: reg, interval: iv, tags: tags, prev: map[string]float64{}}
 }
 
-// Collect snapshots the registry. Counters become counts of what happened
-// since the previous Collect (the first call reports everything since
-// start); gauges become gauges. Non-finite gauges are skipped — the wire has
-// no way to say NaN.
+// Collect snapshots the registry. Counters become counts of what happened since the previous
+// Collect (the first call reports everything since start); gauges become gauges. Non-finite gauges
+// are skipped — the wire has no way to say NaN.
 //
-// A bucket is reported at most once. Collect stamps its points at the start of
-// the interval containing now, and callers may call it more than once inside
-// one interval — the agent does, because shutdown flushes whatever is open. A
-// second snapshot of the same bucket would carry only the delta since the
-// first, and storage is last-write-wins, so it would *replace* a full
-// interval's counts with a sliver. Losing the sliver is the lesser error: the
-// numbers are then always "what happened in this interval", never a fraction
-// of it presented as the whole.
+// A bucket is reported at most once. Collect stamps its points at the start of the interval
+// containing now, and callers may call it more than once inside one interval — the agent does,
+// because shutdown flushes whatever is open. A second snapshot of the same bucket would carry only
+// the delta since the first, and storage is last-write-wins, so it would *replace* a full
+// interval's counts with a sliver. Losing the sliver is the lesser error: the numbers are then
+// always "what happened in this interval", never a fraction of it presented as the whole.
 func (r *Reporter) Collect(now time.Time) []wire.Series {
 	ts := now.Unix() / r.interval * r.interval
 	snap := r.reg.Snapshot()

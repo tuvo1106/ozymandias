@@ -11,8 +11,7 @@ type Clock interface {
 	// Like time.NewTicker, ticks are dropped (not queued) if the receiver falls
 	// behind, and d must be positive.
 	NewTicker(d time.Duration) Ticker
-	// NewTimer returns a timer that delivers the time on its channel once,
-	// after d.
+	// NewTimer returns a timer that delivers the time on its channel once, after d.
 	NewTimer(d time.Duration) Timer
 }
 
@@ -33,8 +32,7 @@ type Timer interface {
 	// Stop prevents the timer from firing. It reports whether the call stopped
 	// the timer, false if it had already fired or been stopped.
 	Stop() bool
-	// Reset changes the timer to fire after d. It reports whether the timer
-	// had been active.
+	// Reset changes the timer to fire after d. It reports whether the timer had been active.
 	Reset(d time.Duration) bool
 }
 

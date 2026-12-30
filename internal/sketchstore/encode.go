@@ -35,8 +35,7 @@ const (
 	countsIntegral = 1 << 0
 )
 
-// maxDecompressedValue bounds what one stored value may expand to. A full sketch is about 41
-// KiB.
+// maxDecompressedValue bounds what one stored value may expand to. A full sketch is about 41 KiB.
 const maxDecompressedValue = 1 << 20
 
 // compressionFloor is the size below which a payload is stored raw. zstd's
@@ -64,9 +63,8 @@ func encodeValue(s *sketch.Sketch) ([]byte, error) {
 	return append([]byte{codecZstd}, compressed...), nil
 }
 
-// decodeValue rebuilds a sketch from a stored value. Every length it reads
-// comes from bytes on disk, so every one of them is checked: a corrupt value
-// must be an error, never an allocation.
+// decodeValue rebuilds a sketch from a stored value. Every length it reads comes from bytes on
+// disk, so every one of them is checked: a corrupt value must be an error, never an allocation.
 func decodeValue(v []byte) (*sketch.Sketch, error) {
 	if len(v) == 0 {
 		return nil, fmt.Errorf("%w: empty", errCorrupt)

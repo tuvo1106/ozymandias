@@ -11,41 +11,35 @@ import (
 
 // MaxQueriesPerBatch bounds one [Evaluator.Batch] call.
 //
-// A dashboard is the caller: twelve widgets of two or three queries is a dense
-// one, and fifty leaves room for a table widget's columns without letting a
-// single request stand in for an afternoon of them. The limit is on the *batch*
-// rather than on the work, because the work is already bounded — one deadline
-// and one series budget for the whole call, both below.
+// A dashboard is the caller: twelve widgets of two or three queries is a dense one, and fifty
+// leaves room for a table widget's columns without letting a single request stand in for an
+// afternoon of them. The limit is on the *batch* rather than on the work, because the work is
+// already bounded — one deadline and one series budget for the whole call, both below.
 const MaxQueriesPerBatch = 50
 
 // SelectionCacheBytes is how much one request may spend remembering selections
 // so that later queries can reuse them.
 //
-// A cap rather than a count, because the thing being remembered varies by three
-// orders of magnitude: one series of ten buckets is 80 bytes, and the largest a
-// single node can produce is [MaxSeriesPerNode] x [MaxBuckets] x 8 = 12 MB. So
-// "twenty entries" is a budget of anywhere between two kilobytes and 240
-// megabytes, and a byte count is the only honest way to bound it.
+// A cap rather than a count, because the thing being remembered varies by three orders of
+// magnitude: one series of ten buckets is 80 bytes, and the largest a single node can produce is
+// [MaxSeriesPerNode] x [MaxBuckets] x 8 = 12 MB. So "twenty entries" is a budget of anywhere
+// between two kilobytes and 240 megabytes, and a byte count is the only honest way to bound it.
 //
-// Sixteen megabytes: a little over one maximal selection, and room for dozens of
-// realistic ones — a thousand series over a two-hour window at ten seconds is
-// under a megabyte. It matters more than it looks, because this is *retained*
-// memory, live until the request ends, and it is now paid by every query rather
-// than only by a batch. Sixteen bounds a handful of concurrent requests at
+// Sixteen megabytes: a little over one maximal selection, and room for dozens of realistic ones — a
+// thousand series over a two-hour window at ten seconds is under a megabyte. It matters more than
+// it looks, because this is *retained* memory, live until the request ends, and it is now paid by
+// every query rather than only by a batch. Sixteen bounds a handful of concurrent requests at
 // something a single-node ozyd can hold; sixty-four did not.
 //
-// When the budget runs out the request stops caching and keeps answering — a
-// slow dashboard is better than a failed one, and the queries that already
-// shared a selection keep their saving.
+// When the budget runs out the request stops caching and keeps answering — a slow dashboard is
+// better than a failed one, and the queries that already shared a selection keep their saving.
 const SelectionCacheBytes = 16 << 20
 
-// Outcome is one query's answer within a batch: a result, or the error that
-// query failed with.
+// Outcome is one query's answer within a batch: a result, or the error that query failed with.
 //
-// Both rather than `([]Result, error)`, because a dashboard is a set of
-// independent questions and one bad widget must not blank the other eleven. The
-// caller decides what a failure is worth — the HTTP layer reports it per query,
-// where it can be rendered in the widget that asked.
+// Both rather than `([]Result, error)`, because a dashboard is a set of independent questions and
+// one bad widget must not blank the other eleven. The caller decides what a failure is worth — the
+// HTTP layer reports it per query, where it can be rendered in the widget that asked.
 type Outcome struct {
 	Result Result
 	Err    error
@@ -55,31 +49,27 @@ type Outcome struct {
 //
 // # What is shared, and what is not
 //
-// The queries of a dashboard overlap heavily: `sum:http.request.count{service:api}
-// by {route}` and `avg:http.request.count{service:api}` select the same thousand
-// series and decode the same chunks to answer two different questions about them.
-// Batch splits a query node in half — select-and-reduce-onto-the-grid, then
-// group-and-aggregate — and memoizes the first half across the batch. The second
-// half runs per query, because that is the part that differs.
+// The queries of a dashboard overlap heavily: `sum:http.request.count{service:api} by {route}` and
+// `avg:http.request.count{service:api}` select the same thousand series and decode the same chunks
+// to answer two different questions about them. Batch splits a query node in half —
+// select-and-reduce-onto-the-grid, then group-and-aggregate — and memoizes the first half across
+// the batch. The second half runs per query, because that is the part that differs.
 //
 // The cache key is the selector, the post-filter, the grid and the rollup method:
-// everything the shared half depends on. It is deliberately not the query text,
-// which would miss the case the sharing exists for — two different queries over
-// one selection.
+// everything the shared half depends on. It is deliberately not the query text, which would miss
+// the case the sharing exists for — two different queries over one selection.
 //
-// This is also why the window and the interval belong to the batch rather than to
-// each query. Two queries planned onto different grids share nothing, so
-// per-query intervals would quietly turn a dashboard into N unrelated requests
-// with extra steps; a dashboard has one time picker, so one grid is what it wants
-// anyway (see ADR-0016).
+// This is also why the window and the interval belong to the batch rather than to each query. Two
+// queries planned onto different grids share nothing, so per-query intervals would quietly turn a
+// dashboard into N unrelated requests with extra steps; a dashboard has one time picker, so one
+// grid is what it wants anyway (see ADR-0016).
 //
 // # One deadline for the batch
 //
-// [DefaultTimeout] bounds the whole call, not each query. Fifty queries of thirty
-// seconds is twenty-five minutes, which is not a timeout, it is a promise nobody
-// will wait for. A batch that runs out of time reports what it has and fails the
-// rest with the deadline — again per query, so a dashboard draws the widgets that
-// answered in time.
+// [DefaultTimeout] bounds the whole call, not each query. Fifty queries of thirty seconds is
+// twenty-five minutes, which is not a timeout, it is a promise nobody will wait for. A batch that
+// runs out of time reports what it has and fails the rest with the deadline — again per query, so a
+// dashboard draws the widgets that answered in time.
 //
 // Sequential on purpose: a cache that is filled concurrently needs locking, and
 // the queries that would contend for a lock are exactly the ones that would have

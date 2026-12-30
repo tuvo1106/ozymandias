@@ -17,9 +17,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/httpserve"
 )
 
-// backupTimeout bounds the backup request. A backup copies the data; for a large
-// data_dir that is minutes, so the bound is generous and the server is the one
-// that decides when it is done.
+// backupTimeout bounds the backup request. A backup copies the data; for a large data_dir that is
+// minutes, so the bound is generous and the server is the one that decides when it is done.
 const backupTimeout = 30 * time.Minute
 
 // ozydBackup is `ozyd backup [-config FILE] [-name NAME]`. It asks the running server: a copy

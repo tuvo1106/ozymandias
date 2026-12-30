@@ -74,9 +74,8 @@ func (p *pipeline) close() error {
 	return errors.Join(errs...)
 }
 
-// registerQueueMetrics exposes depth and lag per topic. Lag is what an
-// operator watches: records says how much work is waiting, seconds says how
-// stale the stores are.
+// registerQueueMetrics exposes depth and lag per topic. Lag is what an operator watches: records
+// says how much work is waiting, seconds says how stale the stores are.
 func (s *Server) registerQueueMetrics() {
 	for name, t := range s.pipe.topics {
 		tag := "topic:" + name

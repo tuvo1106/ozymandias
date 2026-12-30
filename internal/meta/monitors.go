@@ -362,11 +362,10 @@ func (d *DB) ProvisionedMonitors(ctx context.Context) (map[string]string, error)
 // ReleaseMonitors turns the provisioned monitors with these uids into
 // ordinary, API-managed ones, each with a `released` event.
 //
-// Released, not deleted: deleting would lose a monitor's history to a file
-// that was removed by mistake. But left provisioned, a monitor whose file is
-// gone keeps running while the API refuses every edit with "edit the file it
-// is provisioned from". Released, it keeps running and can be edited or
-// deleted. Deciding *when* a file is gone is the provisioner's job.
+// Released, not deleted: deleting would lose a monitor's history to a file that was removed by
+// mistake. But left provisioned, a monitor whose file is gone keeps running while the API refuses
+// every edit with "edit the file it is provisioned from". Released, it keeps running and can be
+// edited or deleted. Deciding *when* a file is gone is the provisioner's job.
 func (d *DB) ReleaseMonitors(ctx context.Context, uids []string, now time.Time) error {
 	return d.tx(ctx, func(tx *sql.Tx) error {
 		for _, uid := range uids {

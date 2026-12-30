@@ -149,10 +149,9 @@ func openBench(b *testing.B, opts Options) (*DB, string, string) {
 	return db, "", opts.Dir
 }
 
-// TestDB_ReplayOneGiB is the acceptance criterion "a restart with a 1 GiB
-// write-ahead log replays in under 30 seconds", measured rather than
-// extrapolated: replay cost is not linear in bytes, because the head is
-// rebuilding chunks and an index as it goes, and a small log never shows that.
+// TestDB_ReplayOneGiB is the acceptance criterion "a restart with a 1 GiB write-ahead log replays
+// in under 30 seconds", measured rather than extrapolated: replay cost is not linear in bytes,
+// because the head is rebuilding chunks and an index as it goes, and a small log never shows that.
 //
 // It writes a gigabyte and holds the result in memory, so it runs only when
 // asked: OZY_BIG_REPLAY=1 go test ./internal/tsdb/db/ -run OneGiB -v

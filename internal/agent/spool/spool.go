@@ -268,9 +268,8 @@ func (s *Spool) dropOldestLocked() int {
 // there is none. Peeking again before Ack returns the same item. skipped is how
 // many series were lost to damage found on the way.
 //
-// err is a read that failed for a reason other than damage (no file
-// descriptors, an I/O error). Nothing was changed; the caller should wait and
-// ask again, and must not treat the spool as empty.
+// err is a read that failed for a reason other than damage (no file descriptors, an I/O error).
+// Nothing was changed; the caller should wait and ask again, and must not treat the spool as empty.
 func (s *Spool) Peek() (it Item, ok bool, skipped int, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -314,9 +313,8 @@ func (s *Spool) Peek() (it Item, ok bool, skipped int, err error) {
 	}
 }
 
-// Holds reports whether it is still the payload Peek would return: false once
-// the cap has dropped the segment it came from, after which delivering it would
-// count it both as lost and as sent.
+// Holds reports whether it is still the payload Peek would return: false once the cap has dropped
+// the segment it came from, after which delivering it would count it both as lost and as sent.
 func (s *Spool) Holds(it Item) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -430,9 +428,8 @@ func (s *Spool) writeHead() {
 	}
 }
 
-// readHead returns the stored cursor, or (-1, 0) if it is absent or does not
-// check out. A bad cursor means starting the oldest segment again: duplicates,
-// never loss.
+// readHead returns the stored cursor, or (-1, 0) if it is absent or does not check out. A bad
+// cursor means starting the oldest segment again: duplicates, never loss.
 func (s *Spool) readHead() (seg int, off int64) {
 	b, err := os.ReadFile(filepath.Join(s.opts.Dir, headFile))
 	if err != nil {

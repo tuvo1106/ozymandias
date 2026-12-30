@@ -14,9 +14,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb/wal"
 )
 
-// For any batch the head accepts, a query over
-// the full time range returns exactly the accepted samples, in order, once
-// each — across chunk boundaries, block boundaries and the stripe hash.
+// For any batch the head accepts, a query over the full time range returns exactly the accepted
+// samples, in order, once each — across chunk boundaries, block boundaries and the stripe hash.
 func TestHead_WhatWentInComesOut(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		blockRange := rapid.SampledFrom([]int64{1, 1000, 60_000, 1 << 40}).Draw(t, "blockRange")

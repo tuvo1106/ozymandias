@@ -15,16 +15,14 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// memStore is a MetricStore over a fixed set of series, using the reference
-// matcher semantics so that what the evaluator pushes down and what it filters
-// afterwards agree with the real store.
+// memStore is a MetricStore over a fixed set of series, using the reference matcher semantics so
+// that what the evaluator pushes down and what it filters afterwards agree with the real store.
 type memStore struct {
 	tsdb.MetricStore
 	series []tsdb.SeriesSamples
 	err    error
-	// selectors records what was asked of the store, so a test can assert
-	// that a filter was pushed down rather than only that the answer was
-	// right.
+	// selectors records what was asked of the store, so a test can assert that a filter was pushed
+	// down rather than only that the answer was right.
 	selectors []tsdb.Selector
 }
 
@@ -600,9 +598,8 @@ func TestEval_AnEmptySelectionIsNoSeriesRatherThanZero(t *testing.T) {
 	}
 }
 
-// "100 minus the share of everything that is NOT the thing" draws 0 for a healthy service
-// without a new modifier, because the complement's selection exists whenever the thing is
-// absent.
+// "100 minus the share of everything that is NOT the thing" draws 0 for a healthy service without a
+// new modifier, because the complement's selection exists whenever the thing is absent.
 func TestEval_ComplementOfARatioIsZeroWhenNothingMatchesAndBlankWhenEverythingDoes(t *testing.T) {
 	const total = "sum:req.count{*}"
 	direct := run(t, fixture(), "sum:req.count{route:/y} / "+total+" * 100", 0, 59, 10)

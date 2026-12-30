@@ -103,9 +103,8 @@ func negate(f frame, n metricql.Node) frame {
 	return out
 }
 
-// mapValues returns a group with fn applied to every bucket. NaN in, NaN out,
-// without fn having to know: every caller here is arithmetic, and arithmetic
-// on an unmeasured bucket is unmeasured.
+// mapValues returns a group with fn applied to every bucket. NaN in, NaN out, without fn having to
+// know: every caller here is arithmetic, and arithmetic on an unmeasured bucket is unmeasured.
 func mapValues(g *group, fn func(float64) float64) *group {
 	out := &group{tags: g.tags, values: make([]float64, len(g.values))}
 	for i, v := range g.values {

@@ -385,8 +385,7 @@ func TestHost_APFSVolumesAreOneDisk(t *testing.T) {
 	}
 }
 
-// A device whose first mount cannot be read but whose second can is
-// reported, and is not an error.
+// A device whose first mount cannot be read but whose second can is reported, and is not an error.
 func TestHost_AnUnreadableMountOfAReadableDeviceIsNotAnError(t *testing.T) {
 	src := machine()
 	src.parts = []disk.PartitionStat{

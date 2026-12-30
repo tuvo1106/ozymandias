@@ -192,8 +192,7 @@ func TestFakeClock_SetBackwardsOnlyMovesNow(t *testing.T) {
 	}
 }
 
-// Review finding: since Go 1.23, Stop and Reset guarantee no stale value is received
-// afterwards.
+// Review finding: since Go 1.23, Stop and Reset guarantee no stale value is received afterwards.
 func TestFakeClock_StopAndResetDiscardUnreadFires(t *testing.T) {
 	c := NewFakeClock(t0)
 

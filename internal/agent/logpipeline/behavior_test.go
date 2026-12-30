@@ -223,8 +223,7 @@ func TestRails_FlushKeepsArrivalOrderOnTies(t *testing.T) {
 	}
 }
 
-// FlushAll, on shutdown, emits the
-// open requests in the order they opened, ties included.
+// FlushAll, on shutdown, emits the open requests in the order they opened, ties included.
 func TestRails_ShutdownFlushKeepsArrivalOrder(t *testing.T) {
 	p, clk := newPipeline(t, Spec{Source: "rails", RateLimit: -1})
 	m := meta()
@@ -332,8 +331,7 @@ func TestRails_TheQueueCompactsBelowTheCap(t *testing.T) {
 	}
 }
 
-// A request that completed is still in the queue
-// until it reaches the front.
+// A request that completed is still in the queue until it reaches the front.
 func TestRails_AFinishedRequestIsNeverEvicted(t *testing.T) {
 	p, _ := newPipeline(t, Spec{Source: "rails", RateLimit: -1})
 	p.Process(`[done0001] Started GET "/quick" for 1.1.1.1 at 2026-10-04 12:00:00 +0000`, meta())

@@ -8,10 +8,9 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// ResolveHostname is the one place ozyd and the agent decide what to put in
-// their `host` tag: the configured name if there is one, else lookup (the OS
-// hostname). It returns the name as given and the normalized `host:<name>`
-// tag.
+// ResolveHostname is the one place ozyd and the agent decide what to put in their `host` tag: the
+// configured name if there is one, else lookup (the OS hostname). It returns the name as given and
+// the normalized `host:<name>` tag.
 //
 // A name the wire cannot carry as a tag ("a,b", or one past the length
 // limit) is an error rather than an empty tag: the intake rejects every

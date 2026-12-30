@@ -12,9 +12,8 @@ import (
 const (
 	// MaxLogsPerRequest bounds one body; the agent's batcher splits.
 	MaxLogsPerRequest = 1000
-	// MaxMessageBytes bounds one message. Longer is truncated, not refused: a
-	// log line is evidence, and losing the end of a 300 KiB stack trace is
-	// better than losing the line.
+	// MaxMessageBytes bounds one message. Longer is truncated, not refused: a log line is evidence,
+	// and losing the end of a 300 KiB stack trace is better than losing the line.
 	MaxMessageBytes = 256 << 10
 	// MaxAttrsBytes bounds one log's attrs as serialized. Over it the log is
 	// refused whole, because there is no honest way to drop part of an object.
@@ -24,9 +23,8 @@ const (
 	MaxLabelLen = 200
 )
 
-// Log statuses, lowest to highest (§E). The agent's pipeline maps whatever
-// an app says (levelname, severity, syslog numbers) onto these five, so the
-// store and the UI never see a sixth.
+// Log statuses, lowest to highest (§E). The agent's pipeline maps whatever an app says (levelname,
+// severity, syslog numbers) onto these five, so the store and the UI never see a sixth.
 const (
 	StatusDebug    = "debug"
 	StatusInfo     = "info"
@@ -80,12 +78,11 @@ type LogRejection struct {
 
 func (r LogRejection) String() string { return fmt.Sprintf("logs[%d]: %s", r.Index, r.Reason) }
 
-// DecodeLogs parses a /v1/logs body and validates each log on its own, the
-// way [DecodeSeries] does for series: the valid ones come back normalized
-// (canonical tags, a message cut to MaxMessageBytes and flagged), the invalid
-// ones as rejections, and the error is reserved for a body that is not a logs
-// payload at all. A log is refused whole or accepted whole, so a sender can
-// predict what happened to each line from its rules alone.
+// DecodeLogs parses a /v1/logs body and validates each log on its own, the way [DecodeSeries] does
+// for series: the valid ones come back normalized (canonical tags, a message cut to MaxMessageBytes
+// and flagged), the invalid ones as rejections, and the error is reserved for a body that is not a
+// logs payload at all. A log is refused whole or accepted whole, so a sender can predict what
+// happened to each line from its rules alone.
 func DecodeLogs(body []byte, opts DecodeOptions) ([]Log, []LogRejection, error) {
 	var raw struct {
 		Logs []json.RawMessage `json:"logs"`

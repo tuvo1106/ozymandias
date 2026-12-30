@@ -32,12 +32,11 @@ import type { YAxis } from "./dashboard";
 /**
  * The shortest a cell can be: one pixel, the smallest thing a canvas can show.
  *
- * Not two. A floor of two makes *contiguous* bins overlap — every bin's
- * rectangle would reach a pixel past its true bottom, into the bin below it —
- * and since [[cellsFor]] merges what overlaps, the merge cascades and a
- * hundred bins collapse into one cell holding the whole bucket. The floor is
- * what makes a sub-pixel bin visible; it must not make an ordinary one
- * collide with its neighbour.
+ * Not two. A floor of two makes *contiguous* bins overlap — every bin's rectangle would reach a
+ * pixel past its true bottom, into the bin below it — and since [[cellsFor]] merges what overlaps,
+ * the merge cascades and a hundred bins collapse into one cell holding the whole bucket. The floor
+ * is what makes a sub-pixel bin visible; it must not make an ordinary one collide with its
+ * neighbour.
  */
 export const MIN_CELL_HEIGHT = 1;
 
@@ -67,11 +66,10 @@ export interface HeatCells {
 /**
  * The lowest and highest value any bin covers, or undefined for no bins.
  *
- * `positiveOnly` leaves out everything a log axis has no position for. It is a
- * parameter rather than a filter the caller applies because the alternative —
- * letting one zero-valued observation set `lo` to 0 — turns the whole axis
- * linear, and a latency heatmap ruined by a single zero is a worse answer than
- * one that draws the positive values and says what it left out.
+ * `positiveOnly` leaves out everything a log axis has no position for. It is a parameter rather
+ * than a filter the caller applies because the alternative — letting one zero-valued observation
+ * set `lo` to 0 — turns the whole axis linear, and a latency heatmap ruined by a single zero is a
+ * worse answer than one that draws the positive values and says what it left out.
  */
 export function valueExtent(
   buckets: readonly SketchBucket[],
@@ -95,10 +93,9 @@ export function valueExtent(
  * The axis range to draw over: the author's `min`/`max` where they gave them,
  * the data's extent otherwise.
  *
- * A single-valued distribution — every observation in one bin — would give a
- * zero-height axis, which no scale can divide by, so it is widened around the
- * value. Widened multiplicatively rather than by a constant, since the same
- * function serves a metric in seconds and one in bytes.
+ * A single-valued distribution — every observation in one bin — would give a zero-height axis,
+ * which no scale can divide by, so it is widened around the value. Widened multiplicatively rather
+ * than by a constant, since the same function serves a metric in seconds and one in bytes.
  */
 export function axisRange(
   buckets: readonly SketchBucket[],
@@ -117,18 +114,16 @@ export function axisRange(
 /**
  * Whether to draw the value axis logarithmically.
  *
- * The author's `scale` decides; `linear` is the definition's documented
- * default (dashboards.md) and is honoured even though a geometric sketch
- * usually wants `log`, because a widget that ignores what it was told is worse
- * than one that draws badly.
+ * The author's `scale` decides; `linear` is the definition's documented default (dashboards.md) and
+ * is honoured even though a geometric sketch usually wants `log`, because a widget that ignores
+ * what it was told is worse than one that draws badly.
  *
- * It depends on the definition alone and not on the data. A log axis whose
- * *range* reached zero would be incoherent, but that is answered by leaving
- * the non-positive bins off the axis ([[valueExtent]]) and saying how many
- * ([[offAxisCount]]) — not by quietly making the chart linear, which would
- * change what the reader is looking at without telling them. A `min` at or
- * below zero is the one thing that does turn it off, and the server refuses
- * that combination anyway.
+ * It depends on the definition alone and not on the data. A log axis whose *range* reached zero
+ * would be incoherent, but that is answered by leaving the non-positive bins off the axis
+ * ([[valueExtent]]) and saying how many ([[offAxisCount]]) — not by quietly making the chart
+ * linear, which would change what the reader is looking at without telling them. A `min` at or
+ * below zero is the one thing that does turn it off, and the server refuses that combination
+ * anyway.
  */
 export function wantsLogAxis(yaxis: YAxis | undefined): boolean {
   return yaxis?.scale === "log" && (yaxis.min === undefined || yaxis.min > 0);
@@ -137,10 +132,9 @@ export function wantsLogAxis(yaxis: YAxis | undefined): boolean {
 /**
  * Lays a series' buckets out as rectangles.
  *
- * `toX` maps a unix-millisecond instant to a pixel and `toY` a value; both
- * come from the chart's own scales. `intervalMs` is how wide one bucket is —
- * taken from the response rather than from the gap between buckets, which is
- * larger wherever nothing was recorded.
+ * `toX` maps a unix-millisecond instant to a pixel and `toY` a value; both come from the chart's
+ * own scales. `intervalMs` is how wide one bucket is — taken from the response rather than from the
+ * gap between buckets, which is larger wherever nothing was recorded.
  *
  * Whatever pixels the projections return are the pixels that come back — on a
  * canvas those are device pixels, not CSS ones.
@@ -189,13 +183,11 @@ export function cellsFor(
 }
 
 /**
- * How many observations a log axis has no room for: everything at or below
- * zero.
+ * How many observations a log axis has no room for: everything at or below zero.
  *
- * The same number [[cellsFor]] reports, arrived at without a canvas — the
- * widget needs it to write a sentence, and making that depend on a paint would
- * mean React state written from inside a draw. Zero for a linear axis, which
- * can show every value a sketch holds.
+ * The same number [[cellsFor]] reports, arrived at without a canvas — the widget needs it to write
+ * a sentence, and making that depend on a paint would mean React state written from inside a draw.
+ * Zero for a linear axis, which can show every value a sketch holds.
  */
 export function offAxisCount(
   buckets: readonly SketchBucket[],
@@ -213,14 +205,12 @@ export function offAxisCount(
 }
 
 /**
- * How many observations sit in a bin whose bounds the server could not write
- * as numbers — "past what a float64 can say", which a bucket index near the
- * wire format's limit produces.
+ * How many observations sit in a bin whose bounds the server could not write as numbers — "past
+ * what a float64 can say", which a bucket index near the wire format's limit produces.
  *
- * Separate from [[offAxisCount]] because it is a different thing to tell the
- * reader: a zero on a log axis is a shape the axis cannot hold, and this is a
- * number the format cannot hold. It is off a *linear* axis too, which is why
- * it does not take the scale.
+ * Separate from [[offAxisCount]] because it is a different thing to tell the reader: a zero on a
+ * log axis is a shape the axis cannot hold, and this is a number the format cannot hold. It is off
+ * a *linear* axis too, which is why it does not take the scale.
  */
 export function unboundedCount(buckets: readonly SketchBucket[]): number {
   let total = 0;
@@ -236,11 +226,10 @@ export function unboundedCount(buckets: readonly SketchBucket[]): number {
 /**
  * The colour ramp, dark to light: viridis' five anchors.
  *
- * Viridis because it is monotonic in perceived lightness, so "darker means
- * fewer" holds whether the page is light or dark and whether the reader sees
- * red and green as different colours. One ramp for both themes: a palette that
- * changed with the theme would make two screenshots of the same distribution
- * uncomparable.
+ * Viridis because it is monotonic in perceived lightness, so "darker means fewer" holds whether the
+ * page is light or dark and whether the reader sees red and green as different colours. One ramp
+ * for both themes: a palette that changed with the theme would make two screenshots of the same
+ * distribution uncomparable.
  */
 type Rgb = readonly [number, number, number];
 
@@ -258,8 +247,7 @@ function stop(i: number): Rgb {
 }
 
 /**
- * The colour for a cell holding `count` observations, where `max` is the
- * fullest cell on the chart.
+ * The colour for a cell holding `count` observations, where `max` is the fullest cell on the chart.
  *
  * Scaled by log1p rather than linearly: see the file comment. A `max` below
  * one is treated as one, so a chart whose fullest cell holds a single
@@ -281,8 +269,7 @@ export function heatColor(count: number, max: number): string {
 }
 
 /**
- * The widest error bar on the chart: α = (γ-1)/(γ+1) for the least accurate
- * bucket.
+ * The widest error bar on the chart: α = (γ-1)/(γ+1) for the least accurate bucket.
  *
  * The largest rather than an average, because the number is there to tell the
  * reader how much to trust a band's position, and the honest answer to "how

@@ -1,15 +1,13 @@
 /**
- * The APM pages' state and its URL encoding. As in the Log Explorer
- * (logsState.ts) the URL is the single source of truth, so a trace search, a
- * service page or the map is a shareable link, defaults are omitted, and a
- * hand-edited value degrades to its default instead of failing.
+ * The APM pages' state and its URL encoding. As in the Log Explorer (logsState.ts) the URL is the
+ * single source of truth, so a trace search, a service page or the map is a shareable link,
+ * defaults are omitted, and a hand-edited value degrades to its default instead of failing.
  *
- * One state serves every APM page: the service list and map read `env` and
- * the range; trace search reads all of it. A service page takes its service
- * from the path, and links to trace search by writing `service` and `resource`
- * here. The default window is an hour, not the logs' 15 minutes: a service
- * sees far fewer traces than logs, and a sparkline over 15 minutes of a quiet
- * dev service is mostly zeros.
+ * One state serves every APM page: the service list and map read `env` and the range; trace search
+ * reads all of it. A service page takes its service from the path, and links to trace search by
+ * writing `service` and `resource` here. The default window is an hour, not the logs' 15 minutes: a
+ * service sees far fewer traces than logs, and a sparkline over 15 minutes of a quiet dev service
+ * is mostly zeros.
  */
 import type { ApmWindow, TraceFilter } from "./apmApi";
 import { isRangePreset, resolveTimeRange, type RangePreset, type TimeRange } from "./timeRange";

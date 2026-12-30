@@ -1,21 +1,18 @@
 /**
  * The Metrics Explorer's query state and its URL encoding.
  *
- * The URL is the single source of truth for what the explorer *charts*
- * (docs/plan/ui.md §1: "all view state is URL-encoded so any view is
- * shareable"): the query that was last run, the time range, and whether it
- * refreshes. The query box holds a draft beside it, and running the draft is
- * what writes it here — so a link is always the question its chart answers,
- * never half of one that was being typed (ADR-0022).
+ * The URL is the single source of truth for what the explorer *charts* (docs/plan/ui.md §1: "all
+ * view state is URL-encoded so any view is shareable"): the query that was last run, the time
+ * range, and whether it refreshes. The query box holds a draft beside it, and running the draft is
+ * what writes it here — so a link is always the question its chart answers, never half of one that
+ * was being typed (ADR-0022).
  *
- * `q` is the query language as `/api/v1/query` takes it. M1's explorer wrote
- * the structured parameters instead (`metric`, `filter=k:v,!k2:v2`, `by`,
- * `agg`). Those are carried as they are, in `legacy`, for the server to
- * translate — it is the one translator, and a second one here would be a
- * second place to get "which of these does ozyd refuse?" wrong (ADR-0022).
- * The range and `live` are forgiving — a hand-edited or stale value degrades
- * to its default rather than failing — and serializing omits defaults so
- * ordinary links stay short.
+ * `q` is the query language as `/api/v1/query` takes it. M1's explorer wrote the structured
+ * parameters instead (`metric`, `filter=k:v,!k2:v2`, `by`, `agg`). Those are carried as they are,
+ * in `legacy`, for the server to translate — it is the one translator, and a second one here would
+ * be a second place to get "which of these does ozyd refuse?" wrong (ADR-0022). The range and
+ * `live` are forgiving — a hand-edited or stale value degrades to its default rather than failing —
+ * and serializing omits defaults so ordinary links stay short.
  */
 import { isRangePreset, type RangePreset, type TimeRange } from "./timeRange";
 
@@ -47,9 +44,8 @@ export const DEFAULT_EXPLORER_STATE: ExplorerState = {
 const LEGACY_PARAMS = ["metric", "filter", "by", "agg"] as const;
 
 /**
- * An M1 link's parameters, exactly as sent, or "" when it has none. Not
- * trimmed or checked: the server refuses what it refuses, and the page says
- * so in the server's words.
+ * An M1 link's parameters, exactly as sent, or "" when it has none. Not trimmed or checked: the
+ * server refuses what it refuses, and the page says so in the server's words.
  */
 export function legacyParams(params: URLSearchParams): string {
   const out = new URLSearchParams();
@@ -76,9 +72,8 @@ function parseRange(params: URLSearchParams): TimeRange {
 }
 
 /**
- * Reads explorer state from URL search params. `q` wins over M1's
- * parameters when a link carries both: it is the newer spelling, and the
- * only one this explorer writes.
+ * Reads explorer state from URL search params. `q` wins over M1's parameters when a link carries
+ * both: it is the newer spelling, and the only one this explorer writes.
  */
 export function parseExplorerState(params: URLSearchParams): ExplorerState {
   const q = (params.get("q") ?? "").trim();

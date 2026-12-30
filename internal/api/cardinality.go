@@ -7,15 +7,13 @@ import (
 	"sort"
 )
 
-// The cardinality view (M3 §2, "Metric Summary"): how many series each metric
-// has, and which of its tag keys make them. A metric's series count is the
-// number that decides what it costs to store and to query, and the tag key
-// with the most values is almost always why it is high — an id, a timestamp
-// or a URL path where a route template belonged.
+// The cardinality view (M3 §2, "Metric Summary"): how many series each metric has, and which of its
+// tag keys make them. A metric's series count is the number that decides what it costs to store and
+// to query, and the tag key with the most values is almost always why it is high — an id, a
+// timestamp or a URL path where a route template belonged.
 //
-// Both endpoints read the store's index and never its samples (ADR-0023),
-// and like the other metadata endpoints take no time range: a series counts
-// until retention drops it.
+// Both endpoints read the store's index and never its samples (ADR-0023), and like the other
+// metadata endpoints take no time range: a series counts until retention drops it.
 
 // metricCardinality is one row of GET /api/v1/metrics/cardinality.
 type metricCardinality struct {
@@ -59,9 +57,8 @@ func (m *Metrics) metricsCardinality(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"metrics": rows, "total": total, "truncated": total > len(rows)})
 }
 
-// tagsCardinality handles GET /api/v1/tags/cardinality. The metric's series count tells a
-// metric without tags from one the store does not have, and comes from the same read as the
-// keys.
+// tagsCardinality handles GET /api/v1/tags/cardinality. The metric's series count tells a metric
+// without tags from one the store does not have, and comes from the same read as the keys.
 func (m *Metrics) tagsCardinality(w http.ResponseWriter, r *http.Request) {
 	metric := r.URL.Query().Get("metric")
 	if metric == "" {

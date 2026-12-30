@@ -54,9 +54,8 @@ func TestInstantiate_BindsTheServiceVariable(t *testing.T) {
 	}
 }
 
-// The bug a shallow copy would have: TemplateVars is a slice, so an instance made from *d
-// shares its backing array and binding in place edits the template every later instance is
-// made from.
+// The bug a shallow copy would have: TemplateVars is a slice, so an instance made from *d shares
+// its backing array and binding in place edits the template every later instance is made from.
 func TestInstantiate_DoesNotEditTheTemplate(t *testing.T) {
 	d := template()
 	first, err := d.Instantiate("checkout")

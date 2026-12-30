@@ -1,11 +1,10 @@
 /**
  * Turning a dashboard into requests, and the answers back into widgets.
  *
- * A dashboard is one time picker over many widgets, so its queries go to
- * `/api/v1/query/batch` together: queries sharing a selector are selected and
- * bucketized once for the whole batch, which is the saving ADR-0018 measured.
- * That makes this file's job bookkeeping — which query belongs to which
- * widget, and how to put a flat array of results back where it came from.
+ * A dashboard is one time picker over many widgets, so its queries go to `/api/v1/query/batch`
+ * together: queries sharing a selector are selected and bucketized once for the whole batch, which
+ * is the saving ADR-0018 measured. That makes this file's job bookkeeping — which query belongs to
+ * which widget, and how to put a flat array of results back where it came from.
  *
  * Two things stop it being a one-liner:
  *
@@ -41,9 +40,8 @@ export interface DashboardRequests {
 }
 
 /**
- * Whether a widget's type takes no queries, by its rules rather than by name,
- * so a new query-less type is covered. An unknown type's queries are still
- * sent: whether it takes them is unknown.
+ * Whether a widget's type takes no queries, by its rules rather than by name, so a new query-less
+ * type is covered. An unknown type's queries are still sent: whether it takes them is unknown.
  */
 function takesNoQueries(w: Widget): boolean {
   return rulesFor(w.type)?.queries === "none";
@@ -52,12 +50,10 @@ function takesNoQueries(w: Widget): boolean {
 /**
  * Collects everything a dashboard's widgets ask for.
  *
- * A type that takes no queries (a note, the feed widgets) is skipped even when
- * it still carries some, left over from a type change in the editor: they
- * would be evaluated for a widget that never draws them. A widget whose `q` is
- * blank is skipped rather
- * than sent: the server would refuse it, and one unfinished widget should not
- * cost its neighbours a request.
+ * A type that takes no queries (a note, the feed widgets) is skipped even when it still carries
+ * some, left over from a type change in the editor: they would be evaluated for a widget that never
+ * draws them. A widget whose `q` is blank is skipped rather than sent: the server would refuse it,
+ * and one unfinished widget should not cost its neighbours a request.
  */
 export function collectRequests(widgets: readonly Widget[]): DashboardRequests {
   const slots: QuerySlot[] = [];
@@ -82,9 +78,8 @@ export function collectRequests(widgets: readonly Widget[]): DashboardRequests {
  * A stable key for a dashboard's batch, so that refetching is a refetch and
  * editing a query is a new cache entry.
  *
- * The queries themselves, in order — not the dashboard's id, which does not
- * change when a widget is edited, and not a hash, which would make a cache
- * miss impossible to explain while debugging.
+ * The queries themselves, in order — not the dashboard's id, which does not change when a widget is
+ * edited, and not a hash, which would make a cache miss impossible to explain while debugging.
  */
 export function requestsKey(requests: DashboardRequests): string {
   return JSON.stringify([requests.chunks.map((c) => c.map((s) => s.q)), requests.heatmaps.map((h) => h.q)]);
@@ -109,11 +104,10 @@ export interface Answer<T> {
 /**
  * Puts a chunk's results back against the slots that asked for them.
  *
- * Matched on the result's own `index` rather than on array position: the
- * server repeats the index precisely so a result survives being handed
- * around, and trusting position instead would mean a server that ever
- * reordered or dropped one would silently show a widget somebody else's
- * numbers — the worst failure a dashboard has.
+ * Matched on the result's own `index` rather than on array position: the server repeats the index
+ * precisely so a result survives being handed around, and trusting position instead would mean a
+ * server that ever reordered or dropped one would silently show a widget somebody else's numbers —
+ * the worst failure a dashboard has.
  */
 export function pairResults<T extends { index: number }>(
   slots: readonly QuerySlot[],
@@ -150,11 +144,10 @@ export function mergeWidgetResults<T>(maps: readonly Map<string, Map<number, T>>
  * One widget's results in the order its queries are written, with a hole
  * where a query has no answer *to the text it now says*.
  *
- * Ordered by the definition rather than by what came back, because a table's
- * columns and a chart's legend are in the author's order and a missing answer
- * must not shift the rest along. An answer to different text is a hole, not
- * a stand-in: see [[Answer]]. A window change keeps the same text, so it
- * still pairs, and the page dims it as the previous window's (useDashboards).
+ * Ordered by the definition rather than by what came back, because a table's columns and a chart's
+ * legend are in the author's order and a missing answer must not shift the rest along. An answer to
+ * different text is a hole, not a stand-in: see [[Answer]]. A window change keeps the same text, so
+ * it still pairs, and the page dims it as the previous window's (useDashboards).
  */
 export function widgetResults<T>(
   widget: Widget,
@@ -168,9 +161,8 @@ export function widgetResults<T>(
 }
 
 /**
- * A heatmap's sketch, if it answers one of the widget's queries as written
- * now — the same rule as [[widgetResults]], for the one widget that is not in
- * the batch.
+ * A heatmap's sketch, if it answers one of the widget's queries as written now — the same rule as
+ * [[widgetResults]], for the one widget that is not in the batch.
  */
 export function widgetSketch<S extends { asked: string }>(
   widget: Widget,

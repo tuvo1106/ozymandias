@@ -85,11 +85,10 @@ function utf8Length(codePoint: number): number {
  * The string index of a 1-based byte column, or undefined when the column is
  * not at the start of a character in `text`.
  *
- * One past the end is a real answer — "expected '}' but found the end of the
- * query" points there — and is returned as `text.length`. Anything else that
- * does not land on a character boundary (inside a multi-byte character, before
- * the start, past the end) is undefined, because the only alternative is to
- * underline a nearby character and let the reader believe it is the culprit.
+ * One past the end is a real answer — "expected '}' but found the end of the query" points there —
+ * and is returned as `text.length`. Anything else that does not land on a character boundary
+ * (inside a multi-byte character, before the start, past the end) is undefined, because the only
+ * alternative is to underline a nearby character and let the reader believe it is the culprit.
  */
 export function byteColumnToIndex(
   text: string,
@@ -132,9 +131,8 @@ export type ValidationState =
   | { kind: "checking" }
   | { kind: "ok"; canonical: string }
   /**
-   * It does not parse. `index` is where to underline, or undefined when the
-   * column ozyd named is not a character of this text — the message still
-   * shows, the underline does not.
+   * It does not parse. `index` is where to underline, or undefined when the column ozyd named is
+   * not a character of this text — the message still shows, the underline does not.
    */
   | { kind: "invalid"; msg: string; col: number; index: number | undefined }
   /** ozyd answered, and this build cannot read what it said. */
@@ -151,13 +149,11 @@ export interface AskedValidation {
 }
 
 /**
- * What to show for `text`, given the last thing ozyd said and which text it
- * said it about.
+ * What to show for `text`, given the last thing ozyd said and which text it said it about.
  *
- * The answer is used only when it is about *this* text. The comparison is
- * exact rather than trimmed: `sum:x{a:b by {k}` and the same with one more
- * character typed have their errors in different places, and an underline is
- * only as good as the text it was computed against.
+ * The answer is used only when it is about *this* text. The comparison is exact rather than
+ * trimmed: `sum:x{a:b by {k}` and the same with one more character typed have their errors in
+ * different places, and an underline is only as good as the text it was computed against.
  */
 export function validationState(
   text: string,

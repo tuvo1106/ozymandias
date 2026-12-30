@@ -4,19 +4,17 @@
 #
 #   ./scripts/capture-statsd-compat.sh
 #
-# Run this by hand, not in CI: it downloads third-party clients. The goldens it
-# writes are committed, so the test suite never needs the network or the
-# clients themselves. Re-run it to refresh against newer client versions; if a
-# capture changes, that is a compatibility signal worth reading, not a file to
-# blindly re-commit.
+# Run this by hand, not in CI: it downloads third-party clients. The goldens it writes are
+# committed, so the test suite never needs the network or the clients themselves. Re-run it to
+# refresh against newer client versions; if a capture changes, that is a compatibility signal worth
+# reading, not a file to blindly re-commit.
 #
 # Why this exists: our parser's job is to accept what the ecosystem emits, and
 # the ecosystem is the ground truth for that, not our reading of the spec. The
 # two clients below are the ones an app would realistically reach for:
-# datadogpy (Datadog's official Python client) and hot-shots (the de facto Node
-# one). Both send things the spec's prose does not dwell on — a container-id
-# field, `_e{}` events, `_sc` service checks — which is exactly what we want
-# pinned.
+# datadogpy (Datadog's official Python client) and hot-shots (the de facto Node one). Both send
+# things the spec's prose does not dwell on — a container-id field, `_e{}` events, `_sc` service
+# checks — which is exactly what we want pinned.
 #
 # Everything sent here is synthetic. No capture may contain real hostnames,
 # emails, tokens or user ids (AGENTS.md).
@@ -80,9 +78,8 @@ capture() { # <name> <command...> — run the client with the listener up
   wait $lp
   local lines
   lines=$(grep -cv '^#' "$WORK/$name.txt" || true)
-  # Never overwrite a committed golden with nothing. An empty capture means
-  # the client or the listener failed, and the fixtures the compat tests read
-  # are worth more than this run's output.
+  # Never overwrite a committed golden with nothing. An empty capture means the client or the
+  # listener failed, and the fixtures the compat tests read are worth more than this run's output.
   if [[ ${lines:-0} -lt 1 ]]; then
     echo "captured 0 lines from $name — leaving $OUT/$name.txt untouched"
     exit 1

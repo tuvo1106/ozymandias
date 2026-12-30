@@ -43,16 +43,14 @@ statsd:
   # Goroutines reading the socket, and parsing what they read.
   readers: 2
   workers: 2
-  # Datagrams waiting between readers and workers. When full, new datagrams
-  # are dropped and counted (ozy.agent.statsd.packets_dropped) — a
-  # reader never blocks.
+  # Datagrams waiting between readers and workers. When full, new datagrams are dropped and counted
+  # (ozy.agent.statsd.packets_dropped) — a reader never blocks.
   queue_size: 1024
 
 traces:
-  # The trace intake the SDKs flush to (POST /v1/traces on the http.addr
-  # port). Request/error/latency statistics are computed from every span
-  # here, before any sampling; the limits below only decide which traces are
-  # kept as examples. Off, the route is absent.
+  # The trace intake the SDKs flush to (POST /v1/traces on the http.addr port).
+  # Request/error/latency statistics are computed from every span here, before any sampling; the
+  # limits below only decide which traces are kept as examples. Off, the route is absent.
   enabled: true
   # Head-sampling target per service. The agent answers each SDK request with
   # rate = min(1, target / observed traces per second), so a service doing
@@ -71,17 +69,15 @@ traces:
   max_body_bytes: 10485760
 
 otlp:
-  # Takes traces and logs from OpenTelemetry SDKs: OTLP over HTTP, protobuf or
-  # JSON (docs/operations.md, "OpenTelemetry"). Off by default, because an OpenTelemetry
-  # Collector on this machine would have the port. Needs traces.enabled, and
-  # shares its limits.
+  # Takes traces and logs from OpenTelemetry SDKs: OTLP over HTTP, protobuf or JSON
+  # (docs/operations.md, "OpenTelemetry"). Off by default, because an OpenTelemetry Collector on
+  # this machine would have the port. Needs traces.enabled, and shares its limits.
   enabled: false
   # Where OpenTelemetry SDKs send unless told otherwise.
   addr: ":4318"
 
 aggregator:
-  # Bucket width: every metric context becomes one point per interval.
-  # Whole seconds.
+  # Bucket width: every metric context becomes one point per interval. Whole seconds.
   flush_interval: 10s
   # How long an idle context is remembered. A counter keeps sending 0 for
   # this long after its last increment (so "no errors" isn't a gap).
@@ -96,10 +92,9 @@ forwarder:
   # Compressed payloads held for retry while ozyd is unreachable. When
   # full, the oldest are dropped (ozy.agent.forwarder.dropped). 64 MiB.
   max_queue_bytes: 67108864
-  # Where payloads that do not fit in the memory queue are kept on disk, and
-  # where those still queued at SIGTERM are kept for the next start. Empty is
-  # memory only. One directory per endpoint under it; see
-  # docs/formats/agent-buffer.md. (Logs never use it: the log file is their buffer.)
+  # Where payloads that do not fit in the memory queue are kept on disk, and where those still
+  # queued at SIGTERM are kept for the next start. Empty is memory only. One directory per endpoint
+  # under it; see docs/formats/agent-buffer.md. (Logs never use it: the log file is their buffer.)
   # buffer_path: /var/lib/ozymandias-agent/buffer
   # Cap per endpoint spool; past it the oldest data is dropped and counted
   # (ozy.agent.forwarder.dropped). 0 is the default, 512 MiB; otherwise at least 16 MiB.
@@ -112,36 +107,30 @@ forwarder:
 # receives. Their output goes straight to the forwarder (it is one value per
 # series per run already) with the host tag and `tags` added.
 collectors:
-  # How often a collector runs unless it sets its own interval. Whole seconds,
-  # at least 1s: a count's interval is whole seconds on the wire. Each
-  # collector starts at a random point in its first interval, so several on
-  # the same interval do not all fire together.
+  # How often a collector runs unless it sets its own interval. Whole seconds, at least 1s: a
+  # count's interval is whole seconds on the wire. Each collector starts at a random point in its
+  # first interval, so several on the same interval do not all fire together.
   interval: 15s
-  # One run of one collector is cancelled after this (and never outlives its
-  # interval). What it had read by then is still sent. A timeout is counted
-  # in ozy.agent.collector.timeouts, and the failure is logged once, not
-  # every run. On SIGTERM a running collector gets 2s to return, alongside
-  # http.shutdown_timeout rather than after it, so a slow one costs no extra
-  # stop time.
+  # One run of one collector is cancelled after this (and never outlives its interval). What it had
+  # read by then is still sent. A timeout is counted in ozy.agent.collector.timeouts, and the
+  # failure is logged once, not every run. On SIGTERM a running collector gets 2s to return,
+  # alongside http.shutdown_timeout rather than after it, so a slow one costs no extra stop time.
   timeout: 10s
 
-  # The machine the agent runs on (system.*: CPU, load, memory, swap, disks,
-  # disk I/O, network, uptime). In compose that is the Docker VM, not the Mac
-  # — except network, which is per network namespace: there, system.net.* is
-  # the agent container's own traffic (container.net.* has each container's).
-  # `make dev` runs the agent natively and reports the Mac.
+  # The machine the agent runs on (system.*: CPU, load, memory, swap, disks, disk I/O, network,
+  # uptime). In compose that is the Docker VM, not the Mac — except network, which is per network
+  # namespace: there, system.net.* is the agent container's own traffic (container.net.* has each
+  # container's). `make dev` runs the agent natively and reports the Mac.
   host:
     enabled: true
     # 0 means collectors.interval.
     interval: 0s
-    # Network interfaces not to report, as regular expressions. The default
-    # skips macOS's virtual interfaces (VPN tunnels, AirDrop, the internal
-    # Apple Silicon NICs), each worth eight series of near-zero rates, and
-    # Docker's on Linux (a randomly named veth per container, and the bridges,
-    # whose traffic the real NIC counts already). Setting
-    # this replaces the default; conf.d fragments append to it. Set it here,
-    # not in the environment, which splits lists on commas and would cut a
-    # {m,n} quantifier in two.
+    # Network interfaces not to report, as regular expressions. The default skips macOS's virtual
+    # interfaces (VPN tunnels, AirDrop, the internal Apple Silicon NICs), each worth eight series of
+    # near-zero rates, and Docker's on Linux (a randomly named veth per container, and the bridges,
+    # whose traffic the real NIC counts already). Setting this replaces the default; conf.d
+    # fragments append to it. Set it here, not in the environment, which splits lists on commas and
+    # would cut a {m,n} quantifier in two.
     exclude_interfaces:
       - ^(utun|awdl|llw|anpi|gif|stf)[0-9]+$
       - ^(veth[0-9a-f]+|docker0|br-[0-9a-f]+)$
@@ -160,23 +149,20 @@ collectors:
     # Stats are one-shot (one sample each; CPU % is taken between runs), so
     # a request is quick and a run's length grows only with a busy daemon.
     max_concurrency: 8
-    # Most distinct container_name values the agent reports; the rest become
-    # "other" and ozy.agent.docker.container_names_folded counts the folds. A name
-    # is a tag, and Docker mints a new generated one (admiring_allen) per
-    # unnamed `docker run`, so without a bound they bury container.* over
-    # time. Names a container_name_rewrite rule groups do not count. Names
-    # admitted stay admitted until the agent restarts. 0 means unlimited.
+    # Most distinct container_name values the agent reports; the rest become "other" and
+    # ozy.agent.docker.container_names_folded counts the folds. A name is a tag, and Docker mints a
+    # new generated one (admiring_allen) per unnamed `docker run`, so without a bound they bury
+    # container.* over time. Names a container_name_rewrite rule groups do not count. Names admitted
+    # stay admitted until the agent restarts. 0 means unlimited.
     max_container_names: 200
-    # Rename matching containers (the whole name becomes replace, which may
-    # use the match's groups, ${1}) before the name becomes a tag, and drop
-    # their container_id: for containers that are many and short-lived by
-    # design (a sandbox per job), which would otherwise be a series each.
-    # Same-named containers become one series: amounts summed, uptime and
-    # memory limit the largest (CPU and rates only over containers seen on
-    # the previous run too; docs/metrics-catalog.md). First match wins; conf.d fragments append.
-    # This stack's own throwaway containers (make up's socket-group probe,
-    # smoke's test containers) keep their names but drop container_id, so
-    # each run adds to the same series instead of minting new ones.
+    # Rename matching containers (the whole name becomes replace, which may use the match's groups,
+    # ${1}) before the name becomes a tag, and drop their container_id: for containers that are many
+    # and short-lived by design (a sandbox per job), which would otherwise be a series each.
+    # Same-named containers become one series: amounts summed, uptime and memory limit the largest
+    # (CPU and rates only over containers seen on the previous run too; docs/metrics-catalog.md).
+    # First match wins; conf.d fragments append. This stack's own throwaway containers (make up's
+    # socket-group probe, smoke's test containers) keep their names but drop container_id, so each
+    # run adds to the same series instead of minting new ones.
     container_name_rewrite:
       - match: ^(ozymandias-gid-probe|ozy-smoke-[a-z]+)$
         replace: ${1}
@@ -198,13 +184,11 @@ collectors:
     autodiscovery_network: ozymandias
 
   # Checks: collectors you configure, one per instance. Every instance takes
-  # the common settings `name` (instances of one check need distinct names;
-  # the collector tag becomes <check>:<name>, and every metric is tagged
-  # instance:<name> so that instances do not overwrite each other's series),
-  # `interval` (default collectors.interval) and `tags`, plus the check's
-  # own. An unknown check
-  # or setting fails startup. conf.d fragments append instances. The shipped
-  # checks and their settings are in docs/operations.md.
+  # the common settings `name` (instances of one check need distinct names; the collector tag
+  # becomes <check>:<name>, and every metric is tagged instance:<name> so that instances do not
+  # overwrite each other's series), `interval` (default collectors.interval) and `tags`, plus the
+  # check's own. An unknown check or setting fails startup. conf.d fragments append instances. The
+  # shipped checks and their settings are in docs/operations.md.
   checks: {}
   # checks:
   #   http_check:
@@ -213,12 +197,11 @@ collectors:
   #         url: https://example.com/
   #         tags: [team:web]
 
-# Value of the `host` tag on everything this agent sends. Empty means the OS
-# hostname — set it explicitly in a container, where that is a random id. The
-# same rule as ozyd's `hostname`: a name that cannot be a tag (a comma,
-# surrounding whitespace, a trailing ':', over 195 bytes) fails startup
-# (exit 2), and so does an empty one when the OS has no usable name (exit 1).
-# `make up` and `make dev` set it from scripts/hostname.sh, overriding this.
+# Value of the `host` tag on everything this agent sends. Empty means the OS hostname — set it
+# explicitly in a container, where that is a random id. The same rule as ozyd's `hostname`: a name
+# that cannot be a tag (a comma, surrounding whitespace, a trailing ':', over 195 bytes) fails
+# startup (exit 2), and so does an empty one when the OS has no usable name (exit 1). `make up` and
+# `make dev` set it from scripts/hostname.sh, overriding this.
 hostname: ""
 
 # Tags added to everything this agent sends. conf.d fragments append to this
@@ -227,9 +210,8 @@ tags: []
 # tags:
 #   - env:dev
 
-# Directory of per-app fragments (see the header). Relative to the working
-# directory. A missing directory simply means "no fragments". Cannot be set
-# from inside a fragment.
+# Directory of per-app fragments (see the header). Relative to the working directory. A missing
+# directory simply means "no fragments". Cannot be set from inside a fragment.
 confd_path: ./deploy/agent.d
 
 log:
@@ -244,10 +226,9 @@ logs:
   # opens no log streams. (The compose stack turns it on in agent.d/logs.yaml; a
   # setting may be defined in only one file, so it is not written here.)
   # enabled: false
-  # Where read positions are kept between restarts, written atomically. Empty
-  # keeps them in memory, so a restart starts each source over from its
-  # start_position. Offsets are committed only after ozyd has accepted the lines
-  # (at-least-once: a crash can repeat lines, never skip them).
+  # Where read positions are kept between restarts, written atomically. Empty keeps them in memory,
+  # so a restart starts each source over from its start_position. Offsets are committed only after
+  # ozyd has accepted the lines (at-least-once: a crash can repeat lines, never skip them).
   # registry_path: /var/lib/ozymandias-agent/registry.json
   # How often globs and the container list are rescanned, and open files read.
   # Polling, not inotify: file events do not cross the bind mounts the agent
@@ -256,10 +237,9 @@ logs:
   poll_interval: 1s
   # Most logs in one request (the wire limit is 1000).
   # batch_logs: 1000
-  # Follow every container that is not excluded or opted out, not only those a
-  # source selects. A container can always opt out with ozy.logs.enabled=false,
-  # and opt in (or configure itself) with ozy.logs.{enabled,source,service,
-  # multiline_start,tags} labels, with no agent config at all.
+  # Follow every container that is not excluded or opted out, not only those a source selects. A
+  # container can always opt out with ozy.logs.enabled=false, and opt in (or configure itself) with
+  # ozy.logs.{enabled,source,service, multiline_start,tags} labels, with no agent config at all.
   # container_collect_all: false
   #
   # sources: each is one `type: file` or `type: docker`. Per-app sources belong

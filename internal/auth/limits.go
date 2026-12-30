@@ -61,9 +61,8 @@ type bucket struct {
 	at       time.Time
 }
 
-// newBucket returns a full bucket, or nil for rate 0 (unlimited). capacity is
-// at least minCap: a bucket smaller than the largest single request could never
-// admit it, however long it waited.
+// newBucket returns a full bucket, or nil for rate 0 (unlimited). capacity is at least minCap: a
+// bucket smaller than the largest single request could never admit it, however long it waited.
 func newBucket(rate, minCap float64, now time.Time) *bucket {
 	if rate <= 0 {
 		return nil

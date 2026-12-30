@@ -1,14 +1,12 @@
 /**
- * Node HTTP server integration: one `http.request` span and the request
- * metrics per request, as Connect-style middleware (Express, Connect, or a
- * plain `node:http` handler).
+ * Node HTTP server integration: one `http.request` span and the request metrics per request, as
+ * Connect-style middleware (Express, Connect, or a plain `node:http` handler).
  *
- * Why middleware and not patching `http.Server`: the same reason as next.ts.
- * There is no require hook in this SDK, and an app adds one line
- * (`app.use(traceRequests())`) where a patch would have to guess which server
- * is the app's. The middleware speaks Node's `IncomingMessage` /
- * `ServerResponse`, so it does not import Express; it only reads the two
- * fields Express adds to the request (`route`, `baseUrl`) when they exist.
+ * Why middleware and not patching `http.Server`: the same reason as next.ts. There is no require
+ * hook in this SDK, and an app adds one line (`app.use(traceRequests())`) where a patch would have
+ * to guess which server is the app's. The middleware speaks Node's `IncomingMessage` /
+ * `ServerResponse`, so it does not import Express; it only reads the two fields Express adds to the
+ * request (`route`, `baseUrl`) when they exist.
  *
  * Mental model, the same as the Python ASGI/WSGI middlewares:
  *
@@ -29,18 +27,16 @@
  * tags `route`, `method`, `status`, `status_class`: the names and tags the
  * Python middlewares emit, so one dashboard reads both.
  *
- * **The bound on `route`.** Express keeps the *matched text* of a mount, not
- * its pattern: under `app.use("/:org/users", users)` the base is
- * `/acme/users`. A parameter value is put back as `:name` when Express still
- * lists it in `req.params` (a router with `mergeParams`), and the rest goes
- * through {@link normalizePath}, which turns ids into `:id`; a slug in a mount
- * path can survive both. So each middleware also caps the number of distinct
- * routes it reports (`maxRoutes`, default 200): past it, a new route is
- * reported as `other`. A tag is a series, and an unbounded one is a bill.
+ * **The bound on `route`.** Express keeps the *matched text* of a mount, not its pattern: under
+ * `app.use("/:org/users", users)` the base is `/acme/users`. A parameter value is put back as
+ * `:name` when Express still lists it in `req.params` (a router with `mergeParams`), and the rest
+ * goes through {@link normalizePath}, which turns ids into `:id`; a slug in a mount path can
+ * survive both. So each middleware also caps the number of distinct routes it reports (`maxRoutes`,
+ * default 200): past it, a new route is reported as `other`. A tag is a series, and an unbounded
+ * one is a bill.
  *
- * Errors: Express answers a thrown handler error with a 500 page and the
- * middleware never sees the error. {@link traceErrors}, added after the
- * routes, records it so the span names it.
+ * Errors: Express answers a thrown handler error with a 500 page and the middleware never sees the
+ * error. {@link traceErrors}, added after the routes, records it so the span names it.
  *
  * Rejected alternative: patching Express's router (dd-trace's approach), which
  * does recover the mount pattern. It needs a require hook and tracks Express
@@ -171,9 +167,7 @@ function statusOf(res: ServerResponse): number {
  * sees. Add it first, so it times everything after it:
  *
  * ```ts
- * app.use(traceRequests({ excludePaths: ["/healthz"] }));
- * // ...routes...
- * app.use(traceErrors());
+ * app.use(traceRequests({ excludePaths: ["/healthz"] })); // ...routes... app.use(traceErrors());
  * ```
  *
  * For a plain `node:http` server: `(req, res) => mw(req, res, () => handler(req, res))`.

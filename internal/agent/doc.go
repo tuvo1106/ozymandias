@@ -13,7 +13,6 @@
 //     moves on. Retries, buffering and a slow or dead server are the agent's
 //     problem, never the app's.
 //
-// The subpackages are the agent's pipeline stages; this package wires them
-// together and owns the agent's own HTTP listener: trace intake, GET /healthz
-// and GET /debug/vars.
+// The subpackages are the agent's pipeline stages; this package wires them together and owns the
+// agent's own HTTP listener: trace intake, GET /healthz and GET /debug/vars.
 package agent

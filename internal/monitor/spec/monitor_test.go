@@ -240,8 +240,7 @@ func TestRecipients(t *testing.T) {
 	}
 }
 
-// A mention inside a condition would be
-// sent for every status while reading as if it were not.
+// A mention inside a condition would be sent for every status while reading as if it were not.
 func TestConditionalMentionsAreRefused(t *testing.T) {
 	for _, tmpl := range []string{
 		"{{if .IsAlert}}@pager{{end}}",
@@ -258,9 +257,8 @@ func TestConditionalMentionsAreRefused(t *testing.T) {
 	}
 }
 
-// `@handle` straight after an action is ambiguous
-// (the action may print anything, or nothing, and a comment may be trimmed),
-// so it is refused with both ways out.
+// `@handle` straight after an action is ambiguous (the action may print anything, or nothing, and a
+// comment may be trimmed), so it is refused with both ways out.
 func TestMentionAfterAnAction(t *testing.T) {
 	for tmpl, want := range map[string]string{
 		`owner {{.Group.owner}}{{"@"}}example.com @log`: "log", // the literal-@ escape

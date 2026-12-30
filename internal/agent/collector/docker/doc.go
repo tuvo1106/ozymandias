@@ -5,26 +5,23 @@
 //
 // # Two sources, because polling misses things
 //
-// The [Collector] polls: every interval it lists the running containers and
-// asks the daemon for each one's stats. That is the right shape for levels
-// (memory, pids) and for rates computed from cumulative counters (network,
-// block I/O, throttling), but a container that lives two seconds starts and
-// dies between two polls and is never seen. The [Watcher] follows the event
-// stream instead, where every start and die is delivered, and turns each die
-// into container.exits and container.lifetime. Its samples go to the statsd
-// aggregator, which is built for values that arrive one at a time at any
-// moment; the collector's go through the scheduler, one value per series
-// per run.
+// The [Collector] polls: every interval it lists the running containers and asks the daemon for
+// each one's stats. That is the right shape for levels (memory, pids) and for rates computed from
+// cumulative counters (network, block I/O, throttling), but a container that lives two seconds
+// starts and dies between two polls and is never seen. The [Watcher] follows the event stream
+// instead, where every start and die is delivered, and turns each die into container.exits and
+// container.lifetime. Its samples go to the statsd aggregator, which is built for values that
+// arrive one at a time at any moment; the collector's go through the scheduler, one value per
+// series per run.
 //
 // # Tags, and keeping them few
 //
-// A container is tagged by name, short id, image name and tag, and its
-// compose project and service. Each distinct set is a series, so containers
-// that are many and short-lived by design (a sandbox per job) would bury a
-// metric under one series each. A [Rewrite] folds them into one name and
-// drops the id; containers that end up with the same tags are combined —
-// amounts summed, uptime and the memory limit the largest — rather than
-// sent as duplicate points that would overwrite each other.
+// A container is tagged by name, short id, image name and tag, and its compose project and service.
+// Each distinct set is a series, so containers that are many and short-lived by design (a sandbox
+// per job) would bury a metric under one series each. A [Rewrite] folds them into one name and
+// drops the id; containers that end up with the same tags are combined — amounts summed, uptime and
+// the memory limit the largest — rather than sent as duplicate points that would overwrite each
+// other.
 //
 // # Choices worth knowing
 //

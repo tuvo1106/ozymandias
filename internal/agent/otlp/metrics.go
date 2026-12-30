@@ -263,8 +263,7 @@ func (p process) tags() []string {
 	return tags
 }
 
-// sample maps one point. ok is false for one that says nothing new, which is not an
-// error.
+// sample maps one point. ok is false for one that says nothing new, which is not an error.
 func (m *mapper) sample(p *point, resource [sha256.Size]byte, s *streams, now time.Time) (out aggregator.Sample, ok bool, err error) {
 	if _, valid := wire.NormalizeMetricName(p.metric); !valid {
 		return out, false, fmt.Errorf("not a usable metric name")

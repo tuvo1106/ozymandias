@@ -25,8 +25,7 @@ import (
 
 // Options configures a Forwarder. Zero values get the documented defaults.
 type Options struct {
-	// URL is ozyd's base URL; series go to URL + "/v1/series" and
-	// sketches to URL + "/v1/sketches".
+	// URL is ozyd's base URL; series go to URL + "/v1/series" and sketches to URL + "/v1/sketches".
 	URL string
 	// Client does the HTTP. Default: a client with Timeout.
 	Client *http.Client
@@ -45,11 +44,10 @@ type Options struct {
 	// MaxQueueBytes bounds the compressed payloads held for retry. When a
 	// new payload doesn't fit, the oldest are dropped. Default 64 MiB.
 	MaxQueueBytes int
-	// BufferDir, if set, is where payloads that do not fit in memory are
-	// spilled, and where the ones still queued at shutdown are kept for the
-	// next start: one spool per endpoint under it. Empty is memory only. A
-	// buffer that cannot be opened is logged and the agent carries on without
-	// it (ozy.agent.forwarder.spool_enabled reads 0).
+	// BufferDir, if set, is where payloads that do not fit in memory are spilled, and where the
+	// ones still queued at shutdown are kept for the next start: one spool per endpoint under it.
+	// Empty is memory only. A buffer that cannot be opened is logged and the agent carries on
+	// without it (ozy.agent.forwarder.spool_enabled reads 0).
 	BufferDir string
 	// MaxDiskBytes caps each endpoint's spool; past it the oldest segments are
 	// dropped. Default 512 MiB.
@@ -62,18 +60,16 @@ type Options struct {
 	Rand                   *rand.Rand            // jitter; default randomly seeded
 }
 
-// Forwarder delivers series to ozyd at least once per payload, as long
-// as the payload fits in memory: every payload is retried until it succeeds
-// or is dropped by the memory cap. Delivery is still at-most-once end to end
-// — statsd over UDP already lost what it lost — and the agent never blocks a
-// caller waiting for the network.
+// Forwarder delivers series to ozyd at least once per payload, as long as the payload fits in
+// memory: every payload is retried until it succeeds or is dropped by the memory cap. Delivery is
+// still at-most-once end to end — statsd over UDP already lost what it lost — and the agent never
+// blocks a caller waiting for the network.
 type Forwarder struct {
 	opts Options
 	// The two intake hops. See [endpoint] on why they share a queue.
 	series, sketches, spans endpoint
-	// spools is the disk buffer by endpoint key, nil entries if disabled.
-	// diskHead is each spool's oldest payload, loaded for sending: it carries
-	// the retry state a record on disk cannot.
+	// spools is the disk buffer by endpoint key, nil entries if disabled. diskHead is each spool's
+	// oldest payload, loaded for sending: it carries the retry state a record on disk cannot.
 	spools   map[string]*spool.Spool
 	diskHead map[string]*payload
 
@@ -95,8 +91,7 @@ type Forwarder struct {
 	spooled, spoolErrors             *selfmetrics.Counter
 }
 
-// payload is one gzip'd request body, the endpoint it belongs to, and its
-// retry state.
+// payload is one gzip'd request body, the endpoint it belongs to, and its retry state.
 type payload struct {
 	ep       string // endpoint key: series, sketches or spans
 	url      string
@@ -220,10 +215,9 @@ func (f *Forwarder) openSpools() {
 	})
 }
 
-// Submit encodes series into payloads and queues them. It never blocks on the
-// network; with a disk buffer it can wait on a disk write, but only when the
-// memory queue is full (see spillLocked). It is safe to call from the
-// aggregator's flush loop.
+// Submit encodes series into payloads and queues them. It never blocks on the network; with a disk
+// buffer it can wait on a disk write, but only when the memory queue is full (see spillLocked). It
+// is safe to call from the aggregator's flush loop.
 func (f *Forwarder) Submit(series []wire.Series) {
 	payloads, err := encode(f, f.series, series, func(s *wire.Series) string { return s.Metric })
 	if err != nil {
@@ -358,8 +352,7 @@ func (f *Forwarder) signal() {
 	}
 }
 
-// Start runs the send loop in a goroutine owned by the Forwarder until
-// Shutdown.
+// Start runs the send loop in a goroutine owned by the Forwarder until Shutdown.
 func (f *Forwarder) Start() { go f.loop() }
 
 // loop sends the oldest ready payload, one request at a time. One in-flight
@@ -486,8 +479,7 @@ func (f *Forwarder) loadDiskHead(ep string) (h *payload, readFailed bool) {
 	return h, false
 }
 
-// diskRetry is how long the send loop waits before reading a spool again after
-// a read that failed.
+// diskRetry is how long the send loop waits before reading a spool again after a read that failed.
 const diskRetry = time.Second
 
 func (f *Forwarder) endpointURL(ep string) string {
@@ -650,12 +642,10 @@ func parseRetryAfter(v string) time.Duration {
 	return time.Duration(s) * time.Second
 }
 
-// Shutdown stops the send loop — cancelling any request in flight — and
-// makes one final attempt at everything still queued, ignoring backoff,
-// until ctx expires. What can't be sent in time is written to the disk buffer
-// when there is one (and kept for the next start), and otherwise dropped and
-// counted: an agent that won't exit is worse than one that loses its last few
-// seconds.
+// Shutdown stops the send loop — cancelling any request in flight — and makes one final attempt at
+// everything still queued, ignoring backoff, until ctx expires. What can't be sent in time is
+// written to the disk buffer when there is one (and kept for the next start), and otherwise dropped
+// and counted: an agent that won't exit is worse than one that loses its last few seconds.
 func (f *Forwarder) Shutdown(ctx context.Context) error {
 	f.cancel()
 	<-f.done

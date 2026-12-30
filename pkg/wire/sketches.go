@@ -8,8 +8,7 @@ import (
 	"strconv"
 )
 
-// KindDistribution is the type recorded for a metric that arrives on
-// /v1/sketches (§D).
+// KindDistribution is the type recorded for a metric that arrives on /v1/sketches (§D).
 //
 // It never appears in a /v1/series body — the endpoint says what the payload
 // is, so a `type` field would only be a second, disagreeing source of truth —
@@ -36,15 +35,13 @@ const (
 const (
 	// MaxSketchesPerRequest bounds one body; the forwarder splits.
 	MaxSketchesPerRequest = 5000
-	// MaxBinsPerSketch bounds the buckets one sketch may carry, per sign.
-	// It is the sketch implementation's own cap: a payload wider than that
-	// was not produced by any agent, and decoding it would allocate for
-	// buckets the store would immediately collapse. (internal/sketch pins
-	// the two together in a test.)
+	// MaxBinsPerSketch bounds the buckets one sketch may carry, per sign. It is the sketch
+	// implementation's own cap: a payload wider than that was not produced by any agent, and
+	// decoding it would allocate for buckets the store would immediately collapse. (internal/sketch
+	// pins the two together in a test.)
 	MaxBinsPerSketch = 2048
-	// MaxPointsPerSketchSeries bounds the buckets one series may carry in one
-	// request. An agent flushing every 10s sends one, and catches up after an
-	// outage a few dozen at a time.
+	// MaxPointsPerSketchSeries bounds the buckets one series may carry in one request. An agent
+	// flushing every 10s sends one, and catches up after an outage a few dozen at a time.
 	MaxPointsPerSketchSeries = 1000
 )
 
@@ -93,11 +90,10 @@ func (b *SketchBin) UnmarshalJSON(data []byte) error {
 
 // Sketch is one DDSketch as it crosses the wire (§D).
 //
-// γ travels with every sketch rather than being deployment configuration,
-// because γ is what the bucket indices *mean*. Two agents configured with
-// different relative accuracies produce indices that look alike and are not,
-// and a receiver that assumed its own γ would merge them into a confident
-// wrong answer. Carrying it makes the mismatch detectable.
+// γ travels with every sketch rather than being deployment configuration, because γ is what the
+// bucket indices *mean*. Two agents configured with different relative accuracies produce indices
+// that look alike and are not, and a receiver that assumed its own γ would merge them into a
+// confident wrong answer. Carrying it makes the mismatch detectable.
 //
 // Count, Sum, Min and Max are exact — they are accumulated, not estimated —
 // and are what the `.count/.sum/.min/.max` series are written from.
@@ -120,8 +116,7 @@ type SketchPoint struct {
 	Sketch    Sketch `json:"sketch"`
 }
 
-// SketchSeries is one metric context and its sketches, as the agent flushes
-// them (§D).
+// SketchSeries is one metric context and its sketches, as the agent flushes them (§D).
 type SketchSeries struct {
 	Metric string   `json:"metric"`
 	Tags   []string `json:"tags"`
@@ -136,10 +131,9 @@ type SketchesPayload struct {
 	Sketches []SketchSeries `json:"sketches"`
 }
 
-// DecodeSketches parses a /v1/sketches body and validates each series on its
-// own (§D), exactly as [DecodeSeries] does for /v1/series: the valid ones come
-// back with canonical tags, the invalid ones as rejections, and the error is
-// reserved for a body that is not a sketch payload at all.
+// DecodeSketches parses a /v1/sketches body and validates each series on its own (§D), exactly as
+// [DecodeSeries] does for /v1/series: the valid ones come back with canonical tags, the invalid
+// ones as rejections, and the error is reserved for a body that is not a sketch payload at all.
 func DecodeSketches(body []byte, opts DecodeOptions) ([]SketchSeries, []Rejection, error) {
 	var raw struct {
 		Sketches []json.RawMessage `json:"sketches"`

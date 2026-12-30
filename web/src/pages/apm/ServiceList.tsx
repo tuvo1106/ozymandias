@@ -3,10 +3,9 @@ import { ApmHeader, BTN, ErrorNote, useApmState } from "./ApmShell";
 import { RedTable } from "./RedTable";
 
 /**
- * The APM landing page: one RED row per service and entry-span kind.
- * Computed from the agent's `trace.*` metrics, which count every span before
- * sampling, so the table is exact even when the trace store keeps one trace
- * in ten (docs/api.md, "Tracing (APM)").
+ * The APM landing page: one RED row per service and entry-span kind. Computed from the agent's
+ * `trace.*` metrics, which count every span before sampling, so the table is exact even when the
+ * trace store keeps one trace in ten (docs/api.md, "Tracing (APM)").
  */
 export function ServiceList() {
   const { state, update } = useApmState();

@@ -5,9 +5,8 @@ import { Layout } from "./Layout";
 import { Providers } from "./Providers";
 
 /**
- * The route table. Pages are loaded lazily, so charting code (uPlot) is only downloaded by the pages
- * that draw charts. Kept separate from the router instance so tests can
- * mount it in memory.
+ * The route table. Pages are loaded lazily, so charting code (uPlot) is only downloaded by the
+ * pages that draw charts. Kept separate from the router instance so tests can mount it in memory.
  */
 export const routes: RouteObject[] = [
   {
@@ -27,10 +26,9 @@ export const routes: RouteObject[] = [
             index: true,
             lazy: async () => ({ Component: (await import("../pages/dashboards/DashboardsIndex")).DashboardsIndex }),
           },
-          // Before ":id", so a service dashboard is not read as a dashboard
-          // whose id is the word "service" — react-router prefers the more
-          // specific static segment, and this ordering makes that visible
-          // rather than relying on it.
+          // Before ":id", so a service dashboard is not read as a dashboard whose id is the word
+          // "service" — react-router prefers the more specific static segment, and this ordering
+          // makes that visible rather than relying on it.
           {
             path: "service/:name",
             lazy: async () => ({ Component: (await import("../pages/dashboards/DashboardPage")).ServiceDashboardPage }),

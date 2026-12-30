@@ -319,9 +319,8 @@ func equalLines(a, b []string) bool {
 	return true
 }
 
-// dashboard builds a store of nSeries series of one metric and the queries a
-// widget grid would ask of them: several questions about one selection, which is
-// the shape [Evaluator.Batch] exists for.
+// dashboard builds a store of nSeries series of one metric and the queries a widget grid would ask
+// of them: several questions about one selection, which is the shape [Evaluator.Batch] exists for.
 func dashboard(nSeries int) (*Evaluator, []Request) {
 	var data []tsdb.SeriesSamples
 	for i := 0; i < nSeries; i++ {

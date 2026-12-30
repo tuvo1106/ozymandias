@@ -9,9 +9,8 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// LogStore is where accepted logs go (implemented by internal/logstore). Append
-// returns nil only once the batch is durable: the agent commits its file offsets
-// on this answer.
+// LogStore is where accepted logs go (implemented by internal/logstore). Append returns nil only
+// once the batch is durable: the agent commits its file offsets on this answer.
 type LogStore interface {
 	Append(ctx context.Context, logs []wire.Log) error
 }

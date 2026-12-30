@@ -507,9 +507,8 @@ func TestCodec_DecoderRefusesToInflatePastTheCap(t *testing.T) {
 	}
 }
 
-// forEachVersion runs a chunk test once per supported format version, writing
-// new chunks in that version, so the v1 layout is held to every property the
-// current one is and cannot rot unnoticed.
+// forEachVersion runs a chunk test once per supported format version, writing new chunks in that
+// version, so the v1 layout is held to every property the current one is and cannot rot unnoticed.
 func forEachVersion(t *testing.T, fn func(*testing.T)) {
 	t.Helper()
 	saved := newChunkVersion

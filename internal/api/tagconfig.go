@@ -27,9 +27,8 @@ type TagConfigStore interface {
 	Delete(ctx context.Context, metric string) error
 }
 
-// TagConfig serves the per-metric tag allow/deny rules, the lever for a metric
-// whose series count is exploding because of one tag (see internal/tagcfg for what a
-// rule does and costs).
+// TagConfig serves the per-metric tag allow/deny rules, the lever for a metric whose series count
+// is exploding because of one tag (see internal/tagcfg for what a rule does and costs).
 //
 //	GET    /api/v1/metrics/tag-config                  every rule
 //	PUT    /api/v1/metrics/tag-config                  {"metric","mode":"deny|allow","keys":[...]}

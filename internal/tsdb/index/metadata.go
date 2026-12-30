@@ -7,10 +7,9 @@ import "sort"
 // [Lookup] rather than over one index, for the same reason [Select] is — the
 // answers must not change when a series ages from the head into a block.
 //
-// All three are exhaustive scans of the key or value space. That is the honest
-// cost of an inverted index: it is built to answer "which series have this
-// tag", and "what tags are there" runs against the grain. Production systems
-// often keep a separate metadata store for exactly this.
+// All three are exhaustive scans of the key or value space. That is the honest cost of an inverted
+// index: it is built to answer "which series have this tag", and "what tags are there" runs against
+// the grain. Production systems often keep a separate metadata store for exactly this.
 
 // Metrics returns the indexed metric names with the given prefix, sorted.
 func Metrics(l Lookup, prefix string) []string {

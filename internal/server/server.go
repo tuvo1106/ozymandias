@@ -37,8 +37,7 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb/naive"
 )
 
-// Component is how ozyd identifies itself in health output and on its
-// self-metrics.
+// Component is how ozyd identifies itself in health output and on its self-metrics.
 const Component = "ozyd"
 
 // selfReportInterval is how often ozyd stores its own metrics. It
@@ -48,8 +47,7 @@ const selfReportInterval = 10 * time.Second
 // Files under data_dir.
 const (
 	metaFile = "meta.db"
-	// naiveFile is the naive SQLite store, selectable with
-	// storage.metric_store: naive.
+	// naiveFile is the naive SQLite store, selectable with storage.metric_store: naive.
 	naiveFile = "metrics-naive.db"
 	// tsdbDir holds the real store's wal/ and blocks/.
 	tsdbDir = "tsdb"
@@ -79,8 +77,7 @@ type Options struct {
 	// Hostname tags ozyd's own metrics when the config's hostname is
 	// empty. Default: os.Hostname, falling back to "ozyd".
 	Hostname func() (string, error)
-	// Getenv resolves notifier secrets (the *_env config fields). Default
-	// os.Getenv.
+	// Getenv resolves notifier secrets (the *_env config fields). Default os.Getenv.
 	Getenv func(string) string
 }
 
@@ -111,9 +108,8 @@ type Server struct {
 	dispatch *notify.Dispatcher
 }
 
-// New opens the stores under data_dir and builds the HTTP routes. It does
-// not listen; see Run. Call Close to release the stores of a server that
-// will not Run.
+// New opens the stores under data_dir and builds the HTTP routes. It does not listen; see Run. Call
+// Close to release the stores of a server that will not Run.
 func New(cfg config.Ozyd, opts Options) (*Server, error) {
 	if opts.Logger == nil {
 		opts.Logger = slog.Default()

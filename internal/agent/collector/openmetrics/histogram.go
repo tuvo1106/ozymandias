@@ -14,12 +14,10 @@ import (
 
 // Bucket is one histogram bucket: observations ≤ UpperBound.
 //
-// Count is cumulative in what [Family.Histograms] returns — the exposition
-// format's own convention, where each bucket counts everything at or below
-// its bound and the +Inf bucket equals the total — and per-bucket (the
-// observations in (previous bound, UpperBound]) in what [BucketDeltas]
-// returns. One type for both because they are the same shape and every
-// function says which it takes.
+// Count is cumulative in what [Family.Histograms] returns — the exposition format's own convention,
+// where each bucket counts everything at or below its bound and the +Inf bucket equals the total —
+// and per-bucket (the observations in (previous bound, UpperBound]) in what [BucketDeltas] returns.
+// One type for both because they are the same shape and every function says which it takes.
 type Bucket struct {
 	UpperBound float64
 	Count      float64
@@ -28,8 +26,7 @@ type Bucket struct {
 // Histogram is one series of a histogram family: the samples that share a
 // label set once `le` is set aside.
 type Histogram struct {
-	// Labels are the series' labels without `le`, in the order the first
-	// sample wrote them.
+	// Labels are the series' labels without `le`, in the order the first sample wrote them.
 	Labels []Label
 	// Key is LabelKey of Labels: the series' identity, computed once here
 	// for the grouping, so that a caller keeping state per series (the
@@ -45,12 +42,11 @@ type Histogram struct {
 // Histograms groups a histogram (or gaugehistogram) family's samples into
 // one Histogram per label set.
 //
-// A series with no +Inf bucket gets one: the format requires it, but a
-// missing one is easy to reconstruct — it is `_count` when that is present,
-// and otherwise the largest cumulative count seen, the only lower bound on
-// the total there is. `_created` samples are ignored; they say when the
-// series started, which [BucketDeltas] does not need because it detects a
-// restart from the counts themselves.
+// A series with no +Inf bucket gets one: the format requires it, but a missing one is easy to
+// reconstruct — it is `_count` when that is present, and otherwise the largest cumulative count
+// seen, the only lower bound on the total there is. `_created` samples are ignored; they say when
+// the series started, which [BucketDeltas] does not need because it detects a restart from the
+// counts themselves.
 func (f *Family) Histograms() ([]Histogram, error) {
 	var bucketSfx, sumSfx, countSfx string
 	switch f.Type {
@@ -123,16 +119,14 @@ func (f *Family) Histograms() ([]Histogram, error) {
 	return res, nil
 }
 
-// LabelKey is a label set's identity, with the label named skip left out
-// (pass "" to keep them all): names sorted, so `{a="1",b="2"}` and
-// `{b="2",a="1"}` are one series. The one definition of "same series" for
-// the parser's histogram grouping and for the openmetrics check's state,
-// which must agree.
+// LabelKey is a label set's identity, with the label named skip left out (pass "" to keep them
+// all): names sorted, so `{a="1",b="2"}` and `{b="2",a="1"}` are one series. The one definition of
+// "same series" for the parser's histogram grouping and for the openmetrics check's state, which
+// must agree.
 //
-// Each name and value is written with its length in front rather than
-// between separator bytes: the parser does not require valid UTF-8, so a
-// value may contain any byte, and with separators `{a="x<sep>b<sep>c"}`
-// could read as `{a="x",b="c"}`. A length prefix cannot be forged.
+// Each name and value is written with its length in front rather than between separator bytes: the
+// parser does not require valid UTF-8, so a value may contain any byte, and with separators
+// `{a="x<sep>b<sep>c"}` could read as `{a="x",b="c"}`. A length prefix cannot be forged.
 func LabelKey(labels []Label, skip string) string {
 	ls := make([]Label, 0, len(labels))
 	for _, l := range labels {
@@ -162,23 +156,20 @@ func LabelKey(labels []Label, skip string) string {
 // buckets into what happened between them: the observations that landed in
 // each bucket, per bucket (not cumulative), in cur's order.
 //
-// A target that restarted between scrapes starts its counters again from
-// zero, so the difference would be negative — or, worse, positive but small,
-// if it has already recounted past part of what it had. The rule is the one
-// Prometheus's rate() uses: if any cumulative count went down, the process
-// restarted, everything in cur happened since, and cur itself is the delta
-// (reset is then true). A change in the bucket layout (a redeploy with new
-// boundaries) is treated the same way, because the old counts cannot be
-// subtracted from buckets that no longer mean the same thing.
+// A target that restarted between scrapes starts its counters again from zero, so the difference
+// would be negative — or, worse, positive but small, if it has already recounted past part of what
+// it had. The rule is the one Prometheus's rate() uses: if any cumulative count went down, the
+// process restarted, everything in cur happened since, and cur itself is the delta (reset is then
+// true). A change in the bucket layout (a redeploy with new boundaries) is treated the same way,
+// because the old counts cannot be subtracted from buckets that no longer mean the same thing.
 //
 // With no previous scrape (prev nil) there is no delta — how much of cur
 // happened in the last interval and how much before is unknowable — so it
 // returns nil, false; the caller should skip that scrape.
 //
-// Per-bucket counts are never negative. Exporters read their buckets one at
-// a time without a lock, so a scrape can catch cumulative counts that dip
-// between adjacent buckets; each bucket's count is taken against the running
-// maximum below it, which keeps the total equal to the largest cumulative
+// Per-bucket counts are never negative. Exporters read their buckets one at a time without a lock,
+// so a scrape can catch cumulative counts that dip between adjacent buckets; each bucket's count is
+// taken against the running maximum below it, which keeps the total equal to the largest cumulative
 // count rather than inventing observations.
 func BucketDeltas(prev, cur []Bucket) (deltas []Bucket, reset bool) {
 	if prev == nil {
@@ -215,33 +206,27 @@ func decumulate(cum []Bucket) []Bucket {
 	return out
 }
 
-// Subdivisions is how many equal-width points ToSketch spreads one bucket's
-// count over.
+// Subdivisions is how many equal-width points ToSketch spreads one bucket's count over.
 const Subdivisions = 16
 
-// ErrNoFiniteBucket is returned by ToSketch when observations landed only in
-// the +Inf bucket of a histogram with no finite bound: there is no value at
-// all to put them at.
+// ErrNoFiniteBucket is returned by ToSketch when observations landed only in the +Inf bucket of a
+// histogram with no finite bound: there is no value at all to put them at.
 var ErrNoFiniteBucket = errors.New("openmetrics: observations only in +Inf, with no finite bucket to place them at")
 
-// ToSketch adds per-bucket counts (from [BucketDeltas]) to s, so that a
-// Prometheus histogram can be queried with the same p50…p99 aggregators as a
-// native distribution.
+// ToSketch adds per-bucket counts (from [BucketDeltas]) to s, so that a Prometheus histogram can be
+// queried with the same p50…p99 aggregators as a native distribution.
 //
-// A bucket only says that n observations fell somewhere in (lower, upper];
-// where is lost. This spreads them uniformly: n/[Subdivisions] at each of
-// the Subdivisions midpoints of the interval. Uniform because it is exactly
-// the assumption Prometheus's histogram_quantile() makes when it
-// interpolates linearly inside a bucket, so the two paths answer the same
-// question the same way and differ only by the sketch's own error — which
-// is the comparison M3's acceptance criteria ask for. Midpoints and not one
-// point per bucket because a single point would put every quantile inside a
+// A bucket only says that n observations fell somewhere in (lower, upper]; where is lost. This
+// spreads them uniformly: n/[Subdivisions] at each of the Subdivisions midpoints of the interval.
+// Uniform because it is exactly the assumption Prometheus's histogram_quantile() makes when it
+// interpolates linearly inside a bucket, so the two paths answer the same question the same way and
+// differ only by the sketch's own error — which is the comparison M3's acceptance criteria ask for.
+// Midpoints and not one point per bucket because a single point would put every quantile inside a
 // busy bucket at the same value.
 //
-// The error is bounded by the bucket, not by the sketch: a quantile's true
-// value lies in the bucket where its rank falls, and the estimate is within
-// that bucket's width (plus width/(2·Subdivisions) for the spreading, plus
-// the sketch's relative error α). Coarse buckets mean coarse quantiles; no
+// The error is bounded by the bucket, not by the sketch: a quantile's true value lies in the bucket
+// where its rank falls, and the estimate is within that bucket's width (plus width/(2·Subdivisions)
+// for the spreading, plus the sketch's relative error α). Coarse buckets mean coarse quantiles; no
 // interpolation recovers what the exporter never recorded.
 //
 // The bounds without a neighbour, following histogram_quantile():

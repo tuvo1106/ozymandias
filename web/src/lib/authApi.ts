@@ -1,7 +1,6 @@
 /**
- * Login for an ozyd that has auth on (ADR-0059). With auth off the session
- * endpoint does not exist, which is how the UI tells the two apart: absent means
- * "no login needed", not "broken".
+ * Login for an ozyd that has auth on (ADR-0059). With auth off the session endpoint does not exist,
+ * which is how the UI tells the two apart: absent means "no login needed", not "broken".
  */
 
 /** Fired when an API call is answered 401: the session ended, or never began. */
@@ -14,11 +13,10 @@ export interface Session {
 }
 
 /**
- * Asks whether this browser needs to log in. Anything other than a well-formed
- * 200 (a 404 from an ozyd with auth off, a network error, a body that is not a
- * session) is `null`: the UI then shows the app and lets individual calls fail
- * as they would, rather than putting a login form in front of a server that
- * has no login.
+ * Asks whether this browser needs to log in. Anything other than a well-formed 200 (a 404 from an
+ * ozyd with auth off, a network error, a body that is not a session) is `null`: the UI then shows
+ * the app and lets individual calls fail as they would, rather than putting a login form in front
+ * of a server that has no login.
  */
 export async function fetchSession(): Promise<Session | null> {
   try {
@@ -35,10 +33,9 @@ export async function fetchSession(): Promise<Session | null> {
 }
 
 /**
- * Asks the server whether the session is still good and, if not, tells the login
- * gate. For failures that carry no status: an EventSource error is just an
- * event, so a tail cut off by an expired session looks like a dropped connection
- * until something asks.
+ * Asks the server whether the session is still good and, if not, tells the login gate. For failures
+ * that carry no status: an EventSource error is just an event, so a tail cut off by an expired
+ * session looks like a dropped connection until something asks.
  */
 export async function notifyIfLoggedOut(): Promise<void> {
   const s = await fetchSession();

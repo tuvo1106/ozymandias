@@ -1,12 +1,11 @@
 /**
  * Time-range math for every time-scoped view.
  *
- * A range is either *relative* ("the last 1h", which slides forward as time
- * passes) or *absolute* (two fixed instants). Relative ranges are what make a
- * view "live": they are stored as the preset name, never as resolved numbers,
- * and are resolved against the clock only at the moment a request is made. If
- * the URL held resolved from/to instead, auto-refresh would re-fetch the same
- * frozen window forever and a shared link would show stale data.
+ * A range is either *relative* ("the last 1h", which slides forward as time passes) or *absolute*
+ * (two fixed instants). Relative ranges are what make a view "live": they are stored as the preset
+ * name, never as resolved numbers, and are resolved against the clock only at the moment a request
+ * is made. If the URL held resolved from/to instead, auto-refresh would re-fetch the same frozen
+ * window forever and a shared link would show stale data.
  *
  * Everything here is pure: the current time is always an argument, so tests
  * pin it instead of mocking the clock.
@@ -54,9 +53,8 @@ export function isRangePreset(s: string): s is RangePreset {
 }
 
 /**
- * Turns a range into concrete unix-second bounds. `nowMs` is injected (pass
- * `Date.now()`), and is floored to a whole second so two resolutions within
- * the same second produce the same request.
+ * Turns a range into concrete unix-second bounds. `nowMs` is injected (pass `Date.now()`), and is
+ * floored to a whole second so two resolutions within the same second produce the same request.
  */
 export function resolveTimeRange(range: TimeRange, nowMs: number): ResolvedRange {
   if (range.kind === "absolute") return { from: range.from, to: range.to };
@@ -84,9 +82,8 @@ export function toLocalInputValue(unixSeconds: number): string {
 }
 
 /**
- * Parses a `datetime-local` value (local time) back to unix seconds, or
- * returns undefined for anything that isn't one. The inverse of
- * toLocalInputValue for minute-aligned instants.
+ * Parses a `datetime-local` value (local time) back to unix seconds, or returns undefined for
+ * anything that isn't one. The inverse of toLocalInputValue for minute-aligned instants.
  */
 export function fromLocalInputValue(value: string): number | undefined {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value);

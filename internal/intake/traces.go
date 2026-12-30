@@ -15,9 +15,8 @@ type SpanStore interface {
 	Append(ctx context.Context, spans []wire.Span) error
 }
 
-// traces handles POST /v1/traces (§F). It does not trust the agent's normalizing: anything can
-// post here. After a store error the whole batch is resent, so the store's writes are
-// idempotent.
+// traces handles POST /v1/traces (§F). It does not trust the agent's normalizing: anything can post
+// here. After a store error the whole batch is resent, so the store's writes are idempotent.
 func (in *Intake) traces(w http.ResponseWriter, r *http.Request) {
 	if in.queued() && in.shedding(w, TopicTraces) {
 		return

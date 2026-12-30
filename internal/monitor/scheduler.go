@@ -52,8 +52,7 @@ type Evaluator interface {
 	Fetch(ctx context.Context, c *spec.Compiled, from, to time.Time) (eval.Data, error)
 }
 
-// Enqueuer receives committed notifications. Implemented by
-// *notify.Dispatcher.
+// Enqueuer receives committed notifications. Implemented by *notify.Dispatcher.
 type Enqueuer interface {
 	Enqueue(ctx context.Context, rows []meta.OutboxRow)
 }
@@ -95,12 +94,11 @@ type entry struct {
 
 // Scheduler runs monitors.
 //
-// One goroutine (Run) owns the schedule: it sleeps until the earliest monitor
-// is due, hands due monitors to a pool of Workers goroutines, and wakes early
-// when Reload is called. An evaluation still running when its monitor is due
-// again is not queued behind itself: that tick is skipped and counted
-// (ozy.monitor.eval_skipped), because a backlog of stale evaluations is worse
-// than one missing one.
+// One goroutine (Run) owns the schedule: it sleeps until the earliest monitor is due, hands due
+// monitors to a pool of Workers goroutines, and wakes early when Reload is called. An evaluation
+// still running when its monitor is due again is not queued behind itself: that tick is skipped and
+// counted (ozy.monitor.eval_skipped), because a backlog of stale evaluations is worse than one
+// missing one.
 type Scheduler struct {
 	opt Options
 	log *slog.Logger
@@ -154,10 +152,9 @@ func New(opt Options) *Scheduler {
 	return s
 }
 
-// Offset is a monitor's start offset within its interval: a hash of its uid
-// (or id), so two hundred monitors on a thirty-second interval spread across
-// the thirty seconds instead of all querying at :00 and :30. Stable across
-// restarts, so a monitor evaluates at the same phase every time.
+// Offset is a monitor's start offset within its interval: a hash of its uid (or id), so two hundred
+// monitors on a thirty-second interval spread across the thirty seconds instead of all querying at
+// :00 and :30. Stable across restarts, so a monitor evaluates at the same phase every time.
 func Offset(uid string, id int64, interval time.Duration) time.Duration {
 	h := fnv.New64a()
 	if uid == "" {
@@ -324,8 +321,7 @@ func (s *Scheduler) load(ctx context.Context, withStates bool) error {
 	return nil
 }
 
-// dispatchDue hands every due monitor to the pool and returns the earliest
-// next due time.
+// dispatchDue hands every due monitor to the pool and returns the earliest next due time.
 func (s *Scheduler) dispatchDue(now time.Time) time.Time {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -483,8 +479,7 @@ func (s *Scheduler) evalError(ctx context.Context, e *entry, row meta.MonitorRow
 	e.lastErr = msg
 }
 
-// notifications renders the message for one step and makes one outbox row per
-// notifier it mentions.
+// notifications renders the message for one step and makes one outbox row per notifier it mentions.
 func (s *Scheduler) notifications(c *spec.Compiled, row meta.MonitorRow, st groupStep, now, windowEnd time.Time) []meta.OutboxRow {
 	n := s.render(c, row, st.Group, st.Key, st.Res.From, st.Res.To, st.Value, st.Next.Since, now, windowEnd)
 	n.Reason = string(st.Res.Notify)
@@ -496,8 +491,7 @@ func (s *Scheduler) notifications(c *spec.Compiled, row meta.MonitorRow, st grou
 	return out
 }
 
-// render builds a notification. A template that fails still produces one, with the failure in
-// it.
+// render builds a notification. A template that fails still produces one, with the failure in it.
 func (s *Scheduler) render(c *spec.Compiled, row meta.MonitorRow, g spec.Group, key string, from, to state.Status,
 	value float64, since, now, windowEnd time.Time) notify.Notification {
 	if g == nil {
@@ -542,10 +536,9 @@ func (s *Scheduler) link(id int64, from, to time.Time) string {
 type Health struct {
 	Monitors    int           `json:"monitors"`
 	LastEvalAge time.Duration `json:"-"`
-	// Stalled means there are monitors to run (or the scheduler cannot even
-	// load them) and none has completed an evaluation for longer than
-	// stallAfter: the alerting is down, and every monitor's silence is now
-	// meaningless.
+	// Stalled means there are monitors to run (or the scheduler cannot even load them) and none has
+	// completed an evaluation for longer than stallAfter: the alerting is down, and every monitor's
+	// silence is now meaningless.
 	Stalled bool `json:"stalled"`
 	// Loading means the startup load is failing and being retried.
 	Loading bool `json:"loading"`
@@ -566,10 +559,9 @@ func (s *Scheduler) stallAfter() time.Duration {
 
 // Health reports whether evaluations are happening.
 //
-// Monitors counts the runnable ones: an entry whose stored definition no
-// longer compiles is never evaluated, and counting it would make an idle
-// scheduler look stalled forever. While the startup load keeps failing there
-// are no entries at all, so that case is reported separately: Loading, and
+// Monitors counts the runnable ones: an entry whose stored definition no longer compiles is never
+// evaluated, and counting it would make an idle scheduler look stalled forever. While the startup
+// load keeps failing there are no entries at all, so that case is reported separately: Loading, and
 // stalled once it has failed for as long as a stall takes.
 func (s *Scheduler) Health() Health {
 	s.mu.Lock()

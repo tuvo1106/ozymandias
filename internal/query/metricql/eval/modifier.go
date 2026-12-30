@@ -46,9 +46,8 @@ func applyModifiers(f frame, q *metricql.Query, g grid, kind wire.Kind, st *stat
 	return f, nil
 }
 
-// rateApplies refuses as_rate and as_count on a metric where the answer would
-// be a number with no meaning. Dividing a temperature by sixty is arithmetic,
-// not a rate.
+// rateApplies refuses as_rate and as_count on a metric where the answer would be a number with no
+// meaning. Dividing a temperature by sixty is arithmetic, not a rate.
 func rateApplies(q *metricql.Query, mod metricql.ModKind, kind wire.Kind) error {
 	switch kind {
 	case wire.KindCount, wire.KindRate:

@@ -27,10 +27,9 @@ const maxLookups = 500
 // TagValueReader is what template instantiation needs from the metric store:
 // the values a tag key takes on a metric.
 //
-// An interface, and this narrow, for the usual two reasons — a handler test
-// should not need a TSDB to prove that an unknown service is a 404, and the
-// dashboard endpoints have no business with the other six methods of
-// [tsdb.MetricStore] — Append least of all.
+// An interface, and this narrow, for the usual two reasons — a handler test should not need a TSDB
+// to prove that an unknown service is a 404, and the dashboard endpoints have no business with the
+// other six methods of [tsdb.MetricStore] — Append least of all.
 type TagValueReader interface {
 	TagValues(ctx context.Context, metric, key string, limit int) ([]string, error)
 }
@@ -53,16 +52,14 @@ type discovery struct {
 	// answer "is this a service?" and not something to serve as a list.
 	services  []string
 	truncated bool
-	// stopped names the budget that ran out, because the two mean different
-	// things to whoever reads the 404 that follows: "" for neither,
-	// stoppedServices for more services than the cap, stoppedLookups for more
-	// distinct metrics to ask about than the cap. Saying the wrong one sends an
-	// operator after a problem they do not have.
+	// stopped names the budget that ran out, because the two mean different things to whoever reads
+	// the 404 that follows: "" for neither, stoppedServices for more services than the cap,
+	// stoppedLookups for more distinct metrics to ask about than the cap. Saying the wrong one
+	// sends an operator after a problem they do not have.
 	stopped string
-	// unreadable names the rows that were dropped, so the response can say a
-	// template exists and could not be used — the same bargain
-	// [Dashboards.list] strikes, for the same reason: a hand-edited row should
-	// cost its own entry, not everybody's dashboards.
+	// unreadable names the rows that were dropped, so the response can say a template exists and
+	// could not be used — the same bargain [Dashboards.list] strikes, for the same reason: a
+	// hand-edited row should cost its own entry, not everybody's dashboards.
 	unreadable []int64
 }
 
@@ -168,8 +165,7 @@ func (d *Dashboards) isDistribution(metric string) bool {
 	return ok && m.Type == wire.KindDistribution
 }
 
-// ready answers 503 if this build has no metric store or registry: "no services" would be a
-// lie.
+// ready answers 503 if this build has no metric store or registry: "no services" would be a lie.
 func (d *Dashboards) ready(w http.ResponseWriter) bool {
 	if d.Values == nil || d.Types == nil {
 		writeError(w, http.StatusServiceUnavailable,

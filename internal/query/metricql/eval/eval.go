@@ -18,13 +18,11 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// Limits bound what one query may do. They exist because a query arrives from
-// whoever can reach the API, and the expensive part is reading series, not
-// parsing them.
+// Limits bound what one query may do. They exist because a query arrives from whoever can reach the
+// API, and the expensive part is reading series, not parsing them.
 const (
-	// MaxSeriesPerNode bounds the series one query node may select. The error
-	// names the two fixes — a narrower filter or a group-by — because the
-	// caller cannot see how many series a metric has.
+	// MaxSeriesPerNode bounds the series one query node may select. The error names the two fixes —
+	// a narrower filter or a group-by — because the caller cannot see how many series a metric has.
 	MaxSeriesPerNode = 1000
 	// MaxBuckets bounds the points per output line. No chart draws more, and
 	// every bucket costs memory per group.
@@ -42,9 +40,8 @@ type MetricTypes interface {
 
 // SketchReader is the part of internal/sketchstore the percentile path needs.
 //
-// Streaming, not a slice: the limit is on output buckets, and a week of one
-// series at a ten-second flush is sixty thousand sketches. Each is folded into
-// its bucket and dropped.
+// Streaming, not a slice: the limit is on output buckets, and a week of one series at a ten-second
+// flush is sixty thousand sketches. Each is folded into its bucket and dropped.
 type SketchReader interface {
 	ReadEach(ctx context.Context, ref tsdb.SeriesRef, fromMs, toMs int64, fn func(sketchstore.Point) error) error
 }
@@ -60,8 +57,7 @@ type Evaluator struct {
 	// Types supplies metric types. Nil means every metric is untyped, which
 	// is read as a gauge for time aggregation and refuses percentiles.
 	Types MetricTypes
-	// Timeout bounds one query; zero takes DefaultTimeout, negative means no
-	// timeout (tests).
+	// Timeout bounds one query; zero takes DefaultTimeout, negative means no timeout (tests).
 	Timeout time.Duration
 }
 
@@ -79,17 +75,15 @@ type Request struct {
 	// expand to several matchers (`$env` -> `env:dev`), to one, or to none —
 	// "no constraint", which is what a dashboard's "all" selection means.
 	Vars map[string][]string
-	// ClampToWindow reads only samples in [From, To]. The grid's first bucket
-	// starts at From rounded down to the interval, so by default it holds data
-	// from before From: right for a chart, whose buckets are what it draws.
-	// Wrong for one number over exactly the window, which is what a caller
-	// asking a single bucket wants (the APM table's percentiles, over a bucket
+	// ClampToWindow reads only samples in [From, To]. The grid's first bucket starts at From
+	// rounded down to the interval, so by default it holds data from before From: right for a
+	// chart, whose buckets are what it draws. Wrong for one number over exactly the window, which
+	// is what a caller asking a single bucket wants (the APM table's percentiles, over a bucket
 	// wide enough to start at the epoch, read every sketch ever stored).
 	//
-	// An edge bucket then holds only part of its span, and nothing rescales
-	// it: `.as_rate()` and an avg rollup divide it by the full interval, so an
-	// edge rate reads low. Ask a clamped read for totals over one bucket, as
-	// the APM table does, not for per-bucket rates.
+	// An edge bucket then holds only part of its span, and nothing rescales it: `.as_rate()` and an
+	// avg rollup divide it by the full interval, so an edge rate reads low. Ask a clamped read for
+	// totals over one bucket, as the APM table does, not for per-bucket rates.
 	ClampToWindow bool
 }
 
@@ -113,11 +107,10 @@ type Series struct {
 	// Tags holds the group-by keys and their values. A key that a group's
 	// series did not carry is absent rather than empty.
 	Tags map[string]string `json:"tags"`
-	// Scope is how a legend names this line: the group-by tags, sorted, or
-	// "*" for a query with no grouping — the spelling for "everything,
-	// aggregated together". It is derived from Tags and carried in the
-	// response so that every client renders a line's name the same way
-	// instead of each inventing its own join.
+	// Scope is how a legend names this line: the group-by tags, sorted, or "*" for a query with no
+	// grouping — the spelling for "everything, aggregated together". It is derived from Tags and
+	// carried in the response so that every client renders a line's name the same way instead of
+	// each inventing its own join.
 	Scope  string  `json:"scope"`
 	Points []Point `json:"points"`
 }
@@ -174,26 +167,22 @@ func (p *Point) UnmarshalJSON(data []byte) error {
 // sketches. That is a server configuration answer, not a bad request.
 var ErrNoSketchStore = errors.New("this server has no sketch store")
 
-// ErrSketchesDisagree marks a group whose sketches were built at different
-// relative accuracies, which is a property of what is stored and not of what
-// was asked.
+// ErrSketchesDisagree marks a group whose sketches were built at different relative accuracies,
+// which is a property of what is stored and not of what was asked.
 //
-// It is deliberately not an ErrBadQuery. Merging them would silently widen the
-// error bound past what the API promises, so the query is refused — but there
-// is no rewrite of it that would help, and telling the caller their query is
-// bad sends them looking in the one place the problem is not. The fix is an
-// operator's: find out which writer used the other accuracy.
+// It is deliberately not an ErrBadQuery. Merging them would silently widen the error bound past
+// what the API promises, so the query is refused — but there is no rewrite of it that would help,
+// and telling the caller their query is bad sends them looking in the one place the problem is not.
+// The fix is an operator's: find out which writer used the other accuracy.
 var ErrSketchesDisagree = errors.New("sketches of this metric were built at different relative accuracies")
 
 // ErrBadQuery marks a failure caused by what the query asked for rather than
 // by a store, a timeout or the server.
 //
-// Every refusal this package raises about a query's own meaning wraps it — a
-// percentile of a gauge, an unbound variable, a window that cannot be
-// represented, more series than the limit allows. An API can then answer 400
-// for those and 500 for the rest without matching on the text of an error
-// message, which is a classification that breaks the first time somebody
-// rewords one.
+// Every refusal this package raises about a query's own meaning wraps it — a percentile of a gauge,
+// an unbound variable, a window that cannot be represented, more series than the limit allows. An
+// API can then answer 400 for those and 500 for the rest without matching on the text of an error
+// message, which is a classification that breaks the first time somebody rewords one.
 var ErrBadQuery = errors.New("bad query")
 
 // badQuery carries a refusal's message without "bad query: " in front: it is shown to whoever
@@ -202,8 +191,7 @@ type badQuery struct{ msg string }
 
 func (e *badQuery) Error() string { return e.msg }
 
-// Is makes errors.Is(err, ErrBadQuery) true without ErrBadQuery appearing in
-// the message.
+// Is makes errors.Is(err, ErrBadQuery) true without ErrBadQuery appearing in the message.
 func (e *badQuery) Is(target error) bool { return target == ErrBadQuery }
 
 // badf builds a query error: the caller asked for something that cannot be
@@ -240,16 +228,14 @@ type state struct {
 	// [Evaluator.Batch]. Nil is a valid value and means "share nothing", so a
 	// single query and a batch of one run the same code — see [selections].
 	shared *selections
-	// clamp, when set, is the window reads are held to
-	// (Request.ClampToWindow), as millisecond offsets from the start of the
-	// grid being read, so it moves with a shifted grid; nil reads the grid's
-	// whole buckets.
+	// clamp, when set, is the window reads are held to (Request.ClampToWindow), as millisecond
+	// offsets from the start of the grid being read, so it moves with a shifted grid; nil reads the
+	// grid's whole buckets.
 	clamp *[2]int64
 }
 
-// readRange is the range a store read covers, in ms: the grid's buckets, cut to the window if
-// the request asked for that. Every read goes through it. A timeshift moves the window with
-// the grid.
+// readRange is the range a store read covers, in ms: the grid's buckets, cut to the window if the
+// request asked for that. Every read goes through it. A timeshift moves the window with the grid.
 func (s *state) readRange(g grid) (from, to int64) {
 	from, to = g.first*1000, g.endMs()-1
 	if s != nil && s.clamp != nil {
@@ -307,15 +293,13 @@ func (g grid) endMs() int64 { return (g.first + int64(g.n)*g.interval) * 1000 }
 type frame struct {
 	scalar   float64
 	isScalar bool
-	// metric labels the lines. It is a metric name when the frame came
-	// straight from one query, and the node's canonical text once an
-	// operation has combined two.
+	// metric labels the lines. It is a metric name when the frame came straight from one query, and
+	// the node's canonical text once an operation has combined two.
 	metric string
 	groups []*group
 }
 
-// group is one output line during evaluation: its group-by tags and its
-// buckets.
+// group is one output line during evaluation: its group-by tags and its buckets.
 type group struct {
 	tags   map[string]string
 	values []float64

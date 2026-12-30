@@ -18,11 +18,10 @@ linters:
     - usestdlibvars
   settings:
     errcheck:
-      # Ignoring these is idiomatic: printing usage/errors to stderr, and
-      # closing read-side resources through an interface (response bodies,
-      # listeners). Concrete (*os.File).Close is deliberately NOT excluded —
-      # on a file we wrote, Close can report the write that failed, and the
-      # WAL and block writers must check it.
+      # Ignoring these is idiomatic: printing usage/errors to stderr, and closing read-side
+      # resources through an interface (response bodies, listeners). Concrete (*os.File).Close is
+      # deliberately NOT excluded — on a file we wrote, Close can report the write that failed, and
+      # the WAL and block writers must check it.
       exclude-functions:
         - fmt.Fprintf
         - fmt.Fprintln

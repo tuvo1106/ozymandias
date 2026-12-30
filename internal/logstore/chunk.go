@@ -30,11 +30,10 @@ import (
 // it was created with, even when a newer binary appends to it, so one file is
 // never a mix of block layouts; the new version starts with the next day's chunk.
 //
-// Everything is big-endian. A block is self-describing, so the footer is an
-// optimization and never the only copy of anything: a chunk that was killed
-// mid-write has no footer, and the reader finds its blocks by walking the
-// headers and stops at the first one that does not check out. That is what
-// "a torn tail serves its valid prefix" means in practice.
+// Everything is big-endian. A block is self-describing, so the footer is an optimization and never
+// the only copy of anything: a chunk that was killed mid-write has no footer, and the reader finds
+// its blocks by walking the headers and stops at the first one that does not check out. That is
+// what "a torn tail serves its valid prefix" means in practice.
 const (
 	chunkMagic    = "OZYC"
 	footerMagic   = "OZYF"
@@ -49,9 +48,8 @@ const (
 	maxBloomLen   = 1 << 20 // a filter is at most maxBloomBytes; this bounds a corrupt bloomLen
 )
 
-// newChunkVersion is the version a new chunk file is created in. It is a
-// variable only so tests can write v1 chunks and prove they still read; nothing
-// else assigns it.
+// newChunkVersion is the version a new chunk file is created in. It is a variable only so tests can
+// write v1 chunks and prove they still read; nothing else assigns it.
 var newChunkVersion uint16 = chunkVersion
 
 var castagnoli = crc32.MakeTable(crc32.Castagnoli)

@@ -29,9 +29,8 @@ type rawLine struct {
 	truncated bool
 }
 
-// lineReader reads lines from a file at a byte offset it owns. Reading is by
-// position (ReadAt), not by the file's cursor, so rewinding after a failed
-// delivery is just setting the offset.
+// lineReader reads lines from a file at a byte offset it owns. Reading is by position (ReadAt), not
+// by the file's cursor, so rewinding after a failed delivery is just setting the offset.
 type lineReader struct {
 	f       *os.File
 	offset  int64 // next byte to read

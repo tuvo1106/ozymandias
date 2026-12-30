@@ -30,9 +30,8 @@ type Registry interface {
 type Options struct {
 	Store    tsdb.MetricStore
 	Registry Registry
-	// Sketches stores the DDSketches POST /v1/sketches carries. Nil means
-	// the endpoint answers 503 rather than 404: the route exists, this
-	// deployment just cannot serve it.
+	// Sketches stores the DDSketches POST /v1/sketches carries. Nil means the endpoint answers 503
+	// rather than 404: the route exists, this deployment just cannot serve it.
 	Sketches SketchStore
 	// Logs stores the logs POST /v1/logs carries; nil answers 503, as for Sketches.
 	Logs LogStore
@@ -215,9 +214,8 @@ func (in *Intake) Ingest(ctx context.Context, series []wire.Series) (wire.Intake
 	return in.ingest(ctx, valid, now, errs)
 }
 
-// ingest checks each series' type against the registry and stores what
-// survives. An error means a storage failure (retryable, 503), never a bad
-// series — those are counted in the response.
+// ingest checks each series' type against the registry and stores what survives. An error means a
+// storage failure (retryable, 503), never a bad series — those are counted in the response.
 func (in *Intake) ingest(ctx context.Context, valid []wire.Series, now time.Time, errs []string) (wire.IntakeResponse, error) {
 	kept, errs, err := in.admitSeries(ctx, valid, now, errs)
 	if err != nil {

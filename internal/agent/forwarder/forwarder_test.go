@@ -218,8 +218,7 @@ func TestForwarder_GivesUpOnOtherClientErrors(t *testing.T) {
 	}
 }
 
-// With Retry-After: 30 and a backoff that would allow 1s, nothing is sent
-// before 30s have passed.
+// With Retry-After: 30 and a backoff that would allow 1s, nothing is sent before 30s have passed.
 func TestForwarder_HonorsRetryAfter(t *testing.T) {
 	h := start(t, Options{BackoffMin: time.Second, BackoffMax: time.Second}, status(429, "Retry-After", "30"), ok)
 	h.f.Submit(series(1))

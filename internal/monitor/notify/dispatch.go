@@ -24,9 +24,8 @@ var (
 // row stays in the outbox, and the periodic rescan picks it up.
 const queueLen = 256
 
-// rescanInterval is how often the outbox table is re-read for rows that are
-// in neither queue — dropped by a full queue, or left by a completion that
-// failed to commit.
+// rescanInterval is how often the outbox table is re-read for rows that are in neither queue —
+// dropped by a full queue, or left by a completion that failed to commit.
 const rescanInterval = time.Minute
 
 // Outbox is the part of internal/meta the dispatcher needs.
@@ -39,19 +38,17 @@ type Outbox interface {
 //
 // # Why every notifier has its own worker
 //
-// Evaluation must never wait on delivery: a Discord outage is exactly when the
-// other channels matter. So the scheduler only writes outbox rows and calls
-// [Dispatcher.Enqueue], which never blocks. Each notifier then has its own
-// queue and goroutine, so a webhook that takes ten seconds to time out three
-// times delays its own messages by thirty seconds and nobody else's.
+// Evaluation must never wait on delivery: a Discord outage is exactly when the other channels
+// matter. So the scheduler only writes outbox rows and calls [Dispatcher.Enqueue], which never
+// blocks. Each notifier then has its own queue and goroutine, so a webhook that takes ten seconds
+// to time out three times delays its own messages by thirty seconds and nobody else's.
 //
 // # Delivery is at least once
 //
-// A row leaves the outbox only after its attempts are over, in the same
-// transaction that records the outcome event. A crash between a successful
-// POST and that transaction redelivers on restart. The alternative, deleting
-// before sending, loses the notification instead, and a duplicate page is the
-// cheaper failure of the two.
+// A row leaves the outbox only after its attempts are over, in the same transaction that records
+// the outcome event. A crash between a successful POST and that transaction redelivers on restart.
+// The alternative, deleting before sending, loses the notification instead, and a duplicate page is
+// the cheaper failure of the two.
 type Dispatcher struct {
 	Notifiers map[string]Notifier
 	Store     Outbox
@@ -63,11 +60,10 @@ type Dispatcher struct {
 	mu      sync.Mutex
 	queues  map[string]chan meta.OutboxRow
 	pending map[int64]bool // queued or in flight
-	// done records when each row was completed, as a count of completions.
-	// The outbox is read without the lock, so a row can be delivered and
-	// deleted between a rescan's read and its enqueue; pending alone would
-	// then let the stale copy through and deliver it twice. Outbox ids are
-	// AUTOINCREMENT, never reused, so a completed id never names a new row.
+	// done records when each row was completed, as a count of completions. The outbox is read
+	// without the lock, so a row can be delivered and deleted between a rescan's read and its
+	// enqueue; pending alone would then let the stale copy through and deliver it twice. Outbox ids
+	// are AUTOINCREMENT, never reused, so a completed id never names a new row.
 	done    map[int64]uint64
 	seq     uint64
 	wg      sync.WaitGroup
@@ -89,9 +85,8 @@ func (d *Dispatcher) defaults() {
 	}
 }
 
-// Run starts one worker per notifier, delivers whatever the outbox already
-// holds (a restart's leftovers), and rescans periodically until ctx ends. It
-// returns once every worker has stopped.
+// Run starts one worker per notifier, delivers whatever the outbox already holds (a restart's
+// leftovers), and rescans periodically until ctx ends. It returns once every worker has stopped.
 func (d *Dispatcher) Run(ctx context.Context) {
 	d.defaults()
 	d.mu.Lock()
@@ -146,10 +141,9 @@ func (d *Dispatcher) rescan(ctx context.Context) {
 	d.mu.Unlock()
 }
 
-// Enqueue hands committed outbox rows to their notifiers' queues. It never
-// blocks: a full queue leaves the row for the next rescan. A row naming a
-// notifier that is not configured (the config changed since it was written)
-// is completed at once as failed, with that reason.
+// Enqueue hands committed outbox rows to their notifiers' queues. It never blocks: a full queue
+// leaves the row for the next rescan. A row naming a notifier that is not configured (the config
+// changed since it was written) is completed at once as failed, with that reason.
 func (d *Dispatcher) Enqueue(ctx context.Context, rows []meta.OutboxRow) {
 	d.enqueue(ctx, rows)
 }

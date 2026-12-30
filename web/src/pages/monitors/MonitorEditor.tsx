@@ -43,11 +43,10 @@ export function EditMonitorPage() {
 /**
  * Reads the monitor once, now, and hands that copy to the editor.
  *
- * Now, not from the cache: the detail page's copy may predate someone else's
- * save, and saving a draft of it would undo theirs. Once, and kept: the query
- * can still refetch (a save's invalidation, a reconnect), and if one of those
- * failed, an editor mounted on the query's state would be swapped for the
- * error and the draft lost. The seed is held here instead, so after it is
+ * Now, not from the cache: the detail page's copy may predate someone else's save, and saving a
+ * draft of it would undo theirs. Once, and kept: the query can still refetch (a save's
+ * invalidation, a reconnect), and if one of those failed, an editor mounted on the query's state
+ * would be swapped for the error and the draft lost. The seed is held here instead, so after it is
  * read nothing the query does reaches the editor.
  */
 function EditLoader({ id }: { id: number }) {

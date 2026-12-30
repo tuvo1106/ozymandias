@@ -31,11 +31,10 @@ func (t Type) String() string {
 	return typeCodes[t]
 }
 
-// Message is one parsed statsd line. Its byte slices alias the input line,
-// so a Message is valid only until the buffer it was parsed from is reused.
-// That is the price of a parser that allocates nothing: the caller must copy
-// whatever it keeps (the aggregator copies names and tags only when it sees
-// a new context).
+// Message is one parsed statsd line. Its byte slices alias the input line, so a Message is valid
+// only until the buffer it was parsed from is reused. That is the price of a parser that allocates
+// nothing: the caller must copy whatever it keeps (the aggregator copies names and tags only when
+// it sees a new context).
 type Message struct {
 	Name []byte
 	// Value is the numeric value, for every type but Set.
@@ -70,10 +69,9 @@ func (m *Message) EachTag(fn func(tag []byte)) {
 	}
 }
 
-// Sentinel errors for lines that are well-formed but are not metrics.
-// extended StatsD clients also send events (_e{...}) and service checks (_sc|...)
-// over the same socket; ozymandias doesn't store them, but counts them apart
-// from garbage so a dashboard can tell "a client sends events" from "a
+// Sentinel errors for lines that are well-formed but are not metrics. extended StatsD clients also
+// send events (_e{...}) and service checks (_sc|...) over the same socket; ozymandias doesn't store
+// them, but counts them apart from garbage so a dashboard can tell "a client sends events" from "a
 // client is broken".
 var (
 	ErrEvent        = errors.New("statsd: events (_e{) are not supported")
@@ -215,9 +213,8 @@ func Lines(datagram []byte, fn func(line []byte)) {
 	}
 }
 
-// AppendMessage appends m in the canonical client format of §A (sections in
-// the order type, @rate, #tags, T) — the inverse of Parse, used by tests and
-// the load generator.
+// AppendMessage appends m in the canonical client format of §A (sections in the order type, @rate,
+// #tags, T) — the inverse of Parse, used by tests and the load generator.
 func AppendMessage(dst []byte, m Message) []byte {
 	dst = append(dst, m.Name...)
 	dst = append(dst, ':')
@@ -243,9 +240,8 @@ func AppendMessage(dst []byte, m Message) []byte {
 	return dst
 }
 
-// appendCanonicalFloat writes v in the canonical form of wire-protocol §A: the shortest
-// digits, positional for exponents in [-4, 16). Not strconv's 'g', which switches at 1e6,
-// unlike the SDKs.
+// appendCanonicalFloat writes v in the canonical form of wire-protocol §A: the shortest digits,
+// positional for exponents in [-4, 16). Not strconv's 'g', which switches at 1e6, unlike the SDKs.
 func appendCanonicalFloat(dst []byte, v float64) []byte {
 	if v == 0 {
 		return append(dst, '0')

@@ -42,10 +42,9 @@ type Manifest struct {
 // ErrNotEmpty is returned for a destination that already holds something.
 var ErrNotEmpty = errors.New("backup: the directory is not empty")
 
-// PrepareDir creates dir (and parents) and requires it to be empty. A backup
-// into a directory that already has files would mix two snapshots, and a
-// restore into a data_dir that already has data would mix two histories, so
-// both refuse rather than merge.
+// PrepareDir creates dir (and parents) and requires it to be empty. A backup into a directory that
+// already has files would mix two snapshots, and a restore into a data_dir that already has data
+// would mix two histories, so both refuse rather than merge.
 func PrepareDir(dir string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("backup: %w", err)
@@ -60,10 +59,9 @@ func PrepareDir(dir string) error {
 	return nil
 }
 
-// CopyPrefix copies the first n bytes of src to dst (all of it if n < 0) and
-// fsyncs it. A file that is only appended to has a prefix that never changes,
-// so a copy of the prefix known to be valid is a consistent copy of a file that
-// is still growing.
+// CopyPrefix copies the first n bytes of src to dst (all of it if n < 0) and fsyncs it. A file that
+// is only appended to has a prefix that never changes, so a copy of the prefix known to be valid is
+// a consistent copy of a file that is still growing.
 func CopyPrefix(src, dst string, n int64) error {
 	in, err := os.Open(src)
 	if err != nil {
@@ -127,12 +125,11 @@ func LinkTree(src, dst string) error {
 	})
 }
 
-// PebbleCheckpoint writes a consistent copy of a live Pebble database to dst, which
-// must not exist. The log is flushed first (WithFlushedWAL): without it, writes
-// acknowledged without an fsync are missing from the copy. A checkpoint hard-links
-// the immutable tables (copying across filesystems) and takes the log and manifest
-// at one instant, which a plain copy of a live directory cannot, because background
-// compactions rewrite files while it runs.
+// PebbleCheckpoint writes a consistent copy of a live Pebble database to dst, which must not exist.
+// The log is flushed first (WithFlushedWAL): without it, writes acknowledged without an fsync are
+// missing from the copy. A checkpoint hard-links the immutable tables (copying across filesystems)
+// and takes the log and manifest at one instant, which a plain copy of a live directory cannot,
+// because background compactions rewrite files while it runs.
 func PebbleCheckpoint(db *pebble.DB, dst string) error {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err

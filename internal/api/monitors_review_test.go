@@ -82,8 +82,7 @@ func TestMonitors_SkippedMonitorSaysSo(t *testing.T) {
 	}
 }
 
-// A problem caused by the
-// name (not the query or message) clears when only the name is fixed, and a
+// A problem caused by the name (not the query or message) clears when only the name is fixed, and a
 // deleted monitor's entry is dropped.
 func TestMonitors_ProblemCacheCoversEveryCompiledField(t *testing.T) {
 	db, err := meta.Open(filepath.Join(t.TempDir(), "meta.db"))

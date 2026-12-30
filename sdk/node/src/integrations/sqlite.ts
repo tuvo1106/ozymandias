@@ -127,9 +127,8 @@ function patchProto(proto: Record<string | symbol, unknown>): void {
 }
 
 /**
- * Instruments the better-sqlite3 `Database` class that `db` is an instance
- * of: statements prepared from now on (on any connection) are traced.
- * Idempotent, and never throws.
+ * Instruments the better-sqlite3 `Database` class that `db` is an instance of: statements prepared
+ * from now on (on any connection) are traced. Idempotent, and never throws.
  *
  * @param db - any better-sqlite3 `Database` instance.
  * @returns `db`, for chaining.

@@ -1,6 +1,5 @@
 /**
- * What a chart's legend says: a short name for each line, its colour, and the
- * numbers beside it.
+ * What a chart's legend says: a short name for each line, its colour, and the numbers beside it.
  *
  * A line's full label is its whole query, and in a chart of one metric by
  * route every label repeats everything but the route. The legend keeps what
@@ -131,9 +130,8 @@ const BYTES: [number, string][] = [
 ];
 
 /**
- * A value with its unit, scaled for the units with a natural ladder (time,
- * bytes). A rate shows as `/s`; a unit that is a noun ("jobs") is left to the
- * chart's title, where it is said once.
+ * A value with its unit, scaled for the units with a natural ladder (time, bytes). A rate shows as
+ * `/s`; a unit that is a noun ("jobs") is left to the chart's title, where it is said once.
  */
 export function formatUnit(v: number | null | undefined, unit?: string): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return "—";
@@ -178,9 +176,8 @@ function axisScale(max: number, step: number, unit?: string): [number, string] {
 }
 
 /**
- * Labels for a linear y axis. One scale for all of it, and as many decimals as
- * the step between ticks needs: formatted one by one, 1000 and 1002 ms would
- * both read "1 s".
+ * Labels for a linear y axis. One scale for all of it, and as many decimals as the step between
+ * ticks needs: formatted one by one, 1000 and 1002 ms would both read "1 s".
  */
 export function axisLabels(splits: readonly number[], unit?: string): string[] {
   const step = splits.length > 1 ? Math.abs(splits[1]! - splits[0]!) : Math.abs(splits[0] ?? 1) || 1;

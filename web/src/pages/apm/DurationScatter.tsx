@@ -18,11 +18,10 @@ const PAD = { l: 46, r: 8, t: 6, b: 18 };
 export const MAX_DOTS = 2000;
 
 /**
- * Traces as dots: time across, duration up (log scale), failures in red. A
- * cluster of slow dots or a red streak is visible before any row is read, and
- * a dot opens its trace. The x axis is the searched window, as in the log
- * histogram: a burst of ten seconds in "the last day" is a thin streak at the
- * edge, not a block as wide as the page.
+ * Traces as dots: time across, duration up (log scale), failures in red. A cluster of slow dots or
+ * a red streak is visible before any row is read, and a dot opens its trace. The x axis is the
+ * searched window, as in the log histogram: a burst of ten seconds in "the last day" is a thin
+ * streak at the edge, not a block as wide as the page.
  */
 export function DurationScatter({ traces, window: win }: DurationScatterProps) {
   const navigate = useNavigate();

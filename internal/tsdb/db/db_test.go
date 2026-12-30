@@ -78,8 +78,7 @@ func mustAppend(t *testing.T, db *DB, batch ...tsdb.SeriesSamples) tsdb.AppendRe
 	return res
 }
 
-// dump renders a SeriesSet as "key=t:v,t:v; key=…" so a whole result is one
-// readable assertion.
+// dump renders a SeriesSet as "key=t:v,t:v; key=…" so a whole result is one readable assertion.
 func dump(t *testing.T, set tsdb.SeriesSet) string {
 	t.Helper()
 	var parts []string

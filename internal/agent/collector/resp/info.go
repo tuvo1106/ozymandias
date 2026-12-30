@@ -6,16 +6,14 @@ import (
 	"strings"
 )
 
-// Info is a parsed INFO reply: section name (lower case, e.g. "memory") →
-// field → value, all as the server wrote them. Fields that appear before any
-// "# Section" header are under "".
+// Info is a parsed INFO reply: section name (lower case, e.g. "memory") → field → value, all as the
+// server wrote them. Fields that appear before any "# Section" header are under "".
 type Info map[string]map[string]string
 
-// ParseInfo parses INFO's text. It never fails: INFO is written for humans,
-// every release adds fields, and a scraper that refuses what it does not
-// recognise breaks on the next upgrade. So it tolerates CRLF or LF, blank
-// lines, headers in any case, lines without a colon (skipped), and values
-// that themselves contain colons (split at the first one only —
+// ParseInfo parses INFO's text. It never fails: INFO is written for humans, every release adds
+// fields, and a scraper that refuses what it does not recognise breaks on the next upgrade. So it
+// tolerates CRLF or LF, blank lines, headers in any case, lines without a colon (skipped), and
+// values that themselves contain colons (split at the first one only —
 // "executable:/usr/local/bin/redis-server").
 func ParseInfo(s string) Info {
 	info := Info{}
@@ -47,11 +45,10 @@ func ParseInfo(s string) Info {
 // are unique across INFO's sections in every Redis version, which is what
 // lets a check ask for "used_memory" without knowing it lives in "memory".
 //
-// If two sections ever did share a field, the one whose section name sorts
-// first answers, so the answer is the same every time whatever the map's
-// order. It is found in one pass over the sections, keeping the least name
-// that holds the field, rather than by sorting every section name on every
-// call: the redis check asks for a dozen fields a run.
+// If two sections ever did share a field, the one whose section name sorts first answers, so the
+// answer is the same every time whatever the map's order. It is found in one pass over the
+// sections, keeping the least name that holds the field, rather than by sorting every section name
+// on every call: the redis check asks for a dozen fields a run.
 func (i Info) Get(field string) (string, bool) {
 	var (
 		best  string
@@ -90,10 +87,9 @@ type DBStats struct {
 	AvgTTL int64
 }
 
-// Keyspace returns the keyspace section's databases, in DB order. A
-// database with no keys has no line at all, so an empty result is an empty
-// server, not a failure. Pairs other than keys, expires and avg_ttl (Redis 7
-// adds subexpiry) are ignored, and a malformed line is skipped.
+// Keyspace returns the keyspace section's databases, in DB order. A database with no keys has no
+// line at all, so an empty result is an empty server, not a failure. Pairs other than keys, expires
+// and avg_ttl (Redis 7 adds subexpiry) are ignored, and a malformed line is skipped.
 func (i Info) Keyspace() []DBStats {
 	var out []DBStats
 	for field, value := range i["keyspace"] {

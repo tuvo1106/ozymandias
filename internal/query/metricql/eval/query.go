@@ -178,8 +178,7 @@ func containsValue(values []string, v string) bool {
 	return false
 }
 
-// rollupFor picks the time aggregation: what `.rollup()` names, else the
-// metric type's default.
+// rollupFor picks the time aggregation: what `.rollup()` names, else the metric type's default.
 func rollupFor(q *metricql.Query, def rollup) rollup {
 	for _, m := range q.Modifiers {
 		if m.Kind == metricql.ModRollup && m.Method != "" {

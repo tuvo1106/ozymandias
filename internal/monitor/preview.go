@@ -38,9 +38,8 @@ type GroupValue struct {
 	// Value is nil when the group had no point in the window.
 	Value   *float64 `json:"value"`
 	Skipped bool     `json:"skipped,omitempty"`
-	// Status is what a fresh monitor would say about this value: the status
-	// one step from OK. It ignores min_consecutive_failures' history, which a
-	// dry run does not have.
+	// Status is what a fresh monitor would say about this value: the status one step from OK. It
+	// ignores min_consecutive_failures' history, which a dry run does not have.
 	Status string `json:"status"`
 }
 
@@ -93,11 +92,10 @@ type Backtest struct {
 	Transitions   int `json:"transitions"`
 	Notifications int `json:"notifications"`
 	EventsOmitted int `json:"events_omitted"`
-	// Series is the value each evaluation compared with the thresholds, per
-	// group: the editor's line. Not the raw query: what the evaluator saw
-	// after the window's reduction, so the line crosses a band exactly where
-	// a marker is. At most MaxBacktestSeries groups, those with events first;
-	// SeriesOmitted counts the rest.
+	// Series is the value each evaluation compared with the thresholds, per group: the editor's
+	// line. Not the raw query: what the evaluator saw after the window's reduction, so the line
+	// crosses a band exactly where a marker is. At most MaxBacktestSeries groups, those with events
+	// first; SeriesOmitted counts the rest.
 	Series        []BacktestSeries `json:"series"`
 	SeriesOmitted int              `json:"series_omitted"`
 }
@@ -109,10 +107,9 @@ type BacktestSeries struct {
 	Points []TickValue       `json:"points"`
 }
 
-// TickValue is one evaluation's value, encoded as [unix seconds, value],
-// with null for a tick that had no value for the group (absent, skipped by
-// require_full_window, or before the group first had data). The pair is the
-// shape the query API's points already have.
+// TickValue is one evaluation's value, encoded as [unix seconds, value], with null for a tick that
+// had no value for the group (absent, skipped by require_full_window, or before the group first had
+// data). The pair is the shape the query API's points already have.
 type TickValue struct {
 	Ts    time.Time
 	Value float64 // NaN: no value
@@ -123,15 +120,13 @@ func (v TickValue) MarshalJSON() ([]byte, error) {
 	return json.Marshal([2]any{v.Ts.Unix(), notify.ValuePtr(v.Value)})
 }
 
-// Backtest replays c over [from, to] on a simulated clock: every tick the
-// scheduler would have run (same interval, same phase), the same window, the
-// same reduction, the same state machine, starting from no state. The events
-// are the markers the editor draws.
+// Backtest replays c over [from, to] on a simulated clock: every tick the scheduler would have run
+// (same interval, same phase), the same window, the same reduction, the same state machine,
+// starting from no state. The events are the markers the editor draws.
 //
-// It fetches the whole range once and slides the window over it, which is
-// what [eval.Reduce] exists for; the alternative, one query per tick, is two
-// thousand eight hundred queries for one day of a thirty-second monitor.
-// Muting is ignored: the question is what would have alerted, not who would
+// It fetches the whole range once and slides the window over it, which is what [eval.Reduce] exists
+// for; the alternative, one query per tick, is two thousand eight hundred queries for one day of a
+// thirty-second monitor. Muting is ignored: the question is what would have alerted, not who would
 // have been told.
 func (s *Scheduler) Backtest(ctx context.Context, c *spec.Compiled, id int64, from, to time.Time) (Backtest, error) {
 	if !to.After(from) {
@@ -285,10 +280,9 @@ func pickSeries(keys []string, eventful []string) ([]string, int) {
 // no notifier: there is nobody to send it to.
 var ErrNoMentions = errors.New("the message mentions no notifier (write @name, where name is one under notifiers: in ozyd.yaml)")
 
-// TestNotification renders the monitor's message as an ALERT and sends it,
-// now, to every notifier it mentions, returning each one's outcome. It bypasses
-// the outbox on purpose: the person pressing the button is waiting for the
-// answer, and a test that goes into a queue answers "queued".
+// TestNotification renders the monitor's message as an ALERT and sends it, now, to every notifier
+// it mentions, returning each one's outcome. It bypasses the outbox on purpose: the person pressing
+// the button is waiting for the answer, and a test that goes into a queue answers "queued".
 func (s *Scheduler) TestNotification(ctx context.Context, row meta.MonitorRow) (map[string]error, error) {
 	c, err := CompileRow(row)
 	if err != nil {

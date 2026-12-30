@@ -2,9 +2,8 @@ package auth
 
 import "github.com/tuvo1106/ozymandias/internal/selfmetrics"
 
-// Rejections counts refused requests by reason. Every reason's counter exists
-// from the start, so a chart of "rejected" is a flat zero line and not a blank
-// one until the first rejection.
+// Rejections counts refused requests by reason. Every reason's counter exists from the start, so a
+// chart of "rejected" is a flat zero line and not a blank one until the first rejection.
 type Rejections struct {
 	c   map[string]*selfmetrics.Counter
 	reg *selfmetrics.Registry // nil counts nowhere; per-key usage registers here too

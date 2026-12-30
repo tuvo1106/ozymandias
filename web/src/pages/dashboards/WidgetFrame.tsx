@@ -1,6 +1,5 @@
 /**
- * The box every widget is drawn in: a title, and whatever the widget could not
- * draw.
+ * The box every widget is drawn in: a title, and whatever the widget could not draw.
  *
  * Every widget has the same three failure modes and they are worth showing the
  * same way each time, because the reader's question is always "is this widget
@@ -32,17 +31,15 @@ export interface WidgetFrameProps {
   /** Facts about the picture that are not a problem; drawn quietly beside the title. */
   note?: string;
   /**
-   * True when the widget answered and has nothing to draw. False while the
-   * answer is still on its way — "No data" written before anything has arrived
-   * tells the reader their service is silent, which is the one thing a
-   * dashboard must not say by accident.
+   * True when the widget answered and has nothing to draw. False while the answer is still on its
+   * way — "No data" written before anything has arrived tells the reader their service is silent,
+   * which is the one thing a dashboard must not say by accident.
    */
   empty?: boolean;
   /**
-   * True when the widget has nothing to ask: every query is blank. A fourth
-   * state beside error, warnings and empty, because "No data" says the
-   * service is silent, and a widget with no query has not asked anybody —
-   * which is every new widget in the editor.
+   * True when the widget has nothing to ask: every query is blank. A fourth state beside error,
+   * warnings and empty, because "No data" says the service is silent, and a widget with no query
+   * has not asked anybody — which is every new widget in the editor.
    */
   unasked?: boolean;
   children?: ReactNode;

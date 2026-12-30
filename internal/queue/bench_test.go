@@ -7,10 +7,9 @@ import (
 	"time"
 )
 
-// BenchmarkProduce is the group-commit sweep (M7 §1): throughput and
-// per-record latency for several sync windows and producer counts. The
-// window trades latency for fewer fsyncs; with one producer it is pure cost,
-// with many it is what lets one fsync acknowledge a batch.
+// BenchmarkProduce is the group-commit sweep (M7 §1): throughput and per-record latency for several
+// sync windows and producer counts. The window trades latency for fewer fsyncs; with one producer
+// it is pure cost, with many it is what lets one fsync acknowledge a batch.
 //
 //	go test ./internal/queue -run '^$' -bench Produce -benchtime 2s
 func BenchmarkProduce(b *testing.B) {

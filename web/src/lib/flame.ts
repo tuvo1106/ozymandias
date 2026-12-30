@@ -1,7 +1,6 @@
 /**
- * Flame-graph layout: spans in, rectangles out. Pure and DOM-free, so the
- * hard cases (overlapping siblings, orphans, clock skew) are unit tests and
- * the canvas only has to paint what this returns.
+ * Flame-graph layout: spans in, rectangles out. Pure and DOM-free, so the hard cases (overlapping
+ * siblings, orphans, clock skew) are unit tests and the canvas only has to paint what this returns.
  *
  * The mental model. A trace is a forest, not a tree: spans arrive from several
  * processes with independent clocks, and a sampled store may hold a child whose
@@ -19,11 +18,10 @@
  *    start after its parent ended, and the distance is the queue wait, drawn
  *    as its own `gap`.
  *
- * Rows. Siblings that do not overlap share one row (a sequence of calls looks
- * like a sequence). Siblings that overlap (parallel work) are packed into
- * lanes, each lane below the previous one's whole subtree, so no two rects
- * ever occupy the same cell. This is the rejected alternative to "every
- * span its own row", which is the waterfall and is also offered.
+ * Rows. Siblings that do not overlap share one row (a sequence of calls looks like a sequence).
+ * Siblings that overlap (parallel work) are packed into lanes, each lane below the previous one's
+ * whole subtree, so no two rects ever occupy the same cell. This is the rejected alternative to
+ * "every span its own row", which is the waterfall and is also offered.
  *
  * x and width are fractions of the trace's duration, in [0, 1]; the canvas
  * multiplies by pixels, and zoom is a window over the same fractions.

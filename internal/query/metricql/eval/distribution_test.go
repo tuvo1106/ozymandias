@@ -282,10 +282,9 @@ func TestBin_RoundTrips(t *testing.T) {
 	}
 }
 
-// An empty sketch reports its sentinels — min +Inf, max -Inf — and the intake
-// stores count-0 buckets deliberately. encoding/json refuses a non-finite float,
-// so one of them anywhere in the window would make marshalling the *whole* response
-// fail: a 500 where a heatmap should be.
+// An empty sketch reports its sentinels — min +Inf, max -Inf — and the intake stores count-0
+// buckets deliberately. encoding/json refuses a non-finite float, so one of them anywhere in the
+// window would make marshalling the *whole* response fail: a 500 where a heatmap should be.
 //
 // Two things are asserted, because either alone would let it back: the bucket is
 // skipped, and the response marshals.

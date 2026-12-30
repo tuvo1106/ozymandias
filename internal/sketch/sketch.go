@@ -8,24 +8,21 @@ import (
 
 // DefaultAlpha is the relative-error bound every sketch in ozymandias uses.
 //
-// One percent is the number the whole pipeline is specified against: the agent
-// sketches with it, the wire format carries the γ it implies, and the M2
-// acceptance criterion is a p95 within 1% of exact. It is also about the point
-// where a tighter bound stops being free — halving α roughly doubles the
-// bucket count for the same value range.
+// One percent is the number the whole pipeline is specified against: the agent sketches with it,
+// the wire format carries the γ it implies, and the M2 acceptance criterion is a p95 within 1% of
+// exact. It is also about the point where a tighter bound stops being free — halving α roughly
+// doubles the bucket count for the same value range.
 const DefaultAlpha = 0.01
 
 // Errors this package returns. They are values because callers act on them:
 // the intake path turns a mismatched γ into a 400 and a NaN into a dropped
 // point, and those are different decisions.
 var (
-	// ErrIncompatible means two sketches were built with different γ, so
-	// their buckets describe different value ranges and adding them would be
-	// arithmetic on unlike units.
+	// ErrIncompatible means two sketches were built with different γ, so their buckets describe
+	// different value ranges and adding them would be arithmetic on unlike units.
 	ErrIncompatible = errors.New("sketch: sketches have different gamma")
-	// ErrNotFinite means a NaN or an infinity reached Add. There is no bucket
-	// for it and silently dropping it would make count disagree with what the
-	// caller believes it sent.
+	// ErrNotFinite means a NaN or an infinity reached Add. There is no bucket for it and silently
+	// dropping it would make count disagree with what the caller believes it sent.
 	ErrNotFinite = errors.New("sketch: value is not finite")
 	// ErrBadBin means a decoder handed over a bucket or an aggregate no
 	// encoder in this project could have produced. Both entry points take
@@ -41,9 +38,8 @@ var (
 // and hands it off rather than sharing it.
 type Sketch struct {
 	gamma float64
-	// logGamma is 1/ln(γ), cached because indexing is the hot path: one
-	// division saved per observation, and the reciprocal is exact enough that
-	// the bucket boundary does not move.
+	// logGamma is 1/ln(γ), cached because indexing is the hot path: one division saved per
+	// observation, and the reciprocal is exact enough that the bucket boundary does not move.
 	invLogGamma float64
 
 	pos, neg store
@@ -58,10 +54,9 @@ type Sketch struct {
 
 // New returns an empty sketch with the given relative-error bound.
 //
-// alpha must be in (0, 1). Anything outside that is a programming error rather
-// than bad input — there is no α that means "no error" and none above 1 that
-// means anything at all — so it panics, which [NewDefault] exists to avoid
-// having to think about.
+// alpha must be in (0, 1). Anything outside that is a programming error rather than bad input —
+// there is no α that means "no error" and none above 1 that means anything at all — so it panics,
+// which [NewDefault] exists to avoid having to think about.
 func New(alpha float64) *Sketch {
 	if !(alpha > 0 && alpha < 1) {
 		panic(fmt.Sprintf("sketch: alpha %v is not in (0, 1)", alpha))
@@ -85,10 +80,9 @@ func NewDefault() *Sketch { return New(DefaultAlpha) }
 // NewWithGamma rebuilds a sketch for a γ that came off the wire, rather than
 // from an α this process chose.
 //
-// The wire carries γ and not α because γ is what the bucket indices actually
-// mean: a decoder that recomputed γ from a rounded α would place the same
-// index at a slightly different value, and the two sketches would stop being
-// mergeable for reasons invisible in the payload.
+// The wire carries γ and not α because γ is what the bucket indices actually mean: a decoder that
+// recomputed γ from a rounded α would place the same index at a slightly different value, and the
+// two sketches would stop being mergeable for reasons invisible in the payload.
 func NewWithGamma(gamma float64) (*Sketch, error) {
 	if !finite(gamma) || gamma <= 1 {
 		return nil, fmt.Errorf("sketch: gamma %v must be finite and greater than 1", gamma)
@@ -175,18 +169,16 @@ func (s *Sketch) Max() float64 { return s.max }
 
 // ZeroCount returns how many observations were exactly zero.
 //
-// Zero needs its own counter because log_γ 0 is undefined: there is no bucket
-// for it, and folding it into the lowest positive bucket would report zero as
-// a small positive number.
+// Zero needs its own counter because log_γ 0 is undefined: there is no bucket for it, and folding
+// it into the lowest positive bucket would report zero as a small positive number.
 func (s *Sketch) ZeroCount() float64 { return s.zeros }
 
 // Merge adds other into s. Both must have the same γ.
 //
-// This is the operation the whole design exists for: a query merges every
-// sketch in a group — many hosts, many intervals, in whatever order the
-// storage returns them — and the answer is the same as if one sketch had seen
-// every observation. Addition is associative and commutative, so the merge is
-// too.
+// This is the operation the whole design exists for: a query merges every sketch in a group — many
+// hosts, many intervals, in whatever order the storage returns them — and the answer is the same as
+// if one sketch had seen every observation. Addition is associative and commutative, so the merge
+// is too.
 func (s *Sketch) Merge(other *Sketch) error {
 	if other == nil {
 		return nil
@@ -222,9 +214,8 @@ func (s *Sketch) Clone() *Sketch {
 // It returns NaN for an empty sketch, because there is no value to be within
 // α of and any number would be a lie. Callers render that as "no data".
 //
-// The rank convention is q*(count-1), the same one NumPy's linear
-// interpolation and DataDog's implementation use: q=0 is the minimum and q=1
-// the maximum, with no off-by-one at either end.
+// The rank convention is q*(count-1), the same one NumPy's linear interpolation and DataDog's
+// implementation use: q=0 is the minimum and q=1 the maximum, with no off-by-one at either end.
 func (s *Sketch) Quantile(q float64) (float64, error) {
 	if !(q >= 0 && q <= 1) {
 		return math.NaN(), fmt.Errorf("%w: %v", ErrBadQuantile, q)

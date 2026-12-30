@@ -181,10 +181,9 @@ func TestDecode_RefusesAnImpossibleBucketCount(t *testing.T) {
 // TestSketchValue_Golden is the promise that a sketch written by any past
 // version of this code still decodes on this one.
 //
-// These bytes are what a Pebble value holds after a restart, an upgrade or a
-// backup restore — all moments when discovering that the layout moved is far
-// too late. A round-trip test cannot see it, because it encodes and decodes
-// with the same build; only committed bytes can. Regenerate with
+// These bytes are what a Pebble value holds after a restart, an upgrade or a backup restore — all
+// moments when discovering that the layout moved is far too late. A round-trip test cannot see it,
+// because it encodes and decodes with the same build; only committed bytes can. Regenerate with
 // -update-golden, and treat needing to as the news that it is.
 func TestSketchValue_Golden(t *testing.T) {
 	path := filepath.Join("testdata", "golden", "sketch-v1.bin")
@@ -237,9 +236,8 @@ func TestSketchValue_Golden(t *testing.T) {
 	}
 }
 
-// goldenSketch is the fixture behind testdata/golden/sketch-v1.bin: positive
-// and negative values, a zero, and a fractional weight, because those are the
-// four things a layout change gets wrong.
+// goldenSketch is the fixture behind testdata/golden/sketch-v1.bin: positive and negative values, a
+// zero, and a fractional weight, because those are the four things a layout change gets wrong.
 func goldenSketch(t *testing.T) *sketch.Sketch {
 	t.Helper()
 	s := sketch.NewDefault()
@@ -308,8 +306,7 @@ func appendUvarint(b []byte, v uint64) []byte {
 	return append(b, byte(v))
 }
 
-// The remaining ways a bucket run can be wrong, each hand-built because no
-// encoder produces them.
+// The remaining ways a bucket run can be wrong, each hand-built because no encoder produces them.
 func TestDecode_RejectsMalformedBucketRuns(t *testing.T) {
 	header := func() []byte {
 		p := []byte{formatVersion}

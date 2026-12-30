@@ -13,29 +13,26 @@ import (
 
 // MaxBinsPerRequest bounds the bins one distribution answer may carry.
 //
-// A sketch's bin count grows with the *ratio* between the largest and smallest
-// value it has seen, not with how many observations there were: at the default
-// relative accuracy, latencies spanning a millisecond to ten seconds occupy
-// around 460 buckets. Multiply by 1500 output buckets and a few groups and the
-// response is hundreds of megabytes of JSON describing a picture with more
-// columns than a screen has pixels.
+// A sketch's bin count grows with the *ratio* between the largest and smallest value it has seen,
+// not with how many observations there were: at the default relative accuracy, latencies spanning a
+// millisecond to ten seconds occupy around 460 buckets. Multiply by 1500 output buckets and a few
+// groups and the response is hundreds of megabytes of JSON describing a picture with more columns
+// than a screen has pixels.
 //
-// 200000 is roughly a 4 MB response: enough for a heatmap far denser than one
-// anybody can read, and small enough that a careless query is refused rather
-// than served. The error says which two dials to turn, because neither is
-// guessable from the outside.
+// 200000 is roughly a 4 MB response: enough for a heatmap far denser than one anybody can read, and
+// small enough that a careless query is refused rather than served. The error says which two dials
+// to turn, because neither is guessable from the outside.
 const MaxBinsPerRequest = 200_000
 
 // Bin is one bar of a distribution: the half-open value range (Lower, Upper]
 // and how many observations fell in it.
 //
-// Resolved bounds rather than the sketch's bucket index, which is what the
-// store holds. The index is meaningless without γ and the convention that γ^k
-// is the bucket's *upper* bound, and shipping those two would make every client
-// reimplement the mapping — including the sign rule, where a negative value's
-// index is of its absolute value, so ascending index is descending value.
-// Bounds are also stable under a future change of γ: a client that draws them
-// keeps working, where one that drew indices would silently redraw the axis.
+// Resolved bounds rather than the sketch's bucket index, which is what the store holds. The index
+// is meaningless without γ and the convention that γ^k is the bucket's *upper* bound, and shipping
+// those two would make every client reimplement the mapping — including the sign rule, where a
+// negative value's index is of its absolute value, so ascending index is descending value. Bounds
+// are also stable under a future change of γ: a client that draws them keeps working, where one
+// that drew indices would silently redraw the axis.
 //
 // Zero is its own bin, (0, 0], because log_γ 0 is undefined and a sketch counts
 // zeros separately for exactly that reason.
@@ -44,9 +41,8 @@ type Bin struct {
 	Count        float64
 }
 
-// MarshalJSON writes [lower, upper, count], the same shape [Point] uses for a
-// sample: an object per bin would triple the size of the field that dominates
-// this response.
+// MarshalJSON writes [lower, upper, count], the same shape [Point] uses for a sample: an object per
+// bin would triple the size of the field that dominates this response.
 func (b Bin) MarshalJSON() ([]byte, error) {
 	out := []byte{'['}
 	for _, v := range []float64{b.Lower, b.Upper, b.Count} {
@@ -93,21 +89,19 @@ func (b *Bin) UnmarshalJSON(data []byte) error {
 // Count, Sum, Min and Max are exact — a sketch carries them alongside the bins
 // rather than estimating them from the bins — so a tooltip can show the real
 // mean and the real maximum next to an approximate shape. Saying so matters:
-// the bins are accurate to the store's relative accuracy and these four are
-// not approximate at all.
+// the bins are accurate to the store's relative accuracy and these four are not approximate at all.
 type DistBucket struct {
 	T int64 `json:"t"`
 	// Gamma is the ratio between this bucket's bin bounds, which is what the
 	// relative accuracy of the sketches that merged into it comes to:
 	// α = (γ-1)/(γ+1).
 	//
-	// Per bucket, not per response. Every sketch merging into *one* bucket
-	// agrees on γ — sketchGroups refuses a group whose sketches do not — but two
-	// buckets need not, and neither need two groups: reconfigure one host's
-	// accuracy and `dist:lat{*} by {host}` legitimately returns several. A single
-	// top-level γ was therefore a number that described the first bucket and was
-	// quietly applied to the rest. A client wanting one error bar for the axis
-	// can take the largest.
+	// Per bucket, not per response. Every sketch merging into *one* bucket agrees on γ —
+	// sketchGroups refuses a group whose sketches do not — but two buckets need not, and neither
+	// need two groups: reconfigure one host's accuracy and `dist:lat{*} by {host}` legitimately
+	// returns several. A single top-level γ was therefore a number that described the first bucket
+	// and was quietly applied to the rest. A client wanting one error bar for the axis can take the
+	// largest.
 	Gamma float64   `json:"gamma"`
 	Count jsonFloat `json:"count"`
 	Sum   jsonFloat `json:"sum"`
@@ -149,10 +143,9 @@ type DistSeries struct {
 	Metric string            `json:"metric"`
 	Tags   map[string]string `json:"tags"`
 	Scope  string            `json:"scope"`
-	// Buckets carries only the buckets something landed in. A heatmap wants a
-	// gap where there was no traffic, and every bucket carries its own
-	// timestamp, so an absent one is unambiguous — and 1500 empty objects to
-	// say "nothing happened" is most of the response on a quiet metric.
+	// Buckets carries only the buckets something landed in. A heatmap wants a gap where there was
+	// no traffic, and every bucket carries its own timestamp, so an absent one is unambiguous — and
+	// 1500 empty objects to say "nothing happened" is most of the response on a quiet metric.
 	Buckets []DistBucket `json:"buckets"`
 }
 
@@ -171,13 +164,12 @@ type Distribution struct {
 // Distribution answers `dist:metric{filter} by {keys}`: the merged sketch of
 // every selected series, per bucket, as bins.
 //
-// It is its own entry point rather than a case inside [Evaluator.Eval] because
-// the answer is not a number. Everything Eval returns is a series of floats
-// that can be added, divided, compared to a threshold and drawn as a line; a
-// distribution is none of those. Forcing it through the same return type would
-// mean either a Result whose Series are empty and whose meaning lives in a
-// side-channel, or a float that is secretly a handle — both of which are worse
-// than a second method.
+// It is its own entry point rather than a case inside [Evaluator.Eval] because the answer is not a
+// number. Everything Eval returns is a series of floats that can be added, divided, compared to a
+// threshold and drawn as a line; a distribution is none of those. Forcing it through the same
+// return type would mean either a Result whose Series are empty and whose meaning lives in a
+// side-channel, or a float that is secretly a handle — both of which are worse than a second
+// method.
 //
 // The expression must be exactly one `dist:` query. Not a sum of two, not a
 // ratio: merging is the only operation a distribution supports, and arithmetic

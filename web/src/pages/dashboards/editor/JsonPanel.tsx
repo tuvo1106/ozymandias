@@ -1,15 +1,13 @@
 /**
  * JSON import and export: the definition as a file.
  *
- * Export writes the definition alone — without the `id`, `provisioned` and
- * timestamps a stored dashboard is served with, which the API refuses on the
- * way back in — so an exported file can be committed to
- * `deploy/dashboards/` or posted to another ozyd as it is.
+ * Export writes the definition alone — without the `id`, `provisioned` and timestamps a stored
+ * dashboard is served with, which the API refuses on the way back in — so an exported file can be
+ * committed to `deploy/dashboards/` or posted to another ozyd as it is.
  *
- * Import reads pasted text or a chosen file with [[readImport]] and shows
- * what it found before anything changes: every way of not being a definition
- * is its own message, and replacing the draft is a separate, deliberate
- * click, because it discards whatever is being edited.
+ * Import reads pasted text or a chosen file with [[readImport]] and shows what it found before
+ * anything changes: every way of not being a definition is its own message, and replacing the draft
+ * is a separate, deliberate click, because it discards whatever is being edited.
  */
 import { useState } from "react";
 import type { Dashboard } from "../../../lib/dashboard";
@@ -19,12 +17,11 @@ import { button } from "./fields";
 /**
  * How long a download's blob URL is kept before it is revoked.
  *
- * No event says a download has finished reading its blob, and revoking before
- * it has fails the download ("Failed – No file"). Browsers start a download
- * asynchronously, so "the next task" is not provably late enough; this is
- * FileSaver.js's figure, which has held across browsers for years, and not a
- * measurement. Holding the URL longer only keeps a few kilobytes of JSON alive
- * — the cheap side to err on.
+ * No event says a download has finished reading its blob, and revoking before it has fails the
+ * download ("Failed – No file"). Browsers start a download asynchronously, so "the next task" is
+ * not provably late enough; this is FileSaver.js's figure, which has held across browsers for
+ * years, and not a measurement. Holding the URL longer only keeps a few kilobytes of JSON alive —
+ * the cheap side to err on.
  */
 export const REVOKE_AFTER_MS = 40_000;
 

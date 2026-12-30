@@ -38,8 +38,7 @@ func (s *Server) limitQueries(next http.Handler) http.Handler {
 	return l.Wrap(next, isQuery)
 }
 
-// postReads are the POST routes that only read: the query endpoints, the heaviest reads there
-// are.
+// postReads are the POST routes that only read: the query endpoints, the heaviest reads there are.
 var postReads = map[string]bool{
 	"/api/v1/query":             true,
 	"/api/v1/query/batch":       true,

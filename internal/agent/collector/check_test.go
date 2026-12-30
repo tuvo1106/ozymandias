@@ -129,9 +129,8 @@ func tagsOf(t *testing.T, c collector.Collector) []string {
 	return append(ms[0].Tags, ms[0].Keep...)
 }
 
-// Two configured instances of one check must not write the same series: most checks say
-// nothing about their target in their tags, so the instance's name (or position) is what tells
-// them apart.
+// Two configured instances of one check must not write the same series: most checks say nothing
+// about their target in their tags, so the instance's name (or position) is what tells them apart.
 func TestRegistry_ConfiguredInstancesAreTagged(t *testing.T) {
 	cs, err := registry.Configured(map[string][]map[string]any{
 		"echo": {{"name": "Cache"}, {"name": "queue"}},

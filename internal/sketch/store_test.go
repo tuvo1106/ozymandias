@@ -7,11 +7,10 @@ import (
 
 // TestStore_CollapsesTheLowestBucketsNotTheHighest.
 //
-// The cap has to give somewhere, and which end it gives at is the one design
-// decision in the store. A latency sketch is asked about p95 and p99; nobody
-// pages on p1. So the low end folds together and the tail keeps its guarantee
-// — the opposite choice would make the sketch precise about exactly the part
-// of the distribution nobody queries.
+// The cap has to give somewhere, and which end it gives at is the one design decision in the store.
+// A latency sketch is asked about p95 and p99; nobody pages on p1. So the low end folds together
+// and the tail keeps its guarantee — the opposite choice would make the sketch precise about
+// exactly the part of the distribution nobody queries.
 func TestStore_CollapsesTheLowestBucketsNotTheHighest(t *testing.T) {
 	var s store
 	for k := 0; k <= MaxBins; k++ {

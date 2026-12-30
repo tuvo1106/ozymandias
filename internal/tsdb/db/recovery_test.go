@@ -16,9 +16,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb"
 )
 
-// Truncating the log after a cut must keep the segments whose samples are still only in the
-// head, which can be several back. A small WALSegmentSize reaches that in a fixed number of
-// appends.
+// Truncating the log after a cut must keep the segments whose samples are still only in the head,
+// which can be several back. A small WALSegmentSize reaches that in a fixed number of appends.
 //
 // It counts before the close as well as after, to tell a loss while running from one across
 // the restart. `make soak` runs it with the race detector.
@@ -112,8 +111,7 @@ func TestDB_LogTruncationKeepsWhatIsStillOnlyInTheHead(t *testing.T) {
 	}
 }
 
-// walFiles names the log directory's contents, tolerating one vanishing under
-// the maintenance loop.
+// walFiles names the log directory's contents, tolerating one vanishing under the maintenance loop.
 func walFiles(t *testing.T, dir string) []string {
 	t.Helper()
 	entries, err := os.ReadDir(filepath.Join(dir, walDirName))

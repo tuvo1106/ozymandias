@@ -19,12 +19,11 @@
  * hover, else each line's last. Nulls in the data are drawn as gaps.
  *
  * `syncKey` is how a dashboard gets one crosshair across a dozen charts:
- * uPlot's own `cursor.sync` puts every chart sharing a key in one group and
- * moves their cursors together, matching on the x *value*. Doing it through
- * React state instead would re-render the grid on every mouse move, which is
- * the thing that makes a dashboard feel broken — and this is a library feature,
- * so there is nothing to hand-roll. Synced on x only: the charts share a time
- * axis and nothing else, and syncing y would drag unrelated scales around.
+ * uPlot's own `cursor.sync` puts every chart sharing a key in one group and moves their cursors
+ * together, matching on the x *value*. Doing it through React state instead would re-render the
+ * grid on every mouse move, which is the thing that makes a dashboard feel broken — and this is a
+ * library feature, so there is nothing to hand-roll. Synced on x only: the charts share a time axis
+ * and nothing else, and syncing y would drag unrelated scales around.
  */
 import { resolveColor } from "../lib/color";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
@@ -72,10 +71,9 @@ export interface TimeseriesChartProps {
    */
   xRange?: [number, number];
   /**
-   * Canvas height in CSS pixels. **Omit it to fill the container**, which then
-   * has to have a definite height of its own — a dashboard widget does, a
-   * page that grows with its content does not, and auto-fitting inside one
-   * that does not is a resize loop.
+   * Canvas height in CSS pixels. **Omit it to fill the container**, which then has to have a
+   * definite height of its own — a dashboard widget does, a page that grows with its content does
+   * not, and auto-fitting inside one that does not is a resize loop.
    */
   height?: number;
   /**

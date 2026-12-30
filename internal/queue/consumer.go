@@ -21,10 +21,9 @@ type Consumer struct {
 	path string
 
 	mu sync.Mutex
-	// cursor is the next offset Poll returns; (seg, off) is where in the
-	// files to look for it. off may point at an earlier record than the
-	// cursor — after a restart, reading starts at the top of the cursor's
-	// segment and skips forward — but never at a later one.
+	// cursor is the next offset Poll returns; (seg, off) is where in the files to look for it. off
+	// may point at an earlier record than the cursor — after a restart, reading starts at the top
+	// of the cursor's segment and skips forward — but never at a later one.
 	cursor uint64
 	seg    int
 	off    int64
@@ -33,11 +32,10 @@ type Consumer struct {
 	done chan struct{}
 }
 
-// Close releases the registration, so the name can be registered again (by
-// a supervisor restarting a store's consumer loop, say). The committed
-// offset stays behind and keeps holding back retention: a consumer that
-// exists on disk is a consumer, whether or not anything is reading for it.
-// Polls and Commits on a closed Consumer return ErrClosed.
+// Close releases the registration, so the name can be registered again (by a supervisor restarting
+// a store's consumer loop, say). The committed offset stays behind and keeps holding back
+// retention: a consumer that exists on disk is a consumer, whether or not anything is reading for
+// it. Polls and Commits on a closed Consumer return ErrClosed.
 func (c *Consumer) Close() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -54,9 +52,8 @@ func (c *Consumer) Close() {
 // Name is the consumer's name.
 func (c *Consumer) Name() string { return c.name }
 
-// Poll returns up to max durable records starting at the cursor, waiting
-// until at least one exists or ctx ends. The cursor advances past what is
-// returned; nothing is committed.
+// Poll returns up to max durable records starting at the cursor, waiting until at least one exists
+// or ctx ends. The cursor advances past what is returned; nothing is committed.
 //
 // The consumer's lock is not held while waiting, so a Commit from another
 // goroutine (a pipelined apply loop) is never stuck behind an idle Poll.
@@ -171,12 +168,10 @@ func (c *Consumer) readSegment(out *[]Record, max int, durable uint64) (bool, er
 	return true, nil
 }
 
-// Commit records that every offset up to and including offset has been
-// processed, durably: after it returns, a restart resumes at offset+1. It
-// then runs a retention pass; a retention failure is not a commit failure
-// and is reported in [Stats].RetentionErr instead.
-// Committing an offset at or below an earlier commit is a no-op, so a
-// consumer may re-commit after a retry without checking.
+// Commit records that every offset up to and including offset has been processed, durably: after it
+// returns, a restart resumes at offset+1. It then runs a retention pass; a retention failure is not
+// a commit failure and is reported in [Stats].RetentionErr instead. Committing an offset at or
+// below an earlier commit is a no-op, so a consumer may re-commit after a retry without checking.
 //
 // Committing past the cursor is an error — it would skip records nobody
 // read — as is committing on a closed topic.
@@ -190,9 +185,8 @@ func (c *Consumer) Commit(offset uint64) error {
 	return nil
 }
 
-// commit writes the offset file under c.mu, which serializes commits so a
-// slower, older one can never overwrite a newer one. It reports whether the
-// committed offset moved.
+// commit writes the offset file under c.mu, which serializes commits so a slower, older one can
+// never overwrite a newer one. It reports whether the committed offset moved.
 func (c *Consumer) commit(offset uint64) (bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -233,8 +227,7 @@ func (t *Topic) retired(seg int) bool {
 	return seg < t.segs[0].n
 }
 
-// locate returns the segment that holds offset off: the newest one starting
-// at or before it.
+// locate returns the segment that holds offset off: the newest one starting at or before it.
 func (t *Topic) locate(off uint64) int {
 	t.mu.Lock()
 	defer t.mu.Unlock()

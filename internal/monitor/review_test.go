@@ -19,9 +19,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/testutil"
 )
 
-// A query edited before a restart (or
-// while disabled) leaves no old groups behind to go NO_DATA, because the
-// scheduler that loads afterwards never saw the old query.
+// A query edited before a restart (or while disabled) leaves no old groups behind to go NO_DATA,
+// because the scheduler that loads afterwards never saw the old query.
 func TestQueryChangeAcrossRestartResets(t *testing.T) {
 	h := newHarness(t)
 	m := backlog()
@@ -73,8 +72,7 @@ func TestDeletedDuringEvaluationWritesNothing(t *testing.T) {
 	}
 }
 
-// An evaluation of the old
-// query that finishes after the edit does not bring the old groups back.
+// An evaluation of the old query that finishes after the edit does not bring the old groups back.
 func TestQueryChangedDuringEvaluationWritesNothing(t *testing.T) {
 	h := newHarness(t)
 	m := backlog()
@@ -96,8 +94,7 @@ func TestQueryChangedDuringEvaluationWritesNothing(t *testing.T) {
 	}
 }
 
-// A failing evaluation whose
-// monitor was deleted under it leaves no orphan event.
+// A failing evaluation whose monitor was deleted under it leaves no orphan event.
 func TestEvalErrorForDeletedMonitorIsNotRecorded(t *testing.T) {
 	h := newHarness(t)
 	h.ev = &erroring{err: errors.New("timeout")}
@@ -196,9 +193,8 @@ func TestUncompilableMonitorIsNotAStall(t *testing.T) {
 	}
 }
 
-// Deleting a provisioned file hands the
-// monitor to the API — unless some file's uid could not be read this pass, in
-// which case nothing is released and the log says why.
+// Deleting a provisioned file hands the monitor to the API — unless some file's uid could not be
+// read this pass, in which case nothing is released and the log says why.
 func TestProvisionReleasesRemovedFiles(t *testing.T) {
 	db, err := meta.Open(filepath.Join(t.TempDir(), "meta.db"))
 	if err != nil {
@@ -331,8 +327,7 @@ func TestFileVanishingMidPassHoldsBackReleases(t *testing.T) {
 	}
 }
 
-// A message that cannot render says so and
-// still names everyone it was for, so the failure is seen.
+// A message that cannot render says so and still names everyone it was for, so the failure is seen.
 func TestFailedRenderKeepsMentions(t *testing.T) {
 	h := newHarness(t)
 	m := backlog()

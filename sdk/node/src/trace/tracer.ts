@@ -443,10 +443,9 @@ export interface Scope {
 }
 
 /**
- * The public tracer API. Every method is non-throwing; with tracing disabled
- * (no agent host, or `OZY_TRACE_ENABLED=false`) spans are inert, but the
- * callbacks still run, because instrumenting an app must never change what it
- * does.
+ * The public tracer API. Every method is non-throwing; with tracing disabled (no agent host, or
+ * `OZY_TRACE_ENABLED=false`) spans are inert, but the callbacks still run, because instrumenting an
+ * app must never change what it does.
  */
 export interface Tracer {
   /**

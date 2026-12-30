@@ -46,13 +46,12 @@ function KindCard({ row }: { row: RedRow }) {
 }
 
 /**
- * One service: the headline numbers per entry-span kind, its resources
- * (routes, jobs) with their own RED rows, and its most recent failed traces.
- * The numbers are from metrics (exact); the error traces are from the trace
- * store (a sample), which is why the list says "kept" and the card does not.
- * A resource row opens the trace search for it. A latency distribution
- * histogram from the sketch bins is not drawn: the API serves percentiles,
- * not bins, so the page shows what it can state truthfully.
+ * One service: the headline numbers per entry-span kind, its resources (routes, jobs) with their
+ * own RED rows, and its most recent failed traces. The numbers are from metrics (exact); the error
+ * traces are from the trace store (a sample), which is why the list says "kept" and the card does
+ * not. A resource row opens the trace search for it. A latency distribution histogram from the
+ * sketch bins is not drawn: the API serves percentiles, not bins, so the page shows what it can
+ * state truthfully.
  */
 export function ServicePage() {
   const { service = "" } = useParams();

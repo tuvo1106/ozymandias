@@ -14,8 +14,7 @@ import (
 //go:embed all:dist
 var dist embed.FS
 
-// FS returns the embedded UI build, rooted at the directory that holds
-// index.html.
+// FS returns the embedded UI build, rooted at the directory that holds index.html.
 func FS() fs.FS {
 	sub, err := fs.Sub(dist, "dist")
 	if err != nil {

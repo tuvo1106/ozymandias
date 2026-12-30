@@ -19,11 +19,10 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/clock"
 )
 
-// Source is where the collector reads the machine from. It is gopsutil's
-// API, narrowed to what is used, so tests can supply canned readings (and
-// readings no real machine will produce on demand: a counter reset, an
-// interface appearing, a partition that cannot be read). A reading the
-// platform cannot provide is an error wrapping [errors.ErrUnsupported].
+// Source is where the collector reads the machine from. It is gopsutil's API, narrowed to what is
+// used, so tests can supply canned readings (and readings no real machine will produce on demand: a
+// counter reset, an interface appearing, a partition that cannot be read). A reading the platform
+// cannot provide is an error wrapping [errors.ErrUnsupported].
 type Source interface {
 	CPUTimes(ctx context.Context) (cpu.TimesStat, error)
 	Load(ctx context.Context) (*load.AvgStat, error)
@@ -85,10 +84,9 @@ func (c *Collector) Name() string { return "host" }
 func (c *Collector) Interval() time.Duration { return c.iv }
 
 // Collect reads every group. A group that fails does not stop the others:
-// its error joins the returned one and the rest are still emitted. A group
-// the platform does not support ([errors.ErrUnsupported], e.g. disk I/O in
-// a cgo-less macOS build) is skipped silently — it is not a failure of
-// this run, and would otherwise be "logged once" forever.
+// its error joins the returned one and the rest are still emitted. A group the platform does not
+// support ([errors.ErrUnsupported], e.g. disk I/O in a cgo-less macOS build) is skipped silently —
+// it is not a failure of this run, and would otherwise be "logged once" forever.
 func (c *Collector) Collect(ctx context.Context, emit collector.Emit) error {
 	now := c.clock.Now()
 	defer c.rates.Sweep(now)
@@ -314,9 +312,8 @@ func (c *Collector) io(ctx context.Context, emit collector.Emit, now time.Time) 
 	return nil
 }
 
-// net reports traffic per interface. An interface that has never moved a
-// packet is skipped, and so is one matching ExcludeInterfaces: eight series
-// each, and a Mac has a dozen virtual ones.
+// net reports traffic per interface. An interface that has never moved a packet is skipped, and so
+// is one matching ExcludeInterfaces: eight series each, and a Mac has a dozen virtual ones.
 func (c *Collector) net(ctx context.Context, emit collector.Emit, now time.Time) error {
 	ifs, err := c.src.NetIO(ctx)
 	if err != nil {

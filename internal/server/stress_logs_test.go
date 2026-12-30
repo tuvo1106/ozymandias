@@ -19,8 +19,7 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// L6: eight appenders posting to /v1/logs, searchers and tails running the whole time, under
-// -race.
+// L6: eight appenders posting to /v1/logs, searchers and tails running the whole time, under -race.
 func TestLogs_StressAppendersSearchersAndTails(t *testing.T) {
 	testutil.CheckGoroutines(t)
 	srv, err := New(testConfig(t), Options{Logger: quiet})

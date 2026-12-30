@@ -7,10 +7,9 @@ import { STATUS_COLOR } from "../../lib/status";
 import type { TimeseriesChartProps } from "../../charts/TimeseriesChart";
 import type { HeatmapChartProps } from "../../charts/HeatmapChart";
 
-// uPlot needs a canvas and matchMedia, which jsdom has neither of. Both chart
-// wrappers are exercised in the browser; here they stand in and show what they
-// were handed, which is what these tests are actually about — the page's job
-// is to work out what to draw, not to draw it.
+// uPlot needs a canvas and matchMedia, which jsdom has neither of. Both chart wrappers are
+// exercised in the browser; here they stand in and show what they were handed, which is what these
+// tests are actually about — the page's job is to work out what to draw, not to draw it.
 vi.mock("../../charts/TimeseriesChart", () => ({
   TimeseriesChart: ({ labels, data, xRange, syncKey, annotations }: TimeseriesChartProps) => (
     <div data-testid="chart" data-points={JSON.stringify(data)} data-xrange={JSON.stringify(xRange)} data-sync={syncKey}

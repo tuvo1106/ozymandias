@@ -96,10 +96,9 @@ export class TraceWriter {
   }
 
   /**
-   * Queues one chunk (all spans one process finished for one trace). The
-   * chunk is serialized immediately: after this call the tracer may reuse or
-   * mutate its spans without racing the flusher, and the queue's memory cost
-   * is a known number of bytes.
+   * Queues one chunk (all spans one process finished for one trace). The chunk is serialized
+   * immediately: after this call the tracer may reuse or mutate its spans without racing the
+   * flusher, and the queue's memory cost is a known number of bytes.
    *
    * @param chunk - the finished, normalized spans.
    */

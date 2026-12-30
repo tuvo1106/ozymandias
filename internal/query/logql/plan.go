@@ -25,9 +25,8 @@ type Matcher struct {
 // with a missing label being "" (see [MatchLabel]).
 func (m Matcher) Matches(value string) bool { return MatchLabel(m.Value, value) != m.Negate }
 
-// Branch is one way a query can be satisfied: streams that pass every
-// Matcher, then logs in them that pass Filter. A nil Filter means the matchers
-// were the whole query.
+// Branch is one way a query can be satisfied: streams that pass every Matcher, then logs in them
+// that pass Filter. A nil Filter means the matchers were the whole query.
 type Branch struct {
 	Matchers []Matcher
 	Filter   Node
@@ -43,11 +42,10 @@ type Plan struct{ Branches []Branch }
 // log; a log in a selected stream that passes Filter satisfies the branch,
 // which is the property the tests check against a brute-force match.
 //
-// Only a top-level OR is distributed into branches. An OR nested inside an AND
-// (`service:api (status:error OR status:critical)`) stays in the filter and
-// costs a scan of every selected stream. Distributing it would multiply
-// branches with each nested OR, and the filter already evaluates labels
-// correctly; the price is paid only by queries that nest.
+// Only a top-level OR is distributed into branches. An OR nested inside an AND (`service:api
+// (status:error OR status:critical)`) stays in the filter and costs a scan of every selected
+// stream. Distributing it would multiply branches with each nested OR, and the filter already
+// evaluates labels correctly; the price is paid only by queries that nest.
 func Split(n Node) Plan {
 	if n == nil {
 		return Plan{Branches: []Branch{{}}}

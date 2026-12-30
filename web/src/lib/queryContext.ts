@@ -1,6 +1,5 @@
 /**
- * What is being typed at the caret of a metricql query: the autocomplete's
- * one question.
+ * What is being typed at the caret of a metricql query: the autocomplete's one question.
  *
  * **A scanner, not a parser**, and deliberately so. A parser answers "is this
  * a query", and the text under an editor's caret almost never is one — it is
@@ -11,10 +10,9 @@
  * machine over the text before the caret, which tolerates everything after it
  * being missing.
  *
- * It is tolerant in the other direction too: text that is simply wrong
- * (`sum:x{a:b}}`) lands in a state that offers nothing rather than throwing,
- * because the server's parse error is what tells the author it is wrong
- * (POST /api/v1/query/validate) and a second opinion from here would only be
+ * It is tolerant in the other direction too: text that is simply wrong (`sum:x{a:b}}`) lands in a
+ * state that offers nothing rather than throwing, because the server's parse error is what tells
+ * the author it is wrong (POST /api/v1/query/validate) and a second opinion from here would only be
  * able to disagree with it.
  *
  * The grammar this follows is docs/query-language.md; the words it completes
@@ -99,10 +97,9 @@ const isSpace = (c: string) => c === " " || c === "\t" || c === "\n" || c === "\
 /**
  * The completion context at `caret`.
  *
- * `from`…`to` is the span a chosen completion replaces: from the start of the
- * word being typed to the end of it, *including* the part after the caret, so
- * completing in the middle of `http.re|quest` replaces the whole name rather
- * than leaving `quest` stranded after the insertion.
+ * `from`…`to` is the span a chosen completion replaces: from the start of the word being typed to
+ * the end of it, *including* the part after the caret, so completing in the middle of
+ * `http.re|quest` replaces the whole name rather than leaving `quest` stranded after the insertion.
  */
 export function completionContext(text: string, caret: number): CompletionContext {
   const end = Math.max(0, Math.min(caret, text.length));

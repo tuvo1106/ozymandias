@@ -221,8 +221,7 @@ func TestNew_Refuses(t *testing.T) {
 	}
 }
 
-// The real process table: this test's own process is found by pid file,
-// with plausible numbers.
+// The real process table: this test's own process is found by pid file, with plausible numbers.
 func TestSystem_ThisProcess(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "self.pid")
 	_ = os.WriteFile(path, []byte(strconv.Itoa(os.Getpid())), 0o600)

@@ -11,13 +11,11 @@ import (
 
 // Limiter bounds how many requests of one kind run at once.
 //
-// The reason is isolation: a dashboard with thirty widgets, or a runaway
-// script, can start more queries than the machine has cores, and each one
-// competes with ingest for CPU, disk and the TSDB's locks. A fixed number of
-// slots keeps query load a bounded fraction of the machine; a short queue
-// absorbs the burst a page load makes; past the queue the answer is an
-// immediate 503, because a request that waits for ever is a client that
-// retries on top of itself.
+// The reason is isolation: a dashboard with thirty widgets, or a runaway script, can start more
+// queries than the machine has cores, and each one competes with ingest for CPU, disk and the
+// TSDB's locks. A fixed number of slots keeps query load a bounded fraction of the machine; a short
+// queue absorbs the burst a page load makes; past the queue the answer is an immediate 503, because
+// a request that waits for ever is a client that retries on top of itself.
 type Limiter struct {
 	slots   chan struct{}
 	waiting atomic.Int64

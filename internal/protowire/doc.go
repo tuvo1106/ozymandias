@@ -16,11 +16,10 @@
 //	type 5  Fixed32  4 bytes, little endian (float, fixed32)
 //	3 and 4          start and end of a group: obsolete, skipped here
 //
-// So 08 96 01 is field 1, type 0, value 150. The wire type says how to find the
-// end of a value but not what it means: a string and a nested message look the
-// same, and only the reader's schema tells them apart. That is what makes the
-// format extensible. A reader that meets a number it does not know can still
-// step over it, so an old receiver accepts a new sender's messages.
+// So 08 96 01 is field 1, type 0, value 150. The wire type says how to find the end of a value but
+// not what it means: a string and a nested message look the same, and only the reader's schema
+// tells them apart. That is what makes the format extensible. A reader that meets a number it does
+// not know can still step over it, so an old receiver accepts a new sender's messages.
 //
 // # Using it
 //

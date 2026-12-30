@@ -3,11 +3,10 @@
 # instrumented app. App-specific material lives only in deploy/, examples/ and
 # docs/ — never in code that ships to someone else's app.
 #
-# Two denylists. The built-in one is the role tokens the public docs use, so
-# this check still means something on a clean clone and in CI. The second is
-# docs/private/app-names.txt (gitignored): the owner's real app names, which
-# are deliberately not in this repo. If that file is absent the extra patterns
-# are simply skipped — nothing to leak, nothing to check.
+# Two denylists. The built-in one is the role tokens the public docs use, so this check still means
+# something on a clean clone and in CI. The second is docs/private/app-names.txt (gitignored): the
+# owner's real app names, which are deliberately not in this repo. If that file is absent the extra
+# patterns are simply skipped — nothing to leak, nothing to check.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

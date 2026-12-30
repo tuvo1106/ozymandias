@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Cheap drift checks for the documentation standard
-# (docs/plan/documentation.md §5). Each check is a grep, deliberately: they are
-# meant to be obviously correct and to fail loudly, not to be clever.
+# Cheap drift checks for the documentation standard (docs/plan/documentation.md §5). Each check is a
+# grep, deliberately: they are meant to be obviously correct and to fail loudly, not to be clever.
 #
 #   1. Every Go package under internal/ and pkg/ has a doc.go.
 #   2. Every HTTP route pattern registered in Go code appears in docs/api.md.
@@ -43,13 +42,12 @@ check_config internal/config deploy/ozyd.yaml
 check_config internal/agent/config deploy/agent.yaml
 
 # --- 4. self-metrics catalogued --------------------------------------------------
-# The pattern has to track the metric namespace, and nothing else makes it: a
-# rename that outran it (ozymandias.* -> ozy.*) left this check matching
-# nothing and still printing ✓, for documented and undocumented metrics
-# alike. The emptiness guard is what makes that failure loud.
-# Registration calls (Counter, CounterFunc, Gauge, GaugeFunc), and names that are keys of a
-# table of gauge functions ("ozy.x": func(...)), the log store's way. A pattern that
-# knew only the first form let a CounterFunc metric ship undocumented.
+# The pattern has to track the metric namespace, and nothing else makes it: a rename that outran it
+# (ozymandias.* -> ozy.*) left this check matching nothing and still printing ✓, for documented and
+# undocumented metrics alike. The emptiness guard is what makes that failure loud. Registration
+# calls (Counter, CounterFunc, Gauge, GaugeFunc), and names that are keys of a table of gauge
+# functions ("ozy.x": func(...)), the log store's way. A pattern that knew only the first form let a
+# CounterFunc metric ship undocumented.
 metrics=$( {
   grep -rhoE '(Counter|CounterFunc|Gauge|GaugeFunc)\("ozy\.[a-z0-9_.]+"' cmd internal --include='*.go' --exclude='*_test.go' 2>/dev/null |
     sed -E 's/.*\("([^"]+)"/\1/'

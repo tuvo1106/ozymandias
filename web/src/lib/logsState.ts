@@ -1,9 +1,8 @@
 /**
- * The Log Explorer's state and its URL encoding. As in the metrics explorer
- * (explorerState.ts) the URL is the single source of truth for what is shown,
- * so any view is a shareable link: the query that was run, the time range,
- * whether it is tailing, and which attribute columns are on. Defaults are
- * omitted, and a hand-edited value degrades to its default instead of failing.
+ * The Log Explorer's state and its URL encoding. As in the metrics explorer (explorerState.ts) the
+ * URL is the single source of truth for what is shown, so any view is a shareable link: the query
+ * that was run, the time range, whether it is tailing, and which attribute columns are on. Defaults
+ * are omitted, and a hand-edited value degrades to its default instead of failing.
  */
 import { isRangePreset, type RangePreset, type TimeRange } from "./timeRange";
 

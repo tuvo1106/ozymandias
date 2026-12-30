@@ -16,13 +16,11 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb/wal"
 )
 
-// Rejections. Each is a policy decision about data that cannot be stored as
-// given, and each is counted rather than hidden: a silent drop is how a
-// monitoring system lies.
+// Rejections. Each is a policy decision about data that cannot be stored as given, and each is
+// counted rather than hidden: a silent drop is how a monitoring system lies.
 var (
-	// ErrOutOfOrder: the sample is older than the newest one in its series.
-	// Chunks are append-only, so accepting it is not possible without
-	// rewriting history.
+	// ErrOutOfOrder: the sample is older than the newest one in its series. Chunks are append-only,
+	// so accepting it is not possible without rewriting history.
 	ErrOutOfOrder = errors.New("head: sample is out of order")
 	// ErrOutOfBounds: the sample belongs to a time range already written to a
 	// block. The head cannot take it and the block cannot be edited.
@@ -70,17 +68,15 @@ type Options struct {
 	// BlockRange is the width of a block in ms; chunks are cut at its
 	// boundaries so a block cut never has to split one.
 	BlockRange int64
-	// MaxSeriesPerMetric bounds cardinality. 0 uses the default; negative
-	// means unlimited.
+	// MaxSeriesPerMetric bounds cardinality. 0 uses the default; negative means unlimited.
 	MaxSeriesPerMetric int
 	// SyncOnAppend fsyncs the WAL before Append returns. The default (false)
 	// is group commit: durable within the sync interval, much faster.
 	SyncOnAppend bool
 }
 
-// Head is the in-memory window of recent samples: everything not yet written
-// to a block. It owns series identity — ids are assigned here — and the
-// inverted index over live series.
+// Head is the in-memory window of recent samples: everything not yet written to a block. It owns
+// series identity — ids are assigned here — and the inverted index over live series.
 type Head struct {
 	opts       Options
 	seed       maphash.Seed
@@ -161,26 +157,22 @@ type Rejection struct {
 // but it stored nothing, and a caller counting what it wrote must be able to
 // tell the difference. It is nil when the whole batch failed.
 //
-// The batch is written to the WAL *before* the samples become visible, so a
-// reader never sees what the log does not hold. With SyncOnAppend the fsync
-// comes after, outside the commit lock, and Append returns only once it has
-// shared one with the appenders that were committing at the same time (group
-// commit, ADR-0065). So a sample can be read for the few milliseconds before
-// its fsync completes, and a crash in that window loses it; what Append never
-// does is report a sample stored that a crash would take. If the fsync fails
-// the batch is reported failed (Index -1) although its samples are already in
-// the head: the caller was told to retry, a retry of a log that stops on a
-// failed fsync is refused, and a retry of one that does not logs the batch
-// again and syncs that.
+// The batch is written to the WAL *before* the samples become visible, so a reader never sees what
+// the log does not hold. With SyncOnAppend the fsync comes after, outside the commit lock, and
+// Append returns only once it has shared one with the appenders that were committing at the same
+// time (group commit, ADR-0065). So a sample can be read for the few milliseconds before its fsync
+// completes, and a crash in that window loses it; what Append never does is report a sample stored
+// that a crash would take. If the fsync fails the batch is reported failed (Index -1) although its
+// samples are already in the head: the caller was told to retry, a retry of a log that stops on a
+// failed fsync is refused, and a retry of one that does not logs the batch again and syncs that.
 //
 // Per-sample rejections are returned alongside rather than failing the batch:
-// one bad series must not discard another's data. An error that is not a
-// per-sample rejection comes back with Index -1 and stored nil, which means one
-// of two things the caller cannot tell apart and need not: the log write failed
-// and nothing in the batch was applied, or the fsync failed and the samples were
-// applied but are not known durable. Either way the batch is not acknowledged and
-// the caller retries; per-sample accounting for that call is not returned, and a
-// retry that finds the samples already held reports them as stored nothing.
+// one bad series must not discard another's data. An error that is not a per-sample rejection comes
+// back with Index -1 and stored nil, which means one of two things the caller cannot tell apart and
+// need not: the log write failed and nothing in the batch was applied, or the fsync failed and the
+// samples were applied but are not known durable. Either way the batch is not acknowledged and the
+// caller retries; per-sample accounting for that call is not returned, and a retry that finds the
+// samples already held reports them as stored nothing.
 func (h *Head) Append(refs []tsdb.SeriesRef, samples []Sample) (stored []bool, rejected []Rejection) {
 	stored, rejected, logged := h.commit(refs, samples)
 	if !logged || !h.opts.SyncOnAppend {
@@ -311,9 +303,8 @@ type seriesRecord struct {
 	ref tsdb.SeriesRef
 }
 
-// maxSampleBytes is the most one encoded sample can occupy: a uvarint id and
-// a varint timestamp are at most ten bytes each, and the value is a fixed
-// eight.
+// maxSampleBytes is the most one encoded sample can occupy: a uvarint id and a varint timestamp are
+// at most ten bytes each, and the value is a fixed eight.
 const maxSampleBytes = 10 + 10 + 8
 
 // maxSamplesPerRecord is how many samples certainly fit in one WAL record. A request can carry
@@ -385,8 +376,7 @@ func (h *Head) appendTo(ms *memSeries, t int64, v float64, minValid int64) (stor
 	return true, nil
 }
 
-// holds reports whether the series already stores exactly (t, v). The caller
-// holds ms.mu.
+// holds reports whether the series already stores exactly (t, v). The caller holds ms.mu.
 func (ms *memSeries) holds(t int64, v float64) bool {
 	for _, c := range ms.chunks {
 		if t < c.minT || t > c.maxT {
@@ -483,14 +473,11 @@ type Stats struct {
 	MinT, MaxT   int64
 }
 
-// Stats snapshots the head.
-// Stats are a snapshot, and a slightly blurred one: the series are listed
-// under the lock and then walked without it, so a series created during the
-// walk is not counted and contributes nothing to MinT or MaxT. That is the
-// right trade for a counter read on every self-metrics tick, but it makes
-// these numbers unsafe to derive a boundary from: the block cut in the db
-// package uses MinT to decide *whether* to cut, never to decide what the cut
-// covers.
+// Stats snapshots the head. Stats are a snapshot, and a slightly blurred one: the series are listed
+// under the lock and then walked without it, so a series created during the walk is not counted and
+// contributes nothing to MinT or MaxT. That is the right trade for a counter read on every
+// self-metrics tick, but it makes these numbers unsafe to derive a boundary from: the block cut in
+// the db package uses MinT to decide *whether* to cut, never to decide what the cut covers.
 func (h *Head) Stats() Stats {
 	h.mu.RLock()
 	ids := make([]uint64, 0, len(h.byID))
@@ -541,16 +528,14 @@ func (h *Head) Series(id uint64) (tsdb.SeriesRef, bool) {
 // least one sample in the head — no samples are decoded. For the cardinality
 // counts, which must dedupe the head against the blocks by key.
 //
-// "Holds a sample", not "is in the index", for series replay restores: every
-// checkpoint keeps every series record, so after a restart the head holds
-// series whose samples a block took long ago, empty until the next Truncate.
-// Replay keeps them, because one that reports again reuses its logged id
-// instead of writing a new record; the counts skip them, because no query can
-// see them. (Append leaves no empty series of its own behind.)
+// "Holds a sample", not "is in the index", for series replay restores: every checkpoint keeps every
+// series record, so after a restart the head holds series whose samples a block took long ago,
+// empty until the next Truncate. Replay keeps them, because one that reports again reuses its
+// logged id instead of writing a new record; the counts skip them, because no query can see them.
+// (Append leaves no empty series of its own behind.)
 //
-// The lock is held only to copy the ids, as [Head.Select] does: appends that
-// create a series take it for writing, and a large metric's walk must not
-// stall them.
+// The lock is held only to copy the ids, as [Head.Select] does: appends that create a series take
+// it for writing, and a large metric's walk must not stall them.
 func (h *Head) SeriesOf(metric string) []tsdb.SeriesRef {
 	h.mu.RLock()
 	ids := h.postings.Postings(index.MetricName, metric)
@@ -574,12 +559,11 @@ func (h *Head) SeriesOf(metric string) []tsdb.SeriesRef {
 // Lookup returns a read view of the head's index that takes the head's lock on
 // every call, for callers outside the head — the metadata queries.
 //
-// This exists because [Head.Postings] hands out the live index, and the head
-// mutates that index every time a series is created. A metadata query holding
-// the bare pointer is a map read racing a map write, which Go does not turn
-// into a wrong answer but into a fatal error that takes the process down. The
-// read path has to go through a lock, and the type that owns the lock is the
-// one that should be taking it.
+// This exists because [Head.Postings] hands out the live index, and the head mutates that index
+// every time a series is created. A metadata query holding the bare pointer is a map read racing a
+// map write, which Go does not turn into a wrong answer but into a fatal error that takes the
+// process down. The read path has to go through a lock, and the type that owns the lock is the one
+// that should be taking it.
 func (h *Head) Lookup() index.Lookup { return headLookup{h} }
 
 // headLookup is [Head.Lookup]'s implementation. It takes the head's read lock per call.
@@ -609,10 +593,9 @@ func (l headLookup) AllSeries() []uint64 {
 	return l.h.postings.AllSeries()
 }
 
-// Postings exposes the live index. It is **not** safe to call from another
-// goroutine while the head is being appended to: the caller is responsible for
-// the head's lock, which it has no way to take. Anything outside this package
-// wants [Head.Lookup] instead; this remains for tests, which are
+// Postings exposes the live index. It is **not** safe to call from another goroutine while the head
+// is being appended to: the caller is responsible for the head's lock, which it has no way to take.
+// Anything outside this package wants [Head.Lookup] instead; this remains for tests, which are
 // single-threaded, and for the head's own use.
 func (h *Head) Postings() *index.MemPostings {
 	h.mu.RLock()
@@ -626,10 +609,9 @@ func (h *Head) Postings() *index.MemPostings {
 // It returns an error if a chunk fails to decode, rather than the samples that
 // did decode. A short read is indistinguishable from a series that genuinely
 // holds fewer samples, and [Head.Select] is what a block cut is built from:
-// the caller writes the block and then truncates the head and the log to
-// match, so a silently short answer here is silently lost data in both
-// durable copies. [github.com/tuvo1106/ozymandias/internal/tsdb/block.Block]
-// makes the same promise.
+// the caller writes the block and then truncates the head and the log to match, so a silently short
+// answer here is silently lost data in both durable copies.
+// [github.com/tuvo1106/ozymandias/internal/tsdb/block.Block] makes the same promise.
 func (h *Head) Select(sel tsdb.Selector, from, to int64) ([]tsdb.SeriesSamples, error) {
 	h.mu.RLock()
 	ids := h.postings.Select(sel)
@@ -681,14 +663,12 @@ func (ms *memSeries) samplesIn(from, to int64) ([]tsdb.Sample, error) {
 // Freeze refuses everything before mint from now on, without dropping
 // anything. It is the first half of a block cut.
 //
-// Cutting a block is: decide the boundary, copy the samples below it to disk,
-// then forget them. Raising the bound only at the end leaves a window — the
-// length of a block write — in which a sample below the boundary is still
-// accepted, is not in the snapshot being written, and is then dropped by
-// [Head.Truncate]. It was acknowledged and it is gone, which is the one thing
-// a store must never do. Freezing first converts that silent loss into an
-// honest ErrOutOfBounds for the handful of samples involved: they were about
-// to be refused anyway, a moment later.
+// Cutting a block is: decide the boundary, copy the samples below it to disk, then forget them.
+// Raising the bound only at the end leaves a window — the length of a block write — in which a
+// sample below the boundary is still accepted, is not in the snapshot being written, and is then
+// dropped by [Head.Truncate]. It was acknowledged and it is gone, which is the one thing a store
+// must never do. Freezing first converts that silent loss into an honest ErrOutOfBounds for the
+// handful of samples involved: they were about to be refused anyway, a moment later.
 //
 // It takes logMu, so it cannot land in the middle of a batch being applied: a
 // sample that was accepted before the freeze is in the head, visible to the
@@ -709,13 +689,12 @@ func (h *Head) Freeze(mint int64) {
 // This is the head's garbage collection: without it the head grows forever
 // and the WAL can never be truncated either.
 //
-// It holds logMu for the whole pass, which is what makes forgetting a series
-// safe. Dropping a series means removing it from the shard map, the id map and
-// the postings; an appender that had already resolved that series still holds
-// the pointer, and would append into an object nothing can find any more —
-// samples acknowledged and then invisible. Holding the commit lock means no
-// append is anywhere between resolving a series and applying to it. The pause
-// is one pass over the head's series, once per block cut.
+// It holds logMu for the whole pass, which is what makes forgetting a series safe. Dropping a
+// series means removing it from the shard map, the id map and the postings; an appender that had
+// already resolved that series still holds the pointer, and would append into an object nothing can
+// find any more — samples acknowledged and then invisible. Holding the commit lock means no append
+// is anywhere between resolving a series and applying to it. The pause is one pass over the head's
+// series, once per block cut.
 func (h *Head) Truncate(mint int64) (droppedSeries, droppedChunks int) {
 	h.logMu.Lock()
 	defer h.logMu.Unlock()
@@ -802,10 +781,9 @@ func (h *Head) forgetEmpty(series []*memSeries) int {
 // head refuses samples before minValid — normally [Head.MinValidTime] taken
 // straight after the block cut that prompted the truncation.
 //
-// Passing a minValid that is too high silently deletes acknowledged data, so
-// it is worth saying what the number means: everything below it is in a block,
-// everything at or above it is in the head and the log is its only durable
-// copy.
+// Passing a minValid that is too high silently deletes acknowledged data, so it is worth saying
+// what the number means: everything below it is in a block, everything at or above it is in the
+// head and the log is its only durable copy.
 func KeepForCheckpoint(minValid int64) func(wal.Record) bool {
 	return keepForCheckpoint(minValid)
 }

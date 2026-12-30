@@ -2,10 +2,9 @@
  * The monitor list: every monitor with its worst status and how many groups
  * are in each, filterable by name, tag and status, with mute one click away.
  *
- * Sorted worst first, then by name: the list is opened during an incident to
- * find what is red, and the server's order (by name) would bury it. A monitor
- * with no status (no data yet, disabled, or not running) sorts below OK, and
- * says which of the three it is: none of them is "fine".
+ * Sorted worst first, then by name: the list is opened during an incident to find what is red, and
+ * the server's order (by name) would bury it. A monitor with no status (no data yet, disabled, or
+ * not running) sorts below OK, and says which of the three it is: none of them is "fine".
  *
  * The filters live in the URL, so a link to "everything alerting for team:shop"
  * can be pasted into an incident channel.

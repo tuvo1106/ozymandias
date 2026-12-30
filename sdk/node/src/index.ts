@@ -71,10 +71,9 @@ export { type InstrumentFetchOptions, instrumentFetch, uninstrumentFetch } from 
 export { type FormatFactory, type LogFormat, traceFormat } from "./integrations/winston.js";
 
 /**
- * Configures the SDK. Arguments win over `OZY_*` environment variables,
- * which win over defaults (see {@link InitOptions}). Calling it again replaces
- * the previous client (its buffer is flushed and its socket closed), so it is
- * safe to call from code that may run more than once.
+ * Configures the SDK. Arguments win over `OZY_*` environment variables, which win over defaults
+ * (see {@link InitOptions}). Calling it again replaces the previous client (its buffer is flushed
+ * and its socket closed), so it is safe to call from code that may run more than once.
  *
  * With no agent host configured, `init()` leaves the SDK disabled: every
  * `statsd` method is a no-op and nothing is allocated.
@@ -116,8 +115,7 @@ export interface Statsd {
   /** Sets a gauge (`|g`): the agent keeps the last value per bucket. */
   gauge(name: string, value: number, opts?: MetricOptions): void;
   /**
-   * Records a histogram sample (`|h`): the agent computes avg/min/max/median/
-   * p95/count per bucket.
+   * Records a histogram sample (`|h`): the agent computes avg/min/max/median/ p95/count per bucket.
    */
   histogram(name: string, value: number, opts?: MetricOptions): void;
   /**
@@ -130,19 +128,17 @@ export interface Statsd {
   /** Counts distinct members per bucket (`|s`); numbers are sent as strings. */
   set(name: string, member: string | number, opts?: MetricOptions): void;
   /**
-   * Runs `fn`, records how long it took with {@link Statsd.timing}, and
-   * returns its result. Works for sync functions and for functions returning
-   * a promise (the time is taken when the promise settles, and the returned
-   * promise settles the same way). An error thrown or rejected by `fn` is
+   * Runs `fn`, records how long it took with {@link Statsd.timing}, and returns its result. Works
+   * for sync functions and for functions returning a promise (the time is taken when the promise
+   * settles, and the returned promise settles the same way). An error thrown or rejected by `fn` is
    * recorded, then rethrown unchanged. Runs `fn` even when the SDK is disabled.
    */
   timed<T>(name: string, fn: () => T, opts?: MetricOptions): T;
   /** Sends everything buffered now instead of waiting up to 100 ms. */
   flush(): void;
   /**
-   * Flushes and closes the socket. Resolves once buffered datagrams have been
-   * handed to the kernel (at most ~2 s); never rejects. Later metric calls are
-   * ignored until the next `init()`.
+   * Flushes and closes the socket. Resolves once buffered datagrams have been handed to the kernel
+   * (at most ~2 s); never rejects. Later metric calls are ignored until the next `init()`.
    */
   close(): Promise<void>;
   /** Counters: messages sent, datagrams sent, messages dropped, errors. */
@@ -187,9 +183,8 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
 const ZERO_STATS: StatsdStats = Object.freeze({ sent: 0, packets: 0, dropped: 0, errors: 0 });
 
 /**
- * The statsd client facade. It forwards to the client created by `init()`
- * (shared process-wide, see state.ts) and is a no-op before `init()` or when
- * the SDK is disabled.
+ * The statsd client facade. It forwards to the client created by `init()` (shared process-wide, see
+ * state.ts) and is a no-op before `init()` or when the SDK is disabled.
  */
 export const statsd: Statsd = {
   increment(name, value, opts) {

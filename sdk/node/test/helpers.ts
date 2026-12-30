@@ -96,9 +96,8 @@ export function clearEnv(): () => void {
 }
 
 /**
- * Closes the current client and leaves the SDK uninitialized. The short pause
- * lets loopback datagrams from the closing flush arrive now, so they cannot
- * leak into the next test's fake agent.
+ * Closes the current client and leaves the SDK uninitialized. The short pause lets loopback
+ * datagrams from the closing flush arrive now, so they cannot leak into the next test's fake agent.
  */
 export async function resetSdk(): Promise<void> {
   await statsd.close();

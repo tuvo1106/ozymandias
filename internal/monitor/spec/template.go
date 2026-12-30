@@ -18,9 +18,8 @@ import (
 // over 4096 characters, and no notification is improved by being longer.
 const MaxRenderedBytes = 8192
 
-// Data is what a message template sees. The field names are the template
-// language's API (docs/operations.md#notification-messages), so they do not
-// change.
+// Data is what a message template sees. The field names are the template language's API
+// (docs/operations.md#notification-messages), so they do not change.
 type Data struct {
 	Monitor    Ref
 	Group      Group
@@ -79,10 +78,9 @@ type Template struct {
 // which tags a group carries is a fact about the data, not the template, and
 // `{{.Group.queue}}` is right for a monitor grouped by queue.
 //
-// `range`, `template`, `define` and `block` are refused. Nothing in [Data] is
-// a list, so range has nothing to iterate except an integer — and
-// `{{range 1000000000}}` is a loop the server would run on every
-// notification. Template definitions add nothing a message needs.
+// `range`, `template`, `define` and `block` are refused. Nothing in [Data] is a list, so range has
+// nothing to iterate except an integer — and `{{range 1000000000}}` is a loop the server would run
+// on every notification. Template definitions add nothing a message needs.
 func CompileTemplate(text string) (*Template, error) {
 	t, err := template.New("message").Option("missingkey=zero").Parse(text)
 	if err != nil {
@@ -205,11 +203,10 @@ func (t *Template) Render(d Data) (string, error) {
 	return w.b.String(), nil
 }
 
-// Recipients is who every message from this template goes to: each handle
-// its literal text mentions (see scanner), whatever the status and whatever
-// the data (ADR-0052). Not the handles in the rendered text: that would let a
-// tag value or log attribute containing `@x` page x, and every rule tried for
-// telling the author's mentions from the data's in rendered text had a hole.
+// Recipients is who every message from this template goes to: each handle its literal text mentions
+// (see scanner), whatever the status and whatever the data (ADR-0052). Not the handles in the
+// rendered text: that would let a tag value or log attribute containing `@x` page x, and every rule
+// tried for telling the author's mentions from the data's in rendered text had a hole.
 func (t *Template) Recipients() []string { return slices.Clone(t.named) }
 
 // mention matches `@handle` at the start of a piece of text or after

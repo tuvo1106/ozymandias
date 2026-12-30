@@ -27,10 +27,9 @@ export type SaveState =
   | { kind: "saving" }
   | { kind: "saved"; dashboard: StoredDashboard }
   /**
-   * Saved — the server said so — but its answer could not be read.
-   * `created` says whether that request was a create: what is safe next
-   * depends on the request, not on whether the page had an id before it
-   * (a "save as new" from a deleted dashboard's editor is a create too).
+   * Saved — the server said so — but its answer could not be read. `created` says whether that
+   * request was a create: what is safe next depends on the request, not on whether the page had an
+   * id before it (a "save as new" from a deleted dashboard's editor is a create too).
    */
   | { kind: "savedUnreadable"; created: boolean }
   | { kind: "refused"; message: string }

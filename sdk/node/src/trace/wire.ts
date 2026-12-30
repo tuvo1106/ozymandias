@@ -2,12 +2,11 @@
  * The pure parts of the trace wire protocol (docs/wire-protocol.md §B): span
  * shape, limits, head sampling, the path normalizer and propagation parsing.
  *
- * Everything here is a port of `pkg/wire/traces.go` and is checked against the
- * same vectors the Go and Python suites load (`pkg/wire/testdata/traces/`).
- * The reason these live in one module with no I/O is exactly that: a decision
- * (keep this trace? what is this route called?) that two services make
- * differently is a bug no single service can see, so the functions are small,
- * pure and pinned by shared data instead of by shared code.
+ * Everything here is a port of `pkg/wire/traces.go` and is checked against the same vectors the Go
+ * and Python suites load (`pkg/wire/testdata/traces/`). The reason these live in one module with no
+ * I/O is exactly that: a decision (keep this trace? what is this route called?) that two services
+ * make differently is a bug no single service can see, so the functions are small, pure and pinned
+ * by shared data instead of by shared code.
  *
  * @module
  */
@@ -56,12 +55,11 @@ const LOWER_HEX = /^[0-9a-f]+$/;
  * The head-sampling decision for a trace at `rate`: keep when
  * `(low64(trace_id) * 1111111111111111111 mod 2^64) < rate * 2^64`.
  *
- * It is a pure function of `(traceId, rate)`, so every service in a trace,
- * whatever its language, reaches the same verdict without talking to the
- * others. BigInt is what makes the 64-bit wrap-around exact; doing this in
- * doubles would silently lose the low bits and disagree with Go and Python
- * on some ids. `rate * 2^64` is exact in a double (a power-of-two scaling),
- * and is floored to match Go's truncating `uint64()` conversion.
+ * It is a pure function of `(traceId, rate)`, so every service in a trace, whatever its language,
+ * reaches the same verdict without talking to the others. BigInt is what makes the 64-bit
+ * wrap-around exact; doing this in doubles would silently lose the low bits and disagree with Go
+ * and Python on some ids. `rate * 2^64` is exact in a double (a power-of-two scaling), and is
+ * floored to match Go's truncating `uint64()` conversion.
  *
  * @param traceId - 32 lowercase hex characters; anything else never keeps.
  * @param rate - in [0, 1]; `<= 0` (or NaN) never keeps, `>= 1` always does.
@@ -119,10 +117,9 @@ function isIDSegment(s: string): boolean {
 }
 
 /**
- * Turns a URL path into a low-cardinality route resource (§B "Path
- * normalizer"): all-digit, UUID, 12+ hex and nanoid-like segments become
- * `:id`, the query and fragment are dropped, and at most 8 segments survive.
- * Identical to `wire.NormalizePath`: a route has one spelling in every service.
+ * Turns a URL path into a low-cardinality route resource (§B "Path normalizer"): all-digit, UUID,
+ * 12+ hex and nanoid-like segments become `:id`, the query and fragment are dropped, and at most 8
+ * segments survive. Identical to `wire.NormalizePath`: a route has one spelling in every service.
  *
  * @param path - a raw path, possibly with `?query` or `#fragment`.
  * @returns the normalized path, `"/"` for an empty one.
@@ -213,9 +210,8 @@ function tracestatePriority(state: string): number | null {
 }
 
 /**
- * Cuts `s` to at most `n` UTF-8 bytes without splitting a code point, as
- * `truncRunes` does in Go. The fast path (`s.length * 3 <= n` cannot exceed
- * the limit) avoids encoding most strings at all.
+ * Cuts `s` to at most `n` UTF-8 bytes without splitting a code point, as `truncRunes` does in Go.
+ * The fast path (`s.length * 3 <= n` cannot exceed the limit) avoids encoding most strings at all.
  *
  * @param s - the string.
  * @param n - byte limit.
@@ -246,11 +242,10 @@ function limitRecord<V>(src: Record<string, V>, maxEntries: number, fix: (v: V) 
 }
 
 /**
- * Applies, in the SDK, every rule `wire.NormalizeSpan` / `ValidateSpan` would
- * apply in the agent, so the SDK never sends a span the agent would refuse
- * whole. Mutates and returns `sp`. Refusal rules that cannot arise from the
- * tracer's own construction (ids, start) are not re-checked; the ones driven
- * by user input (service, name, error, non-finite metrics, sizes) are.
+ * Applies, in the SDK, every rule `wire.NormalizeSpan` / `ValidateSpan` would apply in the agent,
+ * so the SDK never sends a span the agent would refuse whole. Mutates and returns `sp`. Refusal
+ * rules that cannot arise from the tracer's own construction (ids, start) are not re-checked; the
+ * ones driven by user input (service, name, error, non-finite metrics, sizes) are.
  *
  * Over-long `service` and `name` are truncated rather than refused: losing the
  * tail of a name beats losing the span. Surplus entries are dropped in sorted

@@ -130,9 +130,8 @@ func TestDial_AuthRefused(t *testing.T) {
 	}
 }
 
-// Without AUTH, a protected server answers the first command with NOAUTH;
-// that is a server error on a usable connection, and the check can report
-// "needs a password" rather than "unreachable".
+// Without AUTH, a protected server answers the first command with NOAUTH; that is a server error on
+// a usable connection, and the check can report "needs a password" rather than "unreachable".
 func TestDo_NoAuth(t *testing.T) {
 	addr := fakeServer(t, "tcp",
 		step{want: []string{"INFO"}, reply: "-NOAUTH Authentication required.\r\n"},

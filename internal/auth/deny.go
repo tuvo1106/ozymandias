@@ -21,9 +21,8 @@ func chargeOf(r *http.Request) *charge {
 	return c
 }
 
-// DeniedSpans charges n spans against the request's key and, when they are over
-// the limit, answers 429 and says so. With auth off there is no key and it never
-// denies.
+// DeniedSpans charges n spans against the request's key and, when they are over the limit, answers
+// 429 and says so. With auth off there is no key and it never denies.
 func DeniedSpans(w http.ResponseWriter, r *http.Request, n int) bool {
 	p := FromContext(r.Context())
 	ok, retry := p.AllowSpans(n)

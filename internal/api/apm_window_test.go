@@ -29,8 +29,7 @@ func (o oneSketch) ReadEach(_ context.Context, _ tsdb.SeriesRef, fromMs, toMs in
 	return fn(sketchstore.Point{TimeMs: o.at, Sketch: o.s})
 }
 
-// A row's requests count only the
-// window, while its sparkline draws whole buckets like any chart.
+// A row's requests count only the window, while its sparkline draws whole buckets like any chart.
 func TestServices_NumbersAreTheWindowAndTheSparklineIsWhole(t *testing.T) {
 	dir := t.TempDir()
 	store, err := naive.Open(filepath.Join(dir, "m.db"))
@@ -74,8 +73,7 @@ func TestServices_NumbersAreTheWindowAndTheSparklineIsWhole(t *testing.T) {
 	}
 }
 
-// The latency sketches travel on their own hop
-// and can arrive before the counts.
+// The latency sketches travel on their own hop and can arrive before the counts.
 func TestServices_LatencyWithoutRequestsMakesNoRow(t *testing.T) {
 	dir := t.TempDir()
 	store, err := naive.Open(filepath.Join(dir, "m.db"))
@@ -133,8 +131,7 @@ func (g *growingSketches) ReadEach(_ context.Context, _ tsdb.SeriesRef, _, _ int
 	return nil
 }
 
-// A service row's p50, p95 and p99 are three
-// queries.
+// A service row's p50, p95 and p99 are three queries.
 func TestServices_PercentilesAreOneReadOfTheSketches(t *testing.T) {
 	dir := t.TempDir()
 	store, err := naive.Open(filepath.Join(dir, "m.db"))

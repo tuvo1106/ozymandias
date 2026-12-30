@@ -1,6 +1,5 @@
-// Package logpipeline turns a line of text a process wrote into a
-// [wire.Log]: the agent's half of the log path, run before anything leaves the
-// machine.
+// Package logpipeline turns a line of text a process wrote into a [wire.Log]: the agent's half of
+// the log path, run before anything leaves the machine.
 //
 // # The mental model
 //
@@ -15,9 +14,8 @@
 //	remap     message/level/timestamp/trace ids into the log's own fields
 //	redact    last, over everything, so no earlier stage can reintroduce a secret
 //
-// Redaction is last because remapping and grok move values around; running it
-// at the end means it sees the final message and every attribute, whichever
-// stage produced them.
+// Redaction is last because remapping and grok move values around; running it at the end means it
+// sees the final message and every attribute, whichever stage produced them.
 //
 // # Decisions worth knowing
 //
@@ -46,9 +44,8 @@
 //     little readability, leaking a secret cannot be undone. The default rules
 //     know nothing about any particular app; per-app rules are configuration.
 //
-// What production agents differ in: Vector and Fluent Bit run pipelines as a
-// configurable graph of transforms (VRL, Lua) rather than a fixed sequence,
-// and Datadog's agent does the equivalent of this package's built-ins with
-// "pipelines" server-side. Doing it in the agent here keeps secrets from
-// leaving the host at all.
+// What production agents differ in: Vector and Fluent Bit run pipelines as a configurable graph of
+// transforms (VRL, Lua) rather than a fixed sequence, and Datadog's agent does the equivalent of
+// this package's built-ins with "pipelines" server-side. Doing it in the agent here keeps secrets
+// from leaving the host at all.
 package logpipeline

@@ -1,10 +1,9 @@
 /**
  * Client for ozyd's monitor endpoints (docs/api.md#monitors).
  *
- * Same contract as dashboardsApi.ts: every response is checked for the shape
- * the UI reads before it reaches a component, so a server that has drifted is
- * a sentence on the page, not a crash in a table. The fetch implementation is
- * an argument so tests need no server.
+ * Same contract as dashboardsApi.ts: every response is checked for the shape the UI reads before it
+ * reaches a component, so a server that has drifted is a sentence on the page, not a crash in a
+ * table. The fetch implementation is an argument so tests need no server.
  *
  * Two answers here are not what they look like, and the types say so:
  *
@@ -445,9 +444,8 @@ export async function validateMonitor(def: MonitorDefinition, fetchImpl: FetchLi
 }
 
 /**
- * Replays a definition over a range (unix seconds; the server defaults to the
- * last day). Pass the saved monitor's id so the ticks fall where the live
- * ones do.
+ * Replays a definition over a range (unix seconds; the server defaults to the last day). Pass the
+ * saved monitor's id so the ticks fall where the live ones do.
  */
 export async function backtestMonitor(
   def: MonitorDefinition,

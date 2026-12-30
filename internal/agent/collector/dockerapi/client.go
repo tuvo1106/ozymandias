@@ -34,10 +34,9 @@ const (
 	MaxEventBytes = 1 << 20
 )
 
-// ErrNotFound is what [Client.Stats] and [Client.Inspect] return, wrapped,
-// when the daemon no longer knows the container. The normal case is a
-// container that exited between the list and the stats call: the collector
-// skips it, and treats every other error as a failure.
+// ErrNotFound is what [Client.Stats] and [Client.Inspect] return, wrapped, when the daemon no
+// longer knows the container. The normal case is a container that exited between the list and the
+// stats call: the collector skips it, and treats every other error as a failure.
 var ErrNotFound = errors.New("dockerapi: no such container")
 
 // errEmptyBody is a 200 whose body is empty; [Client.Stats] treats it as
@@ -60,8 +59,7 @@ func (e *APIError) Error() string {
 	return fmt.Sprintf("dockerapi: %s %s: %d %s", e.Method, e.Path, e.Status, e.Message)
 }
 
-// Is makes errors.Is(err, ErrNotFound) true for a 404, so callers need not
-// know status codes.
+// Is makes errors.Is(err, ErrNotFound) true for a 404, so callers need not know status codes.
 func (e *APIError) Is(target error) bool {
 	return target == ErrNotFound && e.Status == http.StatusNotFound
 }
@@ -75,10 +73,9 @@ type Options struct {
 	Timeout time.Duration
 	// MaxBodyBytes bounds each non-streaming response body.
 	MaxBodyBytes int64
-	// MaxIdleConns is how many socket connections are kept between
-	// requests. Set it to the most requests the caller has in flight at
-	// once (the collector's max_concurrency), so a run's connections are
-	// reused by the next rather than re-dialled.
+	// MaxIdleConns is how many socket connections are kept between requests. Set it to the most
+	// requests the caller has in flight at once (the collector's max_concurrency), so a run's
+	// connections are reused by the next rather than re-dialled.
 	MaxIdleConns int
 }
 
@@ -125,9 +122,8 @@ func New(opts Options) *Client {
 // Close releases idle connections to the socket.
 func (c *Client) Close() { c.http.CloseIdleConnections() }
 
-// ListContainers returns the running containers (GET /containers/json).
-// Stopped ones are left out on purpose: the collector measures what is
-// running and learns about exits from [Client.Events].
+// ListContainers returns the running containers (GET /containers/json). Stopped ones are left out
+// on purpose: the collector measures what is running and learns about exits from [Client.Events].
 func (c *Client) ListContainers(ctx context.Context) ([]Container, error) {
 	var out []Container
 	if err := c.getJSON(ctx, "/containers/json", nil, &out); err != nil {
@@ -136,10 +132,9 @@ func (c *Client) ListContainers(ctx context.Context) ([]Container, error) {
 	return out, nil
 }
 
-// Stats returns one snapshot of a container's resource usage
-// (GET /containers/{id}/stats?stream=false&one-shot=true: one sample, so
-// the call answers at once; see the package doc), and [Stats.Sampled] for
-// the answer a container that stopped mid-call gets.
+// Stats returns one snapshot of a container's resource usage (GET
+// /containers/{id}/stats?stream=false&one-shot=true: one sample, so the call answers at once; see
+// the package doc), and [Stats.Sampled] for the answer a container that stopped mid-call gets.
 func (c *Client) Stats(ctx context.Context, id string) (Stats, error) {
 	var s Stats
 	if err := checkID(id); err != nil {
@@ -199,11 +194,10 @@ func (c *Client) Now(ctx context.Context) (time.Time, error) {
 // a --rm container is gone.
 const eventFilters = `{"type":["container"],"event":["start","oom","die"]}`
 
-// Events streams container start, oom and die events to fn until ctx is
-// cancelled, the daemon closes the stream, or fn returns an error, and
-// returns why it stopped: ctx's error, [ErrStreamClosed], fn's error, or a
-// connection or decoding error. It always returns an error; there is no
-// "done".
+// Events streams container start, oom and die events to fn until ctx is cancelled, the daemon
+// closes the stream, or fn returns an error, and returns why it stopped: ctx's error,
+// [ErrStreamClosed], fn's error, or a connection or decoding error. It always returns an error;
+// there is no "done".
 //
 // since, when not zero, replays events from that instant on, inclusive:
 // pass the last delivered event's [Event.At] to resume after a disconnect,
@@ -212,10 +206,9 @@ const eventFilters = `{"type":["container"],"event":["start","oom","die"]}`
 // fn runs on the calling goroutine, one event at a time. A slow fn holds
 // the stream; the daemon buffers, and past its buffer, drops the client.
 //
-// A line that cannot be decoded, or is longer than MaxEventBytes, is
-// skipped and reported to skipped (if not nil), not treated as the end of
-// the stream: ending it would reconnect from the last good event, and the
-// daemon would replay the same bad line, forever.
+// A line that cannot be decoded, or is longer than MaxEventBytes, is skipped and reported to
+// skipped (if not nil), not treated as the end of the stream: ending it would reconnect from the
+// last good event, and the daemon would replay the same bad line, forever.
 func (c *Client) Events(ctx context.Context, since time.Time, fn func(Event) error, skipped func(error)) error {
 	q := url.Values{"filters": {eventFilters}}
 	if !since.IsZero() {
@@ -294,9 +287,8 @@ func readLine(br *bufio.Reader, limit int) (line []byte, tooLong bool, err error
 	}
 }
 
-// formatSince writes t as the daemon's since parameter: unix seconds with
-// a nanosecond fraction, so resuming does not skip events in the same
-// second as the last one seen.
+// formatSince writes t as the daemon's since parameter: unix seconds with a nanosecond fraction, so
+// resuming does not skip events in the same second as the last one seen.
 func formatSince(t time.Time) string {
 	return fmt.Sprintf("%d.%09d", t.Unix(), t.Nanosecond())
 }
@@ -308,8 +300,7 @@ func checkID(id string) error {
 	return nil
 }
 
-// getJSON GETs path with a per-request deadline and a bounded body, and
-// decodes it into v.
+// getJSON GETs path with a per-request deadline and a bounded body, and decodes it into v.
 func (c *Client) getJSON(ctx context.Context, path string, q url.Values, v any) error {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
@@ -373,10 +364,9 @@ func (c *Client) apiError(resp *http.Response, method, path string) error {
 // DecodeEvent parses one line of the event stream. Exported for the fuzz
 // target and for callers replaying captured streams.
 //
-// Older daemons put the action and id at the top level ("status", "id");
-// newer ones in "Action" and "Actor.ID", and send both. Either is accepted,
-// and the result always has Action and Actor.ID filled when the input had
-// either form.
+// Older daemons put the action and id at the top level ("status", "id"); newer ones in "Action" and
+// "Actor.ID", and send both. Either is accepted, and the result always has Action and Actor.ID
+// filled when the input had either form.
 func DecodeEvent(line []byte) (Event, error) {
 	var ev Event
 	if err := json.Unmarshal(line, &ev); err != nil {
@@ -406,12 +396,11 @@ func (e Event) ExitCode() (code int, ok bool) {
 	return n, true
 }
 
-// Logs opens a container's log stream (GET /containers/{id}/logs) and returns
-// its raw body for the caller to demultiplex: with timestamps on, every line
-// begins with an RFC 3339 nanosecond timestamp, which is what lets a reader
-// that was cut off resume exactly where it stopped. since is the daemon's
-// "from this time on" (zero: from the start of the log); follow keeps the
-// stream open for new lines. The caller closes the body.
+// Logs opens a container's log stream (GET /containers/{id}/logs) and returns its raw body for the
+// caller to demultiplex: with timestamps on, every line begins with an RFC 3339 nanosecond
+// timestamp, which is what lets a reader that was cut off resume exactly where it stopped. since is
+// the daemon's "from this time on" (zero: from the start of the log); follow keeps the stream open
+// for new lines. The caller closes the body.
 //
 // The request carries no deadline of its own beyond the header timeout: a log
 // stream is meant to stay open, and ctx bounds it.

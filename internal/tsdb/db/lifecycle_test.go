@@ -10,10 +10,9 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb"
 )
 
-// TestDB_ThreeSimulatedDays runs the whole storage lifecycle against a fake clock: samples
-// arrive, ranges fill, blocks are cut, adjacent blocks are compacted into wider ones, and
-// blocks older than the retention window are deleted — for 72 hours of simulated time in a
-// couple of seconds.
+// TestDB_ThreeSimulatedDays runs the whole storage lifecycle against a fake clock: samples arrive,
+// ranges fill, blocks are cut, adjacent blocks are compacted into wider ones, and blocks older than
+// the retention window are deleted — for 72 hours of simulated time in a couple of seconds.
 func TestDB_ThreeSimulatedDays(t *testing.T) {
 	const (
 		blockRange = 2 * time.Hour

@@ -2,12 +2,11 @@
  * The heatmap: a distribution's shape over time, drawn from the sketch behind
  * a metric rather than from a number taken out of it.
  *
- * It is the one widget not drawn from the batch. `/api/v1/query/batch` answers
- * in series of floats and a distribution is not one, so it has its own
- * endpoint and its own shape (ADR-0019) — which means its failures arrive
- * differently too: a refused query there is a refused *request*, so the error
- * comes from the fetch rather than from a per-query status. The frame draws it
- * the same either way.
+ * It is the one widget not drawn from the batch. `/api/v1/query/batch` answers in series of floats
+ * and a distribution is not one, so it has its own endpoint and its own shape (ADR-0019) — which
+ * means its failures arrive differently too: a refused query there is a refused *request*, so the
+ * error comes from the fetch rather than from a per-query status. The frame draws it the same
+ * either way.
  *
  * What the widget adds on top of the canvas is everything the picture cannot
  * say for itself: how accurate the bands are, how many groups it is not

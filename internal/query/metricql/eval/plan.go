@@ -21,16 +21,13 @@ func DefaultInterval(from, to int64) int64 {
 	return max(iv, 10)
 }
 
-// ValidateWindow checks what can be known about a window before an expression is
-// looked at: that it runs forwards, that it is within the representable range,
-// and that the interval is not negative.
+// ValidateWindow checks what can be known about a window before an expression is looked at: that it
+// runs forwards, that it is within the representable range, and that the interval is not negative.
 //
-// Exported because a batch needs to refuse a bad window *once*, at the request
-// level, rather than once per query. Without it, a time picker sending
-// `to <= from` produced a 200 carrying fifty identical copies of the same
-// message — which is how a client learns to stop reading them. The planner still
-// calls it, so the rules cannot be enforced in one place and skipped in the
-// other.
+// Exported because a batch needs to refuse a bad window *once*, at the request level, rather than
+// once per query. Without it, a time picker sending `to <= from` produced a 200 carrying fifty
+// identical copies of the same message — which is how a client learns to stop reading them. The
+// planner still calls it, so the rules cannot be enforced in one place and skipped in the other.
 //
 // It deliberately does not check the bucket count: that depends on the interval
 // the planner settles on, which a `.rollup()` inside the expression can change.
@@ -48,8 +45,7 @@ func ValidateWindow(from, to, interval int64) error {
 }
 
 // plan validates the request and chooses the one grid that every node shares: the explicit
-// Interval, a `.rollup(_, seconds)`, or DefaultInterval. Two that disagree are an error
-// (ADR-0016).
+// Interval, a `.rollup(_, seconds)`, or DefaultInterval. Two that disagree are an error (ADR-0016).
 func (e *Evaluator) plan(req Request) (grid, error) {
 	if req.Expr == nil {
 		return grid{}, badf("no query to evaluate")
@@ -121,8 +117,7 @@ func defaultRollup(kind wire.Kind) rollup {
 	}
 }
 
-// metricKind looks up a metric's type. An unknown metric is no error: its query returns
-// nothing.
+// metricKind looks up a metric's type. An unknown metric is no error: its query returns nothing.
 func (e *Evaluator) metricKind(name string) wire.Kind {
 	if e.Types == nil {
 		return ""

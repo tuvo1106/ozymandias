@@ -10,9 +10,8 @@
  *   edit since would explain a difference.
  * - **History** and the **notification log**: the events, newest first.
  *
- * Mute, unmute, test notification, edit and delete are here. Delete asks
- * twice in the page rather than through `window.confirm`, which blocks the
- * whole tab and every test of it.
+ * Mute, unmute, test notification, edit and delete are here. Delete asks twice in the page rather
+ * than through `window.confirm`, which blocks the whole tab and every test of it.
  */
 import { Panel } from "../../ui/Panel";
 import { useQueryClient } from "@tanstack/react-query";

@@ -20,9 +20,8 @@ type SketchStore interface {
 	Append(ctx context.Context, entries []sketchstore.Entry) (sketchstore.AppendResult, error)
 }
 
-// sketches handles POST /v1/sketches (§D). The exact aggregates go to the TSDB first, and only
-// the series it accepted get their sketch: a percentile selects on `<metric>.count`
-// (ADR-0015).
+// sketches handles POST /v1/sketches (§D). The exact aggregates go to the TSDB first, and only the
+// series it accepted get their sketch: a percentile selects on `<metric>.count` (ADR-0015).
 func (in *Intake) sketches(w http.ResponseWriter, r *http.Request) {
 	if in.queued() && in.shedding(w, TopicSketches) {
 		return
@@ -244,9 +243,8 @@ func (in *Intake) storedPoints(ctx context.Context, s wire.SketchSeries, points 
 	return kept, nil
 }
 
-// observeSketch records the metric and its four derived names in the
-// registry. It returns a reason to reject the series, or an error if the
-// registry itself is unavailable.
+// observeSketch records the metric and its four derived names in the registry. It returns a reason
+// to reject the series, or an error if the registry itself is unavailable.
 func (in *Intake) observeSketch(ctx context.Context, s wire.SketchSeries, now time.Time) (string, error) {
 	// A suffix can take a name past the length limit.
 	for _, sc := range scalars {

@@ -36,16 +36,14 @@ type Options struct {
 	// Environ is the environment as "KEY=value" pairs; os.Environ() in
 	// production, a literal in tests.
 	Environ []string
-	// SkipValidate loads without calling Validate — for a first pass that
-	// only needs to read one setting (the agent's confd_path) before the real
-	// load.
+	// SkipValidate loads without calling Validate — for a first pass that only needs to read one
+	// setting (the agent's confd_path) before the real load.
 	SkipValidate bool
 }
 
-// Load fills cfg, which must be a pointer to a struct already holding its
-// defaults, from the layers described in the package documentation. It
-// returns warnings (non-fatal findings, e.g. unknown environment variables)
-// for the caller to log.
+// Load fills cfg, which must be a pointer to a struct already holding its defaults, from the layers
+// described in the package documentation. It returns warnings (non-fatal findings, e.g. unknown
+// environment variables) for the caller to log.
 func Load(cfg any, opts Options) (warnings []string, err error) {
 	rv := reflect.ValueOf(cfg)
 	if rv.Kind() != reflect.Pointer || rv.Elem().Kind() != reflect.Struct {
@@ -169,9 +167,8 @@ func toTree(n *yaml.Node) any {
 	return &leaf
 }
 
-// deepMerge merges src into dst: maps recurse, lists append, and a scalar set twice is a
-// conflict. A null counts as absent. origins records which file set each scalar, for the
-// message.
+// deepMerge merges src into dst: maps recurse, lists append, and a scalar set twice is a conflict.
+// A null counts as absent. origins records which file set each scalar, for the message.
 func deepMerge(dst, src map[string]any, prefix, file string, origins map[string]string) error {
 	for k, sv := range src {
 		path := k

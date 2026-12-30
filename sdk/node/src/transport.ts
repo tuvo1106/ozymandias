@@ -1,12 +1,11 @@
 /**
  * The UDP transport: turns finished payloads into datagrams to the agent.
  *
- * Why UDP (and why that is fine): a metric call must never slow down or break
- * the app that makes it. A UDP send is fire-and-forget — no connection to
- * establish, no acknowledgement to wait for, no back-pressure when the agent
- * is down. The price is at-most-once delivery: a datagram can be lost. For
- * pre-aggregated metrics that is acceptable; a lost increment moves a rate by
- * a hair, whereas a blocked request handler is an outage.
+ * Why UDP (and why that is fine): a metric call must never slow down or break the app that makes
+ * it. A UDP send is fire-and-forget — no connection to establish, no acknowledgement to wait for,
+ * no back-pressure when the agent is down. The price is at-most-once delivery: a datagram can be
+ * lost. For pre-aggregated metrics that is acceptable; a lost increment moves a rate by a hair,
+ * whereas a blocked request handler is an outage.
  *
  * Lifecycle (one transport per client):
  *
@@ -40,8 +39,7 @@
  *   immediate drops during the post-failure back-off: memory stays bounded
  *   however long the agent is unreachable.
  *
- * Every error — DNS, socket, send — is swallowed and counted. Nothing here
- * throws to the caller.
+ * Every error — DNS, socket, send — is swallowed and counted. Nothing here throws to the caller.
  *
  * @module
  */
@@ -201,9 +199,8 @@ export class UdpTransport {
   }
 
   /**
-   * Waits (at most {@link CLOSE_TIMEOUT_MS}) for queued and in-flight sends,
-   * then closes the socket. Payloads still queued at the deadline are dropped
-   * and counted. Idempotent.
+   * Waits (at most {@link CLOSE_TIMEOUT_MS}) for queued and in-flight sends, then closes the
+   * socket. Payloads still queued at the deadline are dropped and counted. Idempotent.
    *
    * @returns a promise that resolves once the socket is closed; never rejects.
    */

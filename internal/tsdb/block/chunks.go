@@ -28,10 +28,9 @@ const (
 	chunksHeaderLen = 5
 )
 
-// EncodingGorilla marks a chunk written by [chunkenc]. The byte exists so
-// another encoding (a constant-value chunk, say) can live in the same file, and
-// so a reader that meets one it does not know can say so instead of decoding
-// garbage.
+// EncodingGorilla marks a chunk written by [chunkenc]. The byte exists so another encoding (a
+// constant-value chunk, say) can live in the same file, and so a reader that meets one it does not
+// know can say so instead of decoding garbage.
 const EncodingGorilla uint8 = 1
 
 var castagnoli = crc32.MakeTable(crc32.Castagnoli)
@@ -58,8 +57,7 @@ func newChunkWriter(dir string) (*chunkWriter, error) {
 	return &chunkWriter{f: f, off: chunksHeaderLen}, nil
 }
 
-// write appends one chunk and returns the offset and total record length to
-// reference it by.
+// write appends one chunk and returns the offset and total record length to reference it by.
 func (w *chunkWriter) write(encoding uint8, data []byte) (off, length uint64, err error) {
 	at := w.off
 	w.buf = w.buf[:0]

@@ -165,11 +165,10 @@ func (h *Handler) Accept(chunks [][]wire.Span, rejected int, now time.Time) int 
 	return accepted
 }
 
-// AcceptUnsampled is Accept for a sender that makes no sampling decision. One that
-// was passed on to it, and is on any span of a chunk, stands. Otherwise it
-// applies the rate the agent would have told one of its own SDKs to use. The
-// decision is a function of the trace id, so the batches of one trace agree
-// although each is decided alone.
+// AcceptUnsampled is Accept for a sender that makes no sampling decision. One that was passed on to
+// it, and is on any span of a chunk, stands. Otherwise it applies the rate the agent would have
+// told one of its own SDKs to use. The decision is a function of the trace id, so the batches of
+// one trace agree although each is decided alone.
 func (h *Handler) AcceptUnsampled(chunks [][]wire.Span, rejected int, now time.Time) int {
 	rates := h.opts.Decider.Rates()
 	for _, c := range chunks {

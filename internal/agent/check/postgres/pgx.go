@@ -11,13 +11,11 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// connectionsQuery counts client sessions. Since PostgreSQL 10,
-// pg_stat_activity also lists the server's background processes
-// (checkpointer, WAL writer, autovacuum launcher, …), which do not count
-// against max_connections: counting them made percent_usage_connections
-// read 40% on a server with 3 of 20 slots in use. Before 10 the view has no
-// backend_type and lists client sessions only, so connectionsQueryOld is
-// the same answer there.
+// connectionsQuery counts client sessions. Since PostgreSQL 10, pg_stat_activity also lists the
+// server's background processes (checkpointer, WAL writer, autovacuum launcher, …), which do not
+// count against max_connections: counting them made percent_usage_connections read 40% on a server
+// with 3 of 20 slots in use. Before 10 the view has no backend_type and lists client sessions only,
+// so connectionsQueryOld is the same answer there.
 const (
 	connectionsQuery    = `SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend'`
 	connectionsQueryOld = `SELECT count(*) FROM pg_stat_activity`

@@ -49,9 +49,8 @@ func sketchOf(t *testing.T, values ...float64) *sketch.Sketch {
 	return s
 }
 
-// sketchEnv builds an evaluator whose `lat` metric is a distribution: the
-// `.count` series in the TSDB is what selection runs against, and the sketches
-// live beside it under the bare metric name.
+// sketchEnv builds an evaluator whose `lat` metric is a distribution: the `.count` series in the
+// TSDB is what selection runs against, and the sketches live beside it under the bare metric name.
 func sketchEnv(t *testing.T, buckets map[string]map[int64]*sketch.Sketch) *Evaluator {
 	t.Helper()
 	var counts []tsdb.SeriesSamples
@@ -302,9 +301,8 @@ func TestEval_SketchesOffTheGridDrawNothing(t *testing.T) {
 	}
 }
 
-// One bucket wide enough to start at the epoch (the
-// APM table's percentiles) reads every sketch ever stored unless the request is held to its
-// window.
+// One bucket wide enough to start at the epoch (the APM table's percentiles) reads every sketch
+// ever stored unless the request is held to its window.
 func TestEval_ClampToWindowReadsOnlyTheWindow(t *testing.T) {
 	const day = 86400
 	now := int64(1_800_000_000)

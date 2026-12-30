@@ -18,8 +18,7 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb/wal"
 )
 
-// open opens a topic that syncs immediately, so tests do not wait on a timer
-// unless they mean to.
+// open opens a topic that syncs immediately, so tests do not wait on a timer unless they mean to.
 func open(t *testing.T, dir string, mod ...func(*Options)) *Topic {
 	t.Helper()
 	opts := Options{Dir: dir, SyncInterval: -1}
@@ -304,9 +303,8 @@ func TestRetention_WaitsForTheSlowestConsumer(t *testing.T) {
 	}
 }
 
-// A consumer that has read to
-// the very end of a segment, whose next read would open that segment again,
-// must move on when another consumer's commit deletes it.
+// A consumer that has read to the very end of a segment, whose next read would open that segment
+// again, must move on when another consumer's commit deletes it.
 func TestRetention_ConsumerParkedOnARetiredSegment(t *testing.T) {
 	tp := open(t, t.TempDir(), func(o *Options) { o.SegmentSize = 64 })
 	a, _ := tp.Consumer("a")
@@ -390,8 +388,7 @@ func TestProduce_DoesNotReturnBeforeTheFsync(t *testing.T) {
 	}
 }
 
-// No 202 without
-// durability, and no retrying a failed fsync (see syncOnce).
+// No 202 without durability, and no retrying a failed fsync (see syncOnce).
 func TestProduce_AFailedFsyncFailsTheBatchAndStopsTheTopic(t *testing.T) {
 	boom := errors.New("injected EIO")
 	tp := open(t, t.TempDir(), func(o *Options) {
@@ -609,8 +606,7 @@ func appendTorn(t *testing.T, dir string, rec wal.Record, keep int) {
 	_ = f.Close()
 }
 
-// Retention can empty a topic down to a
-// fresh segment.
+// Retention can empty a topic down to a fresh segment.
 func TestOpen_OffsetsAreNotReusedAfterEverythingIsRetained(t *testing.T) {
 	dir := t.TempDir()
 	tp := open(t, dir, func(o *Options) { o.SegmentSize = 30 }) // one record per segment
@@ -725,8 +721,7 @@ func writeWAL(t *testing.T, dir string, recs ...wal.Record) {
 	}
 }
 
-// A commit that crashed before its
-// rename leaves the previous offset as the truth.
+// A commit that crashed before its rename leaves the previous offset as the truth.
 func TestOpen_LeftoverTempOffsetFileIsIgnored(t *testing.T) {
 	dir := t.TempDir()
 	tp := open(t, dir)
@@ -786,8 +781,7 @@ func TestRecord_RoundTripAndRejects(t *testing.T) {
 	}
 }
 
-// A single append already past
-// SyncBytes sends one wake-up.
+// A single append already past SyncBytes sends one wake-up.
 func TestGroupCommit_OneOversizedAppendDoesNotWaitOutTheWindow(t *testing.T) {
 	clk := testutil.NewFakeClock(time.Unix(0, 0))
 	tp := open(t, t.TempDir(), func(o *Options) {
@@ -807,8 +801,7 @@ func TestGroupCommit_OneOversizedAppendDoesNotWaitOutTheWindow(t *testing.T) {
 	}
 }
 
-// A consumer that has
-// registered but never committed must still pin the records it has not read
+// A consumer that has registered but never committed must still pin the records it has not read
 // after a restart, or the other consumers' commits retire them under it.
 func TestConsumer_ANewConsumerHoldsRetentionAcrossARestart(t *testing.T) {
 	dir := t.TempDir()
@@ -837,8 +830,7 @@ func TestConsumer_ANewConsumerHoldsRetentionAcrossARestart(t *testing.T) {
 	}
 }
 
-// Close can land while the syncer is idle
-// with a wake-up pending.
+// Close can land while the syncer is idle with a wake-up pending.
 func TestClose_ReleasesAProducerWhoseWakeUpIsStillQueued(t *testing.T) {
 	for i := range 20 {
 		entered, gate := make(chan struct{}), make(chan struct{})
@@ -884,8 +876,7 @@ func TestClose_ReleasesAProducerWhoseWakeUpIsStillQueued(t *testing.T) {
 	}
 }
 
-// A retention pass unlinks files before it
-// updates the index.
+// A retention pass unlinks files before it updates the index.
 func TestRetention_APollInsideARetentionPassWaitsForIt(t *testing.T) {
 	inWindow, release := make(chan struct{}), make(chan struct{})
 	var once sync.Once
@@ -937,10 +928,9 @@ func TestRetention_APollInsideARetentionPassWaitsForIt(t *testing.T) {
 	}
 }
 
-// A consumer that
-// read its start offset before a running pass finished would start inside a
-// segment being deleted, and its offset file would then make the topic
-// unopenable. Registration must wait for the pass.
+// A consumer that read its start offset before a running pass finished would start inside a segment
+// being deleted, and its offset file would then make the topic unopenable. Registration must wait
+// for the pass.
 func TestConsumer_RegisteringDuringRetentionWaitsForThePass(t *testing.T) {
 	dir := t.TempDir()
 	inWindow, release := make(chan struct{}), make(chan struct{})
@@ -985,8 +975,7 @@ func TestConsumer_RegisteringDuringRetentionWaitsForThePass(t *testing.T) {
 	}
 }
 
-// The fsync a rollover does is as final as a
-// group commit's.
+// The fsync a rollover does is as final as a group commit's.
 func TestProduce_AFailedRolloverFsyncStopsTheTopic(t *testing.T) {
 	clk := testutil.NewFakeClock(time.Unix(0, 0))
 	var fail sync.Mutex
@@ -1028,9 +1017,8 @@ func TestProduce_AFailedRolloverFsyncStopsTheTopic(t *testing.T) {
 	}
 }
 
-// A group fsync in
-// flight when a rollover's fsync fails may have run after it, on the same
-// file, and "succeeded" over dropped pages. Its waiters must not be acked.
+// A group fsync in flight when a rollover's fsync fails may have run after it, on the same file,
+// and "succeeded" over dropped pages. Its waiters must not be acked.
 func TestProduce_AGroupSyncDuringAFailedRolloverProvesNothing(t *testing.T) {
 	entered, gate := make(chan struct{}), make(chan struct{})
 	var once sync.Once
@@ -1087,10 +1075,8 @@ func TestProduce_AnOrdinaryWriteErrorIsRetryable(t *testing.T) {
 	}
 }
 
-// Records written but not
-// synced by a crashed run read back from the page cache. Open must make
-// them durable before a consumer can apply and commit them; if it cannot,
-// it must not open.
+// Records written but not synced by a crashed run read back from the page cache. Open must make
+// them durable before a consumer can apply and commit them; if it cannot, it must not open.
 func TestOpen_SyncsRecoveredRecordsBeforeServingThem(t *testing.T) {
 	dir := t.TempDir()
 	tp := open(t, dir)
@@ -1115,9 +1101,8 @@ func TestOpen_SyncsRecoveredRecordsBeforeServingThem(t *testing.T) {
 	}
 }
 
-// A pass that cannot delete
-// is reported in Stats, not as a failed Commit (the offset file is already durable), and the
-// index keeps listing exactly the files still on disk.
+// A pass that cannot delete is reported in Stats, not as a failed Commit (the offset file is
+// already durable), and the index keeps listing exactly the files still on disk.
 func TestRetention_AFailedPassKeepsTheIndexHonestAndTheCommitDurable(t *testing.T) {
 	dir := t.TempDir()
 	tp := open(t, dir, func(o *Options) { o.SegmentSize = 30 })
@@ -1146,8 +1131,7 @@ func TestRetention_AFailedPassKeepsTheIndexHonestAndTheCommitDurable(t *testing.
 	}
 }
 
-// Whatever a pass managed to delete is
-// dropped from the index, and whatever it did not is kept.
+// Whatever a pass managed to delete is dropped from the index, and whatever it did not is kept.
 func TestRetention_IndexFollowsTheFilesAfterAPartialPass(t *testing.T) {
 	dir := t.TempDir()
 	var saved []byte
@@ -1211,8 +1195,7 @@ func TestOpen_RefusesACapUnderTwoSegments(t *testing.T) {
 	}
 }
 
-// The WAL stops for reasons other than a failed fsync (a
-// rollback or rollover gone wrong).
+// The WAL stops for reasons other than a failed fsync (a rollback or rollover gone wrong).
 func TestProduce_AStoppedLogStopsTheTopic(t *testing.T) {
 	tp := open(t, t.TempDir(), func(o *Options) {
 		o.logFn = func(*wal.WAL, wal.Record) error {
@@ -1231,8 +1214,7 @@ func TestProduce_AStoppedLogStopsTheTopic(t *testing.T) {
 	}
 }
 
-// A supervisor that
-// restarts a store's consumer loop must be able to re-register, and the new
+// A supervisor that restarts a store's consumer loop must be able to re-register, and the new
 // registration resumes at the committed offset.
 func TestConsumer_CloseLetsTheNameRegisterAgainAndResume(t *testing.T) {
 	tp := open(t, t.TempDir())
@@ -1261,8 +1243,7 @@ func TestConsumer_CloseLetsTheNameRegisterAgainAndResume(t *testing.T) {
 	}
 }
 
-// A Poll that fails partway must not hand back
-// some records with the error after moving past them.
+// A Poll that fails partway must not hand back some records with the error after moving past them.
 func TestPoll_AnErrorReturnsNoRecordsAndRewinds(t *testing.T) {
 	dir := t.TempDir()
 	tp := open(t, dir, func(o *Options) { o.SegmentSize = 30 }) // one record per segment
@@ -1288,8 +1269,7 @@ func TestPoll_AnErrorReturnsNoRecordsAndRewinds(t *testing.T) {
 	}
 }
 
-// An append can wait on the WAL for a whole group-commit
-// fsync.
+// An append can wait on the WAL for a whole group-commit fsync.
 func TestStats_IsNotStuckBehindAnAppend(t *testing.T) {
 	inLog, release := make(chan struct{}), make(chan struct{})
 	var once, releaseOnce sync.Once
@@ -1395,9 +1375,8 @@ func TestConsumer_CloseWakesAWaitingPoll(t *testing.T) {
 	}
 }
 
-// An append already past the closed
-// check when Close starts must be covered by the final sync and acknowledged,
-// not cut off by the log closing under it.
+// An append already past the closed check when Close starts must be covered by the final sync and
+// acknowledged, not cut off by the log closing under it.
 func TestClose_WaitsForAnAppendInFlight(t *testing.T) {
 	inLog, release := make(chan struct{}), make(chan struct{})
 	var once sync.Once
@@ -1436,9 +1415,8 @@ func TestOpen_TheQueuesLogStopsOnAFailedFsync(t *testing.T) {
 	}
 }
 
-// Once nothing more
-// can become durable, a consumer that has read everything is told so, and
-// one already waiting is woken to be told.
+// Once nothing more can become durable, a consumer that has read everything is told so, and one
+// already waiting is woken to be told.
 func TestPoll_AStoppedTopicFailsADrainedPollInsteadOfWaiting(t *testing.T) {
 	boom := errors.New("injected EIO")
 	fail := false

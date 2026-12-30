@@ -36,8 +36,7 @@ func init() {
 // key is the identity as one string. No label can hold the separator, so it is unambiguous.
 func (l labelSet) key() string { return strings.Join(l[:], "\x1f") }
 
-// value returns the stream's value for a reserved key, "" for one that is not
-// a stream label.
+// value returns the stream's value for a reserved key, "" for one that is not a stream label.
 func (l labelSet) value(key string) string {
 	for i, k := range logql.StreamLabels {
 		if k == key {

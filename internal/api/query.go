@@ -43,22 +43,19 @@ func readBodyLimit(w http.ResponseWriter, r *http.Request, limit int64, into any
 
 // queryRequest is a query from either verb: `q`, or the structured parameters, never both.
 type queryRequest struct {
-	// querySpec is embedded rather than named so that the JSON shape is
-	// unchanged — an anonymous struct's fields are flattened by encoding/json —
-	// while a batch entry, which has a query and no window of its own, can be
-	// the same type and reuse the same translation instead of a second copy of
-	// it that drifts.
+	// querySpec is embedded rather than named so that the JSON shape is unchanged — an anonymous
+	// struct's fields are flattened by encoding/json — while a batch entry, which has a query and
+	// no window of its own, can be the same type and reuse the same translation instead of a second
+	// copy of it that drifts.
 	querySpec
 
-	// From and To are pointers so that the JSON path can tell an explicit 0
-	// — the epoch, which the window rules allow — from a field that was not
-	// sent. The query string distinguishes them already ("" versus "0"), and
-	// two spellings of one request should not disagree about what `0` means.
-	// [queryRequest.window] resolves both to plain seconds.
+	// From and To are pointers so that the JSON path can tell an explicit 0 — the epoch, which the
+	// window rules allow — from a field that was not sent. The query string distinguishes them
+	// already ("" versus "0"), and two spellings of one request should not disagree about what `0`
+	// means. [queryRequest.window] resolves both to plain seconds.
 	From *int64 `json:"from"`
 	To   *int64 `json:"to"`
-	// Interval needs no pointer: zero already means "you choose", both here
-	// and in eval.Request.
+	// Interval needs no pointer: zero already means "you choose", both here and in eval.Request.
 	Interval int64 `json:"interval"`
 
 	// Vars binds the query's `$name` template variables, each to zero or more
@@ -66,9 +63,8 @@ type queryRequest struct {
 	Vars map[string][]string `json:"vars"`
 }
 
-// querySpec is the two spellings of one query: the query language, or the M1
-// structured parameters. It is what a batch entry is, and what a single request
-// carries alongside its window.
+// querySpec is the two spellings of one query: the query language, or the M1 structured parameters.
+// It is what a batch entry is, and what a single request carries alongside its window.
 type querySpec struct {
 	Q string `json:"q"`
 

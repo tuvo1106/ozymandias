@@ -36,9 +36,8 @@ func (r *rangeStore) Select(_ context.Context, sel tsdb.Selector, from, to int64
 }
 
 // BenchmarkQueryLatency times the canonical widget query as the window and the selection grow
-// (L12), with 180 buckets and 10 groups in every cell. It leaves out the storage read path,
-// which the tsdb package benchmarks. The 7d window holds about 1 GB, so it is skipped under
-// -short.
+// (L12), with 180 buckets and 10 groups in every cell. It leaves out the storage read path, which
+// the tsdb package benchmarks. The 7d window holds about 1 GB, so it is skipped under -short.
 //
 // Run: go test -run '^$' -bench QueryLatency -benchmem -benchtime 5x
 // ./internal/query/metricql/eval/

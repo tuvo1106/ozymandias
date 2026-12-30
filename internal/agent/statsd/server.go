@@ -13,35 +13,31 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/selfmetrics"
 )
 
-// MaxDatagram is the largest datagram the server reads (§A). A larger one is
-// truncated by the kernel; its last line is then most likely malformed and
-// counted as a parse error.
+// MaxDatagram is the largest datagram the server reads (§A). A larger one is truncated by the
+// kernel; its last line is then most likely malformed and counted as a parse error.
 const MaxDatagram = 8192
 
-// Sink receives every parsed metric line. The Message aliases a pooled
-// buffer that is reused as soon as Sink returns, so Sink must copy whatever
-// it keeps. now is the time the datagram was dequeued, which is the
-// receive time for bucketing.
+// Sink receives every parsed metric line. The Message aliases a pooled buffer that is reused as
+// soon as Sink returns, so Sink must copy whatever it keeps. now is the time the datagram was
+// dequeued, which is the receive time for bucketing.
 type Sink func(m *Message, now time.Time)
 
 // Options configures a Server. Zero values get the documented defaults.
 type Options struct {
 	// Addr is the UDP listen address. Default ":8125".
 	Addr string
-	// ReadBuffer is the socket receive buffer (SO_RCVBUF) in bytes. Default
-	// 4 MiB. The kernel buffer is what absorbs a burst while the readers are
-	// busy; when it fills, the kernel drops datagrams without telling
-	// anyone. The OS may cap it (sysctl kern.ipc.maxsockbuf,
+	// ReadBuffer is the socket receive buffer (SO_RCVBUF) in bytes. Default 4 MiB. The kernel
+	// buffer is what absorbs a burst while the readers are busy; when it fills, the kernel drops
+	// datagrams without telling anyone. The OS may cap it (sysctl kern.ipc.maxsockbuf,
 	// net.core.rmem_max).
 	ReadBuffer int
 	// Readers is the number of goroutines reading the socket. Default 2.
 	Readers int
 	// Workers is the number of goroutines parsing datagrams. Default 2.
 	Workers int
-	// QueueSize bounds the datagrams waiting between readers and workers.
-	// When it is full new datagrams are dropped and counted: a reader must
-	// never block, or the kernel buffer fills and drops silently instead.
-	// Default 1024.
+	// QueueSize bounds the datagrams waiting between readers and workers. When it is full new
+	// datagrams are dropped and counted: a reader must never block, or the kernel buffer fills and
+	// drops silently instead. Default 1024.
 	QueueSize int
 	Sink      Sink
 	Clock     clock.Clock           // default clock.Real()
@@ -134,10 +130,9 @@ func (s *Server) Addr() net.Addr { return s.conn.LocalAddr() }
 // Close releases the socket of a server that will not Run.
 func (s *Server) Close() error { return s.conn.Close() }
 
-// Run reads and parses until ctx ends. Shutdown closes the socket, lets the
-// workers finish every datagram already queued, and returns once all of
-// them are handed to the sink — so a final aggregator flush after Run
-// returns includes everything that was received.
+// Run reads and parses until ctx ends. Shutdown closes the socket, lets the workers finish every
+// datagram already queued, and returns once all of them are handed to the sink — so a final
+// aggregator flush after Run returns includes everything that was received.
 func (s *Server) Run(ctx context.Context) error {
 	var readers, workers sync.WaitGroup
 	for range s.opts.Readers {

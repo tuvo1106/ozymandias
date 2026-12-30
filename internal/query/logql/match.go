@@ -8,14 +8,12 @@ import (
 	"github.com/tuvo1106/ozymandias/pkg/wire"
 )
 
-// Filter reports whether a log satisfies a query. The store's scan and the
-// live-tail hub both run it, so a query means the same thing on stored logs
-// and on logs still arriving.
+// Filter reports whether a log satisfies a query. The store's scan and the live-tail hub both run
+// it, so a query means the same thing on stored logs and on logs still arriving.
 type Filter func(*wire.Log) bool
 
-// Compile turns a parsed query into a [Filter]. A nil Node (the empty
-// query) matches every log. Patterns are prepared once here, because the
-// filter runs once per log, over gigabytes.
+// Compile turns a parsed query into a [Filter]. A nil Node (the empty query) matches every log.
+// Patterns are prepared once here, because the filter runs once per log, over gigabytes.
 func Compile(n Node) Filter {
 	switch n := n.(type) {
 	case nil:
@@ -174,10 +172,9 @@ func lookup(m map[string]any, path string) []any {
 	return out
 }
 
-// AttrValues returns every value of the attribute at a dotted path, with the
-// same flattening as an `@path:` term: it is how the log store counts the
-// values of an attribute for a facet, so a facet and a filter agree on what
-// "the attribute" is.
+// AttrValues returns every value of the attribute at a dotted path, with the same flattening as an
+// `@path:` term: it is how the log store counts the values of an attribute for a facet, so a facet
+// and a filter agree on what "the attribute" is.
 func AttrValues(attrs map[string]any, path string) []any { return lookup(attrs, path) }
 
 // ValueText is how an attribute value reads as text: the digits a number was

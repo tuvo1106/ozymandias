@@ -9,8 +9,7 @@ import (
 	"strings"
 )
 
-// Tag is one key/value pair of a series' identity. A bare tag ("canary")
-// has an empty Value.
+// Tag is one key/value pair of a series' identity. A bare tag ("canary") has an empty Value.
 type Tag struct{ Key, Value string }
 
 // String renders the tag the way the wire does: "key:value", or "key".
@@ -146,9 +145,8 @@ type Matcher struct {
 	Type       MatchType
 }
 
-// Matches reports whether a series with tags satisfies m. Stores may use
-// indexes instead, but must agree with this — it is the reference semantics the
-// differential tests compare against.
+// Matches reports whether a series with tags satisfies m. Stores may use indexes instead, but must
+// agree with this — it is the reference semantics the differential tests compare against.
 func (m Matcher) Matches(tags []Tag) bool {
 	has := false
 	for _, t := range tags {
@@ -234,10 +232,9 @@ type MetricSeriesCount struct {
 	Series int
 }
 
-// TagKeyCardinality describes one tag key across one metric's series: how
-// many of them carry it, and how many distinct values it takes. A bare tag
-// (`k`, no value) counts toward Series and not toward Values, as
-// [MetricStore.TagValues] leaves the empty value out.
+// TagKeyCardinality describes one tag key across one metric's series: how many of them carry it,
+// and how many distinct values it takes. A bare tag (`k`, no value) counts toward Series and not
+// toward Values, as [MetricStore.TagValues] leaves the empty value out.
 type TagKeyCardinality struct {
 	Key    string
 	Series int
@@ -253,9 +250,8 @@ type MetricTagCardinality struct {
 	Keys   []TagKeyCardinality
 }
 
-// MetricStore is the storage contract every metric store implements. The naive
-// SQLite store and the real TSDB sit behind it; everything above — intake,
-// query, monitors — only knows this interface.
+// MetricStore is the storage contract every metric store implements. The naive SQLite store and the
+// real TSDB sit behind it; everything above — intake, query, monitors — only knows this interface.
 //
 // Semantics every implementation must share (the differential tests hold the
 // TSDB to the naive store on exactly these):
@@ -277,8 +273,7 @@ type MetricStore interface {
 	MetricNames(ctx context.Context, prefix string, limit int) ([]string, error)
 	TagKeys(ctx context.Context, metric string) ([]string, error)
 	TagValues(ctx context.Context, metric, key string, limit int) ([]string, error)
-	// SeriesCounts returns every metric whose name starts with prefix, with
-	// its number of series.
+	// SeriesCounts returns every metric whose name starts with prefix, with its number of series.
 	SeriesCounts(ctx context.Context, prefix string) ([]MetricSeriesCount, error)
 	// TagCardinality returns metric's series count and each tag key of its
 	// series with how many series carry it and how many values it takes, all
@@ -288,8 +283,7 @@ type MetricStore interface {
 	Close() error
 }
 
-// SliceSet is a SeriesSet over in-memory data, for stores that materialize
-// results and for tests.
+// SliceSet is a SeriesSet over in-memory data, for stores that materialize results and for tests.
 type SliceSet struct {
 	items []SeriesSamples
 	i     int
@@ -322,17 +316,15 @@ func (it *sliceIter) Next() bool { it.i++; return it.i < len(it.samples) }
 func (it *sliceIter) At() Sample { return it.samples[it.i] }
 func (it *sliceIter) Err() error { return nil }
 
-// BlockOf returns the index of the block range t falls in, for a range of
-// rangeMs milliseconds.
+// BlockOf returns the index of the block range t falls in, for a range of rangeMs milliseconds.
 //
-// It exists so that the two places that decide a block boundary — where the
-// head cuts a chunk, and where the database cuts a block — cannot disagree.
-// They did: one used Go's division, which truncates toward zero, and the other
-// rounded toward negative infinity. For any timestamp before the unix epoch
-// the two land on different sides of zero, so a chunk could straddle the
-// boundary the cut used, and its older half would end up both in the new block
-// and still in the head. Pre-epoch timestamps are rare and entirely legal, and
-// a query that returns a sample twice is not a rounding detail.
+// It exists so that the two places that decide a block boundary — where the head cuts a chunk, and
+// where the database cuts a block — cannot disagree. They did: one used Go's division, which
+// truncates toward zero, and the other rounded toward negative infinity. For any timestamp before
+// the unix epoch the two land on different sides of zero, so a chunk could straddle the boundary
+// the cut used, and its older half would end up both in the new block and still in the head.
+// Pre-epoch timestamps are rare and entirely legal, and a query that returns a sample twice is not
+// a rounding detail.
 func BlockOf(t, rangeMs int64) int64 {
 	q := t / rangeMs
 	if (t%rangeMs != 0) && ((t < 0) != (rangeMs < 0)) {

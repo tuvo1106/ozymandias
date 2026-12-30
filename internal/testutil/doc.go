@@ -15,7 +15,6 @@
 // No third-party assertion library: plain `if got != want { t.Errorf(...) }`
 // keeps failures readable and the dependency list short.
 //
-// Helpers take the small [T] interface rather than *testing.T so the helpers
-// themselves can be tested against a recording fake (a helper that never
-// fails is worse than none).
+// Helpers take the small [T] interface rather than *testing.T so the helpers themselves can be
+// tested against a recording fake (a helper that never fails is worse than none).
 package testutil

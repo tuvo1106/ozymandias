@@ -26,12 +26,11 @@ func goldenPayloads() [][]byte {
 
 var goldenStart = time.Unix(1_700_000_000, 123_456_789)
 
-// TestTopic_Golden is the promise that a topic written by any past build
-// still opens and replays on this one, with the same offsets, times and
-// payloads, and resumes its consumer at the same place. The queue is read at
-// the worst moment — the restart after a crash, with acknowledged data in it
-// that exists nowhere else — so a format change has to be news. Regenerate
-// with -update-golden, and treat needing to as that news.
+// TestTopic_Golden is the promise that a topic written by any past build still opens and replays on
+// this one, with the same offsets, times and payloads, and resumes its consumer at the same place.
+// The queue is read at the worst moment — the restart after a crash, with acknowledged data in it
+// that exists nowhere else — so a format change has to be news. Regenerate with -update-golden, and
+// treat needing to as that news.
 func TestTopic_Golden(t *testing.T) {
 	dir := filepath.Join("testdata", "golden")
 	out := dir

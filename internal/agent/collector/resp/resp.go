@@ -83,16 +83,14 @@ type Value struct {
 	Int    int64   // Integer
 	Float  float64 // Double
 	Bool   bool    // Boolean
-	// Null marks a null bulk string or null array ($-1, *-1); a RESP3 null
-	// has Kind Null instead.
+	// Null marks a null bulk string or null array ($-1, *-1); a RESP3 null has Kind Null instead.
 	Null bool
 	// Elems holds an array's, set's or push's elements; a map's are flattened
 	// as key, value, key, value.
 	Elems []Value
 }
 
-// Err returns the value as an error if it is one (Error or BlobError), else
-// nil.
+// Err returns the value as an error if it is one (Error or BlobError), else nil.
 func (v Value) Err() error {
 	if v.Kind == Error || v.Kind == BlobError {
 		return &ServerError{Msg: v.Str}
@@ -100,9 +98,8 @@ func (v Value) Err() error {
 	return nil
 }
 
-// Text returns the value's string content for the kinds that carry one
-// (simple, bulk, verbatim), and whether it had one. A null bulk string has
-// none.
+// Text returns the value's string content for the kinds that carry one (simple, bulk, verbatim),
+// and whether it had one. A null bulk string has none.
 func (v Value) Text() (string, bool) {
 	switch v.Kind {
 	case SimpleString, Verbatim:
@@ -128,17 +125,15 @@ func (e *ServerError) Code() string {
 	return code
 }
 
-// ErrProtocol wraps every error that means the bytes were not valid RESP. The
-// stream cannot be trusted after one: the reader no longer knows where the
-// next reply starts.
+// ErrProtocol wraps every error that means the bytes were not valid RESP. The stream cannot be
+// trusted after one: the reader no longer knows where the next reply starts.
 var ErrProtocol = errors.New("resp: protocol error")
 
 // ErrTooLarge wraps every error that means a reply exceeded [Limits]. Like a
 // protocol error it leaves the stream in an unknown place.
 var ErrTooLarge = errors.New("resp: reply exceeds limits")
 
-// Limits bound what one reply may cost. Zero fields take the defaults in
-// [DefaultLimits].
+// Limits bound what one reply may cost. Zero fields take the defaults in [DefaultLimits].
 type Limits struct {
 	// MaxBulk bounds one bulk, verbatim or blob-error string, and the
 	// content of one line (after its type byte).
@@ -153,10 +148,9 @@ type Limits struct {
 	MaxTotal int64
 }
 
-// DefaultLimits suit INFO, which is a few kilobytes even on a large server
-// ("INFO everything" with many clients and databases stays well under 1 MiB).
-// They are generous for INFO and hostile to everything else, which is the
-// intent: this reader is not a general-purpose Redis client.
+// DefaultLimits suit INFO, which is a few kilobytes even on a large server ("INFO everything" with
+// many clients and databases stays well under 1 MiB). They are generous for INFO and hostile to
+// everything else, which is the intent: this reader is not a general-purpose Redis client.
 var DefaultLimits = Limits{MaxBulk: 4 << 20, MaxElems: 1 << 16, MaxDepth: 16, MaxTotal: 8 << 20}
 
 func (l Limits) withDefaults() Limits {
@@ -175,9 +169,8 @@ func (l Limits) withDefaults() Limits {
 	return l
 }
 
-// valueCost is what every decoded value is charged against Limits.MaxTotal
-// on top of its string bytes, so a reply of a million empty elements is as
-// bounded as one of a million bytes.
+// valueCost is what every decoded value is charged against Limits.MaxTotal on top of its string
+// bytes, so a reply of a million empty elements is as bounded as one of a million bytes.
 const valueCost = int64(unsafe.Sizeof(Value{}))
 
 // Reader reads RESP values from a stream.
@@ -193,10 +186,9 @@ func NewReader(r io.Reader, lim Limits) *Reader {
 	return &Reader{br: bufio.NewReader(r), lim: lim.withDefaults()}
 }
 
-// Read reads one complete reply. An error reply is returned as a Value of
-// Kind Error with a nil error (it is a valid reply; see [Value.Err]). A
-// non-nil error is an I/O error, [ErrProtocol] or [ErrTooLarge], after which
-// the stream is unusable.
+// Read reads one complete reply. An error reply is returned as a Value of Kind Error with a nil
+// error (it is a valid reply; see [Value.Err]). A non-nil error is an I/O error, [ErrProtocol] or
+// [ErrTooLarge], after which the stream is unusable.
 func (r *Reader) Read() (Value, error) {
 	r.budget = r.lim.MaxTotal
 	return r.read(0)
@@ -452,12 +444,11 @@ func appendBlob(dst []byte, kind Kind, s string) []byte {
 	return append(dst, '\r', '\n')
 }
 
-// AppendValue appends v's RESP encoding to dst. The check itself only sends
-// commands; this is the other half of the protocol, for fake servers in tests
-// and for the round-trip property the reader is tested against. It fails for
-// values RESP cannot encode as given: a line kind (simple string, error, big
-// number) containing CR or LF, a verbatim format that is not three bytes,
-// a map with an odd number of elements, or an unknown kind.
+// AppendValue appends v's RESP encoding to dst. The check itself only sends commands; this is the
+// other half of the protocol, for fake servers in tests and for the round-trip property the reader
+// is tested against. It fails for values RESP cannot encode as given: a line kind (simple string,
+// error, big number) containing CR or LF, a verbatim format that is not three bytes, a map with an
+// odd number of elements, or an unknown kind.
 func AppendValue(dst []byte, v Value) ([]byte, error) {
 	switch v.Kind {
 	case SimpleString, Error, BigNumber:

@@ -1,18 +1,15 @@
-// Package logstore is a Loki-style log store: logs grouped into low-
-// cardinality streams, buffered in memory, sealed into compressed chunk files,
-// found by a label index followed by a scan.
+// Package logstore is a Loki-style log store: logs grouped into low- cardinality streams, buffered
+// in memory, sealed into compressed chunk files, found by a label index followed by a scan.
 //
 // # The mental model
 //
-// Elasticsearch indexes every word of every log, which makes search fast and
-// storage large. Loki's bet, which this package makes, is the opposite: index
-// only the labels that name a stream (service, source, host, env, status), keep
-// the log text itself compressed and unindexed, and answer a search by
-// selecting streams with the index and then reading their blocks. Most
-// searches name a service and a status before they name a word, so the scan is
-// over a small slice of the data. The cost is that a free-text search with
-// nothing else to narrow it reads everything in range; per-block bloom filters
-// (the format's v2) exist to skip blocks that cannot contain a word.
+// Elasticsearch indexes every word of every log, which makes search fast and storage large. Loki's
+// bet, which this package makes, is the opposite: index only the labels that name a stream
+// (service, source, host, env, status), keep the log text itself compressed and unindexed, and
+// answer a search by selecting streams with the index and then reading their blocks. Most searches
+// name a service and a status before they name a word, so the scan is over a small slice of the
+// data. The cost is that a free-text search with nothing else to narrow it reads everything in
+// range; per-block bloom filters (the format's v2) exist to skip blocks that cannot contain a word.
 //
 //	Append ──► WAL (written) ──► head block (per stream, in memory) ──► fsync, shared with
 //	                                                                    concurrent Appends; Append
@@ -44,13 +41,11 @@
 //
 // # Reading
 //
-// [Store.Search] decodes blocks lazily: it merges the streams' blocks in
-// order of their near timestamp edge, decoding a block only when it could hold
-// the next log, so a newest-first search for a page reads a few blocks of the
-// newest data, not the range. A per-query scan budget makes an unselective
-// search stop with a correct prefix and a cursor instead of running away.
-// [Store.Aggregate] and [Store.Facets] count without ordering and so skip the
-// merge.
+// [Store.Search] decodes blocks lazily: it merges the streams' blocks in order of their near
+// timestamp edge, decoding a block only when it could hold the next log, so a newest-first search
+// for a page reads a few blocks of the newest data, not the range. A per-query scan budget makes an
+// unselective search stop with a correct prefix and a cursor instead of running away.
+// [Store.Aggregate] and [Store.Facets] count without ordering and so skip the merge.
 //
 // The on-disk format is docs/formats/log-chunk.md; the query syntax and its
 // split into index and scan is package logql.

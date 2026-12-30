@@ -35,12 +35,11 @@ type Producer interface {
 	Produce(ctx context.Context, payload []byte) (uint64, error)
 }
 
-// Shed thresholds, as a fraction of a topic's own cap (M7 §2). Each topic is
-// judged by its own fullness, so this is an early warning that is looser for
-// metrics, not a cross-signal priority: a backed-up logs topic does not make
-// room in the series topic. Logs and traces are the expensive signals and the
-// ones whose loss hurts least, so they are refused at 80%; metrics are the
-// cheapest per byte and the most valuable, so they hold on until 95%.
+// Shed thresholds, as a fraction of a topic's own cap (M7 §2). Each topic is judged by its own
+// fullness, so this is an early warning that is looser for metrics, not a cross-signal priority: a
+// backed-up logs topic does not make room in the series topic. Logs and traces are the expensive
+// signals and the ones whose loss hurts least, so they are refused at 80%; metrics are the cheapest
+// per byte and the most valuable, so they hold on until 95%.
 const (
 	ShedExpensiveAt = 0.80
 	ShedCheapAt     = 0.95

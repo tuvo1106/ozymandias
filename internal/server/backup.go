@@ -41,11 +41,10 @@ type backupState struct {
 // Backup makes a consistent copy of everything ozyd stores under dir (which
 // must be empty or absent) while ozyd keeps serving, and returns its manifest.
 //
-// The order is the point (internal/backup/doc.go): the queue is cut first and
-// the stores after, so that a store's snapshot is never older than the queue's
-// committed offsets. A restore then redelivers anything the stores have and the
-// queue also still holds, and every store applies a record idempotently. The
-// other order would lose data.
+// The order is the point (internal/backup/doc.go): the queue is cut first and the stores after, so
+// that a store's snapshot is never older than the queue's committed offsets. A restore then
+// redelivers anything the stores have and the queue also still holds, and every store applies a
+// record idempotently. The other order would lose data.
 func (s *Server) Backup(ctx context.Context, dir string) (m backup.Manifest, err error) {
 	if !s.bk.mu.TryLock() {
 		return m, ErrBackupRunning

@@ -427,9 +427,8 @@ func TestTruncate_IsANoopWithNothingToDelete(t *testing.T) {
 	}
 }
 
-// TestTruncate_RerunAfterAnInterruptedOneKeepsItsOwnCheckpoint simulates a Truncate that
-// published its checkpoint and then died partway through deleting the segments it was built
-// from.
+// TestTruncate_RerunAfterAnInterruptedOneKeepsItsOwnCheckpoint simulates a Truncate that published
+// its checkpoint and then died partway through deleting the segments it was built from.
 func TestTruncate_RerunAfterAnInterruptedOneKeepsItsOwnCheckpoint(t *testing.T) {
 	dir := t.TempDir()
 	w, err := Open(Options{Dir: dir, SegmentSize: 256})
@@ -1124,9 +1123,8 @@ func TestWAL_RollAndSyncReportIOFailures(t *testing.T) {
 	}
 }
 
-// Cut is a consistent copy point: the marks cover everything logged before it,
-// and copying each file's first Size bytes replays to exactly that, even though
-// the log goes on growing afterwards.
+// Cut is a consistent copy point: the marks cover everything logged before it, and copying each
+// file's first Size bytes replays to exactly that, even though the log goes on growing afterwards.
 func TestCut_MarksReplayToTheStateAtTheCut(t *testing.T) {
 	dir := t.TempDir()
 	w, err := Open(Options{Dir: dir, SegmentSize: 256})

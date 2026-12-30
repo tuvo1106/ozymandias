@@ -122,9 +122,8 @@ type Relation struct {
 	TableSize, IndexSize int64
 }
 
-// Collect connects, reads, and disconnects. postgresql.can_connect is
-// always emitted — 0 with the error when the server cannot be reached — so a
-// dashboard can tell "down" from "not configured".
+// Collect connects, reads, and disconnects. postgresql.can_connect is always emitted — 0 with the
+// error when the server cannot be reached — so a dashboard can tell "down" from "not configured".
 func (c *Collector) Collect(ctx context.Context, emit collector.Emit) error {
 	now := c.clock.Now()
 	defer c.rates.Sweep(now)

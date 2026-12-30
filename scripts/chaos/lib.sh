@@ -17,10 +17,9 @@ for b in ozyd agent loadgen; do
 done
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/ozy-chaos.XXXXXX")
-# Ports are derived from the pid so two drills can run side by side; they are
-# loopback only.
-# Below 32768, where Linux hands out ephemeral ports: a drill's own curl or loadgen could
-# otherwise be given the port its ozyd is about to listen on.
+# Ports are derived from the pid so two drills can run side by side; they are loopback only. Below
+# 32768, where Linux hands out ephemeral ports: a drill's own curl or loadgen could otherwise be
+# given the port its ozyd is about to listen on.
 PORT_BASE=$((20000 + ($$ % 1200) * 10))
 while (exec 3<>/dev/tcp/127.0.0.1/$PORT_BASE) 2>/dev/null; do PORT_BASE=$((PORT_BASE + 10)); done
 OZYD_PORT=$PORT_BASE

@@ -13,8 +13,7 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/monitor/spec"
 )
 
-// Every file in deploy/monitors/ provisions, and mentions only
-// notifiers the reference config has.
+// Every file in deploy/monitors/ provisions, and mentions only notifiers the reference config has.
 func TestShippedMonitorsLoad(t *testing.T) {
 	for _, r := range shippedRows(t) {
 		c, err := CompileRow(r)
@@ -86,8 +85,7 @@ func shippedErrorRates(t *testing.T) map[string]shippedErrorRate {
 	return out
 }
 
-// TestShippedErrorRatesReadWholeRatios evaluates every shipped 5xx monitor on synthetic
-// traffic.
+// TestShippedErrorRatesReadWholeRatios evaluates every shipped 5xx monitor on synthetic traffic.
 func TestShippedErrorRatesReadWholeRatios(t *testing.T) {
 	for uid, m := range shippedErrorRates(t) {
 		t.Run(uid, func(t *testing.T) { checkErrorRate(t, m.c, m.service) })

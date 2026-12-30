@@ -5,10 +5,9 @@
  * never a resolved timestamp, so a relative range re-resolves against the
  * clock on every refetch instead of re-requesting the same frozen hour.
  *
- * The batch is issued as several queries rather than one, because a dashboard
- * can hold more queries than a batch may carry. They run in parallel and each
- * chunk is its own cache entry, so a dashboard that grows past a chunk
- * boundary does not invalidate the chunks before it.
+ * The batch is issued as several queries rather than one, because a dashboard can hold more queries
+ * than a batch may carry. They run in parallel and each chunk is its own cache entry, so a
+ * dashboard that grows past a chunk boundary does not invalidate the chunks before it.
  */
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useMemo } from "react";
@@ -86,9 +85,8 @@ export interface SketchState {
   asked: string;
   data?: SketchResponse;
   /**
-   * The server's own sentence. A string rather than an Error because a widget
-   * draws a message and nothing else, and `/api/v1/query/sketch` answers a bad
-   * query with a 400 whose body explains it.
+   * The server's own sentence. A string rather than an Error because a widget draws a message and
+   * nothing else, and `/api/v1/query/sketch` answers a bad query with a 400 whose body explains it.
    */
   error?: string;
 }
@@ -115,26 +113,23 @@ export interface DashboardData {
 /**
  * Runs a dashboard's queries and hands each widget its own answers.
  *
- * **One cache entry for the whole dashboard, not one per chunk.** The chunks
- * only exist because a batch carries at most 50 queries; they were never
- * independently cacheable, since every chunk's key already contains
- * [[requestsKey]] — every query on the page — so editing one query invalidated
- * all of them anyway. Issuing them as one `useQuery` costs nothing and buys
- * the thing `useQueries` does not give: measured against 5.103.1,
- * `placeholderData: keepPreviousData` keeps data across a key change for
- * `useQuery` and **not** for `useQueries`, where the result comes back pending
- * with no data and `isPlaceholderData` false. Without it every widget on the
- * page blanks the moment the time range or a variable changes — the flicker
- * the option was there to prevent, quietly not happening.
+ * **One cache entry for the whole dashboard, not one per chunk.** The chunks only exist because a
+ * batch carries at most 50 queries; they were never independently cacheable, since every chunk's
+ * key already contains [[requestsKey]] — every query on the page — so editing one query invalidated
+ * all of them anyway. Issuing them as one `useQuery` costs nothing and buys the thing `useQueries`
+ * does not give: measured against 5.103.1, `placeholderData: keepPreviousData` keeps data across a
+ * key change for `useQuery` and **not** for `useQueries`, where the result comes back pending with
+ * no data and `isPlaceholderData` false. Without it every widget on the page blanks the moment the
+ * time range or a variable changes — the flicker the option was there to prevent, quietly not
+ * happening.
  *
  * The chunks still run in parallel, and one that fails does not take the
  * others with it: `allSettled`, not `all`, for the same reason a batch reports
  * per query (ADR-0017). Only a dashboard whose every chunk failed has nothing
  * to draw, and that is the case that throws.
  *
- * Whether a *query* failed is not this hook's business: `/api/v1/query/batch`
- * answers 200 with a per-query status and a widget renders its own error.
- * `error` here is about the request.
+ * Whether a *query* failed is not this hook's business: `/api/v1/query/batch` answers 200 with a
+ * per-query status and a widget renders its own error. `error` here is about the request.
  */
 export function useDashboardData(
   requests: DashboardRequests,
@@ -224,19 +219,16 @@ export function useDashboardData(
 /**
  * Runs every heatmap's `dist:` query.
  *
- * One request per heatmap, because the endpoint answers one query — there is
- * no batch for distributions, and there should not be: two of them are a
- * hundred times the payload of two lines, so the saving a batch exists for
- * (one selection shared, ADR-0018) is dwarfed by what it would carry. They are
- * gathered under one `useQuery` for the reason the batch is: that is where
- * `keepPreviousData` works, so a heatmap does not blank on every change of
- * window.
+ * One request per heatmap, because the endpoint answers one query — there is no batch for
+ * distributions, and there should not be: two of them are a hundred times the payload of two lines,
+ * so the saving a batch exists for (one selection shared, ADR-0018) is dwarfed by what it would
+ * carry. They are gathered under one `useQuery` for the reason the batch is: that is where
+ * `keepPreviousData` works, so a heatmap does not blank on every change of window.
  *
- * A failure is kept per widget rather than raised, because a `dist:` on a
- * metric that is not a distribution is a 400 about *that widget* and must not
- * blank the eleven beside it (ADR-0017) — which is what `allSettled` is for.
- * Unlike the batch, one heatmap's failure *is* a whole request failing, so
- * there is no per-query status to read it out of.
+ * A failure is kept per widget rather than raised, because a `dist:` on a metric that is not a
+ * distribution is a 400 about *that widget* and must not blank the eleven beside it (ADR-0017) —
+ * which is what `allSettled` is for. Unlike the batch, one heatmap's failure *is* a whole request
+ * failing, so there is no per-query status to read it out of.
  */
 export function useDashboardSketches(
   heatmaps: DashboardRequests["heatmaps"],
@@ -297,12 +289,11 @@ const ID_IN_KEY = 2;
 /**
  * The values a template variable's tag takes, for one selector.
  *
- * Falls back to `<metric>.count` when the metric itself has no such tag.
- * A distribution's tags live on its `.count` series — its own name addresses
- * sketches, which carry no tag index (wire protocol §D) — so a dashboard whose
- * first metric is a latency distribution would otherwise offer an empty
- * dropdown. The fallback only costs a second request in the case where the
- * first came back empty, which is also the only case where it can help.
+ * Falls back to `<metric>.count` when the metric itself has no such tag. A distribution's tags live
+ * on its `.count` series — its own name addresses sketches, which carry no tag index (wire protocol
+ * §D) — so a dashboard whose first metric is a latency distribution would otherwise offer an empty
+ * dropdown. The fallback only costs a second request in the case where the first came back empty,
+ * which is also the only case where it can help.
  */
 export function useVariableValues(metric: string, tag: string): string[] {
   const direct = useQuery({

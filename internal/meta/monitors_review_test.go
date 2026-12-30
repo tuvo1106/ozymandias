@@ -8,9 +8,8 @@ import (
 	"time"
 )
 
-// The reset happens in the transaction
-// that changes the query, so a scheduler that never saw the old query (a
-// restart, a monitor edited while disabled) does not inherit its groups.
+// The reset happens in the transaction that changes the query, so a scheduler that never saw the
+// old query (a restart, a monitor edited while disabled) does not inherit its groups.
 func TestMonitors_QueryChangeResetsStates(t *testing.T) {
 	ctx := context.Background()
 	d := dashDB(t)
@@ -61,8 +60,7 @@ func TestMonitors_QueryChangeResetsStates(t *testing.T) {
 	}
 }
 
-// An evaluation that was in
-// flight when its monitor went away writes nothing, and says why.
+// An evaluation that was in flight when its monitor went away writes nothing, and says why.
 func TestMonitors_CommitRefusesDeletedOrDisabled(t *testing.T) {
 	ctx := context.Background()
 	d := dashDB(t)

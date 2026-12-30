@@ -352,9 +352,8 @@ func TestBacktestMatchesLive(t *testing.T) {
 	}
 }
 
-// TestRestartMidAlertSendsNoDuplicate is L5: a new scheduler over the same
-// database, mid-ALERT, sends nothing until renotify is due, and then renotifies
-// on the original schedule.
+// TestRestartMidAlertSendsNoDuplicate is L5: a new scheduler over the same database, mid-ALERT,
+// sends nothing until renotify is due, and then renotifies on the original schedule.
 func TestRestartMidAlertSendsNoDuplicate(t *testing.T) {
 	h := newHarness(t)
 	m := backlog()

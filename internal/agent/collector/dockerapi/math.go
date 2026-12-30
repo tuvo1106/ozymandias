@@ -2,10 +2,9 @@ package dockerapi
 
 import "strings"
 
-// CPUPercentBetween is the container's CPU use between two stats answers,
-// prev then cur, in % of one core. The caller keeps the history: one-shot
-// stats carry one sample, not the daemon's own pair (precpu_stats, which
-// this package does not decode). ok is false when there is no answer to
+// CPUPercentBetween is the container's CPU use between two stats answers, prev then cur, in % of
+// one core. The caller keeps the history: one-shot stats carry one sample, not the daemon's own
+// pair (precpu_stats, which this package does not decode). ok is false when there is no answer to
 // give, rather than a 0 that would chart as "idle":
 //
 //   - with no previous sample (its SystemUsage is zero);
@@ -33,8 +32,7 @@ func cpuPercent(prev, cur CPUStats) (float64, bool) {
 	return cpuDelta / sysDelta * cpus * 100, true
 }
 
-// Memory is a container's memory in bytes, normalised across cgroup
-// versions.
+// Memory is a container's memory in bytes, normalised across cgroup versions.
 type Memory struct {
 	// Usage is charged memory minus inactive file cache: what `docker stats`
 	// shows, and the number that approaches Limit before an OOM kill.
@@ -95,9 +93,8 @@ func (s Stats) BlockIO() (read, write uint64, ok bool) {
 	return read, write, ok
 }
 
-// NetworkBytes sums cumulative bytes received and sent over every
-// interface of the container. A container on host networking has none, and
-// ok is false: its traffic is unknown here, not zero.
+// NetworkBytes sums cumulative bytes received and sent over every interface of the container. A
+// container on host networking has none, and ok is false: its traffic is unknown here, not zero.
 func (s Stats) NetworkBytes() (rx, tx uint64, ok bool) {
 	ok = len(s.Networks) > 0
 	for _, n := range s.Networks {
@@ -128,12 +125,10 @@ func ShortID(id string) string {
 //	redis:7@sha256:<digest>      → redis, 7
 //	sha256:<id>                  → <short id>, ""
 //
-// The tag is the text after the last ":" that follows the last "/", so a
-// registry's port is never mistaken for one. A reference pinned only by
-// digest has no tag, and gets "" rather than "latest", which it may not be;
-// likewise a bare image id, which is what the daemon reports when the name
-// the container started from has since been re-pointed or removed. Callers
-// leave an empty tag out.
+// The tag is the text after the last ":" that follows the last "/", so a registry's port is never
+// mistaken for one. A reference pinned only by digest has no tag, and gets "" rather than "latest",
+// which it may not be; likewise a bare image id, which is what the daemon reports when the name the
+// container started from has since been re-pointed or removed. Callers leave an empty tag out.
 func ParseImage(ref string) (name, tag string) {
 	if strings.HasPrefix(ref, "sha256:") {
 		return ShortID(ref), ""

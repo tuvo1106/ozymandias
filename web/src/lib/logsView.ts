@@ -149,10 +149,9 @@ export function deleteView(name: string, storage: Pick<Storage, "getItem" | "set
 export const LABEL_KEYS: readonly string[] = ["service", "status", "host", "source", "env", "trace_id"];
 
 /**
- * Completions for the token being typed, as whole replacement queries (the
- * query box swaps its text for the one picked). A token with no colon
- * completes to a key; `key:prefix` completes to a value the facets know. Only
- * the last token completes: the rest of the query is left as typed.
+ * Completions for the token being typed, as whole replacement queries (the query box swaps its text
+ * for the one picked). A token with no colon completes to a key; `key:prefix` completes to a value
+ * the facets know. Only the last token completes: the rest of the query is left as typed.
  */
 export function completions(draft: string, facets: Record<string, readonly { value: string }[]>, limit = 8): string[] {
   const m = /(^|\s)(-?)(@?[A-Za-z0-9_.]*)(:?)([^\s:"]*)$/.exec(draft);

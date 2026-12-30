@@ -28,9 +28,8 @@ import (
 
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
 
-// testConfig binds statsd to a free loopback port and points the forwarder
-// at a port where nothing listens, so a test never collides with a running
-// agent or sends its data to a real ozyd.
+// testConfig binds statsd to a free loopback port and points the forwarder at a port where nothing
+// listens, so a test never collides with a running agent or sends its data to a real ozyd.
 func testConfig() config.Agent {
 	cfg := config.Default()
 	cfg.HTTP.ShutdownTimeout = 2 * time.Second

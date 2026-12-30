@@ -32,14 +32,12 @@ var ErrNoDashboard = errors.New("no such dashboard")
 
 // ErrDuplicateUID is returned when a uid is already taken.
 //
-// A caller meets this on the path docs/api.md advertises — exporting a
-// dashboard from one ozyd and importing it into another, or copying an app
-// repo's home.json into the UI — so it has to be their error with their uid in
-// it, not a 500 about a constraint.
+// A caller meets this on the path docs/api.md advertises — exporting a dashboard from one ozyd and
+// importing it into another, or copying an app repo's home.json into the UI — so it has to be their
+// error with their uid in it, not a 500 about a constraint.
 var ErrDuplicateUID = errors.New("that uid is already taken")
 
-// ErrProvisioned is returned when a write targets a dashboard that came from a
-// file.
+// ErrProvisioned is returned when a write targets a dashboard that came from a file.
 //
 // Allowing the write would be worse than refusing it: provisioning runs at
 // every startup and would silently restore the file's version, so the edit
@@ -50,11 +48,10 @@ var ErrProvisioned = errors.New("this dashboard is provisioned from a file")
 // DashboardRow is one stored dashboard: the metadata the database owns, plus
 // the definition it does not interpret.
 //
-// It is deliberately not internal/dashboard.Dashboard. This package stores
-// rows and must keep working when the definition's shape changes; making it
-// import the definition types would put a JSON schema decision in the storage
-// layer, and give internal/dashboard and internal/meta a dependency neither
-// needs.
+// It is deliberately not internal/dashboard.Dashboard. This package stores rows and must keep
+// working when the definition's shape changes; making it import the definition types would put a
+// JSON schema decision in the storage layer, and give internal/dashboard and internal/meta a
+// dependency neither needs.
 type DashboardRow struct {
 	ID          int64
 	UID         string
@@ -92,10 +89,9 @@ func (d *DB) CreateDashboard(ctx context.Context, row DashboardRow, now time.Tim
 
 // UpdateDashboard replaces a dashboard's definition.
 //
-// CreatedAt is not touched — it records when the dashboard was first made, and
-// an update is not a new dashboard. A provisioned row is refused with
-// [ErrProvisioned]; use [DB.UpsertProvisionedDashboard], which is the only
-// thing allowed to write one.
+// CreatedAt is not touched — it records when the dashboard was first made, and an update is not a
+// new dashboard. A provisioned row is refused with [ErrProvisioned]; use
+// [DB.UpsertProvisionedDashboard], which is the only thing allowed to write one.
 func (d *DB) UpdateDashboard(ctx context.Context, id int64, row DashboardRow, now time.Time) (DashboardRow, error) {
 	existing, err := d.Dashboard(ctx, id)
 	if err != nil {
@@ -213,11 +209,10 @@ func (d *DB) scanOne(row *sql.Row, which string) (DashboardRow, error) {
 
 // Dashboards lists every dashboard, by title.
 //
-// The definitions come back too. A list of twenty dashboards is a few tens of
-// kilobytes, and the alternative — a summary list plus a fetch per row — is
-// what makes a dashboard picker feel slow. If a deployment ever has enough
-// dashboards for that to be wrong, the fix is a `?fields=` parameter, not a
-// second table.
+// The definitions come back too. A list of twenty dashboards is a few tens of kilobytes, and the
+// alternative — a summary list plus a fetch per row — is what makes a dashboard picker feel slow.
+// If a deployment ever has enough dashboards for that to be wrong, the fix is a `?fields=`
+// parameter, not a second table.
 func (d *DB) Dashboards(ctx context.Context) ([]DashboardRow, error) {
 	rows, err := d.db.QueryContext(ctx, dashboardColumns+` ORDER BY title, id`)
 	if err != nil {
@@ -254,8 +249,7 @@ func isUniqueViolation(err error) bool {
 	return serr.Code()&0xff == 19
 }
 
-// nullIfEmpty stores "" as NULL, which UNIQUE treats as distinct: many dashboards can have no
-// uid.
+// nullIfEmpty stores "" as NULL, which UNIQUE treats as distinct: many dashboards can have no uid.
 func nullIfEmpty(s string) any {
 	if s == "" {
 		return nil

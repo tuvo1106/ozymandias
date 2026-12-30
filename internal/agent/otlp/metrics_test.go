@@ -196,8 +196,7 @@ func TestStreams_AreBounded(t *testing.T) {
 	}
 }
 
-// Two processes of one service write one series, and neither's total is taken from
-// the other's.
+// Two processes of one service write one series, and neither's total is taken from the other's.
 func TestMetrics_ProcessesAreFollowedApart(t *testing.T) {
 	s := newStreams(now)
 	sum := 0.0

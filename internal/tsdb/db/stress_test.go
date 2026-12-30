@@ -17,9 +17,8 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb/head"
 )
 
-// stressSeconds is how long TestDB_Stress runs. The default keeps `make ci`
-// honest without making it slow; the 30s of the test plan is
-// OZY_STRESS_SECONDS=30, which is what the M2 notes report.
+// stressSeconds is how long TestDB_Stress runs. The default keeps `make ci` honest without making
+// it slow; the 30s of the test plan is OZY_STRESS_SECONDS=30, which is what the M2 notes report.
 func stressSeconds(t *testing.T) time.Duration {
 	if v := os.Getenv("OZY_STRESS_SECONDS"); v != "" {
 		n, err := strconv.Atoi(v)

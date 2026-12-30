@@ -174,20 +174,17 @@ type monitorJSON struct {
 	// unknown, and saying OK would be the UI concluding a fact from nothing.
 	Status *string        `json:"status"`
 	Groups map[string]int `json:"groups"` // count by status
-	// Problem is why a stored definition no longer compiles (written by an
-	// older or newer build, or by hand). The scheduler skips such a monitor,
-	// so "enabled" alone would claim it runs.
+	// Problem is why a stored definition no longer compiles (written by an older or newer build, or
+	// by hand). The scheduler skips such a monitor, so "enabled" alone would claim it runs.
 	Problem string `json:"problem,omitempty"`
-	// GroupStates is each group's status, worst first, only when the list is
-	// asked for it (?states=1) and only for a monitor that has a status: a
-	// disabled or skipped monitor's stored states are stale, as above. It
-	// lets a page that needs group tags (a service card's env) read every
-	// monitor in one request instead of one /states call per monitor.
+	// GroupStates is each group's status, worst first, only when the list is asked for it
+	// (?states=1) and only for a monitor that has a status: a disabled or skipped monitor's stored
+	// states are stale, as above. It lets a page that needs group tags (a service card's env) read
+	// every monitor in one request instead of one /states call per monitor.
 	GroupStates []groupStatusJSON `json:"group_states,omitempty"`
 }
 
-// groupStatusJSON is a group in the list's ?states=1 answer: /states without
-// the timestamps.
+// groupStatusJSON is a group in the list's ?states=1 answer: /states without the timestamps.
 type groupStatusJSON struct {
 	Group  string            `json:"group"`
 	Tags   map[string]string `json:"tags"`

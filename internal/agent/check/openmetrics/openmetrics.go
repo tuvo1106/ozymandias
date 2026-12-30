@@ -41,13 +41,11 @@ type Config struct {
 	Rename map[string]string `yaml:"rename"`
 	// ExcludeLabels are labels not turned into tags.
 	ExcludeLabels []string `yaml:"exclude_labels"`
-	// HistogramBucketsAsDistributions sends each histogram as a
-	// distribution — the interval's bucket counts spread into a DDSketch —
-	// instead of per-bucket counts, so p50:/p99: work on it as on a statsd
-	// distribution. Lossy: a value is known only to its bucket.
+	// HistogramBucketsAsDistributions sends each histogram as a distribution — the interval's
+	// bucket counts spread into a DDSketch — instead of per-bucket counts, so p50:/p99: work on it
+	// as on a statsd distribution. Lossy: a value is known only to its bucket.
 	HistogramBucketsAsDistributions bool `yaml:"histogram_buckets_as_distributions"`
-	// Timeout bounds one scrape. Default 10s; the scheduler's run timeout
-	// also applies.
+	// Timeout bounds one scrape. Default 10s; the scheduler's run timeout also applies.
 	Timeout time.Duration `yaml:"timeout"`
 	// MaxBody bounds the page, in bytes. Default 10 MiB.
 	MaxBody int64 `yaml:"max_body"`
@@ -443,8 +441,7 @@ func (c *Check) sumCount(name, key string, hasSum bool, sum float64, hasCount bo
 	}
 }
 
-// formatBound writes a bucket bound the way the page does: +Inf, or the
-// shortest decimal.
+// formatBound writes a bucket bound the way the page does: +Inf, or the shortest decimal.
 func formatBound(ub float64) string {
 	if math.IsInf(ub, 1) {
 		return "+Inf"

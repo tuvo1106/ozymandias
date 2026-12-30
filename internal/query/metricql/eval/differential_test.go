@@ -127,10 +127,9 @@ func sortedLines(r Result) []string {
 	return out
 }
 
-// drawQuery draws a query from a small grammar that reaches the parts of the
-// evaluator the stores can influence: every aggregator, filters that push down
-// (equality, negation, IN, two terms) and one that cannot match anything,
-// groupings including one that does not exist, and each modifier.
+// drawQuery draws a query from a small grammar that reaches the parts of the evaluator the stores
+// can influence: every aggregator, filters that push down (equality, negation, IN, two terms) and
+// one that cannot match anything, groupings including one that does not exist, and each modifier.
 func drawQuery(t *rapid.T, i int) string {
 	agg := rapid.SampledFrom([]string{"avg", "sum", "min", "max", "count"}).Draw(t, fmt.Sprintf("agg%d", i))
 	filter := rapid.SampledFrom([]string{

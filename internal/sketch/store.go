@@ -4,10 +4,9 @@ import "math"
 
 // MaxBins is how many buckets one store keeps before it starts collapsing.
 //
-// 2048 buckets at γ ≈ 1.02 span a ratio of γ^2048 ≈ 10^17 between the smallest
-// and largest value a sketch can separate — nanoseconds to centuries. Nothing
-// real collapses; the cap exists so a metric fed garbage cannot allocate
-// without bound, not because the budget is tight.
+// 2048 buckets at γ ≈ 1.02 span a ratio of γ^2048 ≈ 10^17 between the smallest and largest value a
+// sketch can separate — nanoseconds to centuries. Nothing real collapses; the cap exists so a
+// metric fed garbage cannot allocate without bound, not because the budget is tight.
 const MaxBins = 2048
 
 // store is a contiguous run of bucket counts. Dense, because every operation walks it in order
@@ -141,8 +140,7 @@ func (s *store) forEachDesc(fn func(k int, count float64)) {
 	}
 }
 
-// bins returns the non-empty buckets as sorted (index, count) pairs, for the
-// wire encoding.
+// bins returns the non-empty buckets as sorted (index, count) pairs, for the wire encoding.
 func (s *store) bins() []Bin {
 	out := make([]Bin, 0, len(s.counts))
 	s.forEach(func(k int, c float64) { out = append(out, Bin{Index: k, Count: c}) })

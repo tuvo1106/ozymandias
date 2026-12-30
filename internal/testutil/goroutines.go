@@ -20,10 +20,9 @@ const leakGrace = 2 * time.Second
 //	    ...
 //	}
 //
-// It compares goroutine IDs before and after, so it must not be used in a
-// test that calls t.Parallel (other tests' goroutines would count as leaks).
-// HTTP clients keep idle connections alive in background goroutines: close
-// them (client.CloseIdleConnections) before the test returns.
+// It compares goroutine IDs before and after, so it must not be used in a test that calls
+// t.Parallel (other tests' goroutines would count as leaks). HTTP clients keep idle connections
+// alive in background goroutines: close them (client.CloseIdleConnections) before the test returns.
 func CheckGoroutines(t T) {
 	t.Helper()
 	before := goroutineIDs(stacks())
