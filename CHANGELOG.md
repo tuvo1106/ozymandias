@@ -7,6 +7,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- A start of ozyd that failed on an unreadable tag rule, in queued mode, left the queue open. It matters only to a program that embeds
+  the server and tries again: the process otherwise exits.
+
 ## [0.8.0] - 2026-12-28
 
 Milestone M8, "Open it up", and the UI remodel. **Upgrading:** `make up` now publishes port 4318 for OpenTelemetry; set `OZY_OTLP_PORT` if something else uses it.

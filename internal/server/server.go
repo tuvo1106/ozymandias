@@ -3,13 +3,11 @@ package server
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
-	"sync"
+	"slices"
 	"time"
 
 	"github.com/tuvo1106/ozymandias/internal/api"
@@ -32,9 +30,6 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tagcfg"
 	"github.com/tuvo1106/ozymandias/internal/tracestore"
 	"github.com/tuvo1106/ozymandias/internal/tsdb"
-	"github.com/tuvo1106/ozymandias/internal/tsdb/db"
-	"github.com/tuvo1106/ozymandias/internal/tsdb/head"
-	"github.com/tuvo1106/ozymandias/internal/tsdb/naive"
 )
 
 // Component is how ozyd identifies itself in health output and on its self-metrics.
@@ -43,20 +38,6 @@ const Component = "ozyd"
 // selfReportInterval is how often ozyd stores its own metrics. It
 // matches the agent's flush interval so both sides' self-metrics line up.
 const selfReportInterval = 10 * time.Second
-
-// Files under data_dir.
-const (
-	metaFile = "meta.db"
-	// naiveFile is the naive SQLite store, selectable with storage.metric_store: naive.
-	naiveFile = "metrics-naive.db"
-	// tsdbDir holds the real store's wal/ and blocks/.
-	tsdbDir = "tsdb"
-	// sketchDir holds the Pebble database of DDSketches.
-	sketchDir = "sketches"
-	// logDir holds the log store: its WAL, catalog and per-day chunks.
-	logDir   = "logs"
-	traceDir = "traces"
-)
 
 // sketchSweepInterval is how often retention runs over the sketch store. More often would cost
 // tombstones and free nothing sooner.
@@ -92,8 +73,11 @@ type Server struct {
 	auth    *auth.Auth
 	ready   *readiness
 	bk      backupState
+	closers []func() error
 
 	store    tsdb.MetricStore
+	engine   string // which metric store it is, for the store: tag
+	tags     *tagcfg.Config
 	sketches *sketchstore.Store
 	logs     *logstore.Store
 	traces   *tracestore.Store
@@ -111,21 +95,7 @@ type Server struct {
 // New opens the stores under data_dir and builds the HTTP routes. It does not listen; see Run. Call
 // Close to release the stores of a server that will not Run.
 func New(cfg config.Ozyd, opts Options) (*Server, error) {
-	if opts.Logger == nil {
-		opts.Logger = slog.Default()
-	}
-	if opts.Registry == nil {
-		opts.Registry = selfmetrics.NewRegistry()
-	}
-	if opts.Clock == nil {
-		opts.Clock = clock.Real()
-	}
-	if opts.Hostname == nil {
-		opts.Hostname = os.Hostname
-	}
-	if opts.Getenv == nil {
-		opts.Getenv = os.Getenv
-	}
+	opts.setDefaults()
 	// A configured name that is unusable is a typo to report, not to fall back from.
 	_, hostTag, err := config.ResolveHostname(cfg.Hostname, opts.Hostname)
 	if err != nil {
@@ -135,171 +105,86 @@ func New(cfg config.Ozyd, opts Options) (*Server, error) {
 		opts.Logger.Warn("no usable OS hostname; tagging self-metrics host:"+Component, "error", err)
 		hostTag = "host:" + Component
 	}
-	if err := os.MkdirAll(cfg.DataDir, 0o755); err != nil {
-		return nil, fmt.Errorf("data_dir: %w", err)
-	}
 	s := &Server{cfg: cfg, log: opts.Logger, reg: opts.Registry, clock: opts.Clock, started: opts.Clock.Now()}
-	plan := planSync(cfg)
+	if err := s.build(opts, hostTag); err != nil {
+		// A retry must not find the data directory still held.
+		return nil, errors.Join(err, s.Close())
+	}
+	return s, nil
+}
 
-	md, err := meta.Open(filepath.Join(cfg.DataDir, metaFile))
-	if err != nil {
-		return nil, fmt.Errorf("data_dir: %w", err)
+// build may fail with some stores open. They are in s.closers, for Close.
+func (s *Server) build(opts Options, hostTag string) error {
+	if err := s.openStores(); err != nil {
+		return err
 	}
-	store, engine, err := openStore(cfg, opts, plan)
-	if err != nil {
-		_ = md.Close()
-		return nil, fmt.Errorf("data_dir: %w", err)
-	}
-	sk, err := sketchstore.Open(sketchstore.Options{
-		Dir:       filepath.Join(cfg.DataDir, sketchDir),
-		Retention: cfg.Storage.Retention,
-		// The TSDB drops blocks, so a count can outlive the cutoff by a block range.
-		Grace:     cfg.Storage.BlockRange,
-		DeferSync: plan.sketches,
-		Clock:     s.clock,
-		Logger:    s.log.With("component", "sketchstore"),
-		Registry:  s.reg,
-	})
-	if err != nil {
-		return nil, errors.Join(fmt.Errorf("data_dir: %w", err), md.Close(), store.Close())
-	}
-	ls, err := logstore.Open(logstore.Options{
-		Dir:        filepath.Join(cfg.DataDir, logDir),
-		Clock:      s.clock,
-		Retention:  cfg.Logs.Retention,
-		NoSync:     cfg.Logs.NoSync,
-		DeferSync:  plan.logs,
-		DedupeHead: cfg.Pipeline.Mode == config.PipelineQueued,
-		MaxStreams: cfg.Logs.MaxStreams,
-		Logger:     s.log.With("component", "logstore"),
-	})
-	if err != nil {
-		return nil, errors.Join(fmt.Errorf("data_dir: %w", err), md.Close(), store.Close(), sk.Close())
-	}
-	ts, err := tracestore.Open(tracestore.Options{
-		Dir:       filepath.Join(cfg.DataDir, traceDir),
-		Clock:     s.clock,
-		Retention: cfg.Traces.Retention,
-		NoSync:    cfg.Traces.NoSync,
-		DeferSync: plan.traces,
-		Logger:    s.log.With("component", "tracestore"),
-		Registry:  s.reg,
-	})
-	if err != nil {
-		return nil, errors.Join(fmt.Errorf("data_dir: %w", err), md.Close(), store.Close(), sk.Close(), ls.Close())
-	}
-	s.meta, s.store, s.sketches, s.logs, s.logHub, s.traces = md, store, sk, ls, loghub.New(0), ts
-	commitSync, err := plan.syncers(store, sk, ls, ts)
-	if err != nil {
-		return nil, errors.Join(fmt.Errorf("pipeline: %w", err), md.Close(), store.Close(), sk.Close(), ls.Close(), ts.Close())
-	}
-	var producers map[string]intake.Producer
-	if cfg.Pipeline.Mode == config.PipelineQueued {
-		// Opened last, closed first.
-		if s.pipe, err = s.openPipeline(); err != nil {
-			return nil, errors.Join(fmt.Errorf("data_dir: %w", err), md.Close(), store.Close(), sk.Close(), ls.Close(), ts.Close())
-		}
-		producers = s.pipe.producers()
-	}
-	tags, err := tagcfg.Open(context.Background(), md)
-	if err != nil {
-		return nil, errors.Join(fmt.Errorf("tag config: %w", err), md.Close(), store.Close(), sk.Close(), ls.Close(), ts.Close())
-	}
-	s.intake = intake.New(intake.Options{
-		Tags:  tags,
-		Store: store, Sketches: sk, Registry: md, Logs: ls, LogHub: s.logHub, Traces: ts,
-		Queue: producers, CommitSync: commitSync,
-		Clock: s.clock, Metrics: s.reg, Logger: s.log,
-	})
-	if s.pipe != nil {
-		s.registerQueueMetrics()
-	}
+	s.registerMetrics(hostTag)
+	return s.buildHandler(opts)
+}
 
-	s.self = selfmetrics.NewReporter(s.reg, selfReportInterval, hostTag)
+func (o *Options) setDefaults() {
+	if o.Logger == nil {
+		o.Logger = slog.Default()
+	}
+	if o.Registry == nil {
+		o.Registry = selfmetrics.NewRegistry()
+	}
+	if o.Clock == nil {
+		o.Clock = clock.Real()
+	}
+	if o.Hostname == nil {
+		o.Hostname = os.Hostname
+	}
+	if o.Getenv == nil {
+		o.Getenv = os.Getenv
+	}
+}
 
-	s.reg.Gauge("ozy.build.info", "component:"+Component, "version:"+buildinfo.Version).Set(1)
-	s.reg.GaugeFunc("ozy.process.uptime_seconds", func() float64 {
-		return s.clock.Now().Sub(s.started).Seconds()
-	}, "component:"+Component)
-	s.ready = &readiness{s: s, stores: []namedStore{{"logstore", ls}, {"sketchstore", sk}, {"tracestore", ts}}}
-	if b, ok := store.(brokenStore); ok {
-		s.ready.stores = append([]namedStore{{"tsdb", b}}, s.ready.stores...)
-	}
-	s.registerBrokenGauges()
-	s.reg.GaugeFunc("ozy.store.series", func() float64 { return float64(store.Stats().Series) }, "store:"+engine)
-	s.reg.GaugeFunc("ozy.store.samples", func() float64 { return float64(store.Stats().Samples) }, "store:"+engine)
-	s.registerStoreMetrics(engine)
-	// One walk of the log index serves every gauge.
-	var umu sync.Mutex
-	var uAt time.Time
-	var uCur logstore.Usage
-	usage := func() logstore.Usage {
-		umu.Lock()
-		defer umu.Unlock()
-		if now := s.clock.Now(); now.Sub(uAt) > time.Second || uAt.After(now) {
-			uCur, uAt = ls.Usage(), now
-		}
-		return uCur
-	}
-	for name, f := range map[string]func(logstore.Usage) float64{
-		"ozy.logstore.streams":          func(x logstore.Usage) float64 { return float64(x.Streams) },
-		"ozy.logstore.chunks":           func(x logstore.Usage) float64 { return float64(x.Chunks) },
-		"ozy.logstore.entries":          func(x logstore.Usage) float64 { return float64(x.Entries) },
-		"ozy.logstore.head_entries":     func(x logstore.Usage) float64 { return float64(x.HeadEntries) },
-		"ozy.logstore.head_bytes":       func(x logstore.Usage) float64 { return float64(x.HeadBytes) },
-		"ozy.logstore.raw_bytes":        func(x logstore.Usage) float64 { return float64(x.RawBytes) },
-		"ozy.logstore.compressed_bytes": func(x logstore.Usage) float64 { return float64(x.CompressedBytes) },
-		"ozy.logstore.bloom_bytes":      func(x logstore.Usage) float64 { return float64(x.BloomBytes) },
-		"ozy.logstore.streams_folded":   func(x logstore.Usage) float64 { return float64(x.Folded) },
-	} {
-		s.reg.GaugeFunc(name, func() float64 { return f(usage()) })
-	}
-	s.reg.GaugeFunc("ozy.loghub.subscribers", func() float64 { return float64(s.logHub.Stats().Subscribers) })
-	s.reg.CounterFunc("ozy.loghub.dropped", func() float64 { return float64(s.logHub.Stats().Dropped) })
-
+// buildHandler mounts every route on the open stores, and wraps them in the gates.
+func (s *Server) buildHandler(opts Options) error {
 	mux := http.NewServeMux()
 	mux.Handle("GET /healthz", httpserve.Health(Component, s.started, s.clock.Now, nil))
 	mux.Handle("GET /readyz", s.ready)
 	mux.Handle("GET /debug/vars", s.reg.Handler())
 	s.intake.Register(mux)
 	(&api.Metrics{
-		Store: store, Types: md, Sketches: sk, Clock: s.clock,
+		Store: s.store, Types: s.meta, Sketches: s.sketches, Clock: s.clock,
 		Logger: s.log.With("component", "query"),
 	}).Register(mux)
-	(&api.TagConfig{Store: tags, Clock: s.clock, Logger: s.log.With("component", "tag-config")}).Register(mux)
+	(&api.TagConfig{Store: s.tags, Clock: s.clock, Logger: s.log.With("component", "tag-config")}).Register(mux)
 	(&api.Logs{
-		Store: ls, Hub: s.logHub, Clock: s.clock, ScanBudget: cfg.Logs.ScanBudget,
+		Store: s.logs, Hub: s.logHub, Clock: s.clock, ScanBudget: s.cfg.Logs.ScanBudget,
 		Logger: s.log.With("component", "logs-api"),
 	}).Register(mux)
 	(&api.APM{
-		Traces: ts, Store: store, Sketches: sk, Types: md, Clock: s.clock,
+		Traces: s.traces, Store: s.store, Sketches: s.sketches, Types: s.meta, Clock: s.clock,
 		Logger: s.log.With("component", "apm"),
 	}).Register(mux)
 	(&api.Dashboards{
-		Store: md, Values: store, Types: md, Clock: s.clock,
+		Store: s.meta, Values: s.store, Types: s.meta, Clock: s.clock,
 		Logger: s.log.With("component", "dashboards"),
 	}).Register(mux)
 	// Before serving. A typo in a mounted file must not stop ozyd.
-	dashboard.Provision(context.Background(), api.ProvisionStore{DB: md},
-		cfg.Provisioning.Paths, s.clock.Now(), s.log.With("component", "dashboards"))
+	dashboard.Provision(context.Background(), api.ProvisionStore{DB: s.meta},
+		s.cfg.Provisioning.Paths, s.clock.Now(), s.log.With("component", "dashboards"))
 	s.registerBackup(mux)
 	s.registerMonitors(mux, opts)
 	if opts.UI != nil {
 		mux.Handle("GET /", opts.UI)
 	}
 	gate := s.limitQueries(mux)
-	if cfg.Auth.Enabled {
-		a, err := s.newAuth(md, opts.Getenv)
+	if s.cfg.Auth.Enabled {
+		a, err := s.newAuth(s.meta, opts.Getenv)
 		if err != nil {
-			// A retry must not find the data directory still held.
-			return nil, errors.Join(err, s.Close())
+			return err
 		}
 		s.auth = a
+		s.onClose(func() error { a.Close(); return nil })
 		a.Register(mux)
 		gate = a.Wrap(gate)
 	}
 	s.handler = httpserve.Instrument(s.reg, Component, gate)
-	return s, nil
+	return nil
 }
 
 // registerMonitors provisions monitors and, when they are enabled, builds the scheduler and
@@ -332,77 +217,12 @@ func (s *Server) registerMonitors(mux *http.ServeMux, opts Options) {
 	handler.Register(mux)
 }
 
-// openStore builds the metric store that the config asks for. The naive one is the reference
-// that the differential tests hold the TSDB to.
-func openStore(cfg config.Ozyd, opts Options, plan syncPlan) (tsdb.MetricStore, string, error) {
-	switch cfg.Storage.MetricStore {
-	case "naive":
-		store, err := naive.Open(filepath.Join(cfg.DataDir, naiveFile))
-		return store, "naive", err
-	default:
-		store, err := db.Open(db.Options{
-			Dir:                filepath.Join(cfg.DataDir, tsdbDir),
-			BlockRange:         cfg.Storage.BlockRange,
-			Retention:          cfg.Storage.Retention,
-			MaxBytes:           cfg.Storage.MaxBytes,
-			MaxBlockRange:      cfg.Storage.MaxBlockRange,
-			MaxSeriesPerMetric: cfg.Storage.MaxSeriesPerMetric,
-			// The queue's consumer syncs before it commits.
-			SyncOnAppend: cfg.Storage.WALSyncOnAppend && !plan.tsdb,
-			SyncInterval: cfg.Storage.WALSyncInterval,
-			Clock:        opts.Clock,
-			Logger:       opts.Logger.With("component", "tsdb"),
-		})
-		return store, "tsdb", err
-	}
-}
-
-// registerStoreMetrics publishes the counters only the real TSDB has: what it
-// refused, and what it is costing on disk. A rejection that is not visible is
-// indistinguishable from data that never arrived.
-func (s *Server) registerStoreMetrics(engine string) {
-	real, ok := s.store.(*db.DB)
-	if !ok {
-		return
-	}
-	tag := "store:" + engine
-	// One walk of the head serves every gauge.
-	head := cachedHeadStats(real, s.clock)
-	s.reg.GaugeFunc("ozy.tsdb.head.series", func() float64 {
-		return float64(head().Series)
-	}, tag)
-	s.reg.GaugeFunc("ozy.tsdb.head.chunks", func() float64 {
-		return float64(head().Chunks)
-	}, tag)
-	s.reg.GaugeFunc("ozy.tsdb.ooo_rejected", func() float64 {
-		return float64(head().OOORejected)
-	}, tag)
-	s.reg.GaugeFunc("ozy.tsdb.series_limit_rejected", func() float64 {
-		return float64(head().LimitRejects)
-	}, tag)
-	s.reg.GaugeFunc("ozy.tsdb.blocks", func() float64 {
-		return float64(len(real.Blocks()))
-	}, tag)
-	s.reg.GaugeFunc("ozy.tsdb.wal_syncs", func() float64 {
-		return float64(real.Syncs())
-	}, tag)
-	s.reg.GaugeFunc("ozy.tsdb.blocks_quarantined", func() float64 {
-		return float64(real.QuarantinedBlocks())
-	}, tag)
-	s.reg.GaugeFunc("ozy.tsdb.corrupt_reads", func() float64 {
-		return float64(real.CorruptReads())
-	}, tag)
-	s.reg.GaugeFunc("ozy.tsdb.disk_bytes", func() float64 {
-		n, err := real.DiskUsage()
-		if err != nil {
-			return 0
-		}
-		return float64(n)
-	}, tag)
-}
-
 // Handler returns the server's full HTTP handler, for in-process tests.
 func (s *Server) Handler() http.Handler { return s.handler }
+
+// onClose adds a step to Close. Steps run last-added first, so add one as soon as what it closes
+// is open: anything opened later may depend on it.
+func (s *Server) onClose(f func() error) { s.closers = append(s.closers, f) }
 
 // Close releases the stores. Run calls it on the way out.
 func (s *Server) Close() error {
@@ -410,15 +230,12 @@ func (s *Server) Close() error {
 	s.bk.mu.Lock()
 	defer s.bk.mu.Unlock()
 	s.bk.closed = true
-	var qerr error
-	if s.pipe != nil {
-		// A consumer mid-apply must not find its store closed.
-		qerr = s.pipe.close()
+	var errs []error
+	for _, f := range slices.Backward(s.closers) {
+		errs = append(errs, f())
 	}
-	if s.auth != nil {
-		s.auth.Close() // before the database its last-use writes go to
-	}
-	return errors.Join(qerr, s.traces.Close(), s.logs.Close(), s.store.Close(), s.sketches.Close(), s.meta.Close())
+	s.closers = nil
+	return errors.Join(errs...)
 }
 
 // Run serves on ln (or on the configured address if ln is nil) until ctx is
@@ -536,25 +353,3 @@ func (s *Server) sweepSketches(ctx context.Context) {
 		}
 	}
 }
-
-// cachedHeadStats returns a function that walks the head at most once per headStatsTTL, for
-// all the gauges built on it.
-func cachedHeadStats(real *db.DB, c clock.Clock) func() head.Stats {
-	var (
-		mu   sync.Mutex
-		at   time.Time
-		last head.Stats
-	)
-	return func() head.Stats {
-		mu.Lock()
-		defer mu.Unlock()
-		if now := c.Now(); now.Sub(at) > headStatsTTL {
-			last, at = real.HeadStats(), now
-		}
-		return last
-	}
-}
-
-// headStatsTTL is short enough that a scrape never sees a previous scrape's
-// numbers, and long enough that one scrape's gauges share a walk.
-const headStatsTTL = 250 * time.Millisecond
