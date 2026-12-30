@@ -115,9 +115,11 @@ func TestEndToEnd_TracesStatsBeforeSamplingAndOneTraceAcrossServices(t *testing.
 	window := fmt.Sprintf("from=%d&to=%d", clk.Now().Add(-time.Minute).UnixMilli(), clk.Now().Add(5*time.Minute).UnixMilli())
 
 	// Latencies travel apart from the counts, and one series at a time.
+	latencyQuery := fmt.Sprintf("/api/v1/query/sketch?q=%s&from=%d&to=%d",
+		url.QueryEscape("dist:trace.http.request.duration{service:shop,env:e2e}"),
+		clk.Now().Add(-time.Minute).Unix(), clk.Now().Add(5*time.Minute).Unix())
 	latencies := func() (n float64) {
-		q := url.QueryEscape("dist:trace.http.request.duration{service:shop,env:e2e}")
-		dist := get(fmt.Sprintf("/api/v1/query/sketch?q=%s&from=%d&to=%d", q, clk.Now().Add(-5*time.Minute).Unix(), clk.Now().Add(time.Minute).Unix()))
+		dist := get(latencyQuery)
 		series, _ := dist["series"].([]any)
 		for _, x := range series {
 			for _, b := range arr(obj(x), "buckets") {
