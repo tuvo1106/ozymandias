@@ -13,7 +13,7 @@ import (
 
 // Consumer pacing. A batch is the unit of commit: one offset-file fsync per batch, so a bigger
 // batch amortizes the fsync and a smaller one bounds how much is redelivered after a crash.
-// Redelivery is harmless (every store is idempotent), so the batch is sized for throughput.
+// The stores absorb a redelivery, so the batch is sized for throughput.
 const (
 	consumeBatch   = 64
 	retryMin       = 100 * time.Millisecond
@@ -31,7 +31,7 @@ func ConsumerName(topic string) string { return consumerPrefix + "-" + topic }
 
 // RunConsumer drains one topic into its store until ctx ends: poll, apply, sync the stores that
 // deferred their fsync, commit. Any other order loses data in a crash; this one repeats a batch,
-// which the stores absorb (ADR-0063).
+// which the stores absorb, within the limit on [Intake.Apply].
 //
 // After a failed Sync the whole batch is applied again: the kernel may have dropped the pages, and
 // a second fsync would succeed without them.

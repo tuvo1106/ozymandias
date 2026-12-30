@@ -43,7 +43,7 @@ const maxBatchRawBytes = wire.MaxDecompressedBytes / 8
 
 // deliver pushes events through the pipeline and the sink in batches, and returns the end of
 // the last event accepted: the offset that may be committed. Events that turn into no logs
-// count as delivered.
+// count as delivered, so a Rails request still open in the pipeline is lost in a crash.
 //
 // commit, if set, runs after every accepted batch, which bounds the repeat after a crash to one.
 func (s *stream) deliver(ctx context.Context, events []event, committed int64, now time.Time, commit func(end int64)) (int64, error) {

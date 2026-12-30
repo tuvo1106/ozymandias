@@ -158,8 +158,10 @@ func (in *Intake) newConsumer() *Intake {
 var errPoison = errors.New("undecodable queue record")
 
 // Apply applies one record to its store. nil means it is done, stored or poison, and may be
-// committed; an error is to be retried. Applying twice is harmless: each store ignores or replaces
-// what it already holds.
+// committed; an error is to be retried.
+//
+// Each store absorbs a repeat, with one limit: the log store recognizes a log only while it is in
+// the head, so a batch redelivered after its logs were sealed is stored twice (ADR-0063).
 func (in *Intake) Apply(ctx context.Context, topic string, payload []byte) error {
 	c := in.consumer()
 	switch topic {

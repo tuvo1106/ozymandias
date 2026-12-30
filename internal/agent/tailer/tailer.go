@@ -59,7 +59,8 @@ type Stats struct {
 }
 
 // Files tails every file matching its sources' globs. An offset is committed only when the sink has
-// accepted the logs up to it, so a crash or a failed send repeats lines and never skips them.
+// accepted the logs up to it, so a crash or a failed send repeats lines and does not skip them,
+// but for a Rails request still open in the pipeline (see deliver).
 type Files struct {
 	opts    Options
 	sources []*fileSource
