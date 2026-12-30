@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -113,23 +114,34 @@ func TestEndToEnd_TracesStatsBeforeSamplingAndOneTraceAcrossServices(t *testing.
 	}
 	window := fmt.Sprintf("from=%d&to=%d", clk.Now().Add(-time.Minute).UnixMilli(), clk.Now().Add(5*time.Minute).UnixMilli())
 
+	// Latencies travel apart from the counts, and one series at a time.
+	latencyQuery := fmt.Sprintf("/api/v1/query/sketch?q=%s&from=%d&to=%d",
+		url.QueryEscape("dist:trace.http.request.duration{service:shop,env:e2e}"),
+		clk.Now().Add(-time.Minute).Unix(), clk.Now().Add(5*time.Minute).Unix())
+	latencies := func() (n float64) {
+		dist := get(latencyQuery)
+		series, _ := dist["series"].([]any)
+		for _, x := range series {
+			for _, b := range arr(obj(x), "buckets") {
+				n += obj(b)["count"].(float64)
+			}
+		}
+		return n
+	}
 	var shop map[string]any
 	deadline := time.Now().Add(10 * time.Second)
 	for shop == nil && time.Now().Before(deadline) {
 		clk.Advance(time.Second)
+		stored := latencies()
 		for _, r := range arr(get("/api/v1/services?env=e2e&"+window), "services") {
-			// Three queries, so a sketch landing between them gives some percentiles and not
-			// others.
-			row := obj(r)
-			if row["service"] == "shop" && row["requests"] == float64(total) &&
-				row["p50_ms"] != nil && row["p95_ms"] != nil && row["p99_ms"] != nil {
+			if row := obj(r); row["service"] == "shop" && row["requests"] == float64(total) && stored == total {
 				shop = row
 			}
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
 	if shop == nil {
-		t.Fatalf("the service table never reached the full request count: %v / metrics %v", get("/api/v1/services?env=e2e&"+window), get("/api/v1/metrics?prefix=trace."))
+		t.Fatalf("the service table never reached the full request count, or its %v latencies: %v / metrics %v", latencies(), get("/api/v1/services?env=e2e&"+window), get("/api/v1/metrics?prefix=trace."))
 	}
 
 	all := get("/api/v1/services?" + window)
