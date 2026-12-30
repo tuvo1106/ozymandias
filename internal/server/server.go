@@ -35,20 +35,16 @@ import (
 // Component is how ozyd identifies itself in health output and on its self-metrics.
 const Component = "ozyd"
 
-// selfReportInterval is how often ozyd stores its own metrics. It
-// matches the agent's flush interval so both sides' self-metrics line up.
+// selfReportInterval matches the agent's flush interval, so that both sides' self-metrics line up.
 const selfReportInterval = 10 * time.Second
 
-// sketchSweepInterval is how often retention runs over the sketch store. More often would cost
-// tombstones and free nothing sooner.
+// Sweeping more often would cost tombstones and free nothing sooner.
 const sketchSweepInterval = time.Hour
 
-// traceSweepInterval is how often the trace store applies retention and gives up on
-// orphaned service-map edges. Retention is by hour, so more often buys nothing.
+// Retention is by hour, so sweeping more often buys nothing.
 const traceSweepInterval = 10 * time.Minute
 
-// Options carries the server's dependencies. Zero values get sensible
-// production defaults, so tests set only what they care about.
+// Options carries the server's dependencies. A zero value gets the production default.
 type Options struct {
 	Logger   *slog.Logger          // default: slog.Default()
 	Registry *selfmetrics.Registry // default: a new registry
@@ -76,7 +72,7 @@ type Server struct {
 	closers []func() error
 
 	store    tsdb.MetricStore
-	engine   string // which metric store it is, for the store: tag
+	engine   string
 	tags     *tagcfg.Config
 	sketches *sketchstore.Store
 	logs     *logstore.Store
@@ -113,7 +109,6 @@ func New(cfg config.Ozyd, opts Options) (*Server, error) {
 	return s, nil
 }
 
-// build may fail with some stores open. They are in s.closers, for Close.
 func (s *Server) build(opts Options, hostTag string) error {
 	if err := s.openStores(); err != nil {
 		return err
@@ -140,7 +135,6 @@ func (o *Options) setDefaults() {
 	}
 }
 
-// buildHandler mounts every route on the open stores, and wraps them in the gates.
 func (s *Server) buildHandler(opts Options) error {
 	mux := http.NewServeMux()
 	mux.Handle("GET /healthz", httpserve.Health(Component, s.started, s.clock.Now, nil))
@@ -187,8 +181,7 @@ func (s *Server) buildHandler(opts Options) error {
 	return nil
 }
 
-// registerMonitors provisions monitors and, when they are enabled, builds the scheduler and
-// its dispatcher. The API is mounted either way.
+// registerMonitors mounts the API even when monitors are off.
 func (s *Server) registerMonitors(mux *http.ServeMux, opts Options) {
 	log := s.log.With("component", "monitors")
 	notifiers, infos := notify.Build(s.cfg.Notifiers, opts.Getenv, log)
@@ -220,8 +213,7 @@ func (s *Server) registerMonitors(mux *http.ServeMux, opts Options) {
 // Handler returns the server's full HTTP handler, for in-process tests.
 func (s *Server) Handler() http.Handler { return s.handler }
 
-// onClose adds a step to Close. Steps run last-added first, so add one as soon as what it closes
-// is open: anything opened later may depend on it.
+// onClose adds a step to Close, which runs them last-added first: a store closes after what uses it.
 func (s *Server) onClose(f func() error) { s.closers = append(s.closers, f) }
 
 // Close releases the stores. Run calls it on the way out.
@@ -238,9 +230,8 @@ func (s *Server) Close() error {
 	return errors.Join(errs...)
 }
 
-// Run serves on ln (or on the configured address if ln is nil) until ctx is
-// cancelled, then shuts down gracefully within http.shutdown_timeout and
-// closes the stores — after the last in-flight intake request has finished.
+// Run serves on ln, or on the configured address if ln is nil, until ctx is cancelled. It then lets
+// requests in flight finish, within http.shutdown_timeout, and closes the stores.
 func (s *Server) Run(ctx context.Context, ln net.Listener) error {
 	if ln == nil {
 		var err error

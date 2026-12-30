@@ -19,22 +19,15 @@ import (
 	"github.com/tuvo1106/ozymandias/internal/tsdb/naive"
 )
 
-// Files under data_dir.
 const (
-	metaFile = "meta.db"
-	// naiveFile is the naive SQLite store, selectable with storage.metric_store: naive.
+	metaFile  = "meta.db"
 	naiveFile = "metrics-naive.db"
-	// tsdbDir holds the real store's wal/ and blocks/.
-	tsdbDir = "tsdb"
-	// sketchDir holds the Pebble database of DDSketches.
+	tsdbDir   = "tsdb"
 	sketchDir = "sketches"
-	// logDir holds the log store: its WAL, catalog and per-day chunks.
-	logDir   = "logs"
-	traceDir = "traces"
+	logDir    = "logs"
+	traceDir  = "traces"
 )
 
-// openStores opens everything under data_dir and the intake that feeds it. Each store registers its
-// own Close as soon as it is open, so a failure part of the way through leaks nothing.
 func (s *Server) openStores() (err error) {
 	if err := os.MkdirAll(s.cfg.DataDir, 0o755); err != nil {
 		return fmt.Errorf("data_dir: %w", err)
@@ -114,8 +107,7 @@ func (s *Server) openStores() (err error) {
 	return nil
 }
 
-// openMetricStore builds the metric store that the config asks for. The naive one is the reference
-// that the differential tests hold the TSDB to.
+// The naive store is the reference that the differential tests hold the TSDB to.
 func (s *Server) openMetricStore(plan syncPlan) (tsdb.MetricStore, string, error) {
 	cfg := s.cfg
 	switch cfg.Storage.MetricStore {
