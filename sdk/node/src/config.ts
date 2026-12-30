@@ -96,8 +96,7 @@ export type Env = Readonly<Record<string, string | undefined>>;
 
 function str(arg: string | undefined, envValue: string | undefined): string | undefined {
   if (typeof arg === "string" && arg !== "") return arg;
-  if (typeof envValue === "string" && envValue !== "") return envValue;
-  return undefined;
+  return envValue?.trim() || undefined;
 }
 
 function positiveInt(arg: number | undefined, envValue: string | undefined, fallback: number, max: number): number {

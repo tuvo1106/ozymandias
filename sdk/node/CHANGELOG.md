@@ -31,6 +31,12 @@ All notable changes to the `ozy` Node.js SDK are documented here. The format is 
 
 ### Fixed
 
+- A span whose `resource`, `service` or `name` is not text is sent as text. On the first span of a trace it used to lose the whole trace.
+- The inert span of a second copy of the package is not a parent, and no header carries its all-zero trace id.
+- An `undefined` or `null` tag is skipped, not sent as the text `undefined`.
+- `_top_level`, `_measured` and `_sampling_priority` survive the limit of 50 metrics a span.
+- `OZY_*` variables are trimmed: a blank `OZY_AGENT_HOST` leaves the SDK off, as in Python.
+- A sample rate below 1e-4 is written in the canonical number form.
 - **Numbers outside `[1e-4, 1e16)` now match the Python SDK byte for byte.**
   `formatNumber` was `String(value)`, whose thresholds are JavaScript's own:
   `1e16` came out as `10000000000000000` against Python's `1e+16`, `0.00001`

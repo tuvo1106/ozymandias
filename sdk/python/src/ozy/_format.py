@@ -50,6 +50,20 @@ def format_number(value: object) -> str | None:
     return text[:-2] if text.endswith(".0") else text
 
 
+def plain_text(value: object) -> str | None:
+    """``value`` as text if it is a string, boolean or number, else ``None``.
+
+    The text of any other object may hold its address: a new series or resource every call.
+    """
+    if isinstance(value, str):
+        return value
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, float):
+        return format_number(value) or str(value)
+    return str(value) if isinstance(value, int) else None
+
+
 def format_line(
     name: str,
     value: str,

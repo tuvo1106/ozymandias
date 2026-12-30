@@ -61,7 +61,7 @@ describe("globalTags / formatLine", () => {
     expect(formatLine("m", "1", "c", 1, [], [])).toBe("m:1|c");
   });
   it("coerces non-string tags instead of throwing", () => {
-    expect(formatLine("m", "1", "c", 1, [42 as unknown as string], [])).toBe("m:1|c|#42");
+    expect(formatLine("m", "1", "c", 1, [42, 2.0, true] as unknown as string[], [])).toBe("m:1|c|#42,2,true");
   });
 });
 
@@ -132,6 +132,11 @@ describe("config", () => {
     const c = resolveConfig({ agentHost: "", service: "" }, { OZY_AGENT_HOST: "", OZY_SERVICE: "fromenv" });
     expect(c.enabled).toBe(false);
     expect(c.service).toBe("fromenv");
+  });
+
+  it("trims the environment, so a blank host is unset", () => {
+    expect(resolveConfig({}, { OZY_AGENT_HOST: "  " }).enabled).toBe(false);
+    expect(resolveConfig({}, { OZY_AGENT_HOST: " agent ", OZY_SERVICE: " " })).toMatchObject({ agentHost: "agent", service: undefined });
   });
 
   it("falls back to defaults for invalid numbers instead of throwing", () => {

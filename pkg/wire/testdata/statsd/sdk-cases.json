@@ -310,6 +310,15 @@
       "metric": "bad.value",
       "value_special": "-inf",
       "expect": null
+    },
+    {
+      "name": "a sample rate below 1e-4 is in the canonical form",
+      "init": {},
+      "call": "increment",
+      "metric": "page.views",
+      "sample_rate": 0.00001,
+      "random": 0,
+      "expect": "page.views:1|c|@1e-05"
     }
   ]
 }

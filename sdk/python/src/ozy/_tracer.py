@@ -42,6 +42,7 @@ from types import TracebackType
 from typing import Any, TypeVar, overload
 
 from ._config import Config
+from ._format import plain_text
 from ._trace_writer import TraceWriter
 from ._tracing import (
     HEADER_PARENT_ID,
@@ -74,6 +75,7 @@ MAX_METRIC_ENTRIES = 50
 MAX_NAME_BYTES = 100
 MAX_SERVICE_BYTES = 100
 
+_ZERO_TRACE_ID = "0" * 32
 _RESERVED_METRICS = ("_sampling_priority", "_top_level", "_measured")
 
 F = TypeVar("F", bound=Callable[..., Any])
@@ -117,10 +119,8 @@ class _TraceBuffer:
 class Span:
     """One timed unit of work. Create with :meth:`Tracer.trace` or :meth:`Tracer.start_span`.
 
-    A span is a context manager (sync and async): leaving the block finishes it,
-    and an exception leaving the block marks it as an error and then propagates
-    **unchanged**. Every method is safe to call on a finished span and none of
-    them raises.
+    A context manager, sync and async: leaving the block finishes the span, and an exception marks
+    it as an error and propagates **unchanged**. No method raises, on a finished span either.
 
     Attributes:
         trace_id: 32 lowercase hex characters.
@@ -286,8 +286,7 @@ class Span:
 class NoopSpan(Span):
     """What ``trace()`` returns when tracing is disabled: same API, does nothing.
 
-    A single shared instance. It is never activated, so ``current_span()`` stays
-    ``None`` and code that branches on it behaves as if no trace were running.
+    One shared instance, never activated: ``current_span()`` stays ``None``.
     """
 
     __slots__ = ()
@@ -297,7 +296,7 @@ class NoopSpan(Span):
         super().__init__(
             None,
             None,
-            trace_id="0" * 32,
+            trace_id=_ZERO_TRACE_ID,
             span_id="0" * 16,
             parent_id=None,
             name="",
@@ -313,7 +312,7 @@ class NoopSpan(Span):
     @property
     def context(self) -> Context:
         """A zero context: never propagated (``inject`` skips it)."""
-        return Context("0" * 32, "0" * 16, PRIORITY_AUTO_DROP)
+        return Context(_ZERO_TRACE_ID, "0" * 16, PRIORITY_AUTO_DROP)
 
     def set_tag(self, key: str, value: Any) -> None:
         """Do nothing."""
@@ -365,8 +364,6 @@ class Tracer:
         self.spans_started = 0
         self.spans_finished = 0
 
-    # -- configuration -------------------------------------------------------------
-
     @property
     def enabled(self) -> bool:
         """Whether spans are recorded (an agent host is configured and tracing is on)."""
@@ -375,9 +372,7 @@ class Tracer:
     def configure(self, config: Config) -> None:
         """Apply a configuration, replacing any previous one.
 
-        The previous writer is drained first (within its exit budget). With
-        ``config.traces_enabled`` false this leaves the tracer disabled and creates
-        nothing: no thread, socket or hook.
+        The previous writer is drained first, within its exit budget.
         """
         self.close()
         self._config = config
@@ -449,8 +444,7 @@ class Tracer:
     def stats(self) -> TracerStats:
         """A snapshot of the counters. Never raises.
 
-        Counters are plain integers: exact on one thread, and possibly a count short
-        when many threads finish spans at once. They are for noticing, not billing.
+        Possibly a count short when many threads finish spans at once.
         """
         writer = self._writer
         return TracerStats(
@@ -478,8 +472,6 @@ class Tracer:
         keep = sample_keep(trace_id, self._rate_for(service))
         return PRIORITY_AUTO_KEEP if keep else PRIORITY_AUTO_DROP
 
-    # -- spans ---------------------------------------------------------------------
-
     def current_span(self) -> Span | None:
         """The active span of this task or thread, or ``None``."""
         return _active()
@@ -506,9 +498,8 @@ class Tracer:
             with tracer.trace("judge.run", resource=language, type="worker") as span:
                 span.set_tag("problem.id", pid)
 
-        Its parent is the active span (or ``child_of``); with neither it starts a new
-        trace. Never raises; when tracing is disabled it returns a no-op span and your
-        block still runs.
+        Its parent is ``child_of`` or the active span; with neither it starts a new trace. Never
+        raises; when tracing is disabled your block still runs, with a no-op span.
         """
         return self.start_span(
             name, resource=resource, service=service, type=type, tags=tags,
@@ -528,9 +519,8 @@ class Tracer:
     ) -> Span:
         """The manual API: start a span and finish it yourself with ``span.finish()``.
 
-        ``activate=False`` records the span without making it the parent of what
-        happens next: right for a leaf (an outgoing call) that needs no children.
-        Never raises; returns a no-op span when tracing is disabled.
+        ``activate=False`` is for a leaf, such as an outgoing call: the span is not the parent of
+        what happens next. Never raises; returns a no-op span when tracing is disabled.
         """
         if self._writer is None:
             return NOOP_SPAN
@@ -562,7 +552,7 @@ class Tracer:
             parent = _active()
         elif isinstance(child_of, Span):
             parent = child_of if child_of._buf is not None else None
-        elif isinstance(child_of, Context):
+        elif isinstance(child_of, Context) and child_of.trace_id != _ZERO_TRACE_ID:
             remote = child_of
 
         cfg = self._config
@@ -625,24 +615,25 @@ class Tracer:
         buf = span._buf
         if buf is None:
             return
-        wire = self._to_wire(span)
-        chunk: list[dict[str, Any]] | None = None
+        wire: dict[str, Any] | None = None
+        try:
+            wire = self._to_wire(span)
+        except Exception:
+            # Go on: a root that cannot be encoded must still send the spans waiting for it.
+            _log.debug("ozy: encoding a span failed", exc_info=True)
+        chunk: list[dict[str, Any]] = []
         with self._lock:
+            if wire is not None:
+                buf.spans.append(wire)
             if span._is_root:
-                buf.spans.append(wire)
-                chunk, buf.spans = buf.spans, []
                 buf.root_finished = True
-            elif buf.root_finished:
-                chunk = [wire]  # a late chunk: a detached task outlived the root
-                _stamp_priority(wire, buf.priority)
-            else:
-                buf.spans.append(wire)
-                if len(buf.spans) > PARTIAL_FLUSH_SPANS:
-                    chunk, buf.spans = buf.spans, []
-                    # A partial chunk has no root, and the agent reads the first span.
-                    _stamp_priority(chunk[0], buf.priority)
+            if buf.root_finished or len(buf.spans) > PARTIAL_FLUSH_SPANS:
+                chunk, buf.spans = buf.spans, []
         writer = self._writer
-        if chunk is not None and writer is not None:
+        if chunk and writer is not None:
+            if not span._is_root or wire is None:
+                # The chunk has no root, and the agent reads the priority off its first span.
+                chunk[0]["metrics"].setdefault("_sampling_priority", float(buf.priority))
             writer.submit(chunk)
 
     @staticmethod
@@ -655,14 +646,12 @@ class Tracer:
         _current.set(prev)
 
     def _to_wire(self, span: Span) -> dict[str, Any]:
-        """The span as a §B object, with the agent's normalization limits already applied."""
         cfg = self._config
         meta = dict(span.meta)
         if cfg.env and "env" not in meta:
             meta["env"] = cfg.env
         if cfg.version and "version" not in meta:
             meta["version"] = cfg.version
-        span_type = span.type if span.type in SPAN_TYPES else "custom"
         return {
             "trace_id": span.trace_id,
             "span_id": span.span_id,
@@ -670,7 +659,9 @@ class Tracer:
             "service": _clip(span.service, MAX_SERVICE_BYTES) or "unknown",
             "name": _clip(span.name, MAX_NAME_BYTES) or "unnamed",
             "resource": _clip(span.resource, MAX_RESOURCE_BYTES),
-            "type": span_type,
+            "type": span.type
+            if isinstance(span.type, str) and span.type in SPAN_TYPES
+            else "custom",
             "start": span._start_us,
             "duration": span.duration_us or 0,
             "error": 1 if span.error else 0,
@@ -689,8 +680,6 @@ class Tracer:
                 float,
             ),
         }
-
-    # -- wrapping ------------------------------------------------------------------
 
     @overload
     def wrap(self, name: F, /) -> F: ...
@@ -763,24 +752,17 @@ class Tracer:
     def wrap_executor(self, executor: Executor) -> Executor:
         """Return an executor whose tasks run in the *submitter's* context.
 
-        A thread starts with an empty context, so a span active where you call
-        ``executor.submit(fn)`` is invisible inside ``fn`` and its spans would start
-        new traces. The returned executor copies the context at submit time (what
-        ``asyncio.to_thread`` does for you). ``loop.run_in_executor`` and ``map`` work
-        on it too; everything else is the wrapped executor's.
+        A thread starts with an empty context, so without this the spans of a submitted function
+        start new traces. ``loop.run_in_executor`` and ``map`` work on it too.
         """
         return _ContextExecutor(executor)
-
-    # -- propagation ---------------------------------------------------------------
 
     def inject(
         self, carrier: MutableMapping[str, str], context: Context | None = None
     ) -> MutableMapping[str, str]:
         """Write the propagation headers for ``context`` (default: the active span's).
 
-        ``carrier`` is any mutable mapping: an outgoing request's headers, a dict.
-        Nothing is written without a context (so a caller outside any trace sends no
-        headers), and a failure leaves the carrier as it was. Returns the carrier.
+        Nothing is written without a context. Returns the carrier. Never raises.
         """
         try:
             ctx = context if context is not None else self.current_trace_context()
@@ -802,13 +784,10 @@ class Tracer:
     def extract(self, carrier: Mapping[Any, Any] | None) -> Context | None:
         """Read a :class:`Context` from headers or a job carrier; ``None`` if absent or bad.
 
-        Accepts a header-like mapping (``x-ozy-*`` keys, any case, ``str`` or
-        ``bytes``) or the dict form job queues carry (``trace_id``, ``parent_id``,
-        ``sampling_priority``). Without ``x-ozy-*`` headers, W3C ``traceparent`` is read:
-        the trace is the caller's, and the priority is ``None`` (the span that continues it
-        decides) unless one of our SDKs passed its own along in ``tracestate``. A header that is
-        malformed in any way yields ``None`` and starts a fresh trace instead of
-        continuing a corrupt one. Never raises.
+        Reads the ``x-ozy-*`` headers (any case, ``str`` or ``bytes``), else W3C ``traceparent``,
+        else the dict that job queues carry (``trace_id``, ``parent_id``, ``sampling_priority``).
+        From ``traceparent`` the priority is ``None``, so the span that continues it decides, unless
+        one of our SDKs put its own in ``tracestate``. Never raises.
         """
         try:
             if not isinstance(carrier, Mapping):
@@ -832,8 +811,6 @@ class Tracer:
 
 
 class _ContextExecutor(Executor):
-    """An :class:`Executor` that runs each task in a copy of the submitter's context."""
-
     def __init__(self, inner: Executor) -> None:
         self._inner = inner
 
@@ -849,23 +826,11 @@ class _ContextExecutor(Executor):
 
 
 def _active() -> Span | None:
-    """The active span, skipping any that already finished.
-
-    A span finished from another context (a callback, a thread) cannot deactivate itself
-    in the context that activated it, so it can still be what the variable holds there.
-    A finished span is never a useful parent for new work; its own saved parent is.
-    """
+    # A span finished in another context (a callback, a thread) is still in the variable here.
     span = _current.get()
     while span is not None and span._finished:
         span = span._prev
     return span
-
-
-# -- normalization helpers ---------------------------------------------------------
-
-
-def _stamp_priority(wire: dict[str, Any], priority: int) -> None:
-    wire["metrics"].setdefault("_sampling_priority", float(priority))
 
 
 def _meta_value(value: Any) -> str:
@@ -886,8 +851,14 @@ def _qualified_name(cls: type) -> str:
     return cls.__qualname__ if module == "builtins" else f"{module}.{cls.__qualname__}"
 
 
-def _clip(text: str, limit: int) -> str:
-    """Cut ``text`` to ``limit`` bytes of UTF-8 without splitting a character."""
+def _clip(value: object, limit: int) -> str:
+    """``value`` as text, cut to ``limit`` bytes of UTF-8 without splitting a character.
+
+    An object that is not plain text or a number is its type's name.
+    """
+    text = plain_text(value)
+    if text is None:
+        text = type(value).__name__
     if len(text) * 4 <= limit:
         return text  # even at 4 bytes a character it fits
     raw = text.encode("utf-8", "replace")
@@ -902,13 +873,11 @@ def _limit[V](
     protected: tuple[str, ...],
     fix: Callable[[V], V],
 ) -> dict[str, V]:
-    """Apply the agent's per-map limits: key length, then entry count in sorted key order.
+    """The agent's limits for a map: key length, then entry count in sorted key order.
 
-    Dropping in sorted order makes the same span normalize the same way every time.
-    ``protected`` keys (the ``_top_level`` family) survive the count limit: they are
-    how the agent knows what to do with the span.
+    ``protected`` keys survive the count: they tell the agent what to do with the span.
     """
-    keep = {k: v for k, v in items.items() if k and len(k) <= MAX_KEY_BYTES}
+    keep = {k: v for k, v in items.items() if k and _clip(k, MAX_KEY_BYTES) == k}
     if len(keep) > max_entries:
         keys = [k for k in sorted(keep) if k not in protected]
         kept_protected = [k for k in protected if k in keep]

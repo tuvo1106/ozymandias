@@ -7,6 +7,14 @@ package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- A span whose `resource`, `service` or `name` is a number is sent as text, and any other object as its type's name. On the first span of a trace it used to lose the whole trace.
+- An `httpx` request or an arq enqueue that is cancelled, by a timeout for example, has its span.
+- A bad `inject_hosts` no longer fails the request. A bare string there is one host.
+- A number or boolean in `tags` is sent as text; it used to drop the metric.
+- A tag key is limited to 100 bytes, as the agent counts it, not 100 characters.
+
 ### Changed
 
 - A finished trace is encoded at once and queued as bytes. Queued span dicts were tracked by the garbage collector and made the host app

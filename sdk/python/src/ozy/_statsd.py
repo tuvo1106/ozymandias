@@ -30,7 +30,7 @@ from types import TracebackType
 from typing import Any, ParamSpec, TypeVar, cast
 
 from ._config import Config
-from ._format import format_line, format_number, sanitize_tag
+from ._format import format_line, format_number, plain_text, sanitize_tag
 from ._transport import Resolver, SocketFactory, UdpTransport
 
 MAX_PENDING_PAYLOADS = 64
@@ -52,20 +52,12 @@ Tags = Sequence[str] | None
 class Stats:
     """Counters since ``init()`` (or since ``fork()`` in a child process).
 
-    UDP gives no delivery receipts, so these count what the SDK can observe:
-
     Attributes:
-        sent: Messages (lines) in datagrams the kernel accepted. Accepted is
-            not delivered: a datagram can still be lost in the network or by
-            an agent that is not listening.
-        packets: Datagrams the kernel accepted. ``sent / packets`` is the
-            average number of messages coalesced into one datagram.
-        dropped: Messages that were never handed to the kernel: invalid
-            values (NaN, ±Inf, non-numbers), payloads evicted from a full
-            queue, and payloads whose send failed. Sampled-out calls are
-            intentional and not counted.
-        errors: Failed operations: DNS failures, socket errors, and internal
-            errors swallowed by the no-raise wrapper.
+        sent: Messages (lines) in datagrams the kernel accepted, which is not delivered.
+        packets: Datagrams the kernel accepted.
+        dropped: Messages never handed to the kernel: invalid values (NaN, ±Inf, non-numbers),
+            payloads evicted from a full queue, and failed sends. Sampled-out calls do not count.
+        errors: DNS failures, socket errors, and internal errors that were swallowed.
     """
 
     sent: int = 0
@@ -75,11 +67,7 @@ class Stats:
 
 
 def _safe[F: Callable[..., Any]](method: F) -> F:
-    """Wrap a public method so no ``Exception`` escapes into the caller.
-
-    ``BaseException`` subclasses such as ``KeyboardInterrupt`` still pass:
-    they are the user's intent, not our failure.
-    """
+    """Wrap a public method so no ``Exception`` escapes. ``KeyboardInterrupt`` still does."""
 
     @functools.wraps(method)
     def wrapper(self: StatsdClient, *args: Any, **kwargs: Any) -> Any:
@@ -95,14 +83,8 @@ def _safe[F: Callable[..., Any]](method: F) -> F:
 class StatsdClient:
     """An extended StatsD client with buffering, a background flusher and a no-raise API.
 
-    Most applications use the process-wide instance ``ozy.statsd``,
-    configured by ``ozy.init()``. Constructing a separate client is for
-    tests or for sending to a second agent; its dependencies (random source,
-    clock, resolver, socket factory) are injectable for exactly that reason.
-
-    Thread safety: every method may be called from any thread. The buffer is
-    guarded by one lock, and sends are serialized by another so the explicit
-    ``flush()`` and the background flusher never interleave on the socket.
+    Most applications use the process-wide ``ozy.statsd``, configured by ``ozy.init()``. A separate
+    client is for tests, or for a second agent. Every method may be called from any thread.
     """
 
     def __init__(
@@ -135,8 +117,6 @@ class StatsdClient:
         self._hooks_registered = False
         self._reset_runtime_state()
 
-    # --- lifecycle ------------------------------------------------------------
-
     def _reset_runtime_state(self) -> None:
         # Everything that must be fresh after a fork().
         self._lock = threading.Lock()
@@ -160,10 +140,7 @@ class StatsdClient:
     def configure(self, config: Config) -> None:
         """Apply a configuration, replacing any previous one.
 
-        A previously enabled client is closed first (its buffer is flushed to
-        the old agent). With ``config.agent_host`` unset this leaves the
-        client disabled and creates nothing. Unlike the metric methods this
-        is not wrapped: a failure here is a programming error in the SDK.
+        The previous one is flushed and closed first. Unlike the metric methods this may raise.
         """
         self.close()
         self._reset_runtime_state()
@@ -214,9 +191,7 @@ class StatsdClient:
     def close(self) -> None:
         """Flush, stop the background thread, close the socket and disable the client.
 
-        Registered with ``atexit`` when the client is enabled, so buffered
-        metrics are sent on normal interpreter exit. After ``close()`` every
-        method is a no-op until ``init()``/``configure()`` is called again.
+        Also runs at interpreter exit. Every method is then a no-op until the next ``init()``.
         """
         with self._lock:
             transport, self._transport = self._transport, None
@@ -233,8 +208,6 @@ class StatsdClient:
         self._send_batches(transport, batches)
         with self._send_lock:
             transport.close()
-
-    # --- sending --------------------------------------------------------------
 
     def _count(self, *, sent: int = 0, packets: int = 0, dropped: int = 0, errors: int = 0) -> None:
         with self._lock:
@@ -322,8 +295,6 @@ class StatsdClient:
                 if self._config.debug:
                     _log.debug("ozy: sent %d bytes: %r", len(payload), payload)
 
-    # --- public API -----------------------------------------------------------
-
     def _submit(
         self,
         name: str,
@@ -340,9 +311,7 @@ class StatsdClient:
         if sample_rate < 1 and not self._random() < sample_rate:
             return
         if tags:
-            call_tags = (
-                [sanitize_tag(tags)] if isinstance(tags, str) else [sanitize_tag(t) for t in tags]
-            )
+            call_tags = [_tag(t) for t in ([tags] if isinstance(tags, str) else tags)]
             all_tags: Sequence[str] = call_tags + list(self._global_tags)
         else:
             all_tags = self._global_tags
@@ -486,9 +455,8 @@ class StatsdClient:
             @statsd.timed("fetch.duration")
             async def fetch(): ...
 
-        The duration is recorded even when the timed code raises, and the
-        exception propagates unchanged — the SDK never swallows or wraps
-        the app's errors. Creating the timer never raises.
+        The duration is recorded even when the timed code raises; the exception propagates
+        unchanged.
 
         Args:
             name: Metric name for the ``ms`` timing.
@@ -504,32 +472,31 @@ class StatsdClient:
     def flush(self) -> None:
         """Send everything buffered now, on the calling thread.
 
-        Normally unnecessary (the background flusher runs every 100 ms);
-        useful before a process exits without ``atexit`` (``os._exit``), at
-        the end of a short-lived job, or in tests.
+        Only needed before an exit that skips ``atexit`` (``os._exit``), and in tests.
         """
         if self._transport is None:
             return
         self._flush(include_buffer=True)
 
     def stats(self) -> Stats:
-        """Return a snapshot of the sent / packets / dropped / errors counters. Never raises.
-
-        Same shape as the Node SDK's ``stats()``.
-        """
+        """Return a snapshot of the counters. Never raises."""
         return Stats(
             sent=self._sent, packets=self._packets, dropped=self._dropped, errors=self._errors
         )
 
 
+def _tag(tag: object) -> str:
+    text = plain_text(tag)
+    if text is None:
+        raise TypeError(f"a tag must be text or a number, not {type(tag).__name__}")
+    return sanitize_tag(text)
+
+
 class Timed:
     """Context manager and decorator returned by :meth:`StatsdClient.timed`.
 
-    As a decorator each call is timed independently, so a decorated function
-    may run concurrently and recursively. As a context manager one ``Timed``
-    object tracks one active block at a time; nested ``with`` on the *same*
-    object is supported (starts are kept on a stack) but sharing one object
-    across threads is not — call ``statsd.timed(...)`` per block instead.
+    A decorated function may run concurrently and recursively. As a context manager, one object may
+    be nested but not shared between threads or tasks: call ``statsd.timed(...)`` per block.
     """
 
     __slots__ = ("_client", "_name", "_sample_rate", "_starts", "_tags")
