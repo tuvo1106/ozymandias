@@ -29,16 +29,15 @@ func Serve(ctx context.Context, srv *http.Server, ln net.Listener, grace time.Du
 
 	select {
 	case err := <-errc:
-		// The server stopped without being asked: a listener failure.
 		return fmt.Errorf("http server: %w", err)
 	case <-ctx.Done():
 	}
 
-	// ctx is already done, so shutdown needs a fresh deadline of its own.
+	// ctx is already done.
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), grace)
 	defer cancel()
 	err := srv.Shutdown(shutdownCtx)
-	<-errc // Serve has returned ErrServerClosed; wait so no goroutine outlives us
+	<-errc
 	if err != nil {
 		_ = srv.Close()
 		return fmt.Errorf("graceful shutdown did not finish within %v: %w", grace, err)
@@ -139,8 +138,8 @@ func Listen(addr string) (net.Listener, error) {
 
 // Health returns the /healthz handler shared by both binaries. It always
 // answers 200 while the process is serving — it is a liveness check, not a
-// readiness check (M7 adds /readyz for "stores open, WAL replayed").
-// extra adds component-specific fields; it is called per request.
+// readiness check (ozyd's /readyz is that). extra adds component-specific
+// fields; it is called per request.
 func Health(component string, started time.Time, now func() time.Time, extra func() map[string]any) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		body := map[string]any{

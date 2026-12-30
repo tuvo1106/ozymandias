@@ -50,7 +50,6 @@ def worker(targets, paths, headers, warm_until, stop_at, out, errors, seed):
                 conns[name].close()
                 break
             row[name] = (time.perf_counter() - t) * 1000
-        # A round counts only if every copy answered, so that all have the same requests.
         if len(row) == len(targets) and now >= warm_until:
             out.append((now, row))
 
@@ -86,8 +85,7 @@ def main():
     for t in threads:
         t.join()
     if errors:
-        # A failed request has no latency to compare, and leaving it out would hide the worst stalls (a
-        # timeout is the slowest answer there is), so any failure fails the run.
+        # A timeout is the slowest answer there is, so leaving it out would flatter the result.
         counts = ", ".join(f"{n} {sum(e[0] == n for e in errors)}" for n, _ in targets)
         raise SystemExit(f"{a.label or 'run'}: requests failed ({counts}), for example {errors[0][0]}: {errors[0][1]}")
     if len(rounds) < 1000:

@@ -28,8 +28,7 @@
 //
 // # What is not here
 //
-// Per-key series limits and the per-metric tag allow/deny list act on the metric
-// store, not on the request, and belong with the consumers (M7 PR 5b).
-// Authentication is also off by default: with auth.enabled false, nothing in this
-// package runs and ozyd behaves as it did before M7.
+// The per-metric tag allow/deny list belongs to a metric, not to a key: see
+// package tagcfg. Authentication is also off by default: with auth.enabled false,
+// nothing in this package runs and ozyd answers anyone.
 package auth

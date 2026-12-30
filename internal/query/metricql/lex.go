@@ -159,9 +159,7 @@ func (l *lexer) nextKey() (token, error) {
 	for l.pos < len(l.src) && isKeyChar(l.src[l.pos]) {
 		l.pos++
 	}
-	// Lower-cased here because the intake lower-cases every tag it stores
-	// (pkg/wire.NormalizeTag), so a key typed in capitals would otherwise
-	// select nothing and give the user no clue why.
+	// The intake lower-cases every tag it stores.
 	return token{kind: tokKey, text: strings.ToLower(l.src[start:l.pos]), pos: start}, nil
 }
 
@@ -228,8 +226,7 @@ func (l *lexer) number(start int) (token, error) {
 	text := l.src[start:l.pos]
 	v, err := strconv.ParseFloat(text, 64)
 	if err != nil {
-		// Only out of range gets here: the scan above accepts exactly what
-		// ParseFloat accepts otherwise.
+		// Only out of range gets here.
 		return token{}, errAt(start, "%s is too large to be a number", text)
 	}
 	return token{kind: tokNumber, text: text, pos: start, num: v}, nil
@@ -239,7 +236,7 @@ func (l *lexer) number(start int) (token, error) {
 // a '-' or '/' in one would be unreadable next to arithmetic, and the name is
 // chosen by whoever writes the dashboard.
 func (l *lexer) variable(start int) (token, error) {
-	l.pos++ // '$'
+	l.pos++
 	from := l.pos
 	for l.pos < len(l.src) && isNameChar(l.src[l.pos]) {
 		l.pos++
@@ -247,12 +244,7 @@ func (l *lexer) variable(start int) (token, error) {
 	if l.pos == from {
 		return token{}, errAt(start, "expected a variable name after '$'")
 	}
-	// Lower-cased for the same reason a tag key is, one screen up: a name the
-	// author capitalised has to reach the same variable as the declaration that
-	// binds it. Without this, `{$Env}` parses to the variable "Env", a
-	// dashboard declaring "env" validates, and every widget then fails to
-	// render with "$Env is not bound" — a mismatch nothing between here and the
-	// browser is positioned to notice.
+	// As the declaration that binds it is.
 	return token{kind: tokVar, text: strings.ToLower(l.src[from:l.pos]), pos: start}, nil
 }
 
@@ -260,7 +252,7 @@ func (l *lexer) variable(start int) (token, error) {
 // place the language has quoting at all, for the string arguments of
 // functions like top(…, "mean", "desc").
 func (l *lexer) quoted(start int) (token, error) {
-	l.pos++ // '"'
+	l.pos++
 	var b strings.Builder
 	for l.pos < len(l.src) {
 		c := l.src[l.pos]

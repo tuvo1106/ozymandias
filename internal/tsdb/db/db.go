@@ -185,8 +185,6 @@ func Open(opts Options) (*DB, error) {
 		if q.HasRange {
 			attrs = append(attrs, "min_time", time.UnixMilli(q.MinTime).UTC().Format(time.RFC3339), "max_time", time.UnixMilli(q.MaxTime).UTC().Format(time.RFC3339))
 		}
-		// Error, not Warn: data that was there is no longer served. The block is not deleted;
-		// docs/operations.md says what to do with it.
 		opts.Logger.Error("block quarantined: its data is not served; ozyd started without it", attrs...)
 		if q.SyncErr != nil {
 			opts.Logger.Warn("could not sync the blocks directory after quarantining a block; if the move is lost in a power cut, the next start will find the same damage and do it again",
@@ -204,9 +202,7 @@ func Open(opts Options) (*DB, error) {
 		return nil, err
 	}
 
-	// Before the log is opened for writing: a crash can leave a partial record
-	// at its end, and appending behind one puts every later write somewhere
-	// replay can never reach. See [wal.Repair].
+	// Anything appended behind a partial record is unreachable (wal.Repair).
 	walDir := filepath.Join(opts.Dir, walDirName)
 	repaired, err := wal.Repair(walDir)
 	if err != nil {
@@ -237,8 +233,7 @@ func Open(opts Options) (*DB, error) {
 		MaxSeriesPerMetric: opts.MaxSeriesPerMetric,
 		SyncOnAppend:       opts.SyncOnAppend,
 	})
-	// Everything a block already covers is off limits to the head, so replay
-	// cannot re-admit a sample that is also on disk.
+	// Or replay would re-admit samples that a block already holds.
 	if maxT, ok := db.blocksMaxTime(); ok {
 		db.head.Truncate(maxT + 1)
 	}
@@ -341,8 +336,6 @@ func (db *DB) Append(ctx context.Context, batch []tsdb.SeriesSamples) (tsdb.Appe
 	}
 	refs := make([]tsdb.SeriesRef, 0, len(batch))
 	samples := make([]head.Sample, 0, len(batch))
-	// counts[i] is how many samples of entry i are in the flattened slices, so
-	// a rejection can be attributed back to the series that caused it.
 	owner := make([]int, 0, len(batch))
 
 	for i, ss := range batch {
@@ -359,19 +352,13 @@ func (db *DB) Append(ctx context.Context, batch []tsdb.SeriesSamples) (tsdb.Appe
 	if len(samples) == 0 {
 		return res, nil
 	}
-	// An Index -1 rejection means the batch is not acknowledged: either the log write failed and nothing
-	// was applied, or (SyncOnAppend) the fsync failed after the samples were applied. The caller retries
-	// either way, and a retry that finds them already held counts them as stored nothing (ADR-0065).
+	// Index -1 is the whole batch: not acknowledged, and safe to retry (ADR-0065).
 	stored, rejected := db.head.Append(refs, samples)
 
-	// One entry per series, however many of its samples were refused: the
-	// caller wants to know which series had a problem, not 120 copies of the
-	// same sentence.
+	// Once per series, not per sample.
 	refused := make([]bool, len(batch))
 	for _, r := range rejected {
 		if r.Index < 0 {
-			// Not about any one series — a failed log write. Nothing in the
-			// batch was applied, so the whole call failed.
 			return tsdb.AppendResult{}, r.Err
 		}
 		idx := owner[r.Index]
@@ -384,9 +371,7 @@ func (db *DB) Append(ctx context.Context, batch []tsdb.SeriesSamples) (tsdb.Appe
 			Reason: reasonOf(r.Err),
 		})
 	}
-	// Series counts the entries that stored something. An entry whose samples
-	// were all duplicates of what is already there stored nothing, and saying
-	// otherwise would make a retried batch look like fresh data.
+	// An entry of nothing but duplicates stored nothing.
 	wrote := make([]bool, len(batch))
 	for i, ok := range stored {
 		if !ok {
@@ -494,9 +479,7 @@ func (db *DB) Blocks() []*block.Block {
 // out would mean doing the riskiest operation in the codebase at the least
 // convenient moment.
 func (db *DB) Close() error {
-	// sync.Once, not a check-then-act on the channel: two goroutines racing
-	// through a select can both take the default branch, and the second
-	// close of a closed channel panics.
+	// Two goroutines can both get here.
 	var ran bool
 	db.closeOnce.Do(func() {
 		ran = true

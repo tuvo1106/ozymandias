@@ -59,8 +59,7 @@ type TemplateVar struct {
 // today and draws a blank square forever.
 type Type string
 
-// The widget types this build draws. Log and trace widgets join them in later
-// work (docs/plan/ui.md has the end-state catalog).
+// The widget types this build draws.
 const (
 	// TypeTimeseries is a line, area or bar chart over time.
 	TypeTimeseries Type = "timeseries"

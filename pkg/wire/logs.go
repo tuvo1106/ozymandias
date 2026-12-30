@@ -168,8 +168,7 @@ func ValidateLog(l *Log, opts DecodeOptions) error {
 		}
 		limit := MaxAttrsBytes
 		if len(l.Message) > MaxMessageBytes {
-			// Truncating will add attrs._truncated; leave room for it, so
-			// what DecodeLogs returns still passes this check.
+			// Truncating will add attrs._truncated.
 			limit -= len(truncatedFlag)
 		}
 		if len(b) > limit {

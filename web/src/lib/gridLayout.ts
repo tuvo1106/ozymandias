@@ -95,11 +95,7 @@ export function pushDown(widgets: readonly Widget[], fixed: string | undefined):
     .sort((a, b) => a.l.y - b.l.y || a.l.x - b.l.x || a.w.id.localeCompare(b.w.id));
   for (const { w, l } of rest) {
     let y = l.y;
-    // Each pass moves below one obstacle. `hit` overlaps the widget at `y`,
-    // so `hit.y + hit.h > y`: y strictly increases and each obstacle can stop
-    // it at most once, so this ends within `placed.length` passes. (A
-    // mutation to `hit.y + 1` does not terminate, which is how that was
-    // checked.)
+    // Terminates: y strictly increases, and each obstacle stops it at most once.
     for (;;) {
       const hit = placed.find((p) => overlaps(p, { ...l, y }));
       if (!hit) break;
@@ -142,9 +138,7 @@ export function cellDelta(
 ): { dx: number; dy: number } {
   const colPitch = (grid.width + grid.gap) / COLUMNS;
   const rowPitch = grid.rowHeight + grid.gap;
-  // A grid that has not been laid out (width 0) moves nothing, rather than
-  // dividing by zero into an Infinity that clampLayout would then pin to an
-  // edge — a drag that teleports the widget to column 12.
+  // Width 0 (not laid out yet) would divide into an Infinity.
   const dx = colPitch > 0 ? roundHalfAway(dxPx / colPitch) : 0;
   const dy = rowPitch > 0 ? roundHalfAway(dyPx / rowPitch) : 0;
   return { dx, dy };

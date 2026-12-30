@@ -53,18 +53,15 @@ func ackIngest(ozyd, acksPath string, rate int, duration time.Duration) error {
 		return err
 	}
 	defer func() { _ = f.Close() }()
-	w := bufio.NewWriter(f) // flushed after every sequence number below
+	w := bufio.NewWriter(f)
 
-	// Continue the sequence of an earlier run into the same file: a drill runs this
-	// several times (once per kill) and every seq must stay unique.
+	// Every seq must be unique across runs into the same file.
 	seq, err := nextSeq(acksPath)
 	if err != nil {
 		return err
 	}
 	client := &http.Client{Timeout: 3 * time.Second}
-	// Seeded from the acks file, like seq: a second run into the same file must not send a lane a
-	// timestamp at or before one an earlier run already had acknowledged, which the store would drop
-	// as out of order and verify would then report as lost.
+	// An older timestamp would be dropped as out of order and then reported as lost.
 	lastTS := make([]int64, chaosLanes)
 	prior, err := readAcks(acksPath)
 	if err != nil {
@@ -101,8 +98,7 @@ func ackIngest(ozyd, acksPath string, rate int, duration time.Duration) error {
 			}
 			fmt.Fprintf(w, "%c %d %c %d\n", r.kind, seq, outcome, ts)
 		}
-		// Flushed per sequence number: this process is not the one being killed, but a
-		// drill may stop it, and an ack that is not in the file does not exist.
+		// An ack that is not in the file does not exist.
 		if err := w.Flush(); err != nil {
 			return err
 		}
@@ -203,8 +199,6 @@ func verify(ozyd, acksPath string, settle time.Duration) error {
 		}
 	}
 
-	// Queued mode applies after it acknowledges: wait for the stores to catch up
-	// to the acked set (or give up after settle and report what is missing).
 	deadline := time.Now().Add(settle)
 	for {
 		stored, dup, err := storedLogs(ozyd, (lo-120)*1000, (hi+120)*1000)
@@ -286,8 +280,7 @@ func storedLogs(ozyd string, from, to int64) (stored map[int]int, dup []int, err
 				stored[n]++
 			}
 		}
-		// An empty page with a cursor is a search that ran out of scan budget, not the end: only
-		// the absence of a cursor is. (Stopping on an empty page reported data that exists as missing.)
+		// An empty page with a cursor ran out of scan budget; it is not the end.
 		if res.Cursor == "" {
 			break
 		}
@@ -322,7 +315,7 @@ func storedPoints(ozyd string, from, to int64) (float64, error) {
 	var sum float64
 	for a := from; a <= to; {
 		b := min(a+queryWindow-1, to)
-		if to-b == 1 { // the next window would be one second wide
+		if to-b == 1 {
 			b--
 		}
 		n, err := storedPointsIn(ozyd, a, b)

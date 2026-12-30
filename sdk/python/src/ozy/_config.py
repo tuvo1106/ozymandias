@@ -179,8 +179,7 @@ def resolve_config(
         raw_tags = environ.get("OZY_TAGS", "")
         resolved_tags = tuple(t.strip() for t in raw_tags.split(",") if t.strip())
     elif isinstance(tags, str):
-        # A lone string is almost certainly one tag, not a sequence of
-        # one-character tags.
+        # A lone string is one tag.
         resolved_tags = (tags,)
     else:
         resolved_tags = tuple(str(t) for t in tags)

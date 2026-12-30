@@ -48,9 +48,7 @@ func UI(fsys fs.FS) http.Handler {
 			files.ServeHTTP(w, r)
 			return
 		}
-		// A missing file under /assets/ is a real 404 (a stale page asking for
-		// an old hash), not a client route: serving index.html as JavaScript
-		// would fail confusingly in the browser.
+		// A stale page asking for an old hash must not get index.html as JavaScript.
 		if strings.HasPrefix(name, "assets/") {
 			http.NotFound(w, r)
 			return

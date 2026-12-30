@@ -43,18 +43,15 @@ export const TIMELINE_LIMIT = 5000;
 /** The detail page for /monitors/:id. */
 export function MonitorPage() {
   const id = Number(useParams().id);
-  // Set by a delete: the page stops asking about a monitor that is gone (each
-  // question would be a 404 flashed on screen while the list route loads).
+  // The page must stop asking about a monitor that is gone.
   const [deleted, setDeleted] = useState<number | null>(null);
   const m = useMonitor(Number.isInteger(id) && deleted !== id ? id : undefined);
   if (!Number.isInteger(id)) return <ErrorText>Not a monitor id.</ErrorText>;
   if (deleted === id) return <p className="text-sm text-mute">Deleted.</p>;
-  // A failed refetch keeps the last answer on screen, with a note: this page
-  // is read during incidents, and a blink of 5xx must not blank it.
+  // Read during incidents: a failed refetch must not blank it.
   if (m.error && !m.data) return <ErrorText>{m.error.message}</ErrorText>;
   if (!m.data) return <p className="text-sm text-mute">Loading…</p>;
-  // "Now" is when the monitor was fetched: render stays a function of the
-  // data, and it refetches every 15 seconds.
+  // Not the clock: render stays a function of the data.
   return (
     <>
       {m.error ? <ErrorText>Showing the last answer; refreshing failed: {m.error.message}</ErrorText> : null}
@@ -72,7 +69,6 @@ function Actions({ m, now, onDeleted }: { m: StoredMonitor; now: number; onDelet
   const [results, setResults] = useState<TestResult[] | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
-  /** Runs an action; on success, `after` (if any), then every monitor answer is refreshed. */
   const run = async (f: () => Promise<unknown>, after?: () => void) => {
     setBusy(true);
     setError(null);
@@ -87,7 +83,6 @@ function Actions({ m, now, onDeleted }: { m: StoredMonitor; now: number; onDelet
     }
   };
   const muted = muteLabel(m.muted_until, now);
-  // Read at the click, not at render.
   const at = (s: number) => Math.floor(Date.now() / 1000) + s;
   return (
     <div className="flex flex-col items-end gap-1">
@@ -120,10 +115,7 @@ function Actions({ m, now, onDeleted }: { m: StoredMonitor; now: number; onDelet
           <>
             <button type="button" className={`${button} text-bad`} disabled={busy}
               onClick={() => void run(() => deleteMonitor(m.id), () => {
-                // Its queries leave the cache before run's refresh, which
-                // then updates the list, badge and overlay but cannot refetch
-                // these (each would be a 404). onDeleted makes the page stop
-                // asking for them on its next render.
+                // Removed before the refresh, which would refetch them into 404s.
                 onDeleted();
                 client.removeQueries({ predicate: (q) => isAboutMonitor(q.queryKey, m.id) });
                 navigate("/monitors");
@@ -157,28 +149,18 @@ function Actions({ m, now, onDeleted }: { m: StoredMonitor; now: number; onDelet
 function MonitorDetail({ m, now, onDeleted }: { m: StoredMonitor; now: number; onDeleted: () => void }) {
   const states = useMonitorStates(m.id);
   const events = useMonitorEvents({ monitor_id: m.id, limit: 1000 }, DAY);
-  // The timeline and markers ask only for what they read, so deliveries and
-  // errors cannot crowd an older transition or reset out of the newest 1000.
-  // Polled less often than the rest: it is the largest answer, and a
-  // timeline over a day does not need fifteen-second freshness.
+  // Only these kinds, or the others crowd old transitions out of the newest 1000.
   const changes = useMonitorEvents({ monitor_id: m.id, kind: TIMELINE_KINDS, limit: TIMELINE_LIMIT }, DAY, 60_000);
-  // A full answer may be a truncated one (newest first): what is known then
-  // starts at its oldest event, and before that is drawn as unknown rather
-  // than read back from an incomplete history.
+  // A full answer may be truncated: before its oldest event is unknown.
   const knownFrom = changes.data && changes.data.length >= TIMELINE_LIMIT ? Math.min(...changes.data.map((e) => Date.parse(e.ts) / 1000)) : undefined;
-  // Its own question: from the newest thousand events of every kind, a
-  // flapping monitor's transitions would crowd the deliveries out.
+  // On its own, or a flapping monitor's transitions crowd the deliveries out.
   const deliveries = useMonitorEvents({ monitor_id: m.id, kind: NOTIFICATION_KINDS, limit: 1000 }, DAY);
   const def = useMemo(() => {
     const r = definitionOf(formOf(m));
     return r.ok ? r.definition : undefined;
   }, [m]);
-  // The same answers the editor uses: the levels for the bands, the replay
-  // for the line. Not for a monitor that is not running: its definition is
-  // what does not compile.
   const validation = useValidation(m.problem ? undefined : def);
-  // A placeholder answer is about the previous definition (or the previous
-  // monitor, after back/forward between two): not this one's levels.
+  // A placeholder is about the previous definition.
   const valid = validation.data?.valid === true && !validation.isPlaceholderData ? validation.data : undefined;
   const backtest = useBacktest(valid ? def : undefined, m.id);
   const replayed = backtest.isPlaceholderData ? undefined : backtest.data;
@@ -186,9 +168,7 @@ function MonitorDetail({ m, now, onDeleted }: { m: StoredMonitor; now: number; o
     () => (states.data && changes.data ? statusTimeline(changes.data, states.data, knownFrom ?? now - DAY, now) : []),
     [states.data, changes.data, now, knownFrom],
   );
-  // Only what was recorded. Until the history arrives there are no markers,
-  // not the replay's own: those would show the two agreeing when nothing
-  // recorded has been read.
+  // Never the replay's own markers: nothing recorded has been read yet.
   const markers = useMemo(() => (changes.data ? transitionMarkers(changes.data) : []), [changes.data]);
   const muted = muteLabel(m.muted_until, now);
 

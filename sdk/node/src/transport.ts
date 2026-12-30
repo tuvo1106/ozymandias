@@ -183,7 +183,7 @@ export class UdpTransport {
     }
     if (this.state === "connected") {
       if (!this.refreshing && this.deps.now() - this.resolvedAt >= DNS_TTL_MS) this.refresh();
-      // refresh() may have switched us back to connecting for a new address.
+      // refresh() may have moved us back to connecting.
       if (this.state === "connected") {
         this.write(payload);
         return;
@@ -195,7 +195,7 @@ export class UdpTransport {
     }
     this.pending.push(payload);
     if (this.pending.length > MAX_PENDING_PAYLOADS) {
-      c.dropped += this.pending.shift()!.messages; // non-empty: we just pushed
+      c.dropped += this.pending.shift()!.messages;
     }
     if (this.state === "idle") this.start();
   }
@@ -228,7 +228,7 @@ export class UdpTransport {
 
   private finishClose(): void {
     const closing = this.closing;
-    // The timeout and a normal finish can race; whichever runs second is a no-op.
+    // The timeout and a normal finish can race.
     if (!closing) return;
     this.closing = null;
     this.deps.timers.clear(closing.timer);
@@ -273,8 +273,7 @@ export class UdpTransport {
     try {
       const socket = this.deps.createSocket(family === 6 ? "udp6" : "udp4");
       this.socket = socket;
-      // A dgram socket without an 'error' listener turns errors into
-      // uncaught exceptions — i.e. it would crash the host app.
+      // Without an 'error' listener a socket error is uncaught in the host app.
       socket.on("error", (err) => this.onSocketError(socket, err));
       socket.unref();
       socket.connect(this.deps.port, address, () => {
@@ -297,7 +296,7 @@ export class UdpTransport {
       this.refreshing = false;
       if (this.state !== "connected") return;
       if (err) {
-        // Keep using the address we have; try again after another TTL.
+        // Keep the address we have until the next TTL.
         this.resolvedAt = this.deps.now();
         this.countError(`dns refresh for ${this.deps.host} failed: ${err.message}`);
         return;

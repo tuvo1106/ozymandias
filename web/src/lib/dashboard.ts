@@ -246,12 +246,7 @@ export function reduceSeries(
     case "max":
       return Math.max(...values);
     default:
-      // `Reducer` is this bundle's idea of the set, and a definition is served
-      // back from the store without being re-validated — so a hand-edited row,
-      // or an `ozyd` that has learnt a sixth reducer, delivers one this switch
-      // has never heard of. Falling off the end of a switch returns undefined,
-      // which is not `number | null` however firmly the signature says it is,
-      // and the first `.toFixed` on it takes the page down.
+      // A stored definition can name a reducer this build does not know.
       return null;
   }
 }

@@ -57,16 +57,13 @@ func (l *Limiter) Wrap(h http.Handler, applies func(*http.Request) bool) http.Ha
 		switch l.acquire(r) {
 		case acquired:
 		case cancelled:
-			// The client went away while queued. Nothing to answer, and not
-			// overload: counting it would make an abandoned tab look like a
-			// saturated server.
+			// The client left: not overload.
 			r.Pattern = "query-limit" // not "unmatched": the mux never saw it
 			w.WriteHeader(499)
 			return
 		default:
 			l.rejected.Add(1)
-			// The limiter runs before the mux, so no route has matched yet and
-			// Instrument would file this under "unmatched" with the real 404s.
+			// Not "unmatched": the mux never saw it.
 			r.Pattern = "query-limit"
 			w.Header().Set("Retry-After", strconv.Itoa(1))
 			w.Header().Set("Content-Type", "application/json")

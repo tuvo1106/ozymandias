@@ -197,7 +197,7 @@ func DecodeSpans(body []byte, opts DecodeOptions) (SpansPayload, []SpanRejection
 func decodeSpan(item json.RawMessage, opts DecodeOptions) (Span, error) {
 	var sp Span
 	dec := json.NewDecoder(bytes.NewReader(item))
-	// parent_id may be null: a *string reads null and absent alike as nil.
+	// A *string reads null and absent alike.
 	var shadow struct {
 		Span
 		ParentID *string `json:"parent_id"`
@@ -370,8 +370,7 @@ func SampleKeep(traceID string, rate float64) bool {
 		}
 		low = low<<4 | d
 	}
-	// rate * 2^64 is exact in a float64 (scaling by a power of two), and below 2^64
-	// for rate < 1, so the conversion is exact too.
+	// Exact: scaling by a power of two, and below 2^64 for rate < 1.
 	threshold := uint64(rate * (1 << 64))
 	return low*SamplingMultiplier < threshold
 }

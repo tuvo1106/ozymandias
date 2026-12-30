@@ -80,10 +80,7 @@ export function useCompletions(ctx: CompletionContext, variables: readonly strin
   if (local) return local;
   switch (ctx.kind) {
     case "metric":
-      // Only an answer to the prefix on screen. While typing outruns the
-      // debounce, the cached answer is for a shorter prefix and filtering it
-      // would be right by luck; while a new prefix fetches, it may be for a
-      // different one entirely.
+      // The cached answer may be for another prefix.
       if (debouncedPrefix !== prefix) return { status: "loading" };
       return storeCompletions(ctx, {
         loading: names.isFetching || names.isPending,
@@ -111,7 +108,7 @@ export function useQueryValidation(text: string): ValidationState {
     queryKey: ["query", "validate", asked],
     queryFn: ({ signal }) => fetchValidation(asked, fetch, signal),
     enabled: asked.trim() !== "",
-    // A verdict about a string never changes; asking again is only waste.
+    // A verdict about a string never changes.
     staleTime: Infinity,
     retry: false,
   });

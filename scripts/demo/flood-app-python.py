@@ -66,7 +66,6 @@ class App:
         except urllib.error.HTTPError as e:
             return e.code, None
         except (urllib.error.URLError, TimeoutError, ConnectionError):
-            # A flood slows the app down on purpose; a slow answer is not a reason to stop.
             return 0, None
 
 
@@ -77,7 +76,7 @@ def make_user(app: App, container: str) -> str:
     status, _ = app.call("POST", "/auth/register", {"email": email, "username": "flood_" + secrets.token_hex(3), "password": password})
     if status != 202:
         sys.exit(f"register answered {status} (the auth rate limit is per IP per minute; wait and retry)")
-    # The judge endpoints need a verified email, and there is no inbox here.
+    # The judge needs a verified email, and there is no inbox here.
     subprocess.run(["docker", "exec", container, "sh", "-c", f"cd /app && python -m app.cli verify-email {email}"],
                    check=True, capture_output=True)
     status, body = app.call("POST", "/auth/login", {"email": email, "password": password})
@@ -119,8 +118,6 @@ def main() -> None:
     pending: dict[str, str | None] = {t: None for t in tokens}  # token -> its submission in flight
     resting: dict[str, float] = {}  # token -> when it may POST again, after a 429
     sent = refused = failed = 0
-    # The estimate above ignores the verify step, so stop by the oldest token's real age too. The
-    # stop time is checked before every request, so a slow answer overruns it by one timeout (15s).
     end = min(time.monotonic() + args.duration, first_token + TOKEN_LIFETIME_S - 60)
     if end < time.monotonic() + args.duration:
         stamp(f"the flood will stop after {end - time.monotonic():.0f}s, before the first token expires")
@@ -145,8 +142,7 @@ def main() -> None:
             elif status == 0:
                 failed += 1  # no answer; the submission may or may not exist, so ask again
             elif status == 429:
-                # In flight (a POST that timed out may have landed) or rate limited. The app counts
-                # every POST against the per-user limit, so retrying each round would use it up.
+                # Every POST counts against the per-user limit.
                 refused += 1
                 resting[token] = time.monotonic() + 10
             else:

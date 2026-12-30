@@ -77,8 +77,7 @@ export function globalState(): GlobalState {
     };
     holder[KEY] = state;
   } else if (state.version < STATE_VERSION) {
-    // Created by an older copy of the package (M1 layout): fill what it lacks
-    // in place, so both copies keep sharing the one object.
+    // An older copy of the package may have created it.
     state.trace ??= null;
     state.als ??= null;
     state.integrations ??= new Map();
@@ -118,10 +117,7 @@ export function installExitHooks(state: GlobalState): void {
       // Exit paths must never throw.
     }
   };
-  // Traces go over HTTP, which needs the event loop: only `beforeExit` can
-  // deliver them (`exit` allows no further I/O). The writer holds the loop
-  // open for at most its 1 s exit budget, then the event fires again with an
-  // empty queue and the process ends.
+  // HTTP needs the event loop, so only `beforeExit` can deliver.
   const flushTraces = () => {
     try {
       void globalState().trace?.writer.flushOnExit();

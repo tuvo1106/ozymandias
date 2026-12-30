@@ -102,10 +102,10 @@ func NewKeyring(ctx context.Context, store KeyStore, clk clock.Clock, defaults L
 
 func (k *Keyring) add(r meta.APIKey) {
 	var l Limits
-	_ = json.Unmarshal([]byte(r.LimitsJSON), &l) // a bad limits blob means the defaults; Create validates what it writes
+	_ = json.Unmarshal([]byte(r.LimitsJSON), &l)
 	raw, err := hex.DecodeString(r.SHA256)
 	if err != nil || len(raw) != sha256.Size {
-		return // not a key we could ever match
+		return
 	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -149,13 +149,9 @@ func (k *Keyring) Authenticate(presented string) (*Principal, bool) {
 func (k *Keyring) touch(e *entry) {
 	now := k.clk.Now()
 	last := e.touched.Load()
-	// CompareAndSwap, so that of the requests racing past the minute exactly one
-	// writes; the rest see the new time and skip.
+	// Exactly one of the racing requests writes.
 	if now.UnixNano()-last >= int64(touchEvery) && e.touched.CompareAndSwap(last, now.UnixNano()) && !k.closed.Load() {
-		// Off the request path: the write takes the metadata database's writer
-		// lock, which a dashboard save or a monitor evaluation may hold, and an
-		// ingest request must not wait on that. Once a minute per key, so there is
-		// no pile-up; best effort, since last_used_at is for people.
+		// Off the request path: the write waits for the metadata database's lock.
 		k.wg.Add(1)
 		go func() {
 			defer k.wg.Done()

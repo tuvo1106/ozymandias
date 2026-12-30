@@ -9,9 +9,8 @@ import "sort"
 //
 // All three are exhaustive scans of the key or value space. That is the honest
 // cost of an inverted index: it is built to answer "which series have this
-// tag", and "what tags are there" runs against the grain. Real systems keep a
-// separate metadata store for exactly this (ozymandias does too, from M3), and
-// these functions are what fills it.
+// tag", and "what tags are there" runs against the grain. Production systems
+// often keep a separate metadata store for exactly this.
 
 // Metrics returns the indexed metric names with the given prefix, sorted.
 func Metrics(l Lookup, prefix string) []string {

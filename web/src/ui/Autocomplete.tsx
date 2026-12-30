@@ -121,8 +121,7 @@ export function Autocomplete({
                 id={`${listId}-${i}`}
                 role="option"
                 aria-selected={i === active}
-                // mousedown, not click: it fires before the input's blur
-                // closes the list, and preventDefault keeps focus put.
+                // mousedown fires before the blur that closes the list.
                 onMouseDown={(e) => {
                   e.preventDefault();
                   choose(o);

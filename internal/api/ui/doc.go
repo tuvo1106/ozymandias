@@ -18,7 +18,7 @@ var dist embed.FS
 // index.html.
 func FS() fs.FS {
 	sub, err := fs.Sub(dist, "dist")
-	if err != nil { // unreachable: "dist" is a valid, embedded path
+	if err != nil {
 		panic(err)
 	}
 	return sub

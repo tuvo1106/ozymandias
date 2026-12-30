@@ -8,7 +8,7 @@
  * - The dev server (:9401) proxies API and health routes to an ozyd on
  *   :9400, so `make dev` gives hot reload against a real backend.
  * - Coverage is gated on `src/lib/**` — the pure logic. Components are covered
- *   by behaviour tests and, from M3, Playwright (docs/plan/testing.md L11).
+ *   by behaviour tests and Playwright (docs/plan/testing.md L11).
  */
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";

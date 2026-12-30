@@ -47,8 +47,7 @@ export function formatNumber(value: number): string | null {
   const [mantissa, exponent] = value.toExponential().split("e");
   const exp = Number(exponent);
   if (exp >= -4 && exp < 16) {
-    // String is always positional over this range (it only reaches for an
-    // exponent below 1e-6 or at 1e21), so it is the digits and the point.
+    // String is positional from 1e-6 up to 1e21.
     return String(value);
   }
   const abs = Math.abs(exp);
@@ -136,10 +135,7 @@ export function formatLine(
 ): string {
   let line = `${sanitizeName(name)}:${value}|${type}`;
   if (sampleRate < 1) line += `|@${String(sampleRate)}`;
-  // Array.isArray, not a truthiness check: the CJS build ships to untyped
-  // callers, and `{ tags: "env:dev" }` is the mistake they make. Treating a
-  // bare string as one tag keeps the metric rather than throwing a
-  // `.map is not a function` that `withClient` would swallow, losing the call.
+  // An untyped caller may pass one bare string.
   const call = typeof callTags === "string" ? [callTags] : Array.isArray(callTags) ? callTags : [];
   const tags = call.length > 0 ? call.map((t) => sanitizeTag(String(t))).concat(global) : global;
   if (tags.length > 0) line += `|#${tags.join(",")}`;

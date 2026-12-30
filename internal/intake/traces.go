@@ -47,7 +47,6 @@ func (in *Intake) traces(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for i := range p.Spans {
-		// A sender-level env and host fill in what a span did not say, as the agent does.
 		sp := &p.Spans[i]
 		if sp.Meta == nil {
 			sp.Meta = map[string]string{}

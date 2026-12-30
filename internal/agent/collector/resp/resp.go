@@ -272,14 +272,12 @@ func (r *Reader) readLine() ([]byte, error) {
 	r.line = r.line[:0]
 	for {
 		chunk, err := r.br.ReadSlice('\n')
-		// +3: the type byte and the CRLF are not content.
 		if len(r.line)+len(chunk) > r.lim.MaxBulk+3 {
 			return nil, fmt.Errorf("%w: line longer than %d bytes", ErrTooLarge, r.lim.MaxBulk)
 		}
 		switch {
 		case err == nil:
 			if len(r.line) == 0 {
-				// The common case: the whole line was in the buffer; no copy.
 				return trimCRLF(chunk)
 			}
 			r.line = append(r.line, chunk...)
@@ -298,8 +296,6 @@ func trimCRLF(b []byte) ([]byte, error) {
 	if len(b) < 2 || b[len(b)-2] != '\r' {
 		return nil, fmt.Errorf("%w: line not terminated by CRLF", ErrProtocol)
 	}
-	// A line cannot carry a CR of its own (the fuzzer's first find: "+\r\r\n"
-	// read as a simple string holding "\r", which RESP cannot express).
 	if bytes.IndexByte(b[:len(b)-2], '\r') >= 0 {
 		return nil, fmt.Errorf("%w: CR inside a line", ErrProtocol)
 	}
@@ -315,10 +311,7 @@ func readLength(rest []byte, max int, what string) (n int, null bool, err error)
 	if len(rest) == 0 || len(rest) > 19 {
 		return 0, false, fmt.Errorf("%w: %s length %q", ErrProtocol, what, rest)
 	}
-	// Past max the value is refused, so accumulating stops there: carried
-	// on, 19 digits overflow int64, wrap negative, and pass a v > max test
-	// — and a negative length reaches make([]byte, n) and panics, taking
-	// the whole agent with it on the word of whatever answers the check.
+	// Unbounded, 19 digits overflow to a negative length, and make([]byte, n) panics.
 	var v int64
 	over := false
 	for _, c := range rest {
@@ -347,8 +340,7 @@ func (r *Reader) readBlob(kind Kind, rest []byte) (Value, error) {
 		}
 		return Value{Kind: BulkString, Null: true}, nil
 	}
-	// Charged before the allocation: a length the budget cannot pay for is
-	// refused without making the buffer.
+	// Before the allocation.
 	if err := r.charge(int64(n)); err != nil {
 		return Value{}, err
 	}
@@ -365,7 +357,6 @@ func (r *Reader) readBlob(kind Kind, rest []byte) (Value, error) {
 	s := string(buf[:n])
 	switch kind {
 	case Verbatim:
-		// "txt:" then the content: a three-byte format and a colon.
 		if len(s) < 4 || s[3] != ':' {
 			return Value{}, fmt.Errorf("%w: verbatim string without a format prefix", ErrProtocol)
 		}
@@ -394,8 +385,7 @@ func (r *Reader) readAggregate(kind Kind, rest []byte, depth int) (Value, error)
 	if kind == Map {
 		count = 2 * n
 	}
-	// Grown as elements arrive, not sized to the claim: "*65536" followed by
-	// nothing must not cost 65536 slots.
+	// Not sized to the claim: "*65536" may be followed by nothing.
 	elems := make([]Value, 0, min(count, 16))
 	for range count {
 		v, err := r.read(depth + 1)

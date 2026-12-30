@@ -215,7 +215,7 @@ func (d *Docker) Scan(ctx context.Context) {
 		running[c.ID] = true
 		if cur := d.conts[c.ID]; cur != nil {
 			select {
-			case <-cur.done: // ended (the container stopped, or the stream broke for good): follow again
+			case <-cur.done:
 				delete(d.conts, c.ID)
 			default:
 				continue
@@ -285,7 +285,7 @@ func (d *Docker) configFor(c dockerapi.Container) (containerConfig, bool) {
 	} else {
 		for _, s := range d.sources {
 			if excluded(s, name) {
-				return containerConfig{}, false // an exclusion applies to opted-in containers too
+				return containerConfig{}, false
 			}
 		}
 	}
@@ -420,11 +420,11 @@ func (d *Docker) follow(ctx context.Context, c *cont, cc containerConfig, atAgen
 		before := committed
 		committed, ended, err = d.pump(ctx, rc, tty, st, committed, c, key)
 		if committed != before {
-			backoff = d.opts.BackoffMin // it worked: the next break starts from the short wait
+			backoff = d.opts.BackoffMin
 		}
 		_ = rc.Close()
 		if ended {
-			return // the container stopped; a restart is found by the next scan
+			return
 		}
 		if ctx.Err() != nil {
 			return
@@ -457,7 +457,6 @@ func (d *Docker) pump(ctx context.Context, rc io.Reader, tty bool, st *stream, c
 		lines []dockerLine
 		err   error
 	}
-	// Only a replay is dropped by its timestamp, so the bound is where this stream was opened.
 	// The daemon stamps stdout and stderr apart: a line can arrive just after a newer one.
 	resumed := committed
 	ch := make(chan batch, 64)
@@ -502,7 +501,7 @@ func (d *Docker) pump(ctx context.Context, rc io.Reader, tty bool, st *stream, c
 	for {
 		select {
 		case <-ctx.Done():
-			// Shutdown: deliver what is pending (with a context that is not cancelled).
+			// ctx is cancelled, and what is pending must still go out.
 			sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			end, err := st.deliver(sctx, st.ml.flush(d.opts.Clock.Now(), true), committed, d.opts.Clock.Now(), nil)
 			cancel()
@@ -524,7 +523,7 @@ func (d *Docker) pump(ctx context.Context, rc io.Reader, tty bool, st *stream, c
 			var events []event
 			for _, l := range b.lines {
 				if l.ts != 0 && l.ts <= resumed {
-					continue // replayed by the daemon after a reconnect
+					continue
 				}
 				if l.truncated {
 					d.nTruncated.Add(1)

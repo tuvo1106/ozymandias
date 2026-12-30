@@ -42,7 +42,6 @@ async function measure(label, shape) {
   slices.sort((a, b) => a - b);
   const spansPerCall = shape.spans;
   const per = (ns) => (ns / (SLICE * spansPerCall) / 1000).toFixed(2);
-  // Allocation: one small batch with no GC in between.
   globalThis.gc?.();
   const before = process.memoryUsage().heapUsed;
   for (let i = 0; i < 2000; i++) shape();

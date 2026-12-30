@@ -208,8 +208,6 @@ func (l Logs) validate() error {
 				errs = append(errs, fmt.Errorf("%s: exclude_names %q: %w", at, ex, err))
 			}
 		}
-		// The pipeline's own checks (grok, redact and exclude patterns) run by
-		// building it, so a typo is a startup error here, not a silent no-op.
 		if _, err := logpipeline.New(s.Spec, logpipeline.Options{}); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", at, err))
 		}
@@ -268,7 +266,7 @@ func (c *Check) UnmarshalYAML(n *yaml.Node) error {
 		m := make(map[string]any, len(inst))
 		for k, v := range inst {
 			if v.Tag == "!!null" {
-				continue // `key:` with nothing: absent, as in the rest of the config
+				continue
 			}
 			m[k] = &v
 		}
@@ -327,8 +325,7 @@ func (d DockerCollector) Rewrites() ([]docker.Rewrite, error) {
 			return nil, fmt.Errorf("collectors.docker.container_name_rewrite[%d]: match is empty", i)
 		}
 		if strings.TrimSpace(r.Replace) == "" {
-			// An empty name is no name: the container would lose both its
-			// name and its id and merge with anything else of its image.
+			// The container would lose both its name and its id.
 			return nil, fmt.Errorf("collectors.docker.container_name_rewrite[%d] %q: replace is empty", i, r.Match)
 		}
 		rx, err := regexp.Compile(r.Match)
@@ -366,7 +363,7 @@ func checkTemplate(rx *regexp.Regexp, tmpl string) error {
 		case '{':
 			end := strings.IndexByte(rest, '}')
 			if end < 0 {
-				continue // not a reference: Expand writes it as it stands
+				continue
 			}
 			name = rest[1:end]
 			i += end + 1
@@ -574,17 +571,13 @@ func (h HostCollector) Excludes() ([]*regexp.Regexp, error) {
 // Load reads the agent config from path (empty: defaults only), the conf.d
 // directory it names, and the OZY_AGENT_* environment.
 func Load(path string, environ []string) (Agent, []string, error) {
-	// Phase 1: where is conf.d? Main file + env only; validation waits for
-	// phase 2, when every layer is in.
 	probe := Default()
 	if _, err := base.Load(&probe, base.Options{
 		Path: path, EnvPrefix: EnvPrefix, Environ: environ, SkipValidate: true,
 	}); err != nil {
 		return Agent{}, nil, err
 	}
-	// A fragment cannot move the directory it was loaded from (the directory
-	// was chosen before any fragment was read). Checked on the fragments
-	// alone, since env would otherwise mask it.
+	// The directory was chosen before any fragment was read.
 	var fragOnly Agent
 	if _, err := base.Load(&fragOnly, base.Options{FragmentDir: probe.ConfdPath, SkipValidate: true}); err != nil {
 		return Agent{}, nil, err
@@ -592,7 +585,6 @@ func Load(path string, environ []string) (Agent, []string, error) {
 	if fragOnly.ConfdPath != "" {
 		return Agent{}, nil, fmt.Errorf("config: confd_path cannot be set inside a conf.d fragment (found %q)", fragOnly.ConfdPath)
 	}
-	// Phase 2: everything, in precedence order.
 	cfg := Default()
 	warnings, err := base.Load(&cfg, base.Options{
 		Path:        path,

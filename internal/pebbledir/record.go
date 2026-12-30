@@ -65,7 +65,7 @@ func damagedInside(b []byte, wal bool, logNum uint32) (at int, damaged bool) {
 	if at >= len(b) {
 		return 0, false
 	}
-	// The bad chunk's length may be what is damaged, so look at every byte of its block. Later blocks start with a chunk.
+	// Its length may be what is damaged.
 	for i := at + 1; i < min(len(b), (at/recordBlock+1)*recordBlock); i++ {
 		if chunkAt(b, i, wal, logNum) > 0 {
 			return at, true

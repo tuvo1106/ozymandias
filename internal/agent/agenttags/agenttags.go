@@ -62,9 +62,6 @@ func Decorate(tags, agentTags []string, hostTag string) (out []string, dropped i
 // whether to apply it is the caller's.
 func DecorateKeeping(own, keep, agentTags []string, hostTag string) (out []string, dropped int) {
 	if len(keep) == 0 || len(own)+len(keep)+len(agentTags)+1 <= wire.MaxTagsPerPoint {
-		// Nothing to choose between: everything fits, so this is
-		// Decorate, without the set and the extra sorts below. The common
-		// case, on the scheduler's per-metric path.
 		return Decorate(append(own, keep...), agentTags, hostTag)
 	}
 	fixed := make([]string, 0, len(keep)+len(agentTags)+2)
@@ -130,7 +127,6 @@ func exportClashes(own, keep []string) (out []string, dropped int) {
 	}
 	out = own[:0]
 	for _, t := range own {
-		// The same tag twice is one tag, not a clash.
 		if k, v := wire.SplitTag(t); k != "host" && keys[k] && !same[t] {
 			n, ok := wire.NormalizeTag(wire.JoinTag("exported_"+k, v))
 			if !ok {

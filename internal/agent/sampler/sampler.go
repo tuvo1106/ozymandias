@@ -123,8 +123,7 @@ func (s *Sampler) Decide(chunk []wire.Span, now time.Time) Reason {
 		s.dropped.Inc()
 		return Dropped
 	}
-	// Rare is evaluated even when another sampler keeps the chunk, so "first
-	// seen" is recorded and does not fire again five minutes of traffic later.
+	// Evaluated even for a kept chunk, so that "first seen" is recorded.
 	rareFirst := s.noteRare(rare, now)
 	switch {
 	case hasPrio && prio >= wire.PriorityAutoKeep:
@@ -144,8 +143,7 @@ func (s *Sampler) keep(r Reason) Reason { s.kept[r].Inc(); return r }
 func (s *Sampler) noteRare(keys []string, now time.Time) bool {
 	first := false
 	for _, k := range keys {
-		// The stamp moves only when it fires: steady traffic on a route must not
-		// keep pushing its next "rare" sighting into the future.
+		// Only when it fires: steady traffic must not postpone the next.
 		if t, ok := s.rareSeen[k]; !ok || now.Sub(t) >= s.opts.RareWindow {
 			first = true
 			s.rareSeen[k] = now
@@ -157,8 +155,6 @@ func (s *Sampler) noteRare(keys []string, now time.Time) bool {
 				delete(s.rareSeen, k)
 			}
 		}
-		// Still over after sweeping the expired: the cap is a safety net against
-		// unbounded resources, and a reset only costs some traces being "rare" twice.
 		if len(s.rareSeen) > maxRareEntries {
 			clear(s.rareSeen)
 		}
@@ -188,10 +184,7 @@ func (s *Sampler) count(first *wire.Span, now time.Time) {
 	if env == "" {
 		env = s.opts.Env
 	}
-	// Two keys per chunk: the service in its env, and the service in no env. An SDK
-	// that was never told its env looks its rate up as "service:x,env:", while the
-	// agent knows the env from its own tags; without the second key the two would
-	// never meet and head sampling would silently stay at the SDK default.
+	// An SDK that was never told its env looks its rate up as "service:x,env:".
 	for _, k := range []string{RateKey(first.Service, env), RateKey(first.Service, "")} {
 		if _, ok := s.counts[k]; ok || len(s.counts) < maxRateKeys {
 			s.counts[k]++

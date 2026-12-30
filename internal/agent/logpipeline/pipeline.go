@@ -214,9 +214,7 @@ var (
 // finish applies the remappers, the reserved-field rule and redaction, and
 // builds the log. fields is consumed.
 func (p *Pipeline) finish(fields map[string]any, m Meta, recognized bool) wire.Log {
-	// A numeric `status` is an HTTP status code, not a severity. Moving it
-	// before the remappers run keeps it out of the way of the status field
-	// and keeps the number, for `@status_code:>=500`.
+	// A numeric status is an HTTP status code, not a severity.
 	if v, ok := fields["status"]; ok {
 		if _, isNum := numberOrNumeric(v); isNum {
 			if _, taken := fields["status_code"]; !taken {
@@ -237,9 +235,7 @@ func (p *Pipeline) finish(fields map[string]any, m Meta, recognized bool) wire.L
 	case ok:
 		l.Status = st
 	case m.Stderr && !recognized:
-		// No parser recognized the line, so the stream is the only hint. This is the
-		// fallback and never the rule: uvicorn writes INFO lines to stderr, and
-		// they carry their level.
+		// A fallback, never the rule: uvicorn writes INFO to stderr.
 		l.Status = wire.StatusError
 	default:
 		l.Status = wire.StatusInfo
@@ -341,7 +337,7 @@ func numberOrNumeric(v any) (float64, bool) {
 		return float64(v), true
 	case float64:
 		return v, true
-	case interface{ Float64() (float64, error) }: // json.Number
+	case interface{ Float64() (float64, error) }:
 		f, err := v.Float64()
 		return f, err == nil
 	}

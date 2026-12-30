@@ -42,7 +42,11 @@
 //
 //   - host: CPU, load, memory, swap, disks, disk I/O, network, uptime
 //     (gopsutil). In compose these describe the Docker VM, not the Mac.
-//   - docker, checks and autodiscovery: M3 §3, later PRs.
+//   - docker: containers and their events; dockerapi is its client.
+//   - openmetrics and resp: parsers for what checks read.
+//
+// The checks themselves are in internal/agent/check, and internal/agent/autodiscovery starts them
+// from container labels.
 //
 // The agent's own runtime and pipeline metrics are not a collector: they are
 // instruments in the selfmetrics registry, reported with every flush.

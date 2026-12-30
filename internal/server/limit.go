@@ -27,7 +27,7 @@ func (s *Server) limitQueries(next http.Handler) http.Handler {
 	switch {
 	case q.MaxQueue == 0:
 		q.MaxQueue = defaultQueryQueue
-	case q.MaxQueue < 0: // fail fast: no waiting at all
+	case q.MaxQueue < 0:
 		q.MaxQueue = 0
 	}
 	if q.QueueWait == 0 {

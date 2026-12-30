@@ -134,7 +134,7 @@ func Step(prev Group, obs Observation, cfg Config) (Group, Result) {
 	}
 	switch {
 	case cfg.Muted:
-		// State advances; nobody is told. See docs/operations.md#muting.
+		// State advances and nobody is told (docs/operations.md#muting).
 	case res.Changed():
 		res.Notify = NotifyTransition
 	case cfg.Renotify > 0 && (next.Status == Alert || next.Status == NoData) &&
@@ -169,7 +169,6 @@ func evaluate(prev Group, v float64, cfg Config) (Status, int) {
 	lv := cfg.Levels
 	from := prev.Status
 	if from == NoData {
-		// Data came back: evaluate as if fresh. Breaches were reset on entry.
 		from = OK
 	}
 	crit := lv.Breach(v, lv.Critical)
@@ -188,7 +187,6 @@ func evaluate(prev Group, v float64, cfg Config) (Status, int) {
 	case lv.HasWarning && (from == Warn || from == Alert) && lv.Breach(v, lv.WarningRecovery):
 		return Warn, breaches
 	}
-	// Reached also by a value breaching critical fewer than min_consecutive_failures
-	// times with no warning level: there is nothing to report yet, so OK.
+	// Also too few breaches with no warning level.
 	return OK, breaches
 }

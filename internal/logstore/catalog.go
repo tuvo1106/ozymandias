@@ -28,7 +28,6 @@ CREATE TABLE IF NOT EXISTS log_stream_labels (
 type labelSet [5]string
 
 func init() {
-	// labelSet's size is the number of stream labels; keep them in step.
 	if len(logql.StreamLabels) != len(labelSet{}) {
 		panic("logstore: labelSet is out of step with logql.StreamLabels")
 	}
@@ -66,8 +65,6 @@ func openCatalog(path string, noSync bool) (*catalog, error) {
 	if err != nil {
 		return nil, fmt.Errorf("logstore catalog: %w", err)
 	}
-	// One connection: writes are rare and serialized by the store anyway, and
-	// it removes SQLite's cross-connection locking from the picture.
 	db.SetMaxOpenConns(1)
 	if _, err := db.Exec(catalogSchema); err != nil {
 		_ = db.Close()
@@ -92,8 +89,7 @@ type streamRow struct {
 
 // streams loads every stream.
 func (c *catalog) streams() ([]streamRow, error) {
-	// A join from log_streams, not a scan of the labels: a stream whose labels
-	// are all empty has no label rows and must still come back.
+	// From log_streams: a stream whose labels are all empty has no label rows.
 	rows, err := c.db.Query(`SELECT s.id, COALESCE(l.k, ''), COALESCE(l.v, '')
 		FROM log_streams s LEFT JOIN log_stream_labels l ON l.stream_id = s.id ORDER BY s.id`)
 	if err != nil {
@@ -148,7 +144,7 @@ func (c *catalog) create(l labelSet) (int64, error) {
 	}
 	for i, name := range logql.StreamLabels {
 		if l[i] == "" {
-			continue // an absent label is stored as nothing
+			continue
 		}
 		if _, err := tx.Exec(`INSERT INTO log_stream_labels(stream_id, k, v) VALUES (?, ?, ?)`, id, name, l[i]); err != nil {
 			return 0, fmt.Errorf("logstore catalog: creating stream labels: %w", err)

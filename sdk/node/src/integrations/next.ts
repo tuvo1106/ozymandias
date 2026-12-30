@@ -41,7 +41,6 @@ export const nextIntegration: Integration = {
 
 function pathOf(url: string): { path: string; clean: string } {
   try {
-    // A base makes relative request URLs (`/api/x`) parse too.
     const u = new URL(url, "http://localhost");
     const absolute = /^[a-z][a-z0-9+.-]*:/i.test(url);
     return { path: u.pathname, clean: absolute ? `${u.origin}${u.pathname}` : u.pathname };
@@ -88,8 +87,7 @@ export function traceRoute<T>(req: RequestLike, routeHint: string | undefined, f
   } catch {
     ok = false;
   }
-  // Outside the try: a handler error must not be mistaken for a setup error
-  // and run the handler twice.
+  // Outside the try, or a handler's error would run it twice.
   if (!ok) return fn(NOOP_SPAN);
   const out = tracer.trace(
     "http.request",
@@ -100,9 +98,8 @@ export function traceRoute<T>(req: RequestLike, routeHint: string | undefined, f
       tags: { "http.method": method, "http.route": route, "http.url": url, "span.kind": "server" },
     },
     (span) => {
-      // A control-flow throw (redirect(), notFound()) is a normal answer, not a failure:
-      // it is recorded with its status and handed back to rethrow after the span has
-      // ended without an error, because tracer.trace marks anything thrown through it.
+      // redirect() and notFound() are answers, and tracer.trace marks anything thrown through it as
+      // an error.
       const settle = (err: unknown): unknown => {
         const status = controlFlowStatus(err);
         span.setTag("http.status_code", status ?? 500);

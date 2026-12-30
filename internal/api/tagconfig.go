@@ -76,8 +76,7 @@ func (t *TagConfig) put(w http.ResponseWriter, r *http.Request) {
 		Mode   string   `json:"mode"`
 		Keys   []string `json:"keys"`
 	}
-	// Strict: a typo'd field ("key" for "keys") must be an error naming the shape, not a rule
-	// with no keys, and a body with something after it is not the body that was meant.
+	// Strict: a typo must not become a rule with no keys.
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&body); err != nil || dec.More() {

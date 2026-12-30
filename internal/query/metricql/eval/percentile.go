@@ -81,8 +81,7 @@ func (e *Evaluator) sketchGroups(ctx context.Context, q *metricql.Query, g grid,
 		if selected++; selected > MaxSeriesPerNode {
 			return nil, tooManySeries(q)
 		}
-		// The selected series is <metric>.count; the sketches are filed under
-		// the metric itself, with the same tags.
+		// Sketches are filed under the metric, their series under <metric>.count.
 		ref := tsdb.SeriesRef{Metric: q.Metric, Tags: counted.Tags}
 		key, tags := groupOf(counted, q.By)
 		sg := groups[key]
@@ -95,24 +94,17 @@ func (e *Evaluator) sketchGroups(ctx context.Context, q *metricql.Query, g grid,
 			if err != nil {
 				return err
 			}
-			// Only a sketch that actually landed in a bucket counts as
-			// something to draw. A point read but rejected by the grid would
-			// otherwise register a group of nothing but nulls — an empty line
-			// in the legend, which is worse than no line.
+			// Or a group of nothing but nulls would appear in the legend.
 			seen = seen || landed
 			return nil
 		})
 		if errors.Is(err, sketch.ErrIncompatible) {
-			// Not a badf: see ErrSketchesDisagree. The caller cannot rewrite
-			// their way out of this one, and the metric named here is what an
-			// operator needs to go looking with.
+			// Not a badf: the caller cannot rewrite their way out of it.
 			return nil, fmt.Errorf("%w: %s: %w", ErrSketchesDisagree, q.Metric, err)
 		}
 		if err != nil {
 			return nil, err
 		}
-		// A group appears only once something has landed in it, so a series
-		// with no sketches in the window does not draw an empty line.
 		if seen && groups[key] == nil {
 			groups[key] = sg
 			order = append(order, key)
@@ -149,9 +141,7 @@ func (s *sketchGroup) add(p sketchstore.Point, g grid) (bool, error) {
 		s.buckets[i] = p.Sketch.Clone()
 		return true, nil
 	}
-	// Two sketches of one metric built at different relative accuracies.
-	// Answering from whichever subset happened to agree would be exactly the
-	// confident wrong answer sketches exist to avoid, so this is loud.
+	// Answering from the sketches that agree would be confidently wrong.
 	return true, s.buckets[i].Merge(p.Sketch)
 }
 

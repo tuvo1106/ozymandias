@@ -54,10 +54,6 @@ func (m *Metrics) querySketch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, statusClientClosedRequest, errors.New("the client closed the request"))
 		return
 	case errors.Is(err, eval.ErrNoSketchStore), errors.Is(err, eval.ErrSketchesDisagree):
-		// The server's state rather than the query's, and the message names a
-		// metric and nothing internal. This endpoint hits it more often than
-		// /api/v1/query does — every query here needs the sketch store, where
-		// there only a percentile does.
 		m.Logger.Error("distribution cannot be answered by this server", "query", text, "err", err)
 		writeError(w, http.StatusServiceUnavailable, err)
 		return
@@ -75,19 +71,12 @@ func (m *Metrics) querySketch(w http.ResponseWriter, r *http.Request) {
 		res.Warnings = []string{}
 	}
 	if res.Series == nil {
-		// An absent list and an empty one are different answers, and "nothing
-		// matched" is a legitimate one.
 		res.Series = []eval.DistSeries{}
 	}
-	// writeJSONErr, not writeJSON: this response is built from stored sketches,
-	// and a value one of them carries that will not encode is a row somebody has
-	// to go and find, so the log has to say which.
+	// A stored value may not encode, and the log must say which.
 	if err := writeJSONErr(w, http.StatusOK, struct {
 		Status string `json:"status"`
-		// Query is the canonical text of what was evaluated, as on
-		// /api/v1/query — which is what an editor's "format" produces and what
-		// a dashboard stores.
-		Query string `json:"query"`
+		Query  string `json:"query"`
 		eval.Distribution
 	}{"ok", expr.String(), res}); err != nil {
 		m.Logger.Error("a distribution could not be encoded", "query", text, "err", err)

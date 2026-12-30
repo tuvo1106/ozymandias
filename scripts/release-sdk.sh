@@ -37,10 +37,8 @@ echo "  packed dist/$TARBALL"
 
 echo "→ building sdk/python@$PY_VERSION"
 (cd sdk/python && uv build --quiet --out-dir "$ROOT/dist")
-# The wheel is named after [project].name, with '-' escaped to '_' (PEP 427)
-# — not after the repo. Hard-coding it is how this script came to announce a
-# file uv had never built and then fail at the cp, milestones later. The check
-# is the point: if the name ever drifts again it fails here, immediately.
+# The wheel is named after [project].name, with '-' escaped to '_' (PEP 427) —
+# not after the repo. The check below fails at once if the name drifts.
 WHEEL="${PY_NAME//-/_}-$PY_VERSION-py3-none-any.whl"
 [[ -f dist/$WHEEL ]] || { echo "uv build produced no dist/$WHEEL"; exit 1; }
 echo "  built dist/$WHEEL"

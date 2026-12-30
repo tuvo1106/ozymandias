@@ -176,9 +176,7 @@ func Compile(m Monitor) (*Compiled, error) {
 	}
 	if o.NotifyNoData {
 		if m.Type == TypeLog {
-			// A log count of zero is an answer, not an absence: no matching
-			// line in five minutes is exactly what a healthy error monitor
-			// sees. "The logs stopped" is a monitor on a log volume metric.
+			// Zero is an answer: it is what a healthy error monitor sees.
 			bad("options.notify_no_data: a log monitor counts lines, and zero lines is a value, not missing data")
 		}
 		mins := o.NoDataTimeframeM
@@ -276,7 +274,6 @@ func levels(q Query, t Thresholds) (Levels, error) {
 		}
 		return lv, errors.Join(errs...)
 	}
-	// before(a, b): a is on the healthy side of b, or equal.
 	before := func(a, b float64) bool { return a <= b }
 	side, past := "below", "above"
 	if q.Op.Below() {

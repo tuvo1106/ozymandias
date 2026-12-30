@@ -41,9 +41,8 @@
 // # Generic on purpose
 //
 // A record is a type byte and opaque bytes. This package knows nothing about
-// series or samples; the TSDB defines its own record types, and M4's log
-// store and M7's queue reuse the same log. [docs/formats/wal.md] specifies the
-// bytes.
+// series or samples; the TSDB defines its own record types, and the log store
+// and the queue reuse the same log. [docs/formats/wal.md] specifies the bytes.
 //
 // [docs/formats/wal.md]: https://github.com/tuvo1106/ozymandias/blob/main/docs/formats/wal.md
 package wal

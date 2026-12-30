@@ -34,7 +34,7 @@
 //
 // A point replaces the point already in its bucket, which is what makes the
 // agent's at-least-once delivery safe. The append-only rule the TSDB enforces
-// is not duplicated here; instead the intake writes the `.count` scalar to
-// the TSDB first and stores sketches only for series it accepted, so one
-// decision about ordering governs both stores. See docs/adr/ADR-0015.
+// is not duplicated here; instead the intake writes the `.count` scalar to the
+// TSDB first and stores sketches only for series it accepted, so one decision
+// about ordering governs both stores. See ADR-0015.
 package sketchstore

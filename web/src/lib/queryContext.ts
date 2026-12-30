@@ -107,17 +107,14 @@ const isSpace = (c: string) => c === " " || c === "\t" || c === "\n" || c === "\
 export function completionContext(text: string, caret: number): CompletionContext {
   const end = Math.max(0, Math.min(caret, text.length));
   let state: State = "expr";
-  let start = 0; // where the current word began
+  let start = 0;
   let metric = "";
   let key = "";
   let modifier = "";
-  // Parentheses that are function calls or grouping, so a ',' or ')' at depth
-  // returns to term position rather than being read as the end of a query.
+  // Open parentheses, so that a ',' or ')' returns to term position.
   let depth = 0;
 
   const afterTerm = (c: string): State => {
-    // After a complete term: an operator starts a new one, ')' closes a group,
-    // ',' separates function arguments. Anything else is not followed.
     if ("+-*/".includes(c)) return "expr";
     if (c === ",") return depth > 0 ? "expr" : "dead";
     if (c === ")") {
@@ -289,7 +286,7 @@ export function completionContext(text: string, caret: number): CompletionContex
     }
   }
 
-  // The rest of the word the caret is inside, so a completion replaces it.
+  // The caret may be inside a word, which a completion replaces.
   const rest = (pred: (c: string) => boolean) => {
     let to = end;
     while (to < text.length && pred(text[to] as string)) to++;

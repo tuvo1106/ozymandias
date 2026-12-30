@@ -319,7 +319,6 @@ export function unusedFields(w: Widget): UnusedField[] {
   const rules = rulesFor(w.type);
   if (!rules) return []; // an unknown type's rules are unknown too
   const name = rules.label.toLowerCase();
-  // "an alert value", not "a alert value".
   const aName = `${/^[aeiou]/.test(name) ? "an" : "a"} ${name}`;
   const AName = aName[0]!.toUpperCase() + aName.slice(1);
   const out: UnusedField[] = [];
@@ -445,15 +444,8 @@ function newWidget(type: WidgetType, widgets: readonly Widget[]): Widget {
     title: `New ${rules.label.toLowerCase()}`,
     layout: newWidgetLayout(widgets, rules.size.w, rules.size.h),
   };
-  // A note starts with empty markdown and a query widget with one empty
-  // query: both are what the author fills in next, and both are refused on
-  // save if left empty — which is the truth about them. No reducer is chosen
-  // for a toplist: which number a toplist ranks by is the question the
-  // widget exists to answer, and a default here is the silent choice
-  // dashboards.md warns about.
+  // No default reducer: which number a toplist ranks by is the author's to say.
   if (rules.markdown) return { ...base, markdown: "" };
-  // An alert value starts with an empty uid, refused on save until one is
-  // chosen; the summaries start showing everything.
   if (rules.feed === "monitor_uid") return { ...base, monitor_uid: "" };
   return rules.queries === "none" ? base : { ...base, queries: [{ q: "" }] };
 }
@@ -490,8 +482,7 @@ export function editDashboard(d: Dashboard, a: EditorAction): Dashboard {
     case "setWidget":
       return mapWidget(d, a.id, (w) => withFields(w, a.patch));
     case "setType":
-      // Only the type changes. What the new type does not use stays, and is
-      // listed by [[unusedFields]] for the author to remove — see there.
+      // What the new type does not use stays, for the author to remove (see [[unusedFields]]).
       return mapWidget(d, a.id, (w) => {
         const next: Widget = { ...w, type: a.to };
         const rules = TYPE_RULES[a.to];
@@ -594,8 +585,6 @@ export function copyOf(d: Dashboard, service?: string): Dashboard {
 function copyTitle(title: string, service: string | undefined): string {
   const tail = service === undefined ? "" : `: ${service}`;
   const enc = new TextEncoder();
-  // A service too long to keep with the suffix is cut like any other title;
-  // a tag value is capped well below that, so this is the unreachable case.
   if (tail === "" || !title.endsWith(tail) || enc.encode(tail + COPY_SUFFIX).length > MAX_TITLE_BYTES)
     return withSuffix(title, COPY_SUFFIX, MAX_TITLE_BYTES);
   return withSuffix(title.slice(0, title.length - tail.length), tail + COPY_SUFFIX, MAX_TITLE_BYTES);
@@ -611,9 +600,6 @@ function copyTitle(title: string, service: string | undefined): string {
  * until the author names it, which the editor opens on the widget to invite.
  */
 export function withQueryWidget(d: Dashboard, q: string): { dashboard: Dashboard; id: string } {
-  // Built on newWidget, so a default added there reaches these widgets too.
-  // The title on one line: the box keeps a query's newlines and indentation
-  // on purpose, and a title bar is not the place for them.
   const widget: Widget = {
     ...newWidget("timeseries", d.widgets),
     title: withSuffix(q.replace(/\s+/g, " ").trim(), "", MAX_TITLE_BYTES),
@@ -697,8 +683,7 @@ export function readImport(text: string): ImportReading {
         problems.push(`widgets[${i}]: layout needs numeric x, y, w and h.`);
       if (w.queries !== undefined && (!Array.isArray(w.queries) || !w.queries.every((q) => isRecord(q) && typeof q.q === "string")))
         problems.push(`widgets[${i}]: queries must be a list of {"q": "…"}.`);
-      // Text the editor calls string methods on. A number here would not be
-      // "unknown to this build", it would be a TypeError in the render.
+      // The editor calls string methods on these.
       for (const k of ["title", "markdown"] as const)
         if (w[k] !== undefined && typeof w[k] !== "string") problems.push(`widgets[${i}]: ${k} is not a string.`);
       if (w.yaxis !== undefined && !isRecord(w.yaxis)) problems.push(`widgets[${i}]: yaxis is not an object.`);
@@ -709,8 +694,6 @@ export function readImport(text: string): ImportReading {
   if (body.template_vars !== undefined) {
     if (!Array.isArray(body.template_vars)) problems.push("template_vars is not a list.");
     else
-      // Every consumer of a variable — the variable bar, the URL state, the
-      // query editor's $ completion — reads name and tag as strings.
       body.template_vars.forEach((v: unknown, i) => {
         if (!isRecord(v)) return problems.push(`template_vars[${i}] is not an object.`);
         if (typeof v.name !== "string") problems.push(`template_vars[${i}]: name is missing or not a string.`);

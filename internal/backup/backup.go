@@ -152,9 +152,7 @@ func Finish(dir, version string, now time.Time) (Manifest, error) {
 		if rel == ManifestName {
 			return nil
 		}
-		// Made durable here, not trusted to whoever wrote it: some files (VACUUM INTO's
-		// output) were never fsynced by us, and a manifest that vouches for bytes still
-		// in the page cache vouches for what a power cut can take.
+		// VACUUM INTO's output was never fsynced.
 		if err := syncFile(path); err != nil {
 			return err
 		}
@@ -283,8 +281,7 @@ func Restore(src, dataDir string) (m Manifest, err error) {
 	if err = PrepareDir(dataDir); err != nil {
 		return m, err
 	}
-	// dataDir was empty, so everything in it is this run's: a restore that fails
-	// partway must not leave a data_dir that the retry then refuses as not empty.
+	// Or a retry would refuse the directory as not empty.
 	defer func() {
 		if err != nil {
 			if es, rerr := os.ReadDir(dataDir); rerr == nil {
@@ -299,8 +296,7 @@ func Restore(src, dataDir string) (m Manifest, err error) {
 		if err = CopyPrefix(filepath.Join(src, filepath.FromSlash(f.Path)), to, -1); err != nil {
 			return m, err
 		}
-		// What was written, not what was verified a moment ago: a source that changed
-		// between Verify and the copy must not be restored on the strength of its old hash.
+		// The source may have changed since Verify.
 		sum, _, herr := hashFile(to)
 		if herr != nil {
 			err = fmt.Errorf("backup: %s: reading back what was restored: %w", f.Path, herr)
@@ -311,8 +307,6 @@ func Restore(src, dataDir string) (m Manifest, err error) {
 			return m, err
 		}
 	}
-	// Directories that exist only as structure (an empty chunk dir) are not in
-	// the manifest and are recreated by the stores that need them.
 	err = syncTree(dataDir)
 	return m, err
 }

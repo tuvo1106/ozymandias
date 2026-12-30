@@ -17,10 +17,8 @@ export interface LogDetailProps {
 const LABEL_FIELDS = ["service", "status", "host", "source"] as const;
 
 /**
- * Everything about one log: its message in full (tracebacks keep their
- * lines), labels and attributes, each with filter / exclude / column
- * actions. The trace link is inert until tracing exists (M5); showing it now
- * keeps the finished shape visible, as the nav does.
+ * Everything about one log: its message in full (tracebacks keep their lines),
+ * labels and attributes, each with filter / exclude / column actions.
  */
 export function LogDetail({ log, onClose, onPick, onToggleColumn, columns }: LogDetailProps) {
   const attrs = flattenAttrs(log.attrs);

@@ -272,9 +272,6 @@ func (s *Store) Search(ctx context.Context, q logql.Node, from, to int64, opts S
 	}
 	desc := opts.Order == Newest
 
-	// The cursor narrows the range: everything strictly after it in the
-	// search order. A boundary entry at the cursor's own timestamp is kept in
-	// range and dropped by the key comparison below.
 	var cur *cursorKey
 	if opts.Cursor != "" {
 		c, err := decodeCursor(opts.Cursor)
@@ -295,7 +292,6 @@ func (s *Store) Search(ctx context.Context, q logql.Node, from, to int64, opts S
 	runs, selected := s.snapshot(logql.Split(q), from, to)
 	res.Stats.Streams = selected
 
-	// Runs are decoded in the order their near edge is reached.
 	if desc {
 		sort.Slice(runs, func(i, j int) bool { return runs[i].maxTs > runs[j].maxTs })
 	} else {
@@ -308,10 +304,8 @@ func (s *Store) Search(ctx context.Context, q logql.Node, from, to int64, opts S
 	next := 0
 	var out []wire.Log
 	var lastKey rawEntry
-	// lastExamined is the last entry looked at, matching or not, and resume is where
-	// a search stopped by the scan budget picks up if it has examined nothing yet.
-	// A cursor that only knew the last *emitted* log could not move past a stretch of
-	// non-matching blocks bigger than the budget: the search would stop there every time.
+	// Where a search stopped by the scan budget resumes. The last emitted log could not move it
+	// past a long stretch without matches.
 	var lastExamined rawEntry
 	examined := false
 	var resume *rawEntry
@@ -321,8 +315,7 @@ scan:
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		// Decode every run whose near edge is at or beyond the best entry in
-		// hand: such a run might hold the next entry in order.
+		// Such a run might hold the next entry in order.
 		for next < len(runs) && (h.Len() == 0 || runs[next].reaches(h.top().Ts, desc)) {
 			r := runs[next]
 			next++
@@ -332,10 +325,8 @@ scan:
 			}
 			if r.isBlock {
 				if budget < int64(r.meta.RawLen) && res.Stats.BlocksRead > 0 {
-					// This block might hold an entry that sorts before
-					// anything in hand, so nothing more may be emitted:
-					// what has been is a correct prefix, and stopping here
-					// keeps it one.
+					// This block might sort before anything in hand; what is out is a correct
+					// prefix.
 					res.Truncated = true
 					if desc {
 						resume = &rawEntry{Ts: r.maxTs + 1}
@@ -377,7 +368,7 @@ scan:
 			continue
 		}
 		if len(out) == limit {
-			more = true // one more than asked for: there is a next page
+			more = true
 			break
 		}
 		out = append(out, *l)
@@ -414,7 +405,6 @@ func orderedFiltered(es []rawEntry, from, to int64, cur *cursorKey, desc bool) [
 		}
 		if cur != nil {
 			k := cursorKey{e.Ts, e.Seq}
-			// Keep only what sorts strictly after the cursor in the search order.
 			after := k.ts > cur.ts || (k.ts == cur.ts && k.seq > cur.seq)
 			before := k.ts < cur.ts || (k.ts == cur.ts && k.seq < cur.seq)
 			if (desc && !before) || (!desc && !after) {

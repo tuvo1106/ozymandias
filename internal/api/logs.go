@@ -109,7 +109,7 @@ func (l *Logs) fail(w http.ResponseWriter, r *http.Request, what string, err err
 		return
 	}
 	if r.Context().Err() != nil {
-		return // the client went away
+		return
 	}
 	l.Logger.Error("logs api: "+what, "err", err)
 	writeError(w, http.StatusInternalServerError, fmt.Errorf("%s failed", what))
@@ -323,8 +323,7 @@ func (l *Logs) tail(w http.ResponseWriter, r *http.Request) {
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Accel-Buffering", "no") // a buffering proxy would hold the stream back
 	w.WriteHeader(http.StatusOK)
-	// Headers and a first comment go out now, so the client's EventSource opens
-	// before the first log arrives.
+	// The client's EventSource opens before the first log arrives.
 	_, _ = w.Write([]byte(": connected\n\n"))
 	if err := rc.Flush(); err != nil {
 		return
@@ -347,7 +346,7 @@ func (l *Logs) tail(w http.ResponseWriter, r *http.Request) {
 			if _, err := fmt.Fprintf(w, "event: log\ndata: %s\n\n", data); err != nil {
 				return
 			}
-			// Flush only when nothing else is waiting: a burst goes out in one write.
+			// A burst goes out in one write.
 			if len(sub.C) == 0 {
 				if err := rc.Flush(); err != nil {
 					return

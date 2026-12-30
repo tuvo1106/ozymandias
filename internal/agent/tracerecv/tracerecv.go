@@ -112,7 +112,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer zr.Close()
-		// The decompressed size is bounded too: a small gzip must not become a huge body.
+		// A small gzip must not become a huge body.
 		body = io.LimitReader(zr, h.opts.MaxBody+1)
 	}
 	raw, err := io.ReadAll(body)

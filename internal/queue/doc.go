@@ -4,15 +4,13 @@
 //
 // # Why a queue at all
 //
-// Before M7, an intake request was answered only after the store had appended
-// its contents: a slow compaction, a full disk or a busy Pebble made every
-// sender wait, and a crash between "decoded" and "appended" could lose data
-// that had already been answered 2xx. Production pipelines put a durable log
-// in the middle (Kafka in front of almost every serious metrics and logging
-// backend) so that the only thing intake has to do before saying yes is make
-// the bytes durable once. Everything after that — indexing, compression,
-// compaction — is the store's problem, done at the store's pace, and is
-// replayed from the log if it fails.
+// Without one, an intake request is answered only after the store has appended
+// its contents: a slow compaction, a full disk or a busy Pebble makes every
+// sender wait. Production pipelines put a durable log in the middle (Kafka in
+// front of almost every serious metrics and logging backend) so that the only
+// thing intake has to do before saying yes is make the bytes durable once.
+// Everything after that — indexing, compression, compaction — is the store's
+// problem, done at the store's pace, and is replayed from the log if it fails.
 //
 // # The mental model
 //
@@ -53,8 +51,8 @@
 // topic that reaches MaxBytes refuses new records with [ErrFull] instead of
 // deleting unconsumed ones, because a record in the queue has already been
 // acknowledged and dropping it would be exactly the silent loss the queue
-// exists to prevent. The caller (intake) turns
-// pressure into 429s long before the cap (M7 §2).
+// exists to prevent. The caller (intake) turns pressure into 429s long before
+// the cap.
 //
 // # On disk
 //

@@ -239,7 +239,7 @@ func (s *Scheduler) Run(ctx context.Context) {
 	s.mu.Lock()
 	if s.ctx != nil || s.closing {
 		s.mu.Unlock()
-		return // Run is called once; a second call must not stop the first's sink
+		return
 	}
 	defer func() {
 		s.sinkMu.Lock()
@@ -358,10 +358,6 @@ type runState struct {
 func (s *Scheduler) runOnce(ctx context.Context, c Collector, iv time.Duration, st *runState) {
 	start := s.opts.Clock.Now()
 	ts := start.Unix()
-	// The timeout runs on the injected clock, like everything else here, so
-	// the duration gauge and the timeout agree on how long a run took. It is
-	// a timeout only if it fires before Collect returns: a run that
-	// finished at 9.999s of 10 succeeded.
 	limit := min(s.opts.Timeout, iv)
 	cctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
@@ -396,7 +392,6 @@ func (s *Scheduler) runOnce(ctx context.Context, c Collector, iv time.Duration, 
 		mu.Lock()
 		defer mu.Unlock()
 		if !open {
-			// A goroutine the collector left behind. Its batch is gone.
 			st.drop.Inc()
 			return
 		}
@@ -423,9 +418,6 @@ func (s *Scheduler) runOnce(ctx context.Context, c Collector, iv time.Duration, 
 	cancel(nil)
 	<-watching
 	if timedOut && err != nil {
-		// The collector saw its context cancelled (the timer is the
-		// injected clock's, so the context has no deadline of its own);
-		// the error says what happened, and matches DeadlineExceeded.
 		if errors.Is(err, context.Canceled) {
 			err = fmt.Errorf("timed out after %v: %w", limit, context.DeadlineExceeded)
 		} else {
@@ -445,12 +437,8 @@ func (s *Scheduler) runOnce(ctx context.Context, c Collector, iv time.Duration, 
 	}
 	s.report(ctx, st, err)
 	if ctx.Err() != nil {
-		// Stopped mid-run: the collector was removed (its container went,
-		// or its settings changed) or the agent is shutting down. What the
-		// run read after that is a reading of its own cancellation — a
-		// check whose dial was cancelled reports can_connect 0 — and would
-		// put a false outage on every restart. The run is not sent; a
-		// timeout, by contrast, is a real reading of a slow source, and is.
+		// A cancelled run reads its own cancellation as an outage. A timeout is a real reading of a
+		// slow source.
 		st.drop.Add(int64(len(out) + len(outSketches)))
 		return
 	}
@@ -496,8 +484,6 @@ func (s *Scheduler) collect(ctx context.Context, c Collector, emit Emit) (err er
 func (s *Scheduler) report(ctx context.Context, st *runState, err error) {
 	if err != nil {
 		if ctx.Err() != nil {
-			// Shutting down: the run was cut short, not failed. Counting it
-			// would put an error on the graph at every restart.
 			return
 		}
 		st.errs.Inc()
@@ -533,13 +519,7 @@ func (s *Scheduler) series(m Metric, ts int64, iv time.Duration, isCheck bool) (
 		}
 		return out
 	}
-	// The same decoration as statsd series get (agenttags): a check that
-	// measures another machine says host:db1 and keeps it. Keep survives
-	// the tag cap; Tags give way first. Only a check's own tag that clashes
-	// with an identity or agent tag is exported_: a built-in's tags are the
-	// agent's own reading, left as statsd's are. Whether this is a check is
-	// known from the collector, not guessed from Keep, which a lone unnamed
-	// instance has none of.
+	// A check that measures another machine keeps its host tag.
 	own, keep := norm(m.Tags), norm(m.Keep)
 	if isCheck {
 		var renamed int
@@ -552,7 +532,7 @@ func (s *Scheduler) series(m Metric, ts int64, iv time.Duration, isCheck bool) (
 	switch m.Kind {
 	case Count:
 		se.Type, se.Interval = wire.KindCount, int64(iv/time.Second)
-	case Gauge, Rate: // a per-second value is a level; see Rate
+	case Gauge, Rate:
 		se.Type = wire.KindGauge
 	case Distribution:
 		if m.Sketch == nil || m.Sketch.Count() == 0 {

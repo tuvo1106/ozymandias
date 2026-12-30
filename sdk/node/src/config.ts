@@ -160,19 +160,14 @@ export function parseTags(value: string | undefined): string[] {
  * @returns the resolved configuration.
  */
 export function resolveConfig(options: InitOptions, env: Env): ResolvedConfig {
-  // An explicit `agentHost: ""` means "off", and must not fall through to the
-  // environment: passing it is how an app opts out of metrics on a host where
-  // OZY_AGENT_HOST is set for everything else. (The Python SDK does the
-  // same; `str()` treats an empty *env* value as unset, which is the opposite
-  // case — an exported-but-blank variable was never a deliberate choice.)
+  // An explicit "" means off, and must not fall through to the environment.
   const agentHost =
     typeof options.agentHost === "string" ? options.agentHost : (str(undefined, env.OZY_AGENT_HOST) ?? "");
   return {
     enabled: agentHost !== "",
     agentHost,
     statsdPort: positiveInt(options.statsdPort, env.OZY_STATSD_PORT, DEFAULT_STATSD_PORT, 65535),
-    // Tracing defaults on (once an agent host exists), unlike debug: an unset
-    // or mistyped value must not silently turn traces off.
+    // A mistyped value must not silently turn traces off.
     traceEnabled:
       typeof options.traceEnabled === "boolean"
         ? options.traceEnabled

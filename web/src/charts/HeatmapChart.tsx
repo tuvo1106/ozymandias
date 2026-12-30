@@ -91,12 +91,11 @@ function buildOptions(
     height,
     scales: {
       x: { time: true, range: () => ranges.current.x },
-      // distr 3 is uPlot's log distribution. The caller decides: a log axis
-      // has no position for zero, and a distribution's zero bin is real.
+      // A log axis has no position for zero, and a distribution's zero bin is real: the caller
+      // decides.
       y: { distr: log ? 3 : 1, range: () => ranges.current.y },
     },
     axes: [{ ...axis, size: 28, space: 68, values: (_u, splits, _i, _s, incr) => timeTicks(splits, incr) }, { ...axis, size: 60, values: (_u, splits) => (log ? splits.map((v) => (v === null ? "" : formatUnit(v, unit))) : axisLabels(splits, unit)) }],
-    // One invisible series: uPlot needs one to own the y scale (see above).
     series: [{}, { show: false, scale: "y" }],
     legend: { show: false },
     cursor: {
@@ -110,16 +109,11 @@ function buildOptions(
           const ctx = u.ctx;
           const { left, top, width: w, height: h } = u.bbox;
           ctx.save();
-          // Clipped to the plot area: a bin can sit outside an axis the author
-          // pinned with yaxis.min/max, and uPlot will happily hand back a
-          // position in the margin where the labels are.
+          // uPlot gives a bin outside a pinned axis a position in the margin.
           ctx.beginPath();
           ctx.rect(left, top, w, h);
           ctx.clip();
-          // `true` asks for canvas pixels: uPlot's positions are CSS pixels by
-          // default, and u.bbox and the 2d context are both in device pixels.
-          // Mixing the two draws a correct heatmap in the top-left quarter of
-          // the chart on any display with a ratio above 1.
+          // true: canvas pixels, like u.bbox. The default is CSS pixels.
           const { cells, max } = cellsFor(
             buckets,
             interval * 1000,
@@ -162,12 +156,9 @@ export function HeatmapChart({ buckets, interval, xRange, yRange, log = false, u
     const el = containerRef.current;
     if (!el) return;
     const opts = buildOptions(el.clientWidth || 600, height ?? FALLBACK_HEIGHT, rangesRef, log, unit, syncKey, stateRef);
-    // Two x values so uPlot has an axis to draw; the y column is all nulls
-    // because the cells are painted by the hook, not by a series.
+    // The nulls give uPlot an axis to draw; the hook paints the cells.
     const plot = new uPlot(opts, [rangesRef.current.x, [null, null]] as uPlot.AlignedData, el);
     plotRef.current = plot;
-    // No legend to subtract here — the cells are painted, not seriesed — so
-    // the container's box is the canvas.
     const fit = () => {
       const box = Math.floor(el.clientHeight);
       plot.setSize({
@@ -185,8 +176,6 @@ export function HeatmapChart({ buckets, interval, xRange, yRange, log = false, u
     };
   }, [dark, height, log, unit, syncKey]);
 
-  // A redraw rather than a rebuild: the scales read their ranges from the ref
-  // above, so new data or a new window is a repaint of the same chart.
   useEffect(() => {
     plotRef.current?.setData([xRange, [null, null]] as uPlot.AlignedData, true);
   }, [buckets, interval, xRange, yRange]);

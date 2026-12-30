@@ -86,8 +86,6 @@ func (s *Server) registerQueueMetrics() {
 		pending := s.pipe.pending[name]
 		s.reg.GaugeFunc("ozy.queue.lag_records", func() float64 { return float64(t.Stats().Lag[consumer]) }, tag)
 		s.reg.GaugeFunc("ozy.queue.lag_seconds", func() float64 {
-			// A caught-up consumer has no pending record; reading zero then is
-			// the fact, not a missing value.
 			at := pending.Load()
 			if at == 0 || t.Stats().Lag[consumer] == 0 {
 				return 0

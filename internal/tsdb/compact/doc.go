@@ -37,12 +37,11 @@
 // overlapping sources collapses the duplicate timestamps rather than failing,
 // because a chunk cannot hold the same instant twice.
 //
-// # What is not here yet
+// # What is not here
 //
-// Downsampled rollups (M2 PR 2) will be written as sibling blocks carrying a
-// non-zero resolution, at the same time range as their source. The planner
-// already refuses to merge across resolutions, so a rollup and the raw data it
-// came from can never end up in one block.
+// Downsampled rollups: nothing writes them. The block format has room for one,
+// a sibling block with a non-zero resolution over its source's time range, and
+// the planner refuses to merge across resolutions.
 //
 // # How real systems differ
 //

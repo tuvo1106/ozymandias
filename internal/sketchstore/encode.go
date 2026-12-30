@@ -59,8 +59,7 @@ func encodeValue(s *sketch.Sketch) ([]byte, error) {
 		return append([]byte{codecRaw}, payload...), nil
 	}
 	compressed := encoderPool().EncodeAll(payload, make([]byte, 0, len(payload)/2))
-	// Incompressible data comes back larger than it went in. Storing that
-	// would cost space *and* a decompression on every read.
+	// Incompressible data grows.
 	if len(compressed) >= len(payload) {
 		return append([]byte{codecRaw}, payload...), nil
 	}
@@ -160,9 +159,7 @@ func decodePayload(p []byte) (*sketch.Sketch, error) {
 		return nil, fmt.Errorf("%w: %d trailing bytes", errCorrupt, len(p))
 	}
 
-	// Through the same door a payload off the network uses: the bytes came
-	// off a disk this process does not own either, and the sketch's own
-	// decoder is the thing that knows what it can represent.
+	// These bytes are as untrusted as the network's.
 	w := wire.Sketch{
 		Gamma: agg[0], Count: agg[1], Sum: agg[2], Min: agg[3], Max: agg[4], Zeros: agg[5],
 		Bins: pos, NegBins: neg,
@@ -187,9 +184,7 @@ func readBins(p []byte) ([]wire.SketchBin, []byte, error) {
 	if used <= 0 {
 		return nil, nil, fmt.Errorf("%w: unreadable bucket count", errCorrupt)
 	}
-	// Checked before it is used to allocate: the number is on disk, and a
-	// corrupt one claiming 2^60 buckets must not be believed for as long as
-	// it takes to call make.
+	// A corrupt count must not reach make.
 	if n > sketch.MaxBins {
 		return nil, nil, fmt.Errorf("%w: %d buckets, the limit is %d", errCorrupt, n, sketch.MaxBins)
 	}
@@ -238,8 +233,6 @@ var (
 
 func encoderPool() *zstd.Encoder {
 	encOnce.Do(func() {
-		// SpeedDefault, not SpeedBestCompression: this runs on the intake
-		// path, once per sketch per bucket, and the payload is a kilobyte.
 		e, err := zstd.NewWriter(nil, zstd.WithEncoderLevel(zstd.SpeedDefault))
 		if err != nil {
 			panic("sketchstore: zstd encoder: " + err.Error())

@@ -66,7 +66,7 @@ def main():
     a = ap.parse_args()
     urls = [urlsplit(u) for u in a.urls]
     for u in urls:
-        timed(u, 30)  # warm up
+        timed(u, 30)
     got = {(u, h): [] for u in urls for h in (False, True)}
     for _ in range(a.rounds):
         for hung in (False, True):

@@ -8,8 +8,8 @@
 // place, so the documented precedence (defaults < file < fragments < env)
 // holds for every key.
 //
-// What goes in a fragment? From M3 on: check instances, log sources, tag and
-// rename rules — anything an app needs from the agent. Each app gets its own
-// file (deploy/agent.d/<app>.yaml), which is how apps stay configuration
-// rather than code (docs/plan/extensibility.md §1).
+// What goes in a fragment? Check instances, log sources, tag and rename rules —
+// anything an app needs from the agent. Each app gets its own file
+// (deploy/agent.d/<app>.yaml), which is how apps stay configuration rather than
+// code (docs/plan/extensibility.md §1).
 package config

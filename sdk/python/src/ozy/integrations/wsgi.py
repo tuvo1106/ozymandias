@@ -117,7 +117,7 @@ class MetricsMiddleware:
         """Wrap ``app``; see the class docstring for the arguments."""
         self.app = app
         self._client = client if client is not None else _default_client
-        # A bare string is one path, not an iterable of characters (see the ASGI middleware).
+        # A bare string is one path.
         paths = (exclude_paths,) if isinstance(exclude_paths, str) else exclude_paths
         self._exclude = frozenset(paths)
         self._count_name = count_name
@@ -135,8 +135,7 @@ class MetricsMiddleware:
 
         state = self._begin(environ)
         started = time.perf_counter()
-        # The raw status line from the app, parsed only inside ``_end``'s guard: an app that
-        # sends a bad one must not break its own response because we tried to read it.
+        # Parsed only inside `_end`'s guard: a bad status must not break the app's response.
         status: Any = None
         answered = False  # a non-empty body chunk went out, and the headers with it
         finished = False
@@ -146,7 +145,7 @@ class MetricsMiddleware:
             if finished:
                 return
             finished = True
-            # A failure before the headers went out is answered with a 500 by the server.
+            # Before the headers go out, the server answers 500.
             line = status if failure is None or answered else None
             self._end(state, environ, line, (time.perf_counter() - started) * 1000.0, failure)
 
@@ -158,10 +157,8 @@ class MetricsMiddleware:
             status_line: str, headers: list[tuple[str, str]], exc_info: Any = None
         ) -> Callable[[bytes], object]:
             nonlocal status
-            # Only after the server accepted it: a second call after the headers were sent
-            # re-raises ``exc_info`` and changes nothing the client sees.
-            # ``exc_info`` is forwarded only when there is one: a server's two-argument
-            # ``start_response`` must not see a third.
+            # After the server accepted it. A server's two-argument start_response must not see a
+            # third.
             write = (
                 start_response(status_line, headers)
                 if exc_info is None
@@ -247,9 +244,7 @@ class _Body:
                 self._it = iter(self._result)
             chunk = next(self._it)
         except StopIteration:
-            # The server has the whole body, empty or not, and sends the headers it was holding
-            # back before it calls ``close()``: a 204 or a redirect has answered by now, so a
-            # teardown that raises in ``close()`` must not turn it into a recorded 500.
+            # The server has sent the headers by now, so a failing close() is not a 500.
             self._sent()
             raise
         except BaseException as exc:
@@ -460,8 +455,7 @@ def _wrap_wsgi_app(original: Callable[..., Iterable[bytes]]) -> Callable[..., It
     @functools.wraps(original)
     def wsgi_app(self: Any, environ: Environ, start_response: StartResponse) -> Iterable[bytes]:
         try:
-            # Built per request because the app is ``self``; construction is a few
-            # attribute assignments, cheap next to a request.
+            # Per request, because the app is `self`.
             middleware = TraceMiddleware(
                 functools.partial(original, self), exclude_paths=INTEGRATION.exclude_paths
             )

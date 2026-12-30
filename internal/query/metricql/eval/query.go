@@ -12,10 +12,6 @@ import (
 // query evaluates one `agg:metric{filter} by {keys}.modifiers` node.
 func (e *Evaluator) query(ctx context.Context, q *metricql.Query, g grid, st *state) (frame, error) {
 	kind := e.metricKind(q.Metric)
-	// `dist:` selects a distribution rather than a number, so there is nothing
-	// for this path to put in a bucket. Refused here rather than rendered as
-	// NaN, because a chart of nulls is a worse answer than a sentence saying
-	// where the question does belong.
 	if q.Agg == metricql.Dist {
 		return frame{}, badf(
 			"%s asks for a distribution, which is not a number: send it to /api/v1/query/sketch, or ask for a percentile (p50, p75, p90, p95, p99) here",
@@ -37,22 +33,12 @@ func (e *Evaluator) query(ctx context.Context, q *metricql.Query, g grid, st *st
 	}
 	method := rollupFor(q, defaultRollup(kind))
 
-	// Select the series and reduce each onto the grid. Split out because it is
-	// the half of a query node another query in the same batch may already have
-	// done — see [Evaluator.Batch].
 	series, err := e.selectBucketed(ctx, q, sel, post, g, method, st)
 	if err != nil {
 		return frame{}, err
 	}
 
-	// Group and aggregate across series, which is the half that belongs to this
-	// query alone: `by {route}` and `by {status}` want the same selection and
-	// different answers from it.
-	//
-	// Nothing here writes to b.values. It must not: with a batch's cache those
-	// bytes belong to every query that shares the selection, and mutating them
-	// in place would show up as another widget's numbers changing. accumulator
-	// reads them and keeps its own running totals.
+	// Must not write to b.values: a batch shares them between queries.
 	groups := map[string]*accumulator{}
 	var order []string
 	for _, b := range series {
@@ -89,11 +75,7 @@ func tooManySeries(q *metricql.Query) error {
 // "has this key at all" and the membership test runs here. It reads more
 // series than it keeps; a filter that can be pushed down still is.
 func (e *Evaluator) selector(q *metricql.Query, st *state) (tsdb.Selector, postFilter, error) {
-	// Resolve variables first, so that what they expand to goes through the
-	// same code below as a matcher somebody typed. A variable bound to two
-	// values of one key is an OR, exactly like the IN list it stands in for —
-	// they are two spellings of a dashboard's multi-select, and they had
-	// better not mean different things.
+	// Two values of one key are an OR, like IN.
 	terms := make([]metricql.Matcher, 0, len(q.Filter))
 	for _, m := range q.Filter {
 		if m.Var == "" {
@@ -113,8 +95,7 @@ func (e *Evaluator) selector(q *metricql.Query, st *state) (tsdb.Selector, postF
 		if m.In {
 			post = append(post, m)
 			if !m.Neg {
-				// Requiring the key narrows the read without deciding the
-				// membership question, which post does.
+				// Narrows the read; post decides membership.
 				sel.Matchers = append(sel.Matchers, tsdb.Matcher{Key: m.Key, Value: "*", Type: tsdb.Wildcard})
 			}
 			continue
@@ -187,8 +168,7 @@ func expandVar(m metricql.Matcher, st *state) ([]metricql.Matcher, error) {
 	}
 	out := make([]metricql.Matcher, 0, len(order))
 	for _, k := range order {
-		// One value keeps the equality matcher, which the store can index on;
-		// only a real choice pays for the membership test.
+		// The store can index on equality.
 		out = append(out, metricql.Matcher{Key: k, Values: byKey[k], In: len(byKey[k]) > 1})
 	}
 	return out, nil
@@ -201,8 +181,7 @@ func (p postFilter) matches(ref tsdb.SeriesRef) bool {
 	for _, m := range p {
 		value, has := ref.Get(m.Key)
 		in := has && containsValue(m.Values, value)
-		// A negated list excludes the values it names; a series without the
-		// key is not one of them, so it stays — the same reading NotEqual has.
+		// A series without the key is not one of the excluded values.
 		if in == m.Neg {
 			return false
 		}
@@ -253,8 +232,7 @@ func bucketize(it tsdb.SeriesIterator, g grid, method rollup) []float64 {
 		case method == rollupMax:
 			values[i] = max(values[i], s.V)
 		case method == rollupLast:
-			// The store returns a series in timestamp order, so the last one
-			// to arrive is the latest.
+			// In timestamp order, so the last is the latest.
 			values[i] = s.V
 		}
 		counts[i]++
@@ -331,8 +309,6 @@ func (a *accumulator) group() *group {
 		case a.counts[i] == 0:
 			out.values[i] = math.NaN()
 		case a.agg == metricql.Count:
-			// How many series reported in this bucket — the cardinality of
-			// the group, which is what "count" across series means.
 			out.values[i] = float64(a.counts[i])
 		case a.agg == metricql.Avg:
 			out.values[i] = a.values[i] / float64(a.counts[i])

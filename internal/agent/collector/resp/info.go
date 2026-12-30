@@ -98,8 +98,6 @@ func (i Info) Keyspace() []DBStats {
 	var out []DBStats
 	for field, value := range i["keyspace"] {
 		num, ok := strings.CutPrefix(field, "db")
-		// Digits only, and no leading zero: "db00" is not a database Redis
-		// writes, and would otherwise be a second line for DB 0.
 		if !ok || num == "" || strings.Trim(num, "0123456789") != "" || (len(num) > 1 && num[0] == '0') {
 			continue
 		}

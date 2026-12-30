@@ -236,12 +236,9 @@ func (p *parser) query(agg token) (Node, error) {
 		return nil, err
 	}
 	q.Filter = filter
-	if err := p.advance(); err != nil { // past '}'
+	if err := p.advance(); err != nil {
 		return nil, err
 	}
-	// "by" and "IN" are the language's two keywords, and both are accepted in
-	// any case, as aggregators are. A tag key is lower-cased when it is read
-	// and a metric name is not, because that is how each is stored.
 	if p.tok.kind == tokIdent && strings.EqualFold(p.tok.text, "by") {
 		if q.By, err = p.by(); err != nil {
 			return nil, err
@@ -302,9 +299,7 @@ func (p *parser) matcher() (Matcher, error) {
 	}
 	if p.tok.kind == tokVar {
 		if m.Neg {
-			// Point at the '!' itself, which is the character the message
-			// asks the user to move — it is not necessarily the byte before
-			// the '$', because space may sit between them.
+			// There may be space between the '!' and the '$'.
 			return m, errAt(bang, "a template variable cannot be negated: put the '!' in what $%s expands to", p.tok.text)
 		}
 		m.Var = p.tok.text
@@ -374,8 +369,6 @@ func (p *parser) matcher() (Matcher, error) {
 // quietly returning nothing.
 func checkTag(key string, value token) error {
 	if !wire.ValidTag(key + ":" + value.text) {
-		// Every rule, not the two most likely: a value rejected for bad UTF-8
-		// and told it is too long sends the reader looking in the wrong place.
 		return errAt(value.pos,
 			"%q is not a valid tag value: `key:value` must be valid UTF-8, at most %d bytes together, and free of commas and newlines",
 			value.text, wire.MaxTagLen)

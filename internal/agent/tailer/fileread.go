@@ -82,8 +82,7 @@ func (r *lineReader) read(now time.Time) (lines []rawLine, truncated bool, err e
 			break
 		}
 	}
-	// An unterminated last line that has sat for PartialFlushAfter is emitted as
-	// it is: a program that exits without a newline must not hide its last line.
+	// A program that exits without a newline must not hide its last line.
 	if len(r.partial) > 0 && !r.discarding && now.Sub(r.since) >= PartialFlushAfter {
 		lines = append(lines, rawLine{text: trimCR(r.partial), end: r.offset})
 		r.partial = r.partial[:0]
@@ -103,9 +102,7 @@ func (r *lineReader) split(chunk []byte, out []rawLine) []rawLine {
 			}
 			r.partial = append(r.partial, chunk...)
 			if len(r.partial) > MaxLineBytes {
-				// Over the limit with no newline in sight: emit what fits now and
-				// skip the rest of the line, so memory stays bounded. The offset
-				// stops where reading did; a crash here re-reads the tail as a line.
+				// Bounds memory: emit what fits and skip the rest of the line.
 				out = append(out, rawLine{text: trimCR(r.partial[:MaxLineBytes]), end: pos + int64(len(chunk)), truncated: true})
 				r.partial = r.partial[:0]
 				r.discarding = true
@@ -116,7 +113,7 @@ func (r *lineReader) split(chunk []byte, out []rawLine) []rawLine {
 		piece := chunk[:i]
 		chunk = chunk[i+1:]
 		if r.discarding {
-			r.discarding = false // the newline ends the over-long line already emitted
+			r.discarding = false
 			continue
 		}
 		line := append(r.partial, piece...) //nolint:gocritic // partial is reused deliberately

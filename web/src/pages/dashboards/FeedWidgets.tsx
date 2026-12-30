@@ -67,8 +67,6 @@ export function MonitorSummaryWidget({ widget, range }: WidgetProps) {
   const { rows, more } = selectMonitors(list.data, filter, widget.limit);
   const statuses = filter?.status ?? [];
   if (rows.length === 0) {
-    // Two different answers: nothing matches the tag and name at all, or
-    // things match and none is in the statuses asked for.
     const msg = list.data.some((m) => matchesFilter(m, filter))
       ? `Nothing is ${orList(statuses.map(statusWord))}.`
       : "No monitor matches this widget's filter.";
@@ -106,8 +104,7 @@ function statusWord(s: MonitorStatusName): string {
 
 /** One monitor's worst status and its value, as a big number. */
 export function AlertValueWidget({ widget, range }: WidgetProps) {
-  // The list with group states: one request, and a disabled or skipped
-  // monitor comes with none, so its last stored value is never shown as now.
+  // A disabled monitor comes with no states, so its last value is never shown as now.
   const list = useMonitorList(FEED_LIST);
   const m = list.data ? monitorByUid(list.data, widget.monitor_uid) : undefined;
   if (list.error && !list.data) return <WidgetFrame title={widget.title} error={errorText(list.error)} />;
@@ -120,9 +117,7 @@ export function AlertValueWidget({ widget, range }: WidgetProps) {
       />
     );
   }
-  // Worst first (docs/api.md), so the first group is the one the status is.
-  // A NO_DATA group keeps the last value it saw (the state machine does not
-  // clear it), which is not a value now: drawn as the dash, said in the title.
+  // Worst first (docs/api.md). NO_DATA keeps its last value, which is not a value now.
   const worst = m.group_states?.[0];
   const value = worst?.status === "NO_DATA" ? null : worst?.value;
   return (
@@ -154,14 +149,12 @@ function formatValue(v: number): string {
 export function ServiceSummaryWidget({ widget, range }: WidgetProps) {
   const env = widget.env ?? "";
   const r = range ?? FALLBACK_RANGE;
-  // A fixed window's answer cannot change, so only a relative one is polled.
+  // A fixed window's answer cannot change.
   const services = useServiceTable(env, r, { refetchInterval: r.kind === "absolute" ? undefined : 60_000 });
-  // Every monitor with its groups in one request: a card is one env, and a
-  // monitor grouped by env speaks for each env separately (serviceEnvStatus).
   const monitors = useMonitorList(FEED_LIST);
   if (services.error && !services.data) return <WidgetFrame title={widget.title} error={errorText(services.error)} />;
   if (!services.data) return <WidgetFrame title={widget.title} />;
-  // The server sorts busiest first, then by name (GET /api/v1/services).
+  // The server sorts them, busiest first.
   const rows = services.data.services;
   if (rows.length === 0) {
     return (

@@ -66,8 +66,7 @@ export function DashboardView({
     () => collectRequests(dashboard.widgets),
     [dashboard.widgets],
   );
-  // syncKey identifies this dashboard, so it is what keeps two dashboards with
-  // the same queries from sharing a cache entry keyed by widget id.
+  // syncKey names the dashboard, so that two with the same queries share no cache entry.
   const data = useDashboardData(
     requests,
     state,
@@ -80,16 +79,7 @@ export function DashboardView({
     return { shared: loud, hidden: new Set([...loud, ...quiet]) };
   }, [dashboard.widgets, dashboard.template_vars, data.byWidget, data.sketches]);
 
-  // The x-axis covers the window the *server evaluated*, not the one the data
-  // happens to span — otherwise a series that stopped reporting an hour ago
-  // would draw as though it were still current, with the axis shrunk around
-  // it.
-  //
-  // From the answer rather than from the clock: resolving a relative range
-  // here would be reading the time during a render, which makes the axis a
-  // different number on every re-render and is what `react-hooks/purity`
-  // objects to. Until the first answer lands there is no axis and no data to
-  // put on one, so undefined is the honest value.
+  // The window the server evaluated, not the data's: a series that stopped must not look current.
   const xRange: [number, number] | undefined = useMemo(
     () => (data.range ? [data.range.from, data.range.to] : undefined),
     [data.range],
@@ -110,8 +100,7 @@ export function DashboardView({
         {actions}
       </header>
 
-      {/* A failed *request* is the only thing that blanks the page: a failed
-          query is one widget's problem and is drawn inside it (ADR-0017). */}
+      {/* A failed query is one widget's problem (ADR-0017). */}
       {data.error ? (
         <p
           role="alert"
@@ -127,10 +116,7 @@ export function DashboardView({
         </p>
       ) : (
         <div
-          // Dimmed while what is on screen answers the *previous* window: the
-          // page keeps the old picture rather than emptying, and this is what
-          // says so. Not on an auto-refresh, which asks the same question
-          // again and would otherwise blink every ten seconds.
+          // Dimmed while it still answers the previous window.
           className={
             data.isRefreshing
               ? "opacity-50 transition-opacity"

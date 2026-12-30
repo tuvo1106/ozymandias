@@ -55,12 +55,8 @@ func Provision(ctx context.Context, store ProvisionStore, paths []string, known 
 	}
 	var res ProvisionResult
 	var seen []string
-	// unknown says why some file's uid could not be read this pass: a
-	// directory that is missing (a mount that did not happen this boot) or
-	// unreadable, or a file that does not decode. Then a monitor absent from
-	// seen may still have its file, and releasing it would detach it for good
-	// (the file, fixed, is refused as a uid the API owns). A file that
-	// decoded but failed later still had its uid seen, so it blocks nothing.
+	// Any file whose uid is unknown blocks releases: releasing a monitor whose file is only
+	// unreadable detaches it for good.
 	var unknown []string
 	for _, dir := range paths {
 		files, err := jsonFiles(dir)
@@ -89,8 +85,6 @@ func Provision(ctx context.Context, store ProvisionStore, paths []string, known 
 
 func provisionFile(ctx context.Context, store ProvisionStore, file string, known []string, now time.Time,
 	log *slog.Logger, res *ProvisionResult, seen *[]string) error {
-	// Lstat once, before reading, so a failed read is classified by what
-	// the path was when it was read.
 	fi, err := os.Lstat(file)
 	if errors.Is(err, fs.ErrNotExist) {
 		return errVanished
@@ -102,26 +96,19 @@ func provisionFile(ctx context.Context, store ProvisionStore, file string, known
 	data, err := os.ReadFile(file)
 	switch {
 	case err != nil && link && errors.Is(err, syscall.EISDIR):
-		// A symlink to a directory: not a monitor file, now or later.
 		return err
 	case err != nil && link && errors.Is(err, fs.ErrNotExist):
-		// A dangling symlink: its target may be mid-replacement (a checkout
-		// of the directory it points into), so its uid is unknown. If it is
-		// dangling for good, the warning names it every pass.
+		// Its target may be mid-replacement.
 		return errDangling
 	case errors.Is(err, fs.ErrNotExist):
-		// Removed between the Lstat and the read.
 		return errVanished
 	case err != nil:
-		// Unreadable for now (permissions mid-edit, a flaky mount).
 		return fmt.Errorf("%w (%w)", err, errNoUID)
 	}
 	var f File
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&f); err != nil {
-		// An unknown field still leaves the uid readable leniently, and a
-		// file whose uid is known is not one that was removed.
 		var probe struct{ UID string }
 		if json.Unmarshal(data, &probe) == nil && probe.UID != "" {
 			*seen = append(*seen, probe.UID)

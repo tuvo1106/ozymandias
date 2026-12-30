@@ -46,7 +46,6 @@ func (a *Agent) setupLogs(opts Options) error {
 	}
 	registry, err := tailer.OpenRegistry(l.RegistryPath)
 	if err != nil {
-		// Positions are lost, which is wasteful or lossy at the edges, not fatal.
 		a.log.Warn("logs: starting with an empty registry", "err", err)
 	}
 	sink := a.newLogSink()
@@ -83,9 +82,7 @@ func (a *Agent) setupLogs(opts Options) error {
 		a.reg.CounterFunc("ozy.agent.logs.file_truncations", func() float64 { return float64(rt.files.Stats().Truncations) })
 		a.reg.GaugeFunc("ozy.agent.logs.files_tailed", func() float64 { return float64(rt.files.Stats().Files) })
 	}
-	// Always built: a container can opt in with a label and no agent config at all,
-	// so "no docker sources" does not mean "no containers to follow". With no
-	// daemon it costs one warning per outage, not one per scan.
+	// Always built: a container can opt in with a label alone.
 	{
 		api := opts.LogDockerAPI
 		if api == nil {

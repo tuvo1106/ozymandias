@@ -182,9 +182,7 @@ func (s *Scheduler) Run(ctx context.Context) error {
 	s.mu.Lock()
 	s.started = s.opt.Clock.Now()
 	s.mu.Unlock()
-	// The first load is retried rather than fatal: a database that is busy for
-	// a moment at startup must not leave a server up with no monitors running
-	// and nothing saying so. While it fails, Health reports a stall.
+	// A database busy at startup must not leave a server up with no monitors.
 	stalled := false
 	for {
 		err := s.load(ctx, true)
@@ -224,13 +222,10 @@ func (s *Scheduler) Run(ctx context.Context) error {
 		stalled = s.watchdog(now, stalled)
 		wait := time.Hour
 		if !next.IsZero() {
-			// From the clock now, not from the now read before dispatching:
-			// time spent in dispatchDue and the watchdog would otherwise
-			// make every tick late by that much.
+			// Dispatching took time, so read the clock again.
 			wait = max(next.Sub(s.opt.Clock.Now()), 0)
 		}
-		// The watchdog needs a look at least every minute even when nothing
-		// is due — which is exactly when evaluations have stopped.
+		// The watchdog must look even when nothing is due.
 		wait = min(wait, time.Minute)
 		timer.Reset(wait)
 		select {
@@ -263,10 +258,7 @@ func (s *Scheduler) load(ctx context.Context, withStates bool) error {
 	if err != nil {
 		return err
 	}
-	// States are read for every monitor new to the schedule — all of them at
-	// startup, and later one that was created, or disabled and enabled again.
-	// Starting a re-enabled monitor from empty would forget an ALERT that was
-	// already announced, and announce it a second time.
+	// Starting from empty, a re-enabled monitor would announce its ALERT again.
 	persisted := map[int64][]meta.StateRow{}
 	if withStates {
 		all, err := s.opt.Store.States(ctx, 0)
@@ -304,8 +296,6 @@ func (s *Scheduler) load(ctx context.Context, withStates bool) error {
 		keep[r.ID] = true
 		c, cerr := CompileRow(r)
 		if cerr != nil {
-			// A row that no longer compiles (edited by hand, or written by a
-			// newer build) is kept out of the schedule and said once.
 			s.log.Error("monitors: skipping a monitor whose definition does not compile", "id", r.ID, "name", r.Name, "err", cerr)
 		}
 		e := s.entries[r.ID]
@@ -316,8 +306,7 @@ func (s *Scheduler) load(ctx context.Context, withStates bool) error {
 			}
 			s.entries[r.ID] = e
 		}
-		// Swapping the definition under a running evaluation is safe: the
-		// worker took its own pointer to the compiled monitor when it started.
+		// A running evaluation took its own pointer.
 		e.row, e.compiled = r, c
 		if c != nil {
 			off := Offset(r.UID, r.ID, c.Interval)
@@ -424,14 +413,10 @@ func (s *Scheduler) evaluate(ctx context.Context, e *entry, c *spec.Compiled, ro
 	commit := meta.Commit{MonitorID: row.ID, Query: row.Query}
 	states := e.states
 	if e.statesFor != row.Query {
-		// The query changed: the old groups are answers to a different
-		// question, and stepping them as absent would announce NO_DATA for
-		// groups that simply no longer exist. Start over, and say so.
+		// The old groups answer another question, and stepping them would announce NO_DATA.
 		for k := range states {
 			commit.Delete = append(commit.Delete, k)
 		}
-		// (The database already deleted them, and recorded the reset, in the
-		// transaction that changed the query; these deletes are no-ops there.)
 		states = map[string]tracked{}
 	}
 	if e.lastErr != "" {
@@ -468,8 +453,6 @@ func (s *Scheduler) evaluate(ctx context.Context, e *entry, c *spec.Compiled, ro
 	}
 	out, err := s.opt.Store.Commit(ctx, commit)
 	if errors.Is(err, meta.ErrNotRunnable) {
-		// Deleted or disabled while this evaluation ran: nothing to record,
-		// and the next reload drops the entry.
 		return
 	}
 	if err != nil {
@@ -499,8 +482,7 @@ func (s *Scheduler) evalError(ctx context.Context, e *entry, row meta.MonitorRow
 		return
 	}
 	s.log.Warn("monitors: evaluation failed", "id", row.ID, "name", row.Name, "err", err)
-	// Through Commit, so an error from an evaluation whose monitor was
-	// deleted or changed under it is not recorded against it.
+	// Commit drops it if the monitor changed meanwhile.
 	_, aerr := s.opt.Store.Commit(ctx, meta.Commit{MonitorID: row.ID, Query: row.Query, Events: []meta.EventRow{{
 		Ts: now, Kind: EventEvalError, MonitorID: row.ID, Value: math.NaN(), Text: msg}}})
 	if errors.Is(aerr, meta.ErrNotRunnable) {
@@ -550,8 +532,6 @@ func (s *Scheduler) render(c *spec.Compiled, row meta.MonitorRow, g spec.Group, 
 	}
 	text, err := c.Template.Render(d)
 	if err != nil {
-		// The mentions are kept in the text, so whoever reads it sees who it
-		// was for.
 		text = fmt.Sprintf("(the message template failed: %v)", err)
 		for _, m := range c.Template.Recipients() {
 			text += " @" + m

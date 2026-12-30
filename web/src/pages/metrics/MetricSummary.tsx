@@ -38,19 +38,15 @@ export function MetricSummary() {
     setParams(next, { replace: true });
   };
 
-  // The box is the author's; the URL follows it once typing pauses.
   const [text, setText] = useState(prefix);
   const [synced, setSynced] = useState(prefix);
   if (synced !== prefix) {
     setSynced(prefix);
-    // The URL holds the trimmed box; when that is all that changed, the
-    // space the author just typed stays where they typed it.
+    // Only trimming changed: keep the space just typed.
     if (text.trim() !== prefix) setText(prefix);
   }
   const settled = useDebouncedValue(text, PREFIX_DEBOUNCE_MS);
-  // Only a settled box writes: after back/forward the box already holds the
-  // URL's prefix while `settled` still holds the old one, and writing that
-  // back would undo the navigation.
+  // After back/forward `settled` is still the old text, and writing it would undo the navigation.
   const write = settled === text && settled.trim() !== prefix ? settled.trim() : undefined;
   useEffect(() => {
     if (write === undefined) return;
@@ -118,9 +114,6 @@ interface MetricListProps {
  */
 function MetricList({ prefix, query, selected, onSelect }: MetricListProps) {
   const answer = query.data;
-  // No list beside an error: TanStack drops the previous key's placeholder
-  // once the new key fails, so there is nothing stale to show here — the
-  // "shows the failure, not the previous list" test pins that.
   if (query.error && !answer)
     return (
       <p role="alert" className="text-sm text-bad">

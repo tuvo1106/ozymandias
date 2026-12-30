@@ -155,19 +155,12 @@ func (d *DB) UpsertProvisionedDashboard(ctx context.Context, row DashboardRow, n
 	case err != nil:
 		return DashboardRow{}, false, err
 	}
-	// A uid that belongs to a dashboard somebody made through the API is not
-	// ours to take. Overwriting it would flip provisioned to 1, replace their
-	// definition, and leave the API answering 409 to every attempt to put it
-	// back — the exact silent-loss this package refuses everywhere else, only
-	// pointed the other way. Refusing makes it one skipped file with a logged
-	// reason, which is a collision somebody can actually resolve.
+	// Not ours to take: it would replace their definition and then refuse them the way back.
 	if !existing.Provisioned {
 		return DashboardRow{}, false, fmt.Errorf(
 			"%w: dashboard %d (%s) was created through the API, so provisioning will not overwrite it — rename the uid in the file, or delete the dashboard",
 			ErrDuplicateUID, existing.ID, existing.Title)
 	}
-	// A restart with an unedited file is the common case, so it is the one
-	// that must not churn the row.
 	if existing.Title == row.Title && existing.Description == row.Description &&
 		string(existing.Definition) == string(row.Definition) {
 		return existing, false, nil
@@ -275,8 +268,7 @@ func isUniqueViolation(err error) bool {
 	if !errors.As(err, &serr) {
 		return false
 	}
-	// SQLITE_CONSTRAINT_UNIQUE (2067) and SQLITE_CONSTRAINT_PRIMARYKEY (1555)
-	// share the low byte SQLITE_CONSTRAINT (19).
+	// The low byte is SQLITE_CONSTRAINT, which UNIQUE and PRIMARY KEY violations share.
 	return serr.Code()&0xff == 19
 }
 

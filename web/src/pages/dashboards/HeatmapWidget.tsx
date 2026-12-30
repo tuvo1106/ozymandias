@@ -53,8 +53,6 @@ export function HeatmapWidget({
   const log = wantsLogAxis(widget.yaxis);
   const range = axisRange(buckets, widget.yaxis, log);
 
-  // Every note the picture cannot make: an error bar, the groups this widget
-  // is not the place for, and the observations the axis cannot hold.
   const notes = (sketch?.data?.warnings ?? []).filter(
     (w) => !hiddenWarnings?.has(w),
   );
@@ -76,9 +74,7 @@ export function HeatmapWidget({
     );
   }
 
-  // "No data" only once an answer has arrived. Before that the frame is blank:
-  // a widget that says "No data" while it is still asking has told the reader
-  // their service is down, which is the one thing a dashboard must not do.
+  // "No data" before an answer would read as an outage.
   const answered = sketch?.data !== undefined;
   const drawable =
     answered &&

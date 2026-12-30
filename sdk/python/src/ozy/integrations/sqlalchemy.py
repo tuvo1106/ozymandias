@@ -110,7 +110,7 @@ def _on_error(exception_context: Any) -> None:
         if original is not None:
             cls = type(original)
             span.set_tag("error.type", f"{cls.__module__}.{cls.__qualname__}")
-            # First line only: see the module docstring on what a driver message can quote.
+            # A driver's later lines can quote the row.
             first = str(original).splitlines()[0] if str(original) else ""
             span.set_tag("error.message", first)
         span.finish()

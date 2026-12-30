@@ -135,8 +135,7 @@ class MetricsMiddleware:
         """Wrap ``app``; see the class docstring for the arguments."""
         self.app = app
         self._client = client if client is not None else _default_client
-        # A bare string is one path, not an iterable of characters: ``frozenset("/healthz")``
-        # would exclude "/" (the root route) and nothing else.
+        # A bare string is one path.
         paths = (exclude_paths,) if isinstance(exclude_paths, str) else exclude_paths
         self._exclude = frozenset(paths)
         self._count_name = count_name
@@ -153,9 +152,7 @@ class MetricsMiddleware:
 
         state = self._begin(scope)
         started = time.perf_counter()
-        # The raw value from the app's ``http.response.start``, coerced only inside ``_record``'s
-        # guard: an app or middleware that sends a bad status must not break its own response
-        # because we tried to read it.
+        # Coerced only inside `_record`'s guard: a bad status must not break the app's response.
         status: Any = None
         responded = False
         disconnected = False
@@ -170,8 +167,7 @@ class MetricsMiddleware:
         async def send_wrapper(message: Message) -> None:
             nonlocal status, responded
             if message.get("type") == "http.response.start" and not responded:
-                # Only after the write succeeds: if it raises (the client closed the socket just
-                # before), nothing reached the client, and the failure branch below classifies it.
+                # After the write: if it raises, nothing reached the client.
                 await send(message)
                 responded = True
                 status = message.get("status")
@@ -183,10 +179,8 @@ class MetricsMiddleware:
             await self.app(scope, receive_wrapper, send_wrapper)
         except BaseException as exc:
             failure = exc
-            # With no response started the client's disconnect decides, but only for failures
-            # that look like a closed connection (a cancellation, an OSError from a write, a
-            # framework's ClientDisconnect). A plain handler bug that happens to follow a
-            # disconnect is still the server's fault and must reach the 5xx metrics.
+            # Only failures that look like a closed connection: a handler's bug after a disconnect
+            # is still a 5xx.
             if not responded:
                 status = CLIENT_CLOSED if disconnected and _client_gone(exc) else SERVER_ERROR
             raise
@@ -319,7 +313,7 @@ class TraceMiddleware(MetricsMiddleware):
             for name, value in scope.get("headers") or ():
                 if name in _PROPAGATION_HEADERS:
                     key = name.decode("latin-1")
-                    # A repeated header is one list, as WSGI servers hand it over.
+                    # A repeated header is one list, as WSGI servers have it.
                     carrier[key] = carrier[key] + b"," + value if key in carrier else value
             return self._tracer.start_span(
                 "http.request",

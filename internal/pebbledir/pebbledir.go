@@ -85,7 +85,7 @@ func Open(o Options) (*DB, error) {
 		return nil, err
 	}
 	if cause != nil {
-		// A new DB, not the first one again: what its background jobs found was about the database now set aside.
+		// What background jobs found was about the database now set aside.
 		if d, walGap, cause, err = attempt(o); err != nil || cause != nil {
 			return nil, fmt.Errorf("%s: opening an empty database in place of the damaged one: %w", o.Store, errors.Join(err, cause))
 		}
@@ -114,7 +114,7 @@ func attempt(o Options) (_ *DB, walGap bool, cause, err error) {
 	}
 	if cause == nil {
 		if err = d.open(o); err == nil {
-			// In this order, so that a failure just now is either logged by stop, which looks at opened, or seen here.
+			// In this order: a failure just now is either logged by stop or seen here.
 			d.opened.Store(true)
 			if err = d.Unusable(); err == nil {
 				return d, walGap, nil, nil
@@ -129,8 +129,7 @@ func attempt(o Options) (_ *DB, walGap bool, cause, err error) {
 		return nil, false, nil, err
 	}
 	if d.Unusable() != nil {
-		// The half-open database was left behind (Do). It may still write to this path, and it holds the lock, so no new one can
-		// be opened here by this process. The next one finds the path free.
+		// The half-open database holds the lock and may still write here.
 		return nil, false, nil, fmt.Errorf("%s: %s failed while it was being opened and has been set aside; start ozyd again: %w", d.store, d.dir, cause)
 	}
 	return nil, false, cause, nil
@@ -210,7 +209,6 @@ func (d *DB) inspect() (walGap bool, cause, err error) {
 			}
 		}
 	}
-	// A format this build does not write keeps no CURRENT; Pebble decides whether it can read it.
 	if versioned {
 		return walGap, nil, nil
 	}
@@ -254,7 +252,6 @@ func isDamage(err error) bool {
 	if pebble.IsCorruptionError(err) || errors.Is(err, errMissingTable) {
 		return true
 	}
-	// One line per table that does not match. All must be about content: with an I/O error among them, nothing is known.
 	tables := 0
 	for _, line := range strings.Split(err.Error(), "\n") {
 		if strings.TrimSpace(line) == "" {
@@ -281,7 +278,7 @@ func (d *DB) quarantine(cause error, now time.Time) error {
 	if err := d.fs.Rename(d.dir, to); err != nil {
 		return fmt.Errorf("%s: %s is damaged (%w) and could not be set aside: %w", d.store, d.dir, cause, err)
 	}
-	// So that a repaired database can be renamed back and opened. If it stays, the next start says why.
+	// So that a repaired database can be renamed back.
 	if err := d.fs.Remove(d.fs.PathJoin(to, markerName)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		d.log.Warn("could not remove the damage marker; remove it before restoring this directory", "store", d.store, "dir", to, "error", err.Error())
 	}
@@ -417,7 +414,7 @@ func (d *DB) stop(cause error) {
 	broken := fmt.Errorf("%s: %w: %w", d.store, ErrBroken, cause)
 	d.broken.CompareAndSwap(nil, &broken)
 	if d.fatal.CompareAndSwap(false, true) {
-		if d.opened.Load() { // before that, Open returns it
+		if d.opened.Load() {
 			d.log.Error("the database failed and cannot go on; this store takes no more reads or writes until a restart", "store", d.store, "dir", d.dir, "error", cause.Error())
 		}
 		close(d.stopped)
@@ -501,7 +498,7 @@ func (d *DB) background(err error) {
 	if !pebble.IsCorruptionError(err) {
 		d.bgMu.Lock()
 		defer d.bgMu.Unlock()
-		// Every retry writes a file with a new number, so the text without its numbers is what tells one failure from another.
+		// Every retry names a new file number.
 		if kind := digits.ReplaceAllString(err.Error(), "N"); !d.seenBg[kind] {
 			if d.seenBg == nil {
 				d.seenBg = map[string]bool{}

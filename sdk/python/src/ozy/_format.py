@@ -65,8 +65,7 @@ def format_number(value: object) -> str | None:
         OverflowError: ``value`` is an int too large for a float64.
     """
     if isinstance(value, str):
-        # float("3") would succeed, silently accepting a type mistake that
-        # every other SDK rejects. Be strict so behaviour matches.
+        # float("3") would accept a mistake that the other SDK rejects.
         raise TypeError("metric value must be a number, not str")
     f = float(value)  # type: ignore[arg-type]  # guarded by callers' error handling
     if not math.isfinite(f):
@@ -74,8 +73,7 @@ def format_number(value: object) -> str | None:
     if f == 0:
         return "0"  # normalizes -0.0, which repr would print as "-0"
     text = repr(f)
-    # repr prints integral floats below 1e16 as "3.0" and above as "1e+16";
-    # only the first needs trimming to satisfy "no decimal point".
+    # Above 1e16 repr has no ".0".
     return text[:-2] if text.endswith(".0") else text
 
 

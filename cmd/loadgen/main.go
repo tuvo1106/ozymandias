@@ -81,9 +81,6 @@ func main() {
 		fmt.Fprintf(os.Stderr, "loadgen: unknown scenario %q\n", *scenario)
 		os.Exit(2)
 	}
-	// Every one of these is a divisor or a loop bound below. A zero batch size
-	// spins forever sending empty datagrams, and a zero context count divides
-	// by zero — both are usage errors, so they exit 2 rather than panicking.
 	for _, c := range []struct {
 		name string
 		v    int
@@ -117,8 +114,6 @@ func flood(addr, agent string, rate int, duration time.Duration, contexts, batch
 		}
 	}
 
-	// Pace in 10ms slices: rate/100 messages per slice, sent as datagrams of
-	// `batch` lines.
 	const slice = 10 * time.Millisecond
 	perSlice := max(rate/100, 1)
 	var sent, sendErrs int
@@ -149,7 +144,7 @@ func flood(addr, agent string, rate int, duration time.Duration, contexts, batch
 	if agent == "" {
 		return nil
 	}
-	time.Sleep(2 * time.Second) // let the workers drain the queue
+	time.Sleep(2 * time.Second)
 	after, err := counters(agent)
 	if err != nil {
 		return fmt.Errorf("reading agent counters: %w", err)

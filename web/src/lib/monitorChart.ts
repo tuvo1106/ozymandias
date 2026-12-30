@@ -66,9 +66,7 @@ export function transitionMarkers(events: readonly (BacktestEvent | MonitorEvent
 /** A backtest's lines as aligned columns, with a label per group. */
 export function backtestData(bt: Backtest): { data: AlignedData; labels: string[] } {
   if (bt.series.length === 0) return { data: [[]], labels: [] };
-  // Every line has one point per evaluation at the same ticks (api.md), so the
-  // first line's x column is everyone's. Checked rather than assumed: a line
-  // that disagrees is aligned by timestamp instead.
+  // The lines share their ticks (docs/api.md); one that does not is aligned by timestamp.
   const xs = bt.series[0]!.points.map((p) => p[0]);
   const same = bt.series.every((s) => s.points.length === xs.length && s.points.every((p, i) => p[0] === xs[i]));
   if (same) {

@@ -42,7 +42,7 @@ def build(service: str, start: int, end: int, rng: random.Random):
     series, sketches = {}, {}
     incident = end - 15 * 60
 
-    # The host keeps two runs apart: a store refuses points older than a series' newest.
+    # A store refuses points older than a series' newest.
     common = ("env:dev", f"host:{service}")
 
     def put(metric, typ, ts, value, *tags):

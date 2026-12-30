@@ -128,7 +128,6 @@ def traced[F](func: F) -> F:
     if getattr(func, "__ozy_traced__", False):
         return func  # already wrapped: a second wrapper would nest a spurious root job span
     if dataclasses.is_dataclass(func) and not isinstance(func, type) and hasattr(func, "coroutine"):
-        # An arq Function / CronJob: wrap its coroutine, keep every option.
         if getattr(func.coroutine, "__ozy_traced__", False):
             return func
         return dataclasses.replace(
@@ -142,21 +141,19 @@ traced_job = traced
 
 
 def _wrap(func: Any, name: str | None = None) -> Any:
-    # arq names a job by ``coroutine.__qualname__`` unless told otherwise, so that is the
-    # resource: it is what the enqueuer called, and what the queue lists.
+    # What the enqueuer called.
     job_name = name or getattr(func, "__qualname__", None) or "arq.job"
 
     @functools.wraps(func)
     async def wrapper(ctx: Any, *args: Any, **kwargs: Any) -> Any:
-        # Pop first and unconditionally: whatever happens to tracing, the job must not
-        # receive the carrier.
+        # First and always: the job must never receive the carrier.
         carrier = kwargs.pop(CARRIER_KWARG, None)
         span = _start_job_span(ctx, job_name, carrier)
         try:
             result = await func(ctx, *args, **kwargs)
         except Exception as exc:
             if type(exc).__name__ == "Retry":
-                # arq.Retry asks to run the job again later: control flow, not a failure.
+                # arq.Retry is control flow, not a failure.
                 span.set_tag("job.retry", True)
             else:
                 span.set_error(exc)

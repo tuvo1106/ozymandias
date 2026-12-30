@@ -29,9 +29,6 @@ export function SaveToDashboard({ q, edited }: SaveToDashboardProps) {
   const list = useDashboardList();
   const [target, setTarget] = useState(NEW);
   const dashboards = list.data?.dashboards ?? [];
-  // A dashboard deleted after it was chosen is answered by the editor, which
-  // says it does not exist and offers nothing to save into — the list here is
-  // not refetched while the page is open, so this cannot know sooner.
   const chosen = target === NEW ? undefined : dashboards.find((d) => String(d.id) === target);
   const href = chosen
     ? `/dashboards/${chosen.id}/edit?${new URLSearchParams({ add: q })}`
@@ -51,9 +48,8 @@ export function SaveToDashboard({ q, edited }: SaveToDashboardProps) {
         >
           <option value={NEW}>A new dashboard</option>
           {dashboards.map((d) => (
-            // Offered but not choosable: an edit to a provisioned dashboard is
-            // undone at the next restart, and a missing row would read as
-            // "it is not in the list" rather than "it cannot take this".
+            // A provisioned dashboard loses edits at the next restart. Shown, or it would look
+            // missing.
             <option key={d.id} value={String(d.id)} disabled={d.provisioned}>
               {d.title}
               {d.provisioned ? " (from a file, edit the file)" : ""}

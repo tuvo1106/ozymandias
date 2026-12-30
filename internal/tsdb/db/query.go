@@ -39,24 +39,8 @@ func (db *DB) Select(ctx context.Context, sel tsdb.Selector, fromMs, toMs int64)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	// The head is read first, and this is a correctness requirement, not a
-	// preference.
-	//
-	// A block cut publishes the block to db.blocks and only then truncates the
-	// head, so that the samples it moves are in both places for a moment
-	// rather than in neither. That ordering protects a reader that looks at
-	// the head before it looks at the blocks: whichever side of the cut it
-	// lands on, it sees the samples at least once, and the merge below drops
-	// the duplicate. Reading the blocks first inverts it — the snapshot is
-	// taken before the new block is published, the head is read after it has
-	// been truncated, and the range the cut just moved is in neither half of
-	// the answer. The query then succeeds and returns a hole, which is the
-	// worst way for a database to be wrong.
-	//
-	// Reading it early cannot lose anything in the other direction, because
-	// samples only ever travel from the head to a block: an earlier head read
-	// and a later block snapshot can each only hold *more* than they would
-	// have, never less.
+	// The head before the blocks, or a cut in between hides its samples from both. This way they
+	// can only be seen twice, and the merge drops the copy.
 	fromHead, err := db.head.Select(sel, fromMs, toMs)
 	if err != nil {
 		return nil, err
@@ -67,10 +51,7 @@ func (db *DB) Select(ctx context.Context, sel tsdb.Selector, fromMs, toMs int64)
 
 	type merging struct {
 		tsdb.SeriesSamples
-		// unordered records that some sample did not land after the one
-		// before it, which is the only case that needs the sort below. The
-		// common query touches one source, or several that really are
-		// disjoint, and pays nothing for this.
+		// Some sample did not land after the one before it.
 		unordered bool
 	}
 	merged := map[string]*merging{}
@@ -90,11 +71,7 @@ func (db *DB) Select(ctx context.Context, sel tsdb.Selector, fromMs, toMs int64)
 			}
 		}
 	}
-	// Merged oldest first, head last — that is time order, so each source only
-	// ever appends to the end of what is already there, and the stable sort
-	// below keeps the older source's value for an instant two of them claim.
-	// This is the order they are *combined* in, which is independent of the
-	// order they were read in above.
+	// Oldest first, head last: for an instant that two sources claim, the oldest wins.
 	for _, b := range blocks {
 		if !b.Overlaps(fromMs, toMs) {
 			continue
@@ -114,9 +91,7 @@ func (db *DB) Select(ctx context.Context, sel tsdb.Selector, fromMs, toMs int64)
 			continue
 		}
 		if s.unordered {
-			// Stable, so equal timestamps stay in source order and Compact
-			// keeps the oldest source's value for an instant two sources
-			// both claim.
+			// Stable, for the same reason.
 			sort.SliceStable(s.Samples, func(i, j int) bool { return s.Samples[i].T < s.Samples[j].T })
 			s.Samples = slices.CompactFunc(s.Samples, func(a, b tsdb.Sample) bool { return a.T == b.T })
 		}
@@ -158,13 +133,7 @@ func (db *DB) metadata(ctx context.Context, limit int, ask func(index.Lookup) []
 		return nil, err
 	}
 	seen := map[string]struct{}{}
-	// The head first, and its answer taken before the block list is even
-	// looked at — the same ordering requirement as [DB.Select], for the same
-	// reason. A block cut publishes the block and then drops the series it
-	// moved out of the head's index, so a reader that snapshots the block list
-	// first and asks the head last can miss a series that spent the whole
-	// query in exactly one of them. A series seen twice is free here: these
-	// answers go into a set.
+	// The head first, as in [DB.Select].
 	for _, v := range ask(db.head.Lookup()) {
 		seen[v] = struct{}{}
 	}
@@ -233,9 +202,6 @@ func (db *DB) SeriesCounts(ctx context.Context, prefix string) ([]tsdb.MetricSer
 	}
 	out := make([]tsdb.MetricSeriesCount, 0, len(names))
 	for _, name := range names {
-		// Only the keys are kept past the visit: a count needs the set. Each
-		// source still builds its refs for the metric first, so this saves
-		// what the set would retain, not the peak.
 		keys := map[string]struct{}{}
 		if err := db.eachSeries(ctx, name, func(key string, _ tsdb.SeriesRef) { keys[key] = struct{}{} }); err != nil {
 			return nil, err

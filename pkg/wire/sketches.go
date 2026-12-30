@@ -243,12 +243,8 @@ func ValidateSketch(s *Sketch) error {
 	if err := validateBins(s.NegBins, "neg_bins"); err != nil {
 		return err
 	}
-	// The buckets and the exact count have to describe the same observations.
-	// A quantile resolves a rank out of count and then walks the buckets to
-	// find it, so if the two disagree the walk runs off the end and the
-	// sketch answers max for everything above the buckets' own total — an
-	// answer with no error bound at all, and no sign that anything is wrong.
-	// The tolerance is for re-summation order, not for disagreement.
+	// If they disagree, a quantile walks off the end and answers max. The tolerance is for
+	// summation order.
 	var binned float64
 	for _, b := range s.Bins {
 		binned += b.Count

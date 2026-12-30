@@ -137,20 +137,14 @@ func (m *Metrics) queryBatch(w http.ResponseWriter, r *http.Request) {
 
 	window := queryRequest{From: body.From, To: body.To}
 	from, to := window.window(m.Clock.Now().Unix())
-	// Once, here, rather than once per query. A window belongs to the request,
-	// so a bad one is the request's failure — and the alternative is a 200
-	// carrying fifty identical copies of the same sentence.
+	// A bad window is the request's failure, not every query's.
 	if err := eval.ValidateWindow(from, to, body.Interval); err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
 	vars := foldVarNames(body.Vars)
 
-	// Parsed up front, all of them, before anything is evaluated. A query that
-	// does not parse is that query's failure and nothing else's, so it becomes a
-	// result rather than stopping the batch — but it must not take a slot in the
-	// evaluator's batch either, or the indexes of what comes back stop matching
-	// the indexes of what was sent.
+	// A malformed query must not take a slot, or the indexes of the results shift.
 	results := make([]batchResult, len(body.Queries))
 	reqs := make([]eval.Request, 0, len(body.Queries))
 	at := make([]int, 0, len(body.Queries))
@@ -177,21 +171,13 @@ func (m *Metrics) queryBatch(w http.ResponseWriter, r *http.Request) {
 		at = append(at, i)
 	}
 
-	// Every query was malformed, so there is nothing to evaluate. Still a 200:
-	// the answers are per query, and a client that sent twelve queries and got
-	// twelve errors is better served by twelve messages than by one.
 	if len(reqs) > 0 {
 		out, err := m.eval.Batch(r.Context(), reqs)
 		if err != nil {
-			// A batch-level refusal. The count is checked above, so this is the
-			// evaluator disagreeing with this handler about a limit — worth
-			// saying out loud rather than translating into per-query noise.
 			writeError(w, statusFor(err), err)
 			return
 		}
 		if abandoned(r.Context().Err(), out) {
-			// Debug, not Error: logging somebody closing a tab at ERROR buries
-			// the failures that matter.
 			m.Logger.Debug("batch abandoned by the client", "queries", len(reqs))
 			writeError(w, statusClientClosedRequest, errors.New("the client closed the request"))
 			return
@@ -201,9 +187,7 @@ func (m *Metrics) queryBatch(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// The window is the batch's and is reported once. The interval is not: it
-	// belongs to each result, because a `.rollup()` can put one query on its own
-	// grid — see [batchResult.Interval].
+	// The interval is each result's own: a .rollup() sets its grid.
 	writeJSON(w, http.StatusOK, struct {
 		Status  string        `json:"status"`
 		From    int64         `json:"from"`
@@ -258,14 +242,9 @@ func (m *Metrics) batchOutcome(into batchResult, o eval.Outcome) batchResult {
 	}
 	into.Status = "error"
 	into.Code = statusFor(o.Err)
-	// A failed query has nothing to draw, and says so with an empty list rather
-	// than by leaving the field out.
 	into.Series = []eval.Series{}
 	switch {
 	case errors.Is(o.Err, eval.ErrNoSketchStore), errors.Is(o.Err, eval.ErrSketchesDisagree):
-		// The server's state rather than the query's, and the message names a
-		// metric and nothing internal — it is the only thing that tells an
-		// operator where to look.
 		m.Logger.Error("query in a batch cannot be answered by this server",
 			"query", into.Query, "err", o.Err)
 		into.Code, into.Error = http.StatusServiceUnavailable, o.Err.Error()
@@ -273,10 +252,6 @@ func (m *Metrics) batchOutcome(into batchResult, o eval.Outcome) batchResult {
 		m.Logger.Error("query in a batch failed", "query", into.Query, "err", o.Err)
 		into.Error = "the query could not be answered"
 	case errors.Is(o.Err, context.DeadlineExceeded):
-		// The batch's shared deadline, not this query's alone: it ran out of
-		// time because the ones before it used it. Say so, because "try a
-		// shorter window" is the wrong advice and "ask for fewer things at
-		// once" is the right one.
 		into.Error = "the batch ran out of time before this query was evaluated"
 	default:
 		into.Error = o.Err.Error()

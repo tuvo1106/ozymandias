@@ -88,9 +88,7 @@ export function statusTimeline(
   let start = from;
   for (const e of events) if (e.kind === "reset" && ts(e) > start && ts(e) <= to) start = ts(e);
   const transitions = new Map<string, Transition[]>();
-  // The latest expiry per group, with the status it was forgotten in (the
-  // event's own `from`: the transition into it is usually a day earlier, out
-  // of range).
+  // The status a group was forgotten in is the event's `from`.
   const expired = new Map<string, { ts: number; from: Status | null }>();
   for (const e of events) {
     const t = ts(e);
@@ -115,10 +113,8 @@ export function statusTimeline(
     if (exp !== undefined) {
       const before = all.filter((t) => t.ts <= exp);
       const after = all.filter((t) => t.ts > exp);
-      // Before expiry: the status it was forgotten in, as the event says.
       segments.push(...life(before, expiry?.from ?? newestTo(before), start, exp));
       const end = state?.status ?? newestTo(after);
-      // After it, unknown until seen again: a transition, or the state's since.
       const seen = after.length ? Math.min(...after.map((t) => t.ts)) : since !== undefined && since > exp ? since : to;
       if (seen > exp) segments.push({ from: exp, to: seen, status: null });
       if (seen < to) segments.push(...life(after, end, seen, to, since));

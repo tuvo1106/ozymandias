@@ -119,12 +119,7 @@ func Step(c *spec.Compiled) time.Duration {
 			return time.Duration(s) * time.Second
 		}
 	}
-	// A step must divide the window and a day, or the aligned window holds a
-	// partial bucket the store's epoch-floored buckets do not line up with.
-	// A window is whole minutes, so 60 s qualifies whenever the window is at
-	// most 1490 minutes — which spec.MaxWindow (24h) guarantees, and
-	// TestAutoStepDividesWindowAndDay checks up to it. The bound is there so
-	// a larger MaxWindow fails that test instead of hanging a worker.
+	// The step must divide the window and a day, or its buckets do not line up with the store's.
 	step := NativeStep
 	for step < time.Hour && (c.Parsed.Window/step > maxBucketsPerFetch || c.Parsed.Window%step != 0 || (24*time.Hour)%step != 0) {
 		step += NativeStep
@@ -152,10 +147,6 @@ func (e *Evaluator) Fetch(ctx context.Context, c *spec.Compiled, from, to time.T
 		return d, fmt.Errorf("monitor eval: empty range %v..%v", from, to)
 	}
 	if w := c.Parsed.Window; w%step != 0 || (24*time.Hour)%step != 0 {
-		// Only reachable past spec's validation (a window over 24h): a step
-		// that does not tile the window and a day reads buckets that do not
-		// line up with the store's, which is a wrong answer, not an error
-		// anyone would see. Say it instead.
 		return d, fmt.Errorf("monitor eval: no step fits a %v window", w)
 	}
 	if c.Parsed.Log != nil {
@@ -172,8 +163,7 @@ func (e *Evaluator) Fetch(ctx context.Context, c *spec.Compiled, from, to time.T
 		res, err := e.Metrics.Eval(ctx, qeval.Request{
 			Expr: c.Parsed.Metric.Expr,
 			From: pf.Unix(),
-			// The evaluator's window is inclusive of the bucket To falls in;
-			// one second short keeps it to [pf, pt).
+			// To includes the bucket it falls in.
 			To:       pt.Unix() - 1,
 			Interval: int64(step / time.Second),
 		})
@@ -192,9 +182,7 @@ func (e *Evaluator) Fetch(ctx context.Context, c *spec.Compiled, from, to time.T
 				if i < lo || i >= hi || math.IsNaN(p.V) {
 					continue
 				}
-				// Two output lines with one scope (arithmetic between
-				// ungrouped queries can do it): keep the first rather than
-				// sum, which would invent a number nobody wrote.
+				// Summing would invent a number that nobody wrote.
 				if math.IsNaN(ser.Values[i]) {
 					ser.Values[i] = p.V
 				}
@@ -235,21 +223,15 @@ func (e *Evaluator) fetchLogs(ctx context.Context, c *spec.Compiled, d *Data) er
 		return err
 	}
 	if res.Truncated {
-		// A partial count is a lower bound, and a monitor that silently
-		// compares a lower bound against a threshold under-alerts exactly when
-		// there are the most logs. Say so instead.
+		// A lower bound under-alerts exactly when there are the most logs.
 		return fmt.Errorf("monitor eval: the log query read past its scan budget; narrow the filter")
 	}
 	if res.Overflowed {
-		// Past the store's group cap, which values get their own group
-		// depends on scan order. A group that lands in "(other)" one
-		// evaluation is absent, so zero, so recovered, and alerts again
-		// the next: flapping, plus a group named "(other)". Refuse.
+		// Which values get a group depends on scan order, so the alert would flap.
 		return fmt.Errorf("monitor eval: %q has more than %d distinct values in the window; group by a field with fewer",
 			lq.By, logstore.MaxGroups)
 	}
 	if lq.By == "" {
-		// One series, present even when nothing matched: zero lines is a count.
 		ser, err := d.series("*", spec.Group{}, n)
 		if err != nil {
 			return err
@@ -281,8 +263,6 @@ func (e *Evaluator) fetchLogs(ctx context.Context, c *spec.Compiled, d *Data) er
 			ser.Values[i] += float64(cnt)
 		}
 	}
-	// A grouped log series is zero, not empty, in the buckets where that
-	// group had no line: counts are dense.
 	for _, s := range d.Series {
 		for i, v := range s.Values {
 			if math.IsNaN(v) {
@@ -315,7 +295,7 @@ func Reduce(c *spec.Compiled, d Data, from, to time.Time) []Value {
 }
 
 func reduce(c *spec.Compiled, s *Series, lo, hi int) Value {
-	agg := spec.AggSum // log monitors count
+	agg := spec.AggSum
 	if c.Parsed.Metric != nil {
 		agg = c.Parsed.Metric.Agg
 	}
@@ -337,7 +317,7 @@ func reduce(c *spec.Compiled, s *Series, lo, hi int) Value {
 			acc = math.Max(acc, x)
 		case agg == spec.AggLast:
 			acc = x
-		default: // avg, sum (pct_nonnull ignores acc)
+		default:
 			acc += x
 		}
 		nonNull++

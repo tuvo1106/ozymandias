@@ -47,9 +47,9 @@ type Options struct {
 	MaxQueueBytes int
 	// BufferDir, if set, is where payloads that do not fit in memory are
 	// spilled, and where the ones still queued at shutdown are kept for the
-	// next start: one spool per endpoint under it. Empty is memory only, the
-	// pre-M7 behaviour. A buffer that cannot be opened is logged and the agent
-	// carries on without it (ozy.agent.forwarder.spool_enabled reads 0).
+	// next start: one spool per endpoint under it. Empty is memory only. A
+	// buffer that cannot be opened is logged and the agent carries on without
+	// it (ozy.agent.forwarder.spool_enabled reads 0).
 	BufferDir string
 	// MaxDiskBytes caps each endpoint's spool; past it the oldest segments are
 	// dropped. Default 512 MiB.
@@ -201,8 +201,6 @@ func (f *Forwarder) openSpools() {
 				Logger: f.opts.Logger.With("endpoint", ep),
 			})
 			if err != nil {
-				// An unusable buffer must not stop an agent that otherwise
-				// works; it must also not look like a working one.
 				f.opts.Logger.Error("forwarder: disk buffer unavailable for this endpoint; it is memory only",
 					"endpoint", ep, "dir", f.opts.BufferDir, "err", err)
 				f.spoolErrors.Inc()
@@ -215,8 +213,6 @@ func (f *Forwarder) openSpools() {
 		}
 	}
 	reg.GaugeFunc("ozy.agent.forwarder.spool_enabled", func() float64 {
-		// 1 only while every endpoint has a working spool: an opened one that a
-		// failed fsync has stopped is as good as none.
 		if len(f.spools) != len(priority) {
 			return 0
 		}
@@ -236,9 +232,6 @@ func (f *Forwarder) openSpools() {
 func (f *Forwarder) Submit(series []wire.Series) {
 	payloads, err := encode(f, f.series, series, func(s *wire.Series) string { return s.Metric })
 	if err != nil {
-		// encode skips a series it cannot marshal, so what is left here is a
-		// gzip failure — which means the process is out of memory, not that
-		// the data was bad. Losing the batch is loud, not silent.
 		f.opts.Logger.Error("forwarder: encoding series", "err", err)
 		f.dropped.Add(int64(len(series)))
 		return
@@ -289,14 +282,11 @@ func (f *Forwarder) enqueue(payloads []*payload) {
 func (f *Forwarder) enqueueLocked(p *payload) {
 	f.shrinkLocked(len(p.body))
 	if len(f.queue) == 0 && len(p.body) > f.opts.MaxQueueBytes {
-		f.spillLocked(p) // alone it does not fit
+		f.spillLocked(p)
 		return
 	}
-	// Over the cap here means the oldest payload is in flight and could not be
-	// moved. The queue is allowed to exceed its cap by that one payload and the
-	// new one until the request ends (attempt shrinks again): moving anything
-	// newer ahead of it onto the disk would put the disk's data after memory's,
-	// and a series delivered out of order is refused by the TSDB.
+	// The oldest is in flight, so the cap may be exceeded: spilling anything newer first would
+	// deliver out of order.
 	f.queue = append(f.queue, p)
 	f.bytes += len(p.body)
 }
@@ -348,11 +338,7 @@ func encode[T any](f *Forwarder, ep endpoint, items []T, name func(*T) string) (
 	for i := range items {
 		b, err := json.Marshal(&items[i])
 		if err != nil {
-			// The only per-item failure here is a value the encoder refuses
-			// to write, i.e. a non-finite one. Skip that item and keep the
-			// rest: failing the batch would discard every other series in
-			// the flush — including the agent's own self-metrics — for as
-			// long as whatever produced the bad value keeps producing it.
+			// One non-finite value must not cost the rest of the flush.
 			f.opts.Logger.Error("forwarder: skipping unencodable series", "metric", name(&items[i]), "err", err)
 			f.dropped.Add(1)
 			continue
@@ -441,9 +427,7 @@ func (f *Forwarder) loop() {
 // Only the send loop calls this, which is what lets it read the disk buffer
 // without the lock: Submit waits on f.mu, and must not wait on a disk.
 func (f *Forwarder) next() (*payload, time.Duration) {
-	// One reading of the clock for the whole pass. A second, later one for the
-	// final wait can land past soonest, make the wait zero, and leave the loop
-	// asleep with nothing to wake it.
+	// One reading of the clock: a later one can pass soonest and leave the loop asleep.
 	now := f.opts.Clock.Now()
 	var soonest time.Time
 	later := func(t time.Time) {
@@ -455,9 +439,7 @@ func (f *Forwarder) next() (*payload, time.Duration) {
 		h, readFailed := f.loadDiskHead(ep)
 		f.mu.Lock()
 		if readFailed {
-			// The spool could not be read just now. Not empty, so nothing newer
-			// of this endpoint may overtake what is on disk; and not ready, so
-			// ask again soon rather than waiting for the next Submit.
+			// Unreadable is not empty: nothing newer of this endpoint may overtake it.
 			later(now.Add(diskRetry))
 			f.mu.Unlock()
 			continue
@@ -505,8 +487,7 @@ func (f *Forwarder) loadDiskHead(ep string) (h *payload, readFailed bool) {
 	h, sp := f.diskHead[ep], f.spools[ep]
 	f.mu.Unlock()
 	if h != nil && h.item != nil && !sp.Holds(*h.item) {
-		// The cap dropped the segment this came from; it is counted as lost
-		// there, so sending it as well would count it twice.
+		// The cap dropped its segment and counted it as lost.
 		f.mu.Lock()
 		delete(f.diskHead, ep)
 		f.mu.Unlock()
@@ -579,14 +560,11 @@ func (f *Forwarder) attempt(ctx context.Context, p *payload) {
 		p.notUntil = f.opts.Clock.Now().Add(delay)
 		f.opts.Logger.Warn("forwarder: send failed, will retry", "err", err, "attempt", p.attempts, "in", delay)
 	}
-	f.shrinkLocked(0) // the request that held the oldest payload back is over
+	f.shrinkLocked(0)
 	f.queueBytes.Set(float64(f.bytes))
 	f.mu.Unlock()
 	if ack != nil {
-		// Moving the cursor is disk work, so it is done after the lock is
-		// released. The payload has already left diskHead, so the next call
-		// to next would load the following one only after this returns: the
-		// send loop is the only caller of both.
+		// Disk work, so outside the lock; the send loop is the only caller.
 		f.spools[p.ep].Ack(*ack)
 	}
 }
@@ -610,7 +588,6 @@ func (f *Forwarder) spillLocked(p *payload) bool {
 		return false
 	}
 	f.spooled.Inc()
-	// lost is older data the spool dropped to make room, not this payload.
 	f.dropped.Add(int64(lost))
 	return true
 }
@@ -636,7 +613,6 @@ func (f *Forwarder) removeLocked(p *payload) {
 			return
 		}
 	}
-	// Not found: it is not in the memory queue (a disk payload, or already settled).
 }
 
 // backoff is exponential with full jitter: a uniformly random delay in
@@ -687,9 +663,7 @@ func (f *Forwarder) post(ctx context.Context, p *payload) (outcome, time.Duratio
 		}
 		return delivered, 0, nil
 	case code == http.StatusUnauthorized:
-		// A missing, wrong or revoked key is the operator's to fix, and the data
-		// is fine: keep it (the disk buffer holds it) and keep trying, slowly,
-		// rather than dropping what was collected while the key was wrong.
+		// The key is the operator's to fix and the data is fine, so keep it.
 		f.unauthorized.Inc()
 		return retry, 0, fmt.Errorf("HTTP 401: ozyd refused the API key (intake.key_env): %s", bytes.TrimSpace(body))
 	case code == http.StatusRequestTimeout || code == http.StatusTooManyRequests || code >= 500:
@@ -721,9 +695,6 @@ func (f *Forwarder) Shutdown(ctx context.Context) error {
 	f.mu.Lock()
 	pending := append([]*payload(nil), f.queue...)
 	f.mu.Unlock()
-	// The same order as the send loop: series first, so a short deadline is
-	// spent on the most valuable signal. Stable, so each endpoint stays oldest
-	// first.
 	rank := func(ep string) int {
 		for i, e := range priority {
 			if e == ep {
@@ -736,9 +707,7 @@ func (f *Forwarder) Shutdown(ctx context.Context) error {
 
 	var lost int
 	for _, p := range pending {
-		// An endpoint with older payloads on disk is not sent from memory: that
-		// would put newer data on the wire ahead of older. It goes to the disk
-		// behind them instead.
+		// Never ahead of older payloads on disk.
 		sp := f.spools[p.ep]
 		behind := sp != nil && !sp.Broken() && sp.Stats().Payloads > 0
 		if ctx.Err() == nil && !behind {
@@ -746,8 +715,6 @@ func (f *Forwarder) Shutdown(ctx context.Context) error {
 		}
 		f.mu.Lock()
 		if f.containsLocked(p) {
-			// Failed (or never tried): no time left for backoff. With a disk
-			// buffer it is kept for the next start rather than dropped.
 			f.removeLocked(p)
 			if !f.spillLocked(p) {
 				lost += p.series

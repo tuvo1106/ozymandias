@@ -199,7 +199,7 @@ func (p *parser) atom(depth int) (Node, error) {
 		if p.eof() {
 			return nil, p.errAt(open, "'(' is never closed")
 		}
-		p.i++ // the ')' the inner loops stopped at
+		p.i++
 		return n, nil
 	case ')':
 		return nil, p.errHere("unexpected ')'")
@@ -308,7 +308,7 @@ func (p *parser) quoted() (string, error) {
 
 func (p *parser) attr() (Node, error) {
 	at := p.i
-	p.i++ // '@'
+	p.i++
 	start := p.i
 	for p.i < len(p.s) {
 		c := p.s[p.i]
@@ -338,7 +338,7 @@ func (p *parser) attr() (Node, error) {
 		p.i++
 		if !p.eof() && p.s[p.i] == '=' {
 			p.i++
-			op++ // OpGe, OpLe
+			op++
 		}
 		numAt := p.i
 		f, err := p.number(numAt)

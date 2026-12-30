@@ -59,7 +59,7 @@ func (a *lineAssembler) write(chunk []byte, out []dockerLine) []dockerLine {
 				return out
 			}
 			a.buf = append(a.buf, chunk...)
-			if len(a.buf) > MaxLineBytes+64 { // 64: room for the timestamp prefix
+			if len(a.buf) > MaxLineBytes+64 {
 				out = append(out, a.line(a.buf, true))
 				a.buf = a.buf[:0]
 				a.discarding = true
@@ -150,7 +150,7 @@ func (d *demuxer) next() ([]dockerLine, error) {
 	}
 	for {
 		if _, err := io.ReadFull(d.r, d.hdr[:]); err != nil {
-			if errors.Is(err, io.EOF) { // clean end between frames
+			if errors.Is(err, io.EOF) {
 				lines := d.out.finish(nil)
 				return d.e.finish(lines), io.EOF
 			}

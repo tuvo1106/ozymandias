@@ -122,12 +122,8 @@ func (k needKind) ok(low []byte) bool {
 	case needAuthorization:
 		return bytes.Contains(low, []byte("authorization"))
 	case needURLSecret:
-		// [?&]word=
 		return bytes.IndexByte(low, '=') >= 0 && (bytes.IndexByte(low, '?') >= 0 || bytes.IndexByte(low, '&') >= 0)
 	case needKV:
-		// A separator and a secret word, each somewhere in the line. Two independent
-		// tests, not "the word near the separator": cheap, and sound because the
-		// rule needs both.
 		if bytes.IndexByte(low, '=') < 0 && bytes.IndexByte(low, ':') < 0 {
 			return false
 		}
@@ -235,8 +231,6 @@ func NewRedactor(cfg RedactConfig, onMatch func(rule string)) (*Redactor, error)
 // String redacts a string and reports whether it changed.
 func (r *Redactor) String(s string) (string, bool) {
 	changed := false
-	// The prefilters read a lowercased copy, built in a stack buffer for a line up to
-	// 512 bytes (the allocation is only for a longer one).
 	var stack [512]byte
 	low := lowerInto(stack[:0], s)
 	for _, tr := range r.text {
@@ -248,10 +242,7 @@ func (r *Redactor) String(s string) (string, bool) {
 			if r.onMatch != nil {
 				r.onMatch(tr.name)
 			}
-			// `low` is not recomputed: a replacement only removes text or inserts
-			// "[REDACTED]" (a custom replacement can only matter to custom rules, which
-			// always run), and "[REDACTED]" contains no character or word any filter looks
-			// for, so the stale copy can only say yes where a fresh one would say no.
+			// `low` may be stale: "[REDACTED]" holds nothing that a filter looks for.
 		}
 	}
 	return s, changed
@@ -271,10 +262,10 @@ func lowerInto(dst []byte, s string) []byte {
 		switch {
 		case c >= 'A' && c <= 'Z':
 			dst = append(dst, c+'a'-'A')
-		case c == 0xE2 && i+2 < len(s) && s[i+1] == 0x84 && s[i+2] == 0xAA: // U+212A
+		case c == 0xE2 && i+2 < len(s) && s[i+1] == 0x84 && s[i+2] == 0xAA: // U+212A folds to k
 			dst = append(dst, 'k')
 			i += 2
-		case c == 0xC5 && i+1 < len(s) && s[i+1] == 0xBF: // U+017F
+		case c == 0xC5 && i+1 < len(s) && s[i+1] == 0xBF: // U+017F folds to s
 			dst = append(dst, 's')
 			i++
 		default:

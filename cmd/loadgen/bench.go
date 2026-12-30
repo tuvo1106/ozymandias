@@ -45,8 +45,6 @@ func percentiles(d []time.Duration) (p50, p95, p99, maxMs float64) {
 		return
 	}
 	sort.Slice(d, func(i, j int) bool { return d[i] < d[j] })
-	// Nearest rank: the smallest value with at least q of the samples at or below it. For q in
-	// (0, 1) and at least one sample, ceil(q*n) is in 1..n, so the index is in range.
 	at := func(q float64) float64 {
 		return float64(d[int(math.Ceil(q*float64(len(d))))-1]) / float64(time.Millisecond)
 	}
@@ -59,7 +57,7 @@ func percentiles(d []time.Duration) (p50, p95, p99, maxMs float64) {
 func intakeLatency(out io.Writer, ozyd string, n int) error {
 	client := &http.Client{Timeout: 10 * time.Second}
 	base := time.Now().Add(-benchAge).Unix()
-	run := time.Now().UnixNano() // a series of its own, so a second run cannot send points older than the first's
+	run := time.Now().UnixNano()
 	var acks, visible []time.Duration
 	for i := 0; i < n; i++ {
 		ts := base + int64(i)
@@ -115,7 +113,7 @@ func intakeThroughput(out io.Writer, ozyd, signal string, workers, batch int, d 
 	}
 	client := &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{MaxIdleConnsPerHost: workers}}
 	base := time.Now().Add(-benchAge).Unix()
-	run := time.Now().UnixNano() // a series of its own per invocation: a second run must not send points older than the first's
+	run := time.Now().UnixNano()
 	var requests, items, failed atomic.Int64
 	var firstErr atomic.Value
 	var wg sync.WaitGroup
@@ -142,15 +140,12 @@ func intakeThroughput(out io.Writer, ozyd, signal string, workers, batch int, d 
 					}
 				case "spans":
 					path = "/v1/traces"
-					// Not three days back like the others: spans need no increasing timestamps, and
-					// a minute old is what a tracer sends.
 					start := time.Now().Add(-time.Minute).UnixMicro()
 					sb.WriteString(`{"env":"bench","host":"bench","spans":[`)
 					for i := 0; i < batch; i++ {
 						if i > 0 {
 							sb.WriteByte(',')
 						}
-						// The trace id is the run, the sender and a count, so no span is ever a resend.
 						parent := "null"
 						if i%10 > 0 {
 							parent = fmt.Sprintf(`"%016x"`, i-i%10+1)
@@ -173,7 +168,7 @@ func intakeThroughput(out io.Writer, ozyd, signal string, workers, batch int, d 
 				if err := postWhy(client, ozyd+path, sb.String()); err != nil {
 					failed.Add(1)
 					firstErr.CompareAndSwap(nil, err.Error())
-					time.Sleep(10 * time.Millisecond) // a shedding server is not a reason to hammer it
+					time.Sleep(10 * time.Millisecond)
 					continue
 				}
 				mine = append(mine, time.Since(start))
@@ -187,8 +182,6 @@ func intakeThroughput(out io.Writer, ozyd, signal string, workers, batch int, d 
 	}
 	wg.Wait()
 	p50, p95, p99, mx := percentiles(lat)
-	// Over what the run took, not what it was asked to take: requests started before the deadline
-	// finish after it, and their items are counted.
 	secs := time.Since(began).Seconds()
 	fmt.Fprintf(out, "throughput, %s, %d workers, %d per request, %.2fs\n", signal, workers, batch, secs)
 	fmt.Fprintf(out, "  %.0f requests/s, %.0f %s/s acknowledged (%d requests refused or failed)\n",
@@ -217,8 +210,6 @@ func statsdLatency(out io.Writer, addr, ozyd string, n int, gap, limit time.Dura
 	}
 	defer conn.Close()
 	run := time.Now().UnixNano()
-	// A counter is stamped with the start of its bucket, up to a flush interval before the packet
-	// was sent, and limit is longer than that.
 	from := time.Now().Add(-limit - time.Minute).Unix()
 	var mu sync.Mutex
 	sent := map[string]time.Time{}

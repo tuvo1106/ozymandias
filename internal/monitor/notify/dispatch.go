@@ -136,10 +136,7 @@ func (d *Dispatcher) rescan(ctx context.Context) {
 		return
 	}
 	d.enqueue(ctx, rows)
-	// Rows completed before this read began are gone from the table, so no
-	// later read can return them; their marks have done their job. The
-	// scheduler's own Enqueue follows its commit by microseconds, well inside
-	// the next rescan's minute.
+	// No later read can return a row completed before this one.
 	d.mu.Lock()
 	for id, at := range d.done {
 		if at <= start {
@@ -165,7 +162,7 @@ func (d *Dispatcher) enqueue(ctx context.Context, rows []meta.OutboxRow) {
 	d.mu.Lock()
 	if !d.started {
 		d.mu.Unlock()
-		return // Run's first rescan will find them.
+		return
 	}
 	for _, r := range rows {
 		if _, completed := d.done[r.ID]; d.pending[r.ID] || completed {
@@ -185,7 +182,7 @@ func (d *Dispatcher) enqueue(ctx context.Context, rows []meta.OutboxRow) {
 		}
 	}
 	d.mu.Unlock()
-	// Outside the lock, because completing takes it to release the id.
+	// Completing takes the lock.
 	for _, r := range orphans {
 		d.complete(ctx, r, &Permanent{fmt.Errorf("no notifier named %q is configured", r.Notifier)}, 0)
 	}
@@ -206,9 +203,7 @@ func (d *Dispatcher) worker(ctx context.Context, n Notifier, q <-chan meta.Outbo
 				attempts, err = d.deliver(ctx, n, note)
 			}
 			if ctx.Err() != nil {
-				// Shutting down mid-delivery: leave the row for the next
-				// start rather than recording an outcome that is not one.
-				// (Its pending mark dies with this run; Run starts afresh.)
+				// Shutting down: leave the row for the next start.
 				return
 			}
 			d.complete(ctx, r, err, attempts)
@@ -259,13 +254,11 @@ func (d *Dispatcher) complete(ctx context.Context, r meta.OutboxRow, err error, 
 		d.Logger.Warn("notify: delivery failed", "notifier", r.Notifier, "monitor_id", r.MonitorID,
 			"group", r.GroupKey, "attempts", attempts, "err", err)
 	}
-	// A detached context: the outcome of a delivery that happened is worth
-	// recording even as shutdown begins.
+	// The outcome is worth recording even as shutdown begins.
 	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	cerr := d.Store.CompleteOutbox(cctx, r.ID, ev)
 	if cerr != nil {
-		// The row stays, so it is delivered again: at least once.
 		d.Logger.Error("notify: recording delivery", "notifier", r.Notifier, "err", cerr)
 	}
 	d.release(r.ID, cerr == nil)

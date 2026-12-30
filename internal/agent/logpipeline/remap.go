@@ -154,7 +154,7 @@ func epochToMs(f float64) (int64, bool) {
 	}
 	switch {
 	case f < 1e9:
-		return 0, false // before 2001 in seconds: not a log timestamp
+		return 0, false
 	case f < 1e11:
 		return int64(f * 1000), true // seconds, possibly fractional
 	case f < 1e14:

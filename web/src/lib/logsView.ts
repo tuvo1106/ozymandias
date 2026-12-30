@@ -78,9 +78,7 @@ export function rowKey(l: LogEntry): string {
  * and keeps at most `cap` rows so a long tail cannot grow memory forever.
  */
 export function mergeTail(list: readonly LogEntry[], incoming: readonly LogEntry[], cap: number): LogEntry[] {
-  // A multiset, not a set: two distinct logs can share a timestamp, service, host and
-  // message (a retry loop), and collapsing them would hide real logs. Each log already
-  // in the list cancels at most one incoming log of the same key.
+  // A multiset: distinct logs can share every field of the key.
   const have = new Map<string, number>();
   for (const l of list) have.set(rowKey(l), (have.get(rowKey(l)) ?? 0) + 1);
   const fresh: LogEntry[] = [];
@@ -90,7 +88,7 @@ export function mergeTail(list: readonly LogEntry[], incoming: readonly LogEntry
     if (n > 0) have.set(k, n - 1);
     else fresh.push(l);
   }
-  // Incoming is oldest first (arrival order); the list is newest first.
+  // Incoming is oldest first, the list newest first.
   return [...fresh.reverse(), ...list].slice(0, cap);
 }
 

@@ -75,7 +75,7 @@ func appendSorted(list []uint64, id uint64) []uint64 {
 	}
 	i := sort.Search(len(list), func(i int) bool { return list[i] >= id })
 	if i < len(list) && list[i] == id {
-		return list // already present
+		return list
 	}
 	out := make([]uint64, 0, len(list)+1)
 	out = append(out, list[:i]...)
@@ -100,8 +100,7 @@ func (p *MemPostings) remove(key, value string, id uint64) {
 	}
 	list := removeID(vals[value], id)
 	if len(list) == 0 {
-		// Drop empty containers, or a high-cardinality tag would leave its
-		// map entries behind forever after the series expired.
+		// Or expired high-cardinality tags leave their entries behind.
 		delete(vals, value)
 		if len(vals) == 0 {
 			delete(p.m, key)
@@ -199,8 +198,7 @@ func intersect(a, b []uint64) []uint64 {
 			i++
 			j++
 		case a[i] < b[j]:
-			// Gallop: skip ahead rather than stepping, so intersecting a tiny
-			// list with a huge one costs about log(huge), not huge.
+			// Gallop: log(huge), not huge.
 			i += gallop(a[i:], b[j])
 		default:
 			j += gallop(b[j:], a[i])

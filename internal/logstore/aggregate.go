@@ -208,7 +208,7 @@ func (s *Store) Facets(ctx context.Context, q logql.Node, from, to int64, keys [
 			return nil, fmt.Errorf("logstore: cannot facet on %q: want one of %s or an @attribute", k, strings.Join(logql.ReservedKeys, ", "))
 		}
 	}
-	// A repeated key would share one counts map and be counted once per repeat.
+	// A repeated key would be counted once per repeat.
 	var uniq []string
 	counts := make(map[string]map[string]int64, len(keys))
 	for _, k := range keys {

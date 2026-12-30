@@ -47,9 +47,7 @@ func Needs(q Node) Need {
 		if q.Op != OpEq {
 			return Need{}
 		}
-		// Numbers compare as numbers, so @ms:1000 also finds 1e3, whose text
-		// has no "1000" in it. A pattern that reads as a number says nothing
-		// about text.
+		// @ms:1000 also finds 1e3.
 		if _, err := strconv.ParseFloat(q.Value, 64); err == nil {
 			return Need{}
 		}
@@ -59,7 +57,7 @@ func Needs(q Node) Need {
 	case Or:
 		return orNeeds(q.Args)
 	}
-	return Need{} // Label, Not
+	return Need{}
 }
 
 // literalNeed is the Need of one pattern: its literal runs between wildcards,

@@ -57,7 +57,7 @@ func (f *Family) Histograms() ([]Histogram, error) {
 	case TypeHistogram:
 		bucketSfx, sumSfx, countSfx = "_bucket", "_sum", "_count"
 	case TypeGaugeHistogram:
-		bucketSfx, sumSfx, countSfx = "_bucket", "_gsum", "_gcount" // _bucket, as for a histogram: see suffixes
+		bucketSfx, sumSfx, countSfx = "_bucket", "_gsum", "_gcount"
 	default:
 		return nil, fmt.Errorf("openmetrics: %s is a %s, not a histogram", f.Name, f.Type)
 	}
@@ -103,11 +103,6 @@ func (f *Family) Histograms() ([]Histogram, error) {
 	res := make([]Histogram, 0, len(out))
 	for _, h := range out {
 		sort.Slice(h.Buckets, func(i, j int) bool { return h.Buckets[i].UpperBound < h.Buckets[j].UpperBound })
-		// Duplicates are found once sorted, where they are neighbours:
-		// O(n log n). Checking each bucket against the ones before it as
-		// it arrived was O(n²) per series, and a target may serve as many
-		// buckets as the sample limit allows — seconds of CPU after the
-		// scrape's timeout has passed, since parsing is not cancellable.
 		for i := 1; i < len(h.Buckets); i++ {
 			if h.Buckets[i].UpperBound == h.Buckets[i-1].UpperBound {
 				return nil, fmt.Errorf("openmetrics: %s%s: two buckets with le=%q",

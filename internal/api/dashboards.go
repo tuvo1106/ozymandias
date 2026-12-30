@@ -97,10 +97,6 @@ func (d *Dashboards) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/dashboards/{id}", d.get)
 	mux.HandleFunc("PUT /api/v1/dashboards/{id}", d.update)
 	mux.HandleFunc("DELETE /api/v1/dashboards/{id}", d.delete)
-	// Both of these are literal segments where {id} is a wildcard, so the
-	// router prefers them: Go 1.22 patterns are ordered by specificity, not by
-	// registration. `.../services` would otherwise be a dashboard id of
-	// "services", which is a 400.
 	mux.HandleFunc("GET /api/v1/dashboards/services", d.services)
 	mux.HandleFunc("GET /api/v1/dashboards/service/{name}", d.serviceDashboards)
 }
@@ -188,8 +184,6 @@ func (s storedDashboard) MarshalJSON() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Trimmed before anything indexes into it: a definition read from a file ends with a
-	// newline, so its last byte need not be '}'.
 	def := bytes.TrimSpace(s.Definition)
 	if len(def) == 0 {
 		def = []byte("{}")
@@ -197,8 +191,6 @@ func (s storedDashboard) MarshalJSON() ([]byte, error) {
 	if def[0] != '{' || def[len(def)-1] != '}' {
 		return nil, fmt.Errorf("dashboard %d: the stored definition is not a JSON object", s.ID)
 	}
-	// Refused, not overridden: a response cannot carry the same key twice and
-	// still mean one thing to every client. See the method comment.
 	name, err := s.reservedField(def)
 	if err != nil {
 		return nil, err
@@ -208,13 +200,6 @@ func (s storedDashboard) MarshalJSON() ([]byte, error) {
 			"dashboard %d: the stored definition contains %q, which the database owns — fix the row",
 			s.ID, name)
 	}
-	// {"title":…} + {"id":…,"updated_at":…} -> {"title":…,"id":…,"updated_at":…}
-	//
-	// The body is trimmed before being tested for emptiness, not measured with
-	// len(def) > 2. `{ }` and `{\n}` are objects with no fields, and a length
-	// test calls them non-empty and emits a trailing comma — which is the same
-	// mistake as assuming the last byte, a byte test standing in for a semantic
-	// one.
 	body := bytes.TrimSpace(def[1 : len(def)-1])
 	merged := make([]byte, 0, len(head)+len(body)+1)
 	merged = append(merged, '{')
@@ -222,8 +207,6 @@ func (s storedDashboard) MarshalJSON() ([]byte, error) {
 		merged = append(merged, body...)
 		merged = append(merged, ',')
 	}
-	// head is `{"id":…}`; everything after its opening brace, including the
-	// closing one, completes the object.
 	merged = append(merged, head[1:]...)
 	return merged, nil
 }
@@ -263,14 +246,7 @@ func (d *Dashboards) list(w http.ResponseWriter, r *http.Request) {
 		d.fail(w, r, "listing dashboards", err)
 		return
 	}
-	// Marshalled a row at a time, so that one unusable definition costs its own
-	// entry rather than the whole list.
-	//
-	// Encoding the slice in one call would make a single bad row a 500 for every
-	// dashboard — and the list is what the picker is built on, so the blast
-	// radius of one hand-edited row would be "nobody can open anything". A
-	// dashboard that cannot be rendered is still worth naming, so its id goes in
-	// `unreadable` rather than vanishing.
+	// A row at a time, so that a bad definition costs only its own entry.
 	out := make([]json.RawMessage, 0, len(rows))
 	unreadable := []int64{}
 	for _, row := range rows {
@@ -284,17 +260,10 @@ func (d *Dashboards) list(w http.ResponseWriter, r *http.Request) {
 		out = append(out, body)
 	}
 	writeJSON(w, http.StatusOK, struct {
-		Status string `json:"status"`
-		// A count, because a client that paginates later will want it and
-		// adding it afterwards is a breaking change for anyone who counted the
-		// array themselves. It counts what is in `dashboards`, not what is in
-		// the database — see `unreadable`.
+		Status     string            `json:"status"`
 		Count      int               `json:"count"`
 		Dashboards []json.RawMessage `json:"dashboards"`
-		// Unreadable names the rows whose definitions could not be spliced.
-		// Always present: a client should be able to tell "nothing is wrong"
-		// from "this field does not exist in your version".
-		Unreadable []int64 `json:"unreadable"`
+		Unreadable []int64           `json:"unreadable"`
 	}{"ok", len(out), out, unreadable})
 }
 
@@ -390,8 +359,6 @@ func (d *Dashboards) create(w http.ResponseWriter, r *http.Request) {
 		d.fail(w, r, "creating a dashboard", err)
 		return
 	}
-	// 201 with a Location header: a client that just created a dashboard needs
-	// its URL, and the id is not something it could have known.
 	w.Header().Set("Location", "/api/v1/dashboards/"+strconv.FormatInt(row.ID, 10))
 	d.writeDashboard(w, http.StatusCreated, row)
 }
@@ -427,8 +394,6 @@ func (d *Dashboards) delete(w http.ResponseWriter, r *http.Request) {
 		d.fail(w, r, "deleting a dashboard", err)
 		return
 	}
-	// 204: there is nothing left to describe, and a body saying so is a body
-	// every client has to decide whether to parse.
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -484,14 +449,8 @@ func (d *Dashboards) fail(w http.ResponseWriter, r *http.Request, what string, e
 	case errors.Is(err, meta.ErrNoDashboard):
 		writeError(w, http.StatusNotFound, err)
 	case errors.Is(err, meta.ErrDuplicateUID):
-		// 409: the uid is the caller's to choose and somebody already chose it.
-		// This is reachable on the import path docs/api.md advertises, so it
-		// keeps its message — which names the uid.
 		writeError(w, http.StatusConflict, err)
 	case errors.Is(err, meta.ErrProvisioned):
-		// 409 rather than 403: this is not about who the caller is, it is that
-		// the resource's state makes the write meaningless. The message says
-		// what to do instead — edit the file.
 		writeError(w, http.StatusConflict, fmt.Errorf(
 			"%w — edit the file it is provisioned from, or the next restart will undo this", err))
 	case errors.Is(err, dashboard.ErrInvalid):

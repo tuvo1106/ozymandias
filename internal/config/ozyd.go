@@ -50,14 +50,14 @@ type Log struct {
 	// Level is debug, info, warn or error.
 	Level string `yaml:"level"`
 	// Format is text (human-readable, for a terminal) or json (for anything
-	// that will be parsed — including ozymandias's own log pipeline from M4).
+	// that will be parsed — including ozymandias's own log pipeline).
 	Format string `yaml:"format"`
 }
 
 // SlogLevel returns Level as a slog.Level.
 func (l Log) SlogLevel() slog.Level {
 	var lv slog.Level
-	_ = lv.UnmarshalText([]byte(l.Level)) // validated already; info on error
+	_ = lv.UnmarshalText([]byte(l.Level))
 	return lv
 }
 
@@ -93,8 +93,8 @@ type Provisioning struct {
 // Storage configures the metric store.
 type Storage struct {
 	// MetricStore selects the engine: "tsdb" (the real one) or "naive" (the
-	// M1 SQLite reference implementation, kept as a differential-test oracle
-	// and an escape hatch).
+	// SQLite reference implementation, kept as a differential-test oracle and
+	// an escape hatch).
 	MetricStore string `yaml:"metric_store"`
 	// BlockRange is how much time one on-disk block covers. Larger blocks mean
 	// fewer files and better compression; smaller ones mean retention can free
@@ -214,10 +214,10 @@ func (t Traces) Validate() error {
 // Pipeline modes.
 const (
 	// PipelineDirect stores an intake request's contents before answering it:
-	// the pre-M7 path, kept for tests and for comparing against the queue.
+	// kept for tests and for comparing against the queue.
 	PipelineDirect = "direct"
 	// PipelineQueued makes the request durable in the queue and answers; the
-	// stores are fed from the queue by consumers (M7).
+	// stores are fed from the queue by consumers.
 	PipelineQueued = "queued"
 )
 
@@ -289,7 +289,7 @@ func (b Backup) Validate(dataDir string) error {
 	root, err1 := filepath.Abs(filepath.Clean(b.Root))
 	data, err2 := filepath.Abs(filepath.Clean(dataDir))
 	if err1 != nil || err2 != nil {
-		return nil // data_dir's own validation reports it
+		return nil
 	}
 	if root == data || strings.HasPrefix(root, data+string(filepath.Separator)) || strings.HasPrefix(data, root+string(filepath.Separator)) {
 		return fmt.Errorf("backup.root %q and data_dir %q must not contain one another", b.Root, dataDir)
@@ -514,8 +514,7 @@ func DefaultOzyd() Ozyd {
 		Log:     Log{Level: "info", Format: "text"},
 		Logs:    Logs{Retention: 7 * 24 * time.Hour},
 		Traces:  Traces{Retention: 7 * 24 * time.Hour},
-		// Queued since M7 PR 7 (ADR-0061): a 202 means "durable in the queue", not
-		// "queryable". Tests that mean direct pin it (internal/server's testConfig).
+		// A 202 means durable in the queue, not queryable (ADR-0061).
 		Pipeline: Pipeline{Mode: PipelineQueued},
 		Monitors: Monitors{
 			Enabled: true, Workers: 4, EventRetention: 30 * 24 * time.Hour,
@@ -527,11 +526,8 @@ func DefaultOzyd() Ozyd {
 			Retention:          15 * 24 * time.Hour,
 			MaxSeriesPerMetric: 10_000,
 			MaxBlockRange:      54 * time.Hour,
-			// On by default: agent batches are large and infrequent, so the
-			// fsync is amortized over thousands of samples, and the
-			// alternative is telling a client its data is safe before it is.
-			WALSyncOnAppend: true,
-			WALSyncInterval: 100 * time.Millisecond,
+			WALSyncOnAppend:    true,
+			WALSyncInterval:    100 * time.Millisecond,
 		},
 	}
 }

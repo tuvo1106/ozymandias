@@ -216,8 +216,7 @@ func (r *Registry) Snapshot() []Point {
 	}
 	r.mu.Unlock()
 
-	// Computed instruments run outside the lock: fn may be slow, and must
-	// be free to use the registry itself.
+	// Outside the lock: fn may use the registry.
 	for _, e := range funcs {
 		points = append(points, Point{Name: e.name, Type: TypeGauge, Tags: e.tags, Value: e.inst()})
 	}
@@ -293,7 +292,7 @@ func RegisterRuntime(r *Registry, tags ...string) {
 			case metrics.KindFloat64:
 				return s[0].Value.Float64()
 			}
-			return math.NaN() // unknown to this Go version: skipped by the reporter
+			return math.NaN()
 		}
 	}
 	r.GaugeFunc("ozy.runtime.goroutines", read("/sched/goroutines:goroutines"), tags...)

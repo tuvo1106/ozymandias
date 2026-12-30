@@ -81,16 +81,12 @@ func (c *Chunk) Appender() (*Appender, error) {
 	a := &Appender{c: c, leading: 0xff}
 	n := c.NumSamples()
 	if n == 0 {
-		// Even with nothing to resume, borrowed bytes have to be copied before
-		// the first write: an empty chunk read out of a block sits in a buffer
-		// whose spare capacity is somebody else's data — the record's trailing
-		// checksum, as it happens — and appending would write straight over it.
+		// Even an empty chunk's buffer may be borrowed, and appending would write over someone
+		// else's bytes.
 		c.own(headerLen)
 		return a, nil
 	}
-	// Resume: replay to recover the encoder state. The alternative — storing
-	// the state alongside the chunk — would be a second source of truth that
-	// can disagree with the bytes.
+	// Replay, to recover the encoder's state.
 	it := c.Iterator()
 	for it.Next() {
 	}
@@ -99,32 +95,12 @@ func (c *Chunk) Appender() (*Appender, error) {
 	}
 	a.t, a.v, a.delta = it.t, it.v, it.delta
 	a.leading, a.trailing = it.leading, it.trailing
-	// Restore the *bit* cursor, not just the byte one. FromBytes has no idea
-	// how much of the final byte is payload, and a writer that assumes a byte
-	// boundary would leave a hole of padding bits in the middle of the
-	// stream — which decodes as garbage from that sample on, silently.
-	//
-	// The reader's count is how many bits of stream[pos] it has *not* read. A
-	// full 8 means it never touched that byte, so the payload ends at pos-1
-	// and the writer needs a fresh byte; anything less means pos is the
-	// partially-filled byte the writer must continue in, and the unread bits
-	// are exactly the free ones.
-	//
-	// Keeping the byte at pos unconditionally, as this once did, appends a
-	// stray byte to every resumed chunk.
+	// count is how many bits of stream[pos] are unread, so 8 means it was never touched.
 	end, count := headerLen+it.br.pos, uint8(0)
 	if it.br.count != 8 {
 		end, count = end+1, it.br.count
 	}
-	// From here the appender writes into the chunk's buffer, so if that buffer
-	// is on loan it has to be replaced first. [FromBytes] does not copy: the
-	// bytes may be a block's file buffer, one day a mapped region, and writing
-	// past the truncation point would corrupt their data rather than ours.
-	//
-	// Owning the bytes also makes the shape of an old bug impossible rather
-	// than merely fixed: reslicing to end+1 panics outright when the backing
-	// array has no spare capacity, which is exactly what a chunk read from a
-	// block has.
+	// FromBytes does not copy: the buffer may be a block's.
 	a.c.own(end)
 	a.c.b.stream, a.c.b.count = a.c.b.stream[:end], count
 	return a, nil
@@ -213,7 +189,6 @@ func (a *Appender) writeDOD(dod int64) {
 			}
 			continue
 		}
-		// A signed value of n bits spans [-2^(n-1), 2^(n-1)-1].
 		if b.bits < 64 && (dod < -(1<<(b.bits-1)) || dod > (1<<(b.bits-1))-1) {
 			continue
 		}
@@ -237,7 +212,7 @@ func (a *Appender) writeValue(v float64) {
 
 	leading := uint8(bits.LeadingZeros64(x))
 	trailing := uint8(bits.TrailingZeros64(x))
-	// 5 bits hold at most 31, so clamp; the cost is a few wasted payload bits.
+	// 5 bits hold at most 31.
 	if leading >= 32 {
 		leading = 31
 	}
@@ -248,8 +223,7 @@ func (a *Appender) writeValue(v float64) {
 	}
 	a.c.b.writeBit(true)
 	a.c.b.writeBits(uint64(leading), 5)
-	// A window is 1..64 bits wide; 64 is written as 0 because 6 bits cannot
-	// hold 64. Width 0 cannot occur here: x != 0.
+	// 64 is written as 0: 6 bits cannot hold it.
 	sigbits := 64 - int(leading) - int(trailing)
 	a.c.b.writeBits(uint64(sigbits)&0x3f, 6)
 	a.c.b.writeBits(x>>trailing, sigbits)
@@ -360,7 +334,6 @@ func (it *Iterator) readDOD() (int64, bool) {
 		it.fail(err)
 		return 0, false
 	}
-	// Sign-extend: the payload is a two's-complement value of nbits.
 	if nbits < 64 && u&(1<<(nbits-1)) != 0 {
 		u |= ^uint64(0) << nbits
 	}
@@ -373,7 +346,7 @@ func (it *Iterator) readValue() bool {
 		return it.fail(err)
 	}
 	if !changed {
-		return true // identical to the previous value
+		return true
 	}
 	newWindow, err := it.br.readBit()
 	if err != nil {
@@ -395,7 +368,6 @@ func (it *Iterator) readValue() bool {
 		it.trailing = uint8(64 - leading - sigbits)
 	}
 	if it.leading == 0xff {
-		// A reuse bit before any window was established: corrupt input.
 		return it.fail(fmt.Errorf("chunkenc: value window reused before it was set"))
 	}
 	sigbits := 64 - int(it.leading) - int(it.trailing)

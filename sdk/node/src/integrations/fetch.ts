@@ -82,7 +82,7 @@ function startClientSpan(input: unknown, init: RequestInit | undefined): { span:
   if (!tracer.scope().active()) return null;
   const { method, url } = describe(input, init);
   const host = url?.host ?? "unknown";
-  // The query and credentials are dropped: they carry secrets and ids.
+  // The query and credentials carry secrets and ids.
   const clean = url ? `${url.protocol}//${url.host}${url.pathname}` : "";
   const span = tracer.startSpan("http.client", {
     resource: `${method} ${host}`,
@@ -157,7 +157,6 @@ export function instrumentFetch(opts: InstrumentFetchOptions = {}): void {
     const existing = meta();
     if (existing) {
       existing.active = true;
-      // Put our wrapper back if unpatch() removed it and nothing else replaced it.
       if (globalThis.fetch === existing.original) globalThis.fetch = existing.wrapper;
       return;
     }

@@ -33,8 +33,7 @@ type store struct {
 // add puts weight into bucket k, growing or collapsing as needed.
 func (s *store) add(k int, weight float64) {
 	s.grow(k)
-	// grow may have collapsed k itself into the floor bucket, so the index is
-	// recomputed rather than remembered.
+	// grow may have collapsed k into the floor bucket.
 	i := k - s.offset
 	if i < 0 {
 		i = 0
@@ -68,26 +67,12 @@ func (s *store) grow(k int) {
 // to fold existing counts, because only it moves the floor upwards.
 func (s *store) growLow(k int) {
 	if len(s.counts) == MaxBins {
-		// Already as wide as it is allowed to be, so the floor cannot move
-		// down: k folds into it, which add does when it clamps the index.
-		// Falling through would compute a new floor equal to the current one
-		// and copy every bucket to the offset it already has — MaxBins of
-		// them, once per observation, on a falling stream.
+		// At MaxBins the floor cannot move, and going on would copy every bucket onto itself.
 		return
 	}
-	need := s.offset + len(s.counts) - k // buckets needed to cover [k, top]
+	need := s.offset + len(s.counts) - k
 	if need <= MaxBins {
-		// Grow past k, geometrically, for the reason growHigh keeps spare
-		// capacity: a falling stream lands below the floor over and over, and
-		// extending to exactly k each time copies the whole store on every
-		// observation. A slice cannot hold spare capacity at its *front*, so
-		// the headroom here is length rather than capacity — leading empty
-		// buckets, which every walk skips and every encoding omits.
-		//
-		// Capped at MaxBins so the padding can never bring a collapse
-		// forward. It could not lose data if it did — both collapses anchor
-		// the new floor to the top of the store, which padding does not move
-		// — but it would cost memory for buckets nothing asked for.
+		// Geometric, or a falling stream copies the whole store on every observation.
 		want := min(max(need, 2*len(s.counts)), MaxBins)
 		newOffset := s.offset + len(s.counts) - want
 		grown := make([]float64, want)
@@ -95,10 +80,7 @@ func (s *store) growLow(k int) {
 		s.counts, s.offset = grown, newOffset
 		return
 	}
-	// Keep the top MaxBins buckets. Nothing already held falls off the bottom,
-	// and it cannot: the store is never wider than MaxBins, so the new floor
-	// always sits at or below the current offset. The only thing landing below
-	// the floor is k itself, which add folds in when it clamps the index.
+	// Only k can land below the new floor, and add folds it in.
 	newOffset := s.offset + len(s.counts) - MaxBins
 	grown := make([]float64, MaxBins)
 	copy(grown[s.offset-newOffset:], s.counts)
@@ -110,10 +92,7 @@ func (s *store) growLow(k int) {
 func (s *store) growHigh(k int) {
 	want := k - s.offset + 1
 	if want <= MaxBins {
-		// Spare capacity, not just the length asked for: a rising stream of
-		// values lands in a new top bucket again and again, and growing by one
-		// slot each time would copy the whole store every few observations.
-		// Length stays exact, so the collapse arithmetic below is unaffected.
+		// Spare capacity: a rising stream lands in a new top bucket again and again.
 		if want <= cap(s.counts) {
 			s.counts = s.counts[:want]
 			return

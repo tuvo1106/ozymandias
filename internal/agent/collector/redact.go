@@ -75,8 +75,7 @@ func RedactURLError(err error) error {
 // the log says which URL failed — redacted like the rest.
 func RequestError(shown string, err error) error {
 	err = RedactURLError(err)
-	// The outermost error only: a *url.Error deeper in the chain is inside
-	// some other message, which cannot be unwrapped around it.
+	// Outermost only: an inner *url.Error cannot be unwrapped out of the message around it.
 	if ue, ok := err.(*url.Error); ok && ue.URL == shown { //nolint:errorlint // outermost only, on purpose
 		return ue.Err
 	}

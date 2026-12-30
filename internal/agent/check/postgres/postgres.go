@@ -140,11 +140,8 @@ func (c *Collector) Collect(ctx context.Context, emit collector.Emit) error {
 		return fmt.Errorf("connecting to %s:%d: %w", c.cfg.Host, c.cfg.Port, err)
 	}
 	defer func() {
-		// Close sends Terminate even when the run's deadline has passed
-		// (a run that timed out still says goodbye), so it gets a context
-		// of its own — but a bounded one. Unbounded, a stalled server or a
-		// full send buffer would block the write forever: the run would
-		// never return, and the instance's goroutine would run no more.
+		// Terminate goes out even after the run's deadline, but bounded: a stalled server would
+		// block it forever.
 		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.closeWait)
 		defer cancel()
 		_ = cn.Close(cctx)

@@ -68,12 +68,7 @@ func New(alpha float64) *Sketch {
 	}
 	gamma := (1 + alpha) / (1 - alpha)
 	if gamma <= 1 {
-		// Below roughly 1e-16, (1+a)/(1-a) rounds to exactly 1: log γ is zero,
-		// every value maps to the same bucket, and the index arithmetic
-		// divides by zero. NewWithGamma rejects such a γ off the wire; an α
-		// that derives one is the same programming error as an α outside
-		// (0, 1), and is worth saying so rather than returning a sketch that
-		// answers 1 for everything.
+		// log γ would be zero, and the index arithmetic divides by it.
 		panic(fmt.Sprintf("sketch: alpha %v is too small to represent — gamma rounds to 1", alpha))
 	}
 	return &Sketch{
@@ -155,10 +150,7 @@ func (s *Sketch) AddWithCount(v float64, weight float64) error {
 // middle.
 func (s *Sketch) index(v float64) int {
 	k := math.Ceil(math.Log(v) * s.invLogGamma)
-	// A subnormal or an astronomically large value produces an index that no
-	// realistic store spans; clamping keeps the int conversion defined and
-	// costs only the separability of values nothing measures. The value is
-	// still counted, and still in count, sum and min/max.
+	// Keeps the int conversion defined.
 	if k < math.MinInt32 {
 		return math.MinInt32
 	}
@@ -245,9 +237,7 @@ func (s *Sketch) Quantile(q float64) (float64, error) {
 	if s.count == 0 {
 		return math.NaN(), nil
 	}
-	// The extremes are tracked exactly, so answer them exactly rather than
-	// from a bucket. This is also what makes a single-observation sketch
-	// return that observation for every q.
+	// The extremes are tracked exactly.
 	if q == 0 {
 		return s.min, nil
 	}
@@ -256,18 +246,12 @@ func (s *Sketch) Quantile(q float64) (float64, error) {
 	}
 
 	rank := q * (s.count - 1)
-	// A sampled metric reports 1/rate per observation, so a sketch can hold a
-	// total count below 1 — and then q*(count-1) is negative. Rank zero is the
-	// right answer there: the first value in ascending order. Left negative it
-	// makes the *first* `seen > rank` comparison true whatever it is testing,
-	// including the zeros branch below on a sketch holding no zero at all.
+	// Sampled counts can total less than 1, which makes the rank negative.
 	if rank < 0 {
 		rank = 0
 	}
 
-	// Negatives first, from most negative to least: the negative store indexes
-	// |v|, so a *larger* index is a *smaller* value and the walk is
-	// descending.
+	// The negative store indexes |v|: a larger index is a smaller value.
 	var seen float64
 	var found float64
 	var ok bool
@@ -296,9 +280,7 @@ func (s *Sketch) Quantile(q float64) (float64, error) {
 	if ok {
 		return clampToRange(found, s.min, s.max), nil
 	}
-	// Floating-point accumulation can leave the running total a hair under
-	// rank at the very top. The answer there is the largest value, which is
-	// tracked exactly.
+	// Rounding can leave the total a hair under rank.
 	return s.max, nil
 }
 

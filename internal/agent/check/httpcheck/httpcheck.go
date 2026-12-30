@@ -77,7 +77,7 @@ func New(inst collector.Instance) (collector.Collector, error) {
 	if err != nil {
 		return nil, err
 	}
-	c.tags = inst.TargetTags(c.tags...) // the url holds the address
+	c.tags = inst.TargetTags(c.tags...)
 	return c, nil
 }
 
@@ -120,16 +120,11 @@ func build(cfg Config, clk clock.Clock, tlsBase *tls.Config) (*Check, error) {
 	tr := &http.Transport{
 		Proxy:           http.ProxyFromEnvironment,
 		TLSClientConfig: tc,
-		// A fresh connection each run: a check that reused one would
-		// measure a request, not what a new client waits for, and would
-		// not notice a listener that stopped accepting.
+		// A reused connection would hide a listener that stopped accepting.
 		DisableKeepAlives: true,
 	}
 	follow := cfg.FollowRedirects == nil || *cfg.FollowRedirects
 	c.client = &http.Client{Transport: tr, CheckRedirect: func(req *http.Request, via []*http.Request) error {
-		// Record that the request left the configured URL: a certificate
-		// failure after this is the redirect target's, not the configured
-		// host's (see Collect).
 		if hops, ok := req.Context().Value(hopsKey{}).(*int); ok {
 			*hops = len(via)
 		}
@@ -172,16 +167,14 @@ func (c *Check) Collect(ctx context.Context, emit collector.Emit) error {
 
 	ctx, cancel := context.WithTimeout(ctx, c.cfg.Timeout)
 	defer cancel()
-	hops := new(int) // redirects followed; CheckRedirect counts them
+	hops := new(int)
 	ctx = context.WithValue(ctx, hopsKey{}, hops)
 	req, err := http.NewRequestWithContext(ctx, c.cfg.Method, c.cfg.URL, nil)
 	if err != nil {
 		return down(0, fmt.Errorf("%s: %w", c.shown, collector.RequestError(c.shown, err)))
 	}
 	for k, v := range c.cfg.Headers {
-		// net/http sends req.Host, never a Host header, so the override has
-		// to go there. Header names are case-insensitive and YAML keys are
-		// whatever was typed: host, HOST and Host all mean it.
+		// net/http ignores a Host header; it sends req.Host.
 		if http.CanonicalHeaderKey(k) == "Host" {
 			req.Host = v
 			continue
@@ -191,18 +184,10 @@ func (c *Check) Collect(ctx context.Context, emit collector.Emit) error {
 	start := c.clock.Now()
 	resp, err := c.client.Do(req)
 	if err != nil {
-		// The failing request is the configured URL's, not a redirect
-		// target's, when no redirect was followed: days_left below is the
-		// configured host's certificate. Counted, not compared: the URL a
-		// *url.Error carries has its password masked and is in canonical
-		// form, so it rarely equals the configured text.
+		// Counted, not compared: the URL in a *url.Error is masked and canonical.
 		firstHop := *hops == 0
 		err = fmt.Errorf("%s: %w", c.shown, collector.RequestError(c.shown, err))
-		// A certificate that fails verification (expired, untrusted, for
-		// another name) is a server that answered the handshake, not one
-		// nobody could reach. And days_left is the metric meant to catch
-		// an expiring certificate: it must keep reporting, below zero once
-		// expired, rather than go silent the moment it matters.
+		// days_left must keep reporting once the certificate has expired.
 		var bad *tls.CertificateVerificationError
 		if errors.As(err, &bad) {
 			if firstHop && len(bad.UnverifiedCertificates) > 0 {
@@ -216,17 +201,11 @@ func (c *Check) Collect(ctx context.Context, emit collector.Emit) error {
 	body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxBody))
 	elapsed := c.clock.Now().Sub(start)
 
-	// The server accepted the connection and answered: can_connect is 1
-	// even when the body then fails (a stall past the timeout, a reset
-	// mid-body). Reporting 0 would chart a server that answered as one
-	// nobody could reach; up says the check failed.
+	// It answered, even if the body then fails.
 	gauge("network.http.can_connect", 1)
 	gauge("network.http.response_time", elapsed.Seconds())
 	gauge("network.http.status_code", float64(resp.StatusCode))
-	// days_left is tagged with the configured URL, so it is that host's
-	// certificate: after redirects, the first response's, not the last's
-	// (an old host 301ing to a new one would otherwise report the new
-	// host's 80 days while its own certificate expires).
+	// days_left is the configured host's certificate, not the redirect target's.
 	first := resp
 	for first.Request != nil && first.Request.Response != nil {
 		first = first.Request.Response

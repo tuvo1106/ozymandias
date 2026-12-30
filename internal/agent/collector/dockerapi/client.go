@@ -108,24 +108,17 @@ func New(opts Options) *Client {
 	}
 	socket := opts.Socket
 	tr := &http.Transport{
-		// The URL's host is ignored: every connection goes to the socket.
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			var d net.Dialer
 			return d.DialContext(ctx, "unix", socket)
 		},
-		// Every connection goes to one "host", and MaxIdleConns caps the
-		// whole transport, so the two are the same number.
 		MaxIdleConns:        opts.MaxIdleConns,
 		MaxIdleConnsPerHost: opts.MaxIdleConns,
-		// The event stream has no deadline (it is meant to stay open), so
-		// this is what bounds a daemon that accepts the connection and never
-		// answers: the watcher gets an error and reconnects, rather than
-		// waiting on the socket until shutdown.
+		// Bounds a daemon that accepts and never answers; the event stream has no deadline.
 		ResponseHeaderTimeout: opts.Timeout,
 		IdleConnTimeout:       90 * time.Second,
 	}
-	// No http.Client.Timeout: it would also cut the event stream. Each
-	// non-streaming call gets a context deadline instead.
+	// No http.Client.Timeout: it would cut the event stream.
 	return &Client{http: &http.Client{Transport: tr}, timeout: opts.Timeout, maxBody: opts.MaxBodyBytes}
 }
 
@@ -155,9 +148,7 @@ func (c *Client) Stats(ctx context.Context, id string) (Stats, error) {
 	q := url.Values{"stream": {"false"}, "one-shot": {"true"}}
 	err := c.getJSON(ctx, "/containers/"+url.PathEscape(id)+"/stats", q, &s)
 	if errors.Is(err, errEmptyBody) {
-		// A container that stops while the daemon takes its second CPU
-		// sample can get a 200 with no body at all rather than zeros. Same
-		// race, same answer: an unsampled Stats, not an error.
+		// A container that stops mid-sample can answer 200 with no body.
 		return Stats{}, nil
 	}
 	return s, err
@@ -191,7 +182,7 @@ func (c *Client) Now(ctx context.Context) (time.Time, error) {
 		return time.Time{}, fmt.Errorf("dockerapi: GET /_ping: %w", err)
 	}
 	defer func() {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1024)) // "OK": lets the connection be reused
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1024))
 		_ = resp.Body.Close()
 	}()
 	if resp.StatusCode != http.StatusOK {
@@ -256,9 +247,7 @@ func (c *Client) Events(ctx context.Context, since time.Time, fn func(Event) err
 			if cerr := ctx.Err(); cerr != nil {
 				return cerr
 			}
-			// A daemon that exits mid-stream cuts the chunked body short:
-			// io.ErrUnexpectedEOF, not io.EOF. Both are the stream ending,
-			// which a restart does routinely and the watcher retries quietly.
+			// A daemon that exits mid-stream gives ErrUnexpectedEOF.
 			if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 				return ErrStreamClosed
 			}

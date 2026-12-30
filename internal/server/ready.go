@@ -125,9 +125,7 @@ const (
 // reason for each failing check. The body says which, because "not ready" with
 // no reason sends an operator to the logs to find out what the endpoint knew.
 func (r *readiness) ServeHTTP(w http.ResponseWriter, req *http.Request) {
-	// /readyz is public so that a balancer can poll it. A failure's reason can name
-	// paths under data_dir, so with auth on only this host gets the reason; anyone
-	// else gets "failed", and the reason is in the log.
+	// /readyz is public, and a reason can name paths under data_dir.
 	detail := !r.s.cfg.Auth.Enabled || fromLoopback(req)
 	out := map[string]string{}
 	ready := true

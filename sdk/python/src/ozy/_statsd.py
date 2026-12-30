@@ -162,7 +162,7 @@ class StatsdClient:
     # --- lifecycle ------------------------------------------------------------
 
     def _reset_runtime_state(self) -> None:
-        # Everything that must be fresh after construction and after fork().
+        # Everything that must be fresh after a fork().
         self._lock = threading.Lock()
         self._send_lock = threading.Lock()
         self._wake = threading.Event()
@@ -206,9 +206,7 @@ class StatsdClient:
         self._register_process_hooks()
 
     def _register_process_hooks(self) -> None:
-        # Once per client, and only once it is enabled: a disabled SDK must
-        # leave no trace in the process. Both hooks hold a weak reference so
-        # a discarded client (common in tests) can still be collected.
+        # Weak references, so that a discarded client can be collected.
         if self._hooks_registered:
             return
         self._hooks_registered = True
@@ -228,13 +226,12 @@ class StatsdClient:
         os.register_at_fork(after_in_child=after_fork_in_child)
 
     def _after_fork_in_child(self) -> None:
-        # The parent's thread does not exist here, its locks may be held
-        # forever, and its buffered messages are the parent's to send.
+        # After a fork the parent's locks may be held for ever, and its messages are its own to
+        # send.
         transport = self._transport
         self._reset_runtime_state()
         if transport is not None:
-            # The fd is a copy of the parent's; closing it here does not
-            # affect the parent. A fresh socket is opened on the next send.
+            # The fd is a copy of the parent's.
             transport.close()
 
     @_safe
@@ -249,8 +246,7 @@ class StatsdClient:
             transport, self._transport = self._transport, None
             if transport is None:
                 return
-            # Disabling and draining under one lock hold means no message can
-            # slip into the buffer after the final drain and be lost silently.
+            # One lock hold, so that nothing slips in after the final drain.
             batches = self._take_batches_locked(include_buffer=True)
         self._stop.set()
         self._wake.set()
@@ -265,8 +261,6 @@ class StatsdClient:
     # --- sending --------------------------------------------------------------
 
     def _count(self, *, sent: int = 0, packets: int = 0, dropped: int = 0, errors: int = 0) -> None:
-        # `x += n` on an attribute is a read-modify-write that another thread
-        # can interleave with, so counters are updated under the buffer lock.
         with self._lock:
             self._sent += sent
             self._packets += packets
@@ -283,7 +277,7 @@ class StatsdClient:
         with self._lock:
             if self._transport is None:
                 return
-            # +1 for the "\n" separator between messages in a datagram.
+            # +1 for the separator.
             if self._buffer and self._buffer_size + 1 + data_size > self._config.max_payload:
                 self._push_pending_locked()
             if self._buffer:
@@ -310,11 +304,7 @@ class StatsdClient:
     def _ensure_thread_locked(self) -> None:
         if self._thread is not None and self._thread.is_alive():
             return
-        # A weak reference, not the bound method: a running Thread holds its
-        # target for as long as it lives, so `target=self._run_flusher` would
-        # keep a discarded client — and its socket — alive until the process
-        # exits, which is exactly what the weakrefs in _register_process_hooks
-        # exist to avoid.
+        # Weak: a running thread holds its target.
         self._thread = threading.Thread(
             target=_run_flusher,
             args=(weakref.ref(self), self._stop, self._wake, self._config.flush_interval),
@@ -327,8 +317,7 @@ class StatsdClient:
         batches = list(self._pending)
         self._pending.clear()
         if include_buffer and self._buffer:
-            # Straight into the batch, not via the bounded queue: draining
-            # must never evict.
+            # Not via the bounded queue: draining must never evict.
             batches.append(self._take_buffer_locked())
         return batches
 
@@ -340,8 +329,7 @@ class StatsdClient:
             self._send_batches(transport, batches)
 
     def _send_batches(self, transport: UdpTransport, batches: list[tuple[bytes, int]]) -> None:
-        # I/O happens outside the buffer lock so callers keep enqueueing
-        # while a datagram is in flight.
+        # Outside the lock, so that callers keep enqueueing.
         if not batches:
             return
         with self._send_lock:
@@ -349,12 +337,8 @@ class StatsdClient:
                 try:
                     transport.send(payload)
                 except Exception as exc:
-                    # Deliberately broader than OSError. Whatever goes wrong,
-                    # the invariants callers rely on are the same: these
-                    # messages are counted dropped, and the remaining batches
-                    # still get their turn. An escape here would abandon up to
-                    # 63 more batches, leave `dropped` understating the loss,
-                    # and — from close() — skip closing the socket.
+                    # Broader than OSError: an escape would abandon the other batches and leave the
+                    # socket open.
                     self._count(dropped=count)
                     self._count_error(f"send to {self._config.agent_host} failed: {exc}")
                     continue
@@ -661,10 +645,7 @@ def _run_flusher(
     wake: threading.Event,
     interval: float,
 ) -> None:
-    # Everything this loop needs is passed in rather than read back off the
-    # client, so a flusher left over from before a configure() can never act
-    # on the new state. The client itself is reached through a weak reference
-    # and released before each wait, so the thread never keeps it alive.
+    # Everything is passed in: a thread from before a configure() must not act on new state.
     while not stop.is_set():
         woken = wake.wait(interval)
         if stop.is_set():
@@ -675,8 +656,6 @@ def _run_flusher(
         try:
             if woken:
                 wake.clear()
-                # A buffer filled up: send the full payloads only, and let the
-                # fresh buffer keep filling.
                 client._flush(include_buffer=False)
             else:
                 client._flush(include_buffer=True)

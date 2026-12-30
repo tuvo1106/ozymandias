@@ -423,10 +423,7 @@ func (p *parser) sample(line string, lineNo int) error {
 		ts = &pendingTS{raw: raw, line: lineNo, col: tsCol}
 		sc.spaces()
 	}
-	// An exemplar (`# {trace_id="…"} 0.3`) is OpenMetrics' pointer from a
-	// bucket to one traced request. Nothing here consumes it, so it is
-	// skipped rather than validated: a malformed exemplar should not cost
-	// the counters on the same line.
+	// A malformed exemplar must not cost the counters on its line.
 	if !sc.done() && sc.peek() != '#' {
 		return sc.errf(fmt.Sprintf("unexpected %q after the value", sc.rest()))
 	}
@@ -444,10 +441,10 @@ func (p *parser) sample(line string, lineNo int) error {
 // labels parses `{name="value",…}`, allowing the trailing comma both
 // formats' reference parsers accept.
 func (p *parser) labels(sc *scanner) ([]Label, error) {
-	sc.pos++ // '{'
+	sc.pos++
 	var (
 		out   []Label
-		names []string // every label written, empty ones too, for duplicates
+		names []string
 	)
 	for {
 		sc.spaces()
@@ -480,9 +477,7 @@ func (p *parser) labels(sc *scanner) ([]Label, error) {
 		if err != nil {
 			return nil, err
 		}
-		// An empty value is no label: the exposition formats say so, and
-		// Prometheus drops it. Kept, {path=""} and no path at all would be
-		// two series, and the empty one a "path:" tag of nothing.
+		// The exposition formats say that an empty value is no label.
 		if val != "" {
 			out = append(out, Label{Name: p.str(name), Value: val})
 		}
@@ -647,7 +642,6 @@ func (sc *scanner) quoted(max int) (string, error) {
 		c := sc.s[sc.pos]
 		switch c {
 		case '"':
-			// Checked before copying, so an oversized value costs nothing.
 			n := sc.pos - start
 			if b != nil {
 				n = b.Len()

@@ -54,9 +54,7 @@ func (b Bin) MarshalJSON() ([]byte, error) {
 			out = append(out, ',')
 		}
 		if math.IsNaN(v) || math.IsInf(v, 0) {
-			// A null bound means "past what a float64 can say", and it is reachable: γ^k
-			// overflows above index ≈35490 at the default accuracy, and the wire format
-			// accepts any index within ±2^31. [Bin.UnmarshalJSON] accepts the null.
+			// γ^k overflows a float64 above index 35490.
 			out = append(out, "null"...)
 			continue
 		}
@@ -120,15 +118,12 @@ type DistBucket struct {
 
 // jsonFloat is a float64 that leaves as null when it is not finite.
 //
-// It exists because of a bug this endpoint shipped with for exactly one review
-// cycle: an empty sketch reports min as +Inf and max as -Inf — its sentinels —
-// and the intake stores count-0 buckets deliberately. encoding/json refuses a
-// non-finite float, so one such bucket anywhere in the window made json.Marshal
-// of the *whole* response fail, and the reader got a 500 instead of a heatmap.
+// An empty sketch reports min as +Inf and max as -Inf — its sentinels — and the
+// intake stores count-0 buckets deliberately. encoding/json refuses a
+// non-finite float, so one such value would make json.Marshal of the *whole*
+// response fail: a 500 instead of a heatmap.
 //
-// A count-0 bucket is now skipped, which is the real fix; this is the guard
-// behind it. "It cannot happen because of what is upstream" is what the previous
-// comment on [Bin.MarshalJSON] said, and it was wrong too.
+// Count-0 buckets are skipped; this is the guard behind that.
 type jsonFloat float64
 
 // MarshalJSON writes the number, or null when it is not finite.
@@ -237,10 +232,7 @@ func (e *Evaluator) Distribution(ctx context.Context, req Request) (Distribution
 			Buckets: make([]DistBucket, 0, g.n),
 		}
 		for i, sk := range sg.buckets {
-			// A bucket with no observations is an empty bucket, whatever the
-			// reason it exists. The store keeps count-0 sketches, whose min is +Inf,
-			// and encoding/json refuses that for the whole response. There is
-			// nothing to draw either way — see [DistSeries.Buckets].
+			// The store keeps count-0 sketches, whose +Inf min does not encode.
 			if sk == nil || sk.Count() == 0 {
 				continue
 			}
@@ -275,19 +267,7 @@ func distQuery(n metricql.Node) (*metricql.Query, error) {
 	if q.Agg != metricql.Dist {
 		return nil, badf("%s asks for a number, not a distribution: write `dist:%s{…}` here, or send this query to /api/v1/query", q, q.Metric)
 	}
-	// Modifiers are refused rather than ignored.
-	//
-	// Every one of them describes something done to a *line*: `.as_rate()`
-	// divides by the interval, `.fill()` invents the buckets nothing reported,
-	// `.rollup()` names how samples reduce into a bucket. A distribution has no
-	// line to do any of that to — merging is the only reduction it has — so this
-	// path would have applied none of them. It did exactly that for one review
-	// cycle: `dist:lat{*}.as_rate()` was accepted, ignored, and not even
-	// warned about, which is the thing internal/query/metricql/eval/modifier.go
-	// argues against in its own first paragraph.
-	//
-	// The bucket width is the one thing somebody might really have meant, and it
-	// has a spelling that works: the `interval` parameter.
+	// Refused rather than ignored: a distribution has no line to modify.
 	if len(q.Modifiers) > 0 {
 		return nil, badf(
 			"%s: a distribution has no line to modify, so `.%s` would be ignored — merging is its only reduction, and the bucket width is the `interval` parameter",
