@@ -14,11 +14,9 @@ every ``flush_interval``, or as soon as it is full.
 
 from __future__ import annotations
 
-import atexit
 import functools
 import inspect
 import logging
-import os
 import random as _random
 import threading
 import time
@@ -31,6 +29,7 @@ from typing import Any, ParamSpec, TypeVar, cast
 
 from ._config import Config
 from ._format import format_line, format_number, plain_text, sanitize_tag
+from ._process import register_process_hooks
 from ._transport import Resolver, SocketFactory, UdpTransport
 
 MAX_PENDING_PAYLOADS = 64
@@ -156,27 +155,9 @@ class StatsdClient:
             resolver=self._resolver,
             socket_factory=self._socket_factory,
         )
-        self._register_process_hooks()
-
-    def _register_process_hooks(self) -> None:
-        # Weak references, so that a discarded client can be collected.
-        if self._hooks_registered:
-            return
-        self._hooks_registered = True
-        ref = weakref.ref(self)
-
-        def at_exit() -> None:
-            client = ref()
-            if client is not None:
-                client.close()
-
-        def after_fork_in_child() -> None:
-            client = ref()
-            if client is not None:
-                client._after_fork_in_child()
-
-        atexit.register(at_exit)
-        os.register_at_fork(after_in_child=after_fork_in_child)
+        if not self._hooks_registered:
+            self._hooks_registered = True
+            register_process_hooks(self)
 
     def _after_fork_in_child(self) -> None:
         # After a fork the parent's locks may be held for ever, and its messages are its own to

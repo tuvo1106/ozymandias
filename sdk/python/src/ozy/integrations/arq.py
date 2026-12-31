@@ -21,7 +21,7 @@ from collections.abc import Callable
 from typing import Any
 
 from .. import tracer as _tracer
-from .._tracer import NOOP_SPAN
+from .._span import NOOP_SPAN
 from .._tracing import Context
 from . import register_integration
 from ._patching import PatchSet, active_span

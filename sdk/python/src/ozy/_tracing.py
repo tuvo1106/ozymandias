@@ -1,10 +1,8 @@
 """Pure helpers shared by the tracer and its integrations: ids, sampling, paths, propagation.
 
-Everything here is a pure function of its arguments (no clock, no state), which is
-what lets the shared vector files in ``pkg/wire/testdata/traces/`` pin it from all
-three languages. Where a rule has a Go twin (``pkg/wire/traces.go``) the twin is named
-in the docstring; changing one without the other makes services disagree about a
-trace, which nothing at runtime would reveal.
+Each has a Go twin in ``pkg/wire/traces.go`` and shares its test vectors
+(``pkg/wire/testdata/traces/``): change one alone and services disagree about a trace, which nothing
+at runtime would reveal.
 """
 
 from __future__ import annotations
@@ -65,11 +63,7 @@ _HAS_DIGIT = re.compile(r"[0-9]")
 
 @dataclass(frozen=True, slots=True)
 class Context:
-    """The part of a span another span needs in order to become its child.
-
-    This is what crosses a process boundary (headers, job kwargs): three values,
-    no span object, so it can be compared (``extract(inject(ctx)) == ctx``) and
-    cannot carry anything the receiver has to trust beyond its shape.
+    """What a span needs to become another's child, here or in another process.
 
     Attributes:
         trace_id: 32 lowercase hex characters.
@@ -86,11 +80,8 @@ class Context:
 def sample_keep(trace_id: str, rate: float) -> bool:
     """The head-sampling decision: a pure function of ``(trace_id, rate)``.
 
-    ``keep == (low64(trace_id) * 1111111111111111111 mod 2**64) < rate * 2**64``.
-    Every service in a trace computes the same answer without talking to the
-    others, and a downstream service inherits the decision anyway. ``rate * 2**64``
-    is exact in a double (a power-of-two scaling), so Python ``int``, Node
-    ``BigInt`` and Go ``uint64`` agree bit for bit (twin: ``wire.SampleKeep``).
+    ``keep == (low64(trace_id) * 1111111111111111111 mod 2**64) < rate * 2**64``, so every service
+    in a trace gets the same answer (twin: ``wire.SampleKeep``).
     """
     if not rate > 0:  # also NaN
         return False
@@ -116,11 +107,9 @@ def _is_id_segment(segment: str) -> bool:
 def normalize_path(path: str) -> str:
     """Turn a URL path into a low-cardinality route resource (twin: ``wire.NormalizePath``).
 
-    A segment that is all digits, a UUID, hex of 12 or more characters, or
-    nanoid-like (16 or more of ``[A-Za-z0-9_-]`` containing a digit) becomes
-    ``:id``; the query string and fragment are dropped; at most 8 segments are
-    kept. It is the fallback for a request no route matched: the route pattern,
-    when the framework knows one, is always better than a guess.
+    A segment that looks like an id becomes ``:id``: all digits, a UUID, 12 or more hex characters,
+    or 16 or more of ``[A-Za-z0-9_-]`` with a digit. The query string and fragment are dropped, and
+    at most 8 segments kept. For a request that no route matched; a route pattern is better.
     """
     for i, ch in enumerate(path):
         if ch in "?#":
@@ -152,11 +141,8 @@ def _valid_id(value: str, length: int) -> bool:
 def parse_propagation(trace_id: Any, parent_id: Any, priority: Any = None) -> Context | None:
     """Read the three propagation values; ``None`` for anything malformed.
 
-    Twin: ``wire.ParsePropagation``. Garbage never yields a context and never
-    raises: the receiver starts a fresh trace instead of continuing a corrupt
-    one. Uppercase hex is accepted and lowered; a missing priority means "keep"
-    (1); a priority outside -1..2 is malformed. Values may be ``str`` or
-    ``bytes`` (ASGI headers are bytes).
+    Uppercase hex is lowered, and a missing priority means keep (1). Values may be ``str`` or
+    ``bytes`` (twin: ``wire.ParsePropagation``). Never raises.
     """
     tid, pid = _text(trace_id), _text(parent_id)
     if tid is None or pid is None:

@@ -1,22 +1,9 @@
-"""Redis: one ``redis.command`` span per command or pipeline, named by the command only.
+"""Redis: one ``redis.command`` span per command or pipeline, sync and ``redis.asyncio``.
 
-Mental model
-------------
-Every ``redis-py`` call funnels through ``execute_command`` (and a pipeline through its
-``execute``), so wrapping those two methods on the client classes sees all of them,
-sync and ``redis.asyncio``, with no change to application code.
-
-What is recorded: the span is type ``cache``, the **resource is the command name**
-(``GET``, ``HSET``) and nothing else. Keys and arguments are never read into the
-span: a key is user data often enough (``session:<token>``, ``user:<email>``) that
-"keys are fine" is a leak waiting to happen, and the command name already says what
-kind of work it was. A pipeline is one span, resource ``PIPELINE``, with the metric
-``redis.pipeline.commands``. A failure records the exception *type* only: redis error
-messages quote arguments (``unknown command 'x', with args beginning with: ...``).
-
-Only inside a trace, like every client integration: a command with no active span is
-not traced, because a root span would count as a service entry in the agent's statistics.
-This includes arq's own polling of its queue, which runs outside any request.
+* **Only the command's name is recorded.** Keys are user data often enough (``session:<token>``).
+  An error keeps its *type* only, because Redis messages quote the arguments.
+* **Only inside a trace**: a root span would count as a request in the agent's statistics. That
+  leaves out arq's polling of its queue.
 """
 
 from __future__ import annotations
@@ -36,7 +23,6 @@ _MAX_COMMAND_CHARS = 32
 
 
 def _command_name(args: tuple[Any, ...]) -> str:
-    """The command's name, upper-cased: the only part of the call that is recorded."""
     try:
         first = args[0]
         if isinstance(first, bytes | bytearray):

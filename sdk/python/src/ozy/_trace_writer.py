@@ -17,7 +17,6 @@ from __future__ import annotations
 import http.client
 import json
 import logging
-import os
 import threading
 import time
 from collections import deque
@@ -74,7 +73,6 @@ class TraceWriter:
         self._flush_chunks = flush_chunks
         self._max_queue = max_queue
         self._timeout = timeout
-        self._pid = os.getpid()
         self._reset_runtime_state()
         self.chunks_sent = 0
         self.chunks_dropped = 0
@@ -88,8 +86,6 @@ class TraceWriter:
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         self._wake = threading.Event()
-
-    # -- producer side (any thread) ------------------------------------------------
 
     def submit(self, chunk: Chunk) -> None:
         """Queue one chunk; never blocks on the network and never raises."""
@@ -129,8 +125,6 @@ class TraceWriter:
     def queued(self) -> int:
         """Chunks waiting to be sent."""
         return len(self._queue)
-
-    # -- flusher side --------------------------------------------------------------
 
     def _run(self, stop: threading.Event, wake: threading.Event) -> None:
         # Arguments, not attributes: a thread from before a fork or a close() must not act on new
@@ -223,15 +217,8 @@ class TraceWriter:
         except (ValueError, AttributeError):
             pass  # a body we cannot read costs us the new rates, not the trace
 
-    # -- lifecycle -----------------------------------------------------------------
-
     def after_fork_in_child(self) -> None:
-        """Give a forked child its own locks, an empty queue and no thread.
-
-        The parent's queued chunks are the parent's to send; the child would only
-        duplicate them.
-        """
-        self._pid = os.getpid()
+        """Give a forked child its own locks, an empty queue and no thread."""
         self._reset_runtime_state()
 
     def close(self, budget: float = EXIT_BUDGET) -> None:

@@ -9,8 +9,6 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable
 
-# str.translate tables are the fastest way to do several single-character
-# replacements in CPython: one C-level pass instead of one .replace() each.
 _NAME_TABLE = str.maketrans({"|": "_", ",": "_", "\n": "_", ":": "_"})
 _TAG_TABLE = str.maketrans({"|": "_", ",": "_", "\n": "_"})
 
@@ -23,8 +21,7 @@ def sanitize_name(name: str) -> str:
 def sanitize_tag(tag: str) -> str:
     """Make a tag (or set member) safe to frame: ``|``, ``,`` and newline become ``_``.
 
-    ``:`` is kept because it separates a tag's key from its value, and a set
-    member comes after the name's ``:`` so it cannot end anything.
+    ``:`` stays: it separates a tag's key from its value.
     """
     return tag.translate(_TAG_TABLE)
 
@@ -73,11 +70,7 @@ def format_line(
 ) -> str:
     """Assemble one extended StatsD message: ``name:value|type[|@rate][|#tags]``.
 
-    ``name`` is sanitized here; ``value`` and ``tags`` must already be
-    formatted and sanitized (the caller combines call tags with the
-    precomputed global tags, which are sanitized once at ``init()``).
-    ``|@rate`` is written only when ``sample_rate < 1`` because a rate of 1
-    is the agent's default and the goldens expect it omitted.
+    ``name`` is sanitized here; ``value`` and ``tags`` must already be formatted and sanitized.
     """
     line = f"{sanitize_name(name)}:{value}|{metric_type}"
     if sample_rate < 1:

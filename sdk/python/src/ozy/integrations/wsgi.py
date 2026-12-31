@@ -1,54 +1,18 @@
-"""WSGI middleware and the Flask integration: RED metrics and one span per request.
+"""WSGI middleware and the Flask integration: the request metrics and one span per request.
 
-Mental model
-------------
-The ASGI middleware (:mod:`ozy.integrations.asgi`) for the other half of the Python web
-world. A WSGI app is ``app(environ, start_response) -> iterable of bytes``, and the
-request is *not over* when the call returns: the server iterates the body and then must
-call its ``close()`` (PEP 3333). A streamed response, or a Flask teardown, runs during
-that iteration. So the middleware returns a wrapped body and records the request in its
-``close()``, not when ``app()`` returns; recording at return would time a streamed
-download as a few microseconds and finish the span before its children.
+The metrics are those of the ASGI middleware (:mod:`ozy.integrations.asgi`), tags included.
 
-The status is read from ``start_response``, which an app may call more than once (a
-second call with ``exc_info`` replaces the status of a response whose headers were not
-sent yet), so the last call that succeeded wins. Headers go out with the first non-empty
-body chunk, so that is when the client has been answered: if the app fails before it,
-the server sends a 500 and that is what is recorded, whatever status the app had set.
-After it, the status already sent stands and the span is marked failed.
+* **A request ends when the server closes the body**, not when ``app()`` returns: a streamed
+  response, or a Flask teardown, runs after that.
+* **The status** is the last one ``start_response`` accepted. If the app fails before the first
+  non-empty chunk, the server answers 500, and so 500 is recorded.
+* **The route and the error** come from the framework, through ``environ["ozy.route"]`` and
+  ``environ["ozy.error"]``. :class:`FlaskIntegration` sets both; without an adapter every request is
+  ``route:unmatched``.
 
-The route is the framework's business, not the middleware's, because routing happens
-inside the app. A framework adapter writes the matched pattern into
-``environ["ozy.route"]`` (:data:`ROUTE_KEY`) while it dispatches, and the middleware
-reads it after the app has run, which is the same trick the ASGI middleware plays with
-Starlette's ``scope["route"]``. The :class:`FlaskIntegration` below is such an adapter;
-one for Django or Bottle is the same few lines. With no adapter every request is
-``route:unmatched`` and the span resource falls back to the normalized raw path, so the
-counts are right and the per-route breakdown is not.
-
-A framework that turns an exception into a 500 page swallows it, so the middleware never
-sees why the request failed. An adapter can put the exception in ``environ["ozy.error"]``
-(:data:`ERROR_KEY`) and a 5xx span then carries its type and message.
-
-Emitted metrics (the same names and bounded tag set as the ASGI middleware)::
-
-    http.request.count     c  tags: route, method, status, status_class
-    http.request.duration  d  milliseconds, same tags
-
-Limits, all from WSGI itself:
-
-- No ``499``. WSGI has no disconnect event; a client that goes away shows up, if at all,
-  as an ``OSError`` from a write inside the server, after the app's part is done. The
-  request is recorded with the status that was being sent.
-- The body is wrapped, so the server's ``wsgi.file_wrapper`` fast path (``sendfile``)
-  is not taken for responses that use it. Correct, slower for big static files; exclude
-  those paths, or serve them from something that is not the app.
-- Context follows the request only within one thread, as WSGI servers run a request:
-  a span started in a thread the handler spawns needs ``tracer.wrap_executor``.
-
-Rejected alternative: finishing the span when ``app()`` returns and ignoring the body.
-It is simpler and is right for most JSON endpoints, but it silently mis-times every
-streamed or file response and drops whatever the framework does in ``close()``.
+Limits: there is no ``499``, because WSGI has no disconnect event. The wrapped body takes the
+server's ``sendfile`` path away: exclude the paths of big static files. A thread that a handler
+starts needs ``tracer.wrap_executor``.
 """
 
 from __future__ import annotations
@@ -79,27 +43,23 @@ ROUTE_KEY = "ozy.route"
 ERROR_KEY = "ozy.error"
 """``environ`` key a framework adapter sets to an exception it turned into a 5xx page."""
 
-# Set by the first (outermost) middleware to see a request, so a second one on the same request
-# passes it through: an app wrapped by hand *and* by the flask integration is counted once.
+# Set by the outermost middleware: an app wrapped by hand *and* by the integration counts once.
 _SEEN_KEY = "ozy.wsgi"
 
-# The propagation headers as WSGI spells them: ``x-ozy-trace-id`` -> ``HTTP_X_OZY_TRACE_ID``.
 _ENVIRON_HEADERS = {"HTTP_" + name.upper().replace("-", "_"): name for name in PROPAGATION_HEADERS}
 
 
 class MetricsMiddleware:
     """Record ``http.request.count`` and ``http.request.duration`` per WSGI request.
 
-    Never raises into the request: a failure while recording is logged at debug level
-    and dropped. The app's own exceptions pass through untouched.
+    Never raises into the request. The app's own exceptions pass through untouched.
 
     Args:
         app: The WSGI application to wrap.
         client: The statsd client to send to. Defaults to the process-wide
             ``ozy.statsd``, which is a no-op until ``ozy.init()`` enables it.
-        exclude_paths: Exact paths to leave unrecorded (health checks), matched against
-            ``environ["PATH_INFO"]``, so under a ``SCRIPT_NAME`` mount it is the path
-            inside the mount.
+        exclude_paths: Exact values of ``PATH_INFO`` to leave unrecorded, such as health checks.
+            Under a mount that is the path inside it.
         count_name: Metric name for the counter.
         duration_name: Metric name for the duration distribution.
     """
@@ -180,8 +140,7 @@ class MetricsMiddleware:
             raise
         return _Body(result, sent, finish)
 
-    # The same two hooks as the ASGI middleware: ``_begin`` before the app (a tracing
-    # subclass starts its span), ``_end`` once the body is closed. Must not raise.
+    # Hooks for the tracing subclass, which must not raise from them.
     def _active(self) -> bool:
         return self._client.enabled
 
@@ -214,11 +173,9 @@ class MetricsMiddleware:
 
 
 class _Body:
-    """The app's body, passed through chunk by chunk, that reports when it is done.
+    """The app's body, passed through, that reports when it is done.
 
-    A class with ``__next__`` rather than a generator: a generator wrapper would turn the
-    server dropping the body early into a ``GeneratorExit`` at some later garbage
-    collection, and recording would happen whenever that was.
+    Not a generator: one that the server drops early would report at some later garbage collection.
     """
 
     __slots__ = ("_finish", "_it", "_result", "_sent")
@@ -254,7 +211,7 @@ class _Body:
         return chunk
 
     def close(self) -> None:
-        """Close the app's body (PEP 3333 says the server must), then record the request."""
+        """Close the app's body, then record the request."""
         failure: BaseException | None = None
         try:
             close = getattr(self._result, "close", None)
@@ -269,7 +226,6 @@ class _Body:
 
 
 def _parse_status(status: Any) -> int | None:
-    """The code of a WSGI status line (``"404 Not Found"``), or ``None`` if it is not one."""
     if not isinstance(status, str):
         return None
     head = status[:3]
@@ -279,19 +235,16 @@ def _parse_status(status: Any) -> int | None:
 
 
 def _route_pattern(environ: Environ) -> str:
-    """The pattern a framework adapter stamped on the request, or ``unmatched``."""
     route = environ.get(ROUTE_KEY)
     return route if isinstance(route, str) and route else UNMATCHED
 
 
 def _method(environ: Environ) -> str:
-    """The request method if it is a standard verb, else ``OTHER``."""
     method = environ.get("REQUEST_METHOD")
     return method if method in METHODS else OTHER
 
 
 def _path(environ: Environ) -> str:
-    """The request path as the client sent it, mount prefix included, no query string."""
     script = environ.get("SCRIPT_NAME")
     path = environ.get("PATH_INFO")
     return (script if isinstance(script, str) else "") + (path if isinstance(path, str) else "")
@@ -300,14 +253,9 @@ def _path(environ: Environ) -> str:
 class TraceMiddleware(MetricsMiddleware):
     """:class:`MetricsMiddleware` that also records an ``http.request`` span per request.
 
-    The span is type ``web``, named ``http.request``, with resource
-    ``"<METHOD> <route pattern>"`` (from :data:`ROUTE_KEY`; with none, the normalized
-    path). Tags: ``http.method``, ``http.url`` (path only, no query string),
-    ``http.route``, ``http.status_code``, ``span.kind=server``. The span is active while
-    the app runs and while its body is iterated, so spans made by the handler, or by a
-    streamed body, are its children. Propagation headers continue an upstream trace;
-    malformed ones start a fresh one. A 5xx, or an exception, marks the span failed. Like
-    its base it never raises into the request.
+    Its resource is ``"<METHOD> <route pattern>"``, or the normalized path without a route, and
+    ``http.url`` is the path without its query string. The span is active while the app runs and
+    while its body is iterated.
 
     Args:
         app: The WSGI application to wrap.
@@ -398,26 +346,11 @@ class TraceMiddleware(MetricsMiddleware):
 class FlaskIntegration:
     """Trace every Flask app, with route patterns, with no code change.
 
-    Three wraps on ``flask.Flask``, all on the class, so apps created before or after
-    ``patch()`` are covered:
-
-    - ``wsgi_app`` runs inside a :class:`TraceMiddleware`. It is the method Flask's
-      ``__call__`` delegates to and the one ``app.wsgi_app = SomeMiddleware(app.wsgi_app)``
-      wraps, so other WSGI middleware added that way sits outside it.
-    - ``full_dispatch_request`` stamps ``request.url_rule.rule`` (``/items/<int:id>``,
-      blueprint prefix included) into :data:`ROUTE_KEY` before the handler runs. A 404
-      has no rule and stays ``unmatched``.
-    - ``handle_exception``, which Flask calls for an unhandled error just before turning
-      it into a 500 page, records the error in :data:`ERROR_KEY` for the span.
-
-    An app that wraps itself in :class:`MetricsMiddleware` or :class:`TraceMiddleware`
-    by hand is counted once: the outermost middleware claims the request.
+    It patches the ``Flask`` class, so apps made before ``patch()`` are covered too. Middleware
+    added with ``app.wsgi_app = Other(app.wsgi_app)`` is outside the span.
 
     Attributes:
-        exclude_paths: request paths left unrecorded, e.g. ``{"/healthz"}``; empty by
-            default. Read on every request, so it can be set at any time
-            (``INTEGRATION.exclude_paths = ...``); a load balancer's probes would otherwise
-            be most of ``http.request.count``.
+        exclude_paths: Request paths left unrecorded, e.g. ``{"/healthz"}``. Can be set at any time.
     """
 
     name = "flask"

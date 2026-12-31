@@ -20,6 +20,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomBytes } from "node:crypto";
 import type { ResolvedConfig } from "../config.js";
 import { type GlobalState, globalState } from "../state.js";
+import { isThenable } from "../thenable.js";
 import { TraceWriter, type TracerInfo, type WriterStats } from "./writer.js";
 import {
   HEADER_PARENT_ID,
@@ -396,18 +397,6 @@ function readHeader(source: HeaderSource, name: string): unknown {
     }
   }
   return undefined;
-}
-
-function isThenable(value: unknown): value is PromiseLike<unknown> {
-  try {
-    return (
-      value !== null &&
-      (typeof value === "object" || typeof value === "function") &&
-      typeof (value as { then?: unknown }).then === "function"
-    );
-  } catch {
-    return false;
-  }
 }
 
 /** The scope accessor returned by {@link Tracer.scope}. */
