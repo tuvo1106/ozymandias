@@ -1,7 +1,8 @@
 """Redis: one ``redis.command`` span per command or pipeline, sync and ``redis.asyncio``.
 
 * **Only the command's name is recorded.** Keys are user data often enough (``session:<token>``).
-  An error keeps its *type* only, because Redis messages quote the arguments.
+  An error keeps its *type* only, here and in the spans it passes through, because Redis messages
+  quote the arguments.
 * **Only inside a trace**: a root span would count as a request in the agent's statistics. That
   leaves out arq's polling of its queue.
 """

@@ -161,11 +161,12 @@ def test_a_failure_records_the_exception_type_only_and_reraises(traced: FakeTrac
         client = async_client()
         async with ozy.tracer.trace("request"):
             AsyncStub.responses.append(redis.ResponseError(f"ERR boom {KEY}"))
-            with pytest.raises(redis.ResponseError, match="boom"):
-                await client.get(KEY)
+            await client.get(KEY)
 
-    asyncio.run(run())
+    with pytest.raises(redis.ResponseError, match="boom"):
+        asyncio.run(run())
     (span,) = redis_spans(traced)
+    assert all(KEY.encode() not in body for body in traced.raw)
     assert span["error"] == 1
     assert span["meta"]["error.type"] == "redis.exceptions.ResponseError"
     assert "error.message" not in span["meta"]
@@ -258,3 +259,13 @@ def test_unavailable_library_is_a_noop(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(builtins, "__import__", fake)
     assert INTEGRATION.is_available() is False
     INTEGRATION.patch()
+
+
+def test_an_error_found_in_a_pipelines_results_is_not_quoted(traced: FakeTraceAgent) -> None:
+    with pytest.raises(redis.ResponseError), ozy.tracer.trace("request"):
+        raise redis.ResponseError(f"ERR unknown command, with args beginning with: {KEY}")
+    ozy.tracer.flush()
+    (request,) = traced.spans()
+    assert request["meta"]["error.type"] == "redis.exceptions.ResponseError"
+    assert "error.message" not in request["meta"]
+    assert all(KEY.encode() not in body for body in traced.raw)

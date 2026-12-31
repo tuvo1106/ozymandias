@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import contextlib
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from sqlalchemy import create_engine, event, text
+from sqlalchemy import DateTime, Enum, create_engine, event, text
 from sqlalchemy.engine import Engine
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, PendingRollbackError
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 import ozy
 from ozy.integrations import sqlalchemy as ozy_sa
@@ -82,23 +84,155 @@ def test_a_failing_statement_marks_the_span_and_still_leaks_no_parameter(
     failed = [s for s in db_spans(traced) if s["error"] == 1]
     assert len(failed) == 1
     assert failed[0]["meta"]["error.type"] == "sqlite3.IntegrityError"
-    assert "UNIQUE constraint failed" in failed[0]["meta"]["error.message"]
+    assert "error.message" not in failed[0]["meta"]
     assert "error.stack" not in failed[0]["meta"]
     assert all(SENTINEL.encode() not in body for body in traced.raw)
 
 
-def test_only_the_first_line_of_a_driver_error_is_kept() -> None:
-    ctx = SimpleNamespace()
-    tags: dict[str, Any] = {}
-    span: Any = SimpleNamespace(tags=tags, error=0, finished=False, set_tag=tags.__setitem__)
-    span.finish = lambda: setattr(span, "finished", True)
-    ctx._ozy_span = span
-    exc = Exception(f'duplicate key value violates unique constraint "x"\nDETAIL: Key ({SENTINEL})')
-    ozy_sa._on_error(SimpleNamespace(execution_context=ctx, original_exception=exc))
-    assert span.tags["error.message"] == 'duplicate key value violates unique constraint "x"'
-    assert SENTINEL not in str(span.tags)
-    assert span.error == 1
-    assert span.finished
+def rethrow_plain(exc: BaseException) -> None:
+    raise exc
+
+
+def rethrow_from(exc: BaseException) -> None:
+    raise RuntimeError(f"saving failed: {exc}") from exc
+
+
+def rethrow_from_none(exc: BaseException) -> None:
+    raise RuntimeError(f"saving failed: {exc}") from None
+
+
+def rethrow_in_a_group(exc: BaseException) -> None:
+    group = BaseExceptionGroup("tasks", [exc])
+    try:
+        raise group
+    finally:
+        group.__context__ = None  # reachable as a member only, as from an asyncio.TaskGroup
+
+
+@pytest.mark.parametrize(
+    "rethrow",
+    [rethrow_plain, rethrow_from, rethrow_from_none, rethrow_in_a_group],
+)
+def test_the_spans_a_failed_statement_passes_through_do_not_quote_its_parameters(
+    traced: FakeTraceAgent, engine: Engine, rethrow: Any
+) -> None:  # with no integration enabled
+
+    def save() -> None:
+        try:
+            with engine.begin() as conn:
+                for _ in range(2):
+                    conn.execute(text("INSERT INTO users (email) VALUES (:e)"), {"e": SENTINEL})
+        except IntegrityError as exc:
+            rethrow(exc)
+
+    with (
+        pytest.raises((IntegrityError, RuntimeError, BaseExceptionGroup)),
+        ozy.tracer.trace("request"),
+    ):
+        save()
+    ozy.tracer.flush()
+    assert all(SENTINEL.encode() not in body for body in traced.raw)
+    (request,) = [s for s in traced.spans() if s["name"] == "request"]
+    assert request["error"] == 1
+    assert request["meta"]["error.type"].rsplit(".", 1)[-1] in (
+        "IntegrityError",
+        "RuntimeError",
+        "BaseExceptionGroup",
+        "ExceptionGroup",
+    )
+    assert "error.message" not in request["meta"]
+    assert "in save" in request["meta"]["error.stack"]
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Account(Base):
+    __tablename__ = "accounts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(unique=True)
+
+
+def use_a_session_after_a_failed_flush(engine: Engine) -> None:
+    with Session(engine) as session:
+        session.add_all([Account(email=SENTINEL), Account(email=SENTINEL)])
+        with contextlib.suppress(IntegrityError):
+            session.commit()
+        session.execute(text("SELECT 1"))
+
+
+def read_a_bad_enum(engine: Engine) -> None:
+    with engine.connect() as conn:
+        conn.execute(text("SELECT :v AS c").columns(c=Enum("a", "b")), {"v": SENTINEL}).all()
+
+
+def read_a_bad_date(engine: Engine) -> None:
+    with engine.connect() as conn:
+        conn.execute(text("SELECT :v AS c").columns(c=DateTime()), {"v": SENTINEL}).all()
+
+
+@pytest.mark.parametrize(
+    ("fail", "error"),
+    [
+        (use_a_session_after_a_failed_flush, PendingRollbackError),
+        (read_a_bad_enum, LookupError),
+        (read_a_bad_date, ValueError),
+    ],
+)
+def test_errors_no_listener_sees_do_not_quote_values_either(
+    traced: FakeTraceAgent, engine: Engine, fail: Any, error: type[Exception]
+) -> None:
+    INTEGRATION.patch()
+    Base.metadata.create_all(engine)
+    with pytest.raises(error, match=SENTINEL), ozy.tracer.trace("request"):
+        fail(engine)
+    ozy.tracer.flush()
+    assert all(SENTINEL.encode() not in body for body in traced.raw)
+    (request,) = [s for s in traced.spans() if s["name"] == "request"]
+    assert fail.__name__ in request["meta"]["error.stack"]
+
+
+@pytest.mark.parametrize(
+    "module", ["psycopg.errors", "psycopg2.errors", "asyncpg.exceptions", "pymysql.err", "MySQLdb"]
+)
+def test_a_drivers_own_error_is_not_quoted(traced: FakeTraceAgent, module: str) -> None:
+    driver_error = type("UniqueViolation", (Exception,), {"__module__": module})
+
+    class Conflict(Exception):
+        pass
+
+    cause = driver_error(f"Key (email)=({SENTINEL}) already exists")
+    with pytest.raises(Conflict), ozy.tracer.trace("request"):
+        raise Conflict(str(cause)) from cause
+    ozy.tracer.flush()
+    (request,) = traced.spans()
+    assert "error.message" not in request["meta"]
+    assert all(SENTINEL.encode() not in body for body in traced.raw)
+
+
+def test_an_error_of_the_app_keeps_its_message_when_sqlalchemy_called_it(
+    traced: FakeTraceAgent, engine: Engine
+) -> None:
+    def on_begin(conn: Any) -> None:
+        raise ValueError("no such size")
+
+    event.listen(engine, "begin", on_begin)
+    with pytest.raises(ValueError, match="no such size"), ozy.tracer.trace("request"):
+        engine.connect().execute(text("SELECT 1"))
+    ozy.tracer.flush()
+    (request,) = [s for s in traced.spans() if s["name"] == "request"]
+    assert request["meta"]["error.message"] == "no such size"
+
+
+def test_an_error_that_is_not_the_databases_keeps_its_message(traced: FakeTraceAgent) -> None:
+    INTEGRATION.patch()
+    with pytest.raises(ValueError, match="no such size"), ozy.tracer.trace("request"):
+        raise ValueError("no such size")
+    ozy.tracer.flush()
+    (request,) = [s for s in traced.spans() if s["name"] == "request"]
+    assert request["meta"]["error.message"] == "no such size"
+    assert "ValueError: no such size" in request["meta"]["error.stack"]
 
 
 def test_a_long_statement_is_truncated_to_2000_characters(

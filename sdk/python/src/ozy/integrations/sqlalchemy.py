@@ -3,8 +3,8 @@
 Any dialect works (``sqlite.query``, ...), and so do async engines. The resource is the statement's
 text, cut to 2000 characters.
 
-* **Parameters are never read**: a bound value is user data. A driver's message can quote one too
-  (``Key (email)=(a@b.c) already exists``), so only an error's *first line* is kept, and no stack.
+* **Parameters are never recorded**: a bound value is user data. The messages of drivers and of
+  SQLAlchemy quote them, so an error keeps its *type* only, here and in the spans it passes through.
   Values an application pastes into the SQL itself cannot be protected.
 * **Only inside a trace**: a root span would count as a request in the agent's statistics.
 """
@@ -85,9 +85,6 @@ def _on_error(exception_context: Any) -> None:
         if original is not None:
             cls = type(original)
             span.set_tag("error.type", f"{cls.__module__}.{cls.__qualname__}")
-            # A driver's later lines can quote the row.
-            first = str(original).splitlines()[0] if str(original) else ""
-            span.set_tag("error.message", first)
         span.finish()
     except Exception:
         _log.debug("ozy: finishing a failed db span failed", exc_info=True)

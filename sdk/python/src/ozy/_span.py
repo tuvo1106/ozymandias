@@ -17,6 +17,27 @@ _log = logging.getLogger("ozy")
 
 ZERO_TRACE_ID = "0" * 32
 
+# Their errors quote the values they were given. Listed here, not by the integrations, because the
+# request span meets these errors whether or not one is enabled.
+_QUOTING_PACKAGES = frozenset(
+    {
+        "MySQLdb",
+        "aiomysql",
+        "asyncmy",
+        "asyncpg",
+        "mysql",
+        "oracledb",
+        "psycopg",
+        "psycopg2",
+        "pymssql",
+        "pymysql",
+        "pyodbc",
+        "redis",
+        "sqlalchemy",
+        "valkey",
+    }
+)
+
 
 class TraceBuffer:
     """Finished spans of one trace in this process, owned by its local root."""
@@ -144,15 +165,24 @@ class Span:
             _log.debug("ozy: set_metric failed", exc_info=True)
 
     def set_error(self, exc: BaseException | None = None) -> None:
-        """Mark the span as an error, recording the exception's type, message and stack."""
+        """Mark the span as an error, recording the exception's type, message and stack.
+
+        There is no message if the exception, or one that led to it, came from SQLAlchemy, Redis or
+        a known database driver: those quote the values they were given.
+        """
         try:
             if self._finished:
                 return
             self.error = 1
             if exc is not None:
                 self.meta["error.type"] = _qualified_name(type(exc))
-                self.meta["error.message"] = _safe_str(exc)
-                self.meta["error.stack"] = "".join(traceback.format_exception(exc))
+                chain = _chain(exc)
+                if any(_may_quote_values(e) for e in chain):
+                    # The others may quote it, so none of their messages is safe.
+                    self.meta["error.stack"] = _stack_without_messages(chain)
+                else:
+                    self.meta["error.message"] = _safe_str(exc)
+                    self.meta["error.stack"] = "".join(traceback.format_exception(exc))
         except Exception:
             _log.debug("ozy: set_error failed", exc_info=True)
 
@@ -260,6 +290,46 @@ def meta_value(value: Any) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
     return value if isinstance(value, str) else str(value)
+
+
+def _may_quote_values(exc: BaseException) -> bool:
+    if any(_package(c.__module__) in _QUOTING_PACKAGES for c in type(exc).__mro__):
+        return True
+    # A plain ValueError about a stored value. Only the innermost frame counts: these libraries also
+    # call the app's own functions.
+    tb = exc.__traceback__
+    while tb is not None and tb.tb_next is not None:
+        tb = tb.tb_next
+    return tb is not None and _package(tb.tb_frame.f_globals.get("__name__")) in _QUOTING_PACKAGES
+
+
+def _package(module: object) -> str:
+    return str(module).partition(".")[0]
+
+
+def _chain(exc: BaseException) -> list[BaseException]:
+    """``exc`` and everything that led to it, a suppressed context and a group's members too."""
+    found: dict[int, BaseException] = {}
+    todo: list[BaseException | None] = [exc]
+    while todo:
+        e = todo.pop()
+        if e is None or id(e) in found:
+            continue
+        found[id(e)] = e
+        todo += [e.__cause__, e.__context__]
+        if isinstance(e, BaseExceptionGroup):
+            todo += e.exceptions
+    return list(found.values())
+
+
+def _stack_without_messages(chain: list[BaseException]) -> str:
+    return "\n".join(
+        "Traceback (most recent call last):\n"
+        + "".join(traceback.format_tb(e.__traceback__))
+        + _qualified_name(type(e))
+        + "\n"
+        for e in reversed(chain)
+    )
 
 
 def _safe_str(exc: BaseException) -> str:
