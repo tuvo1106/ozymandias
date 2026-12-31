@@ -259,3 +259,13 @@ def test_unavailable_library_is_a_noop(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(builtins, "__import__", fake)
     assert INTEGRATION.is_available() is False
     INTEGRATION.patch()
+
+
+def test_an_error_found_in_a_pipelines_results_is_not_quoted(traced: FakeTraceAgent) -> None:
+    with pytest.raises(redis.ResponseError), ozy.tracer.trace("request"):
+        raise redis.ResponseError(f"ERR unknown command, with args beginning with: {KEY}")
+    ozy.tracer.flush()
+    (request,) = traced.spans()
+    assert request["meta"]["error.type"] == "redis.exceptions.ResponseError"
+    assert "error.message" not in request["meta"]
+    assert all(KEY.encode() not in body for body in traced.raw)

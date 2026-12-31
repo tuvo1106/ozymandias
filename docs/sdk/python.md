@@ -447,7 +447,9 @@ Runnable: `examples/flask-app`.
 (an email, a token) can reach a span. The error messages of drivers and of SQLAlchemy quote them
 (`Key (email)=(a@b.c) already exists`, `[parameters: ('a@b.c',)]`), so a failed statement records the
 exception's **type** only. Every span the exception then passes through, or an exception raised from
-it, records its type and stack without any message. The full text is still in the exception, so your
+it, records its type and stack without any message. The same goes for any other error that SQLAlchemy
+defines or raises, such as a stored value it cannot convert. Not covered: an error from your own
+column type, or a new exception that quotes the text and has no link to the first. The full text is still in the exception, so your
 logs have it unless you pass `hide_parameters=True` to `create_engine`. The one thing this cannot protect is a statement
 an application built by pasting values into the SQL string itself.
 

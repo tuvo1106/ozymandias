@@ -15,13 +15,15 @@ from collections.abc import Callable
 from typing import Any
 
 from .. import tracer as _tracer
-from .._span import withhold_message
+from .._span import withhold_messages_from
 from . import register_integration
 from ._patching import PatchSet, active_span
 
 _log = logging.getLogger("ozy")
 
 _MAX_COMMAND_CHARS = 32
+
+withhold_messages_from("redis")
 
 
 def _command_name(args: tuple[Any, ...]) -> str:
@@ -45,7 +47,6 @@ def _start(resource: str) -> Any:
 
 
 def _fail(span: Any, exc: BaseException) -> None:
-    withhold_message(exc)
     span.error = 1
     cls = type(exc)
     span.set_tag("error.type", f"{cls.__module__}.{cls.__qualname__}")

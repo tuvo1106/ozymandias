@@ -18,6 +18,7 @@ _log = logging.getLogger("ozy")
 
 ZERO_TRACE_ID = "0" * 32
 _WITHHELD = "_ozy_message_withheld"
+_quoting_packages: set[str] = set()
 
 
 class TraceBuffer:
@@ -148,8 +149,8 @@ class Span:
     def set_error(self, exc: BaseException | None = None) -> None:
         """Mark the span as an error, recording the exception's type, message and stack.
 
-        There is no message if the exception, or one that led to it, came from a database driver:
-        those quote the values of the statement.
+        There is no message if the exception, or one that led to it, came from a database library:
+        those quote the values they were given.
         """
         try:
             if self._finished:
@@ -158,7 +159,7 @@ class Span:
             if exc is not None:
                 self.meta["error.type"] = _qualified_name(type(exc))
                 chain = _chain(exc)
-                if any(getattr(e, _WITHHELD, False) for e in chain):
+                if any(_may_quote_values(e) for e in chain):
                     # The others may quote it, so none of their messages is safe.
                     self.meta["error.stack"] = _stack_without_messages(chain)
                 else:
@@ -278,6 +279,28 @@ def withhold_message(exc: BaseException | None) -> None:
     if exc is not None:
         with contextlib.suppress(Exception):  # a class with slots takes no attribute
             setattr(exc, _WITHHELD, True)
+
+
+def withhold_messages_from(package: str) -> None:
+    """Do the same for every exception that ``package`` defines or raises."""
+    _quoting_packages.add(package)
+
+
+def _may_quote_values(exc: BaseException) -> bool:
+    if getattr(exc, _WITHHELD, False):
+        return True
+    if any(_package(c.__module__) in _quoting_packages for c in type(exc).__mro__):
+        return True
+    # A plain ValueError about a stored value. Only the innermost frame counts: these libraries also
+    # call the app's own functions.
+    tb = exc.__traceback__
+    while tb is not None and tb.tb_next is not None:
+        tb = tb.tb_next
+    return tb is not None and _package(tb.tb_frame.f_globals.get("__name__")) in _quoting_packages
+
+
+def _package(module: object) -> str:
+    return str(module).partition(".")[0]
 
 
 def _chain(exc: BaseException) -> list[BaseException]:

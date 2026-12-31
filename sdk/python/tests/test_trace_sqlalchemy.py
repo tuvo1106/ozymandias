@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import contextlib
+import sqlite3
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from sqlalchemy import create_engine, event, text
+from sqlalchemy import DateTime, Enum, create_engine, event, text
 from sqlalchemy.engine import Engine
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, PendingRollbackError
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 import ozy
 from ozy.integrations import sqlalchemy as ozy_sa
@@ -107,8 +110,17 @@ def rethrow_in_a_group(exc: BaseException) -> None:
         group.__context__ = None  # reachable as a member only, as from an asyncio.TaskGroup
 
 
+def rethrow_the_drivers(exc: Any) -> None:
+    driver = exc.orig.with_traceback(None)
+    try:
+        raise driver
+    finally:
+        driver.__context__ = driver.__cause__ = None
+
+
 @pytest.mark.parametrize(
-    "rethrow", [rethrow_plain, rethrow_from, rethrow_from_none, rethrow_in_a_group]
+    "rethrow",
+    [rethrow_plain, rethrow_from, rethrow_from_none, rethrow_in_a_group, rethrow_the_drivers],
 )
 def test_the_spans_a_failed_statement_passes_through_do_not_quote_its_parameters(
     traced: FakeTraceAgent, engine: Engine, rethrow: Any
@@ -124,7 +136,7 @@ def test_the_spans_a_failed_statement_passes_through_do_not_quote_its_parameters
             rethrow(exc)
 
     with (
-        pytest.raises((IntegrityError, RuntimeError, BaseExceptionGroup)),
+        pytest.raises((IntegrityError, RuntimeError, BaseExceptionGroup, sqlite3.Error)),
         ozy.tracer.trace("request"),
     ):
         save()
@@ -140,6 +152,69 @@ def test_the_spans_a_failed_statement_passes_through_do_not_quote_its_parameters
     )
     assert "error.message" not in request["meta"]
     assert "in save" in request["meta"]["error.stack"]
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Account(Base):
+    __tablename__ = "accounts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(unique=True)
+
+
+def use_a_session_after_a_failed_flush(engine: Engine) -> None:
+    with Session(engine) as session:
+        session.add_all([Account(email=SENTINEL), Account(email=SENTINEL)])
+        with contextlib.suppress(IntegrityError):
+            session.commit()
+        session.execute(text("SELECT 1"))
+
+
+def read_a_bad_enum(engine: Engine) -> None:
+    with engine.connect() as conn:
+        conn.execute(text("SELECT :v AS c").columns(c=Enum("a", "b")), {"v": SENTINEL}).all()
+
+
+def read_a_bad_date(engine: Engine) -> None:
+    with engine.connect() as conn:
+        conn.execute(text("SELECT :v AS c").columns(c=DateTime()), {"v": SENTINEL}).all()
+
+
+@pytest.mark.parametrize(
+    ("fail", "error"),
+    [
+        (use_a_session_after_a_failed_flush, PendingRollbackError),
+        (read_a_bad_enum, LookupError),
+        (read_a_bad_date, ValueError),
+    ],
+)
+def test_errors_no_listener_sees_do_not_quote_values_either(
+    traced: FakeTraceAgent, engine: Engine, fail: Any, error: type[Exception]
+) -> None:
+    INTEGRATION.patch()
+    Base.metadata.create_all(engine)
+    with pytest.raises(error, match=SENTINEL), ozy.tracer.trace("request"):
+        fail(engine)
+    ozy.tracer.flush()
+    assert all(SENTINEL.encode() not in body for body in traced.raw)
+    (request,) = [s for s in traced.spans() if s["name"] == "request"]
+    assert fail.__name__ in request["meta"]["error.stack"]
+
+
+def test_an_error_of_the_app_keeps_its_message_when_sqlalchemy_called_it(
+    traced: FakeTraceAgent, engine: Engine
+) -> None:
+    def on_begin(conn: Any) -> None:
+        raise ValueError("no such size")
+
+    event.listen(engine, "begin", on_begin)
+    with pytest.raises(ValueError, match="no such size"), ozy.tracer.trace("request"):
+        engine.connect().execute(text("SELECT 1"))
+    ozy.tracer.flush()
+    (request,) = [s for s in traced.spans() if s["name"] == "request"]
+    assert request["meta"]["error.message"] == "no such size"
 
 
 def test_an_error_that_is_not_the_databases_keeps_its_message(traced: FakeTraceAgent) -> None:
