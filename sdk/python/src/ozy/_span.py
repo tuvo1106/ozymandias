@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
 import logging
 import math
 import traceback
@@ -17,8 +16,27 @@ if TYPE_CHECKING:
 _log = logging.getLogger("ozy")
 
 ZERO_TRACE_ID = "0" * 32
-_WITHHELD = "_ozy_message_withheld"
-_quoting_packages: set[str] = set()
+
+# Their errors quote the values they were given. Listed here, not by the integrations, because the
+# request span meets these errors whether or not one is enabled.
+_QUOTING_PACKAGES = frozenset(
+    {
+        "MySQLdb",
+        "aiomysql",
+        "asyncmy",
+        "asyncpg",
+        "mysql",
+        "oracledb",
+        "psycopg",
+        "psycopg2",
+        "pymssql",
+        "pymysql",
+        "pyodbc",
+        "redis",
+        "sqlalchemy",
+        "valkey",
+    }
+)
 
 
 class TraceBuffer:
@@ -149,8 +167,8 @@ class Span:
     def set_error(self, exc: BaseException | None = None) -> None:
         """Mark the span as an error, recording the exception's type, message and stack.
 
-        There is no message if the exception, or one that led to it, came from a database library:
-        those quote the values they were given.
+        There is no message if the exception, or one that led to it, came from SQLAlchemy, Redis or
+        a known database driver: those quote the values they were given.
         """
         try:
             if self._finished:
@@ -274,29 +292,15 @@ def meta_value(value: Any) -> str:
     return value if isinstance(value, str) else str(value)
 
 
-def withhold_message(exc: BaseException | None) -> None:
-    """Keep the message of ``exc`` out of every span that it, or an error it causes, passes."""
-    if exc is not None:
-        with contextlib.suppress(Exception):  # a class with slots takes no attribute
-            setattr(exc, _WITHHELD, True)
-
-
-def withhold_messages_from(package: str) -> None:
-    """Do the same for every exception that ``package`` defines or raises."""
-    _quoting_packages.add(package)
-
-
 def _may_quote_values(exc: BaseException) -> bool:
-    if getattr(exc, _WITHHELD, False):
-        return True
-    if any(_package(c.__module__) in _quoting_packages for c in type(exc).__mro__):
+    if any(_package(c.__module__) in _QUOTING_PACKAGES for c in type(exc).__mro__):
         return True
     # A plain ValueError about a stored value. Only the innermost frame counts: these libraries also
     # call the app's own functions.
     tb = exc.__traceback__
     while tb is not None and tb.tb_next is not None:
         tb = tb.tb_next
-    return tb is not None and _package(tb.tb_frame.f_globals.get("__name__")) in _quoting_packages
+    return tb is not None and _package(tb.tb_frame.f_globals.get("__name__")) in _QUOTING_PACKAGES
 
 
 def _package(module: object) -> str:

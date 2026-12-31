@@ -15,15 +15,12 @@ from collections.abc import Callable
 from typing import Any
 
 from .. import tracer as _tracer
-from .._span import withhold_messages_from
 from . import register_integration
 from ._patching import PatchSet, active_span
 
 _log = logging.getLogger("ozy")
 
 _MAX_COMMAND_CHARS = 32
-
-withhold_messages_from("redis")
 
 
 def _command_name(args: tuple[Any, ...]) -> str:

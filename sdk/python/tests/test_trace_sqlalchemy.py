@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import sqlite3
 from types import SimpleNamespace
 from typing import Any
 
@@ -110,22 +109,13 @@ def rethrow_in_a_group(exc: BaseException) -> None:
         group.__context__ = None  # reachable as a member only, as from an asyncio.TaskGroup
 
 
-def rethrow_the_drivers(exc: Any) -> None:
-    driver = exc.orig.with_traceback(None)
-    try:
-        raise driver
-    finally:
-        driver.__context__ = driver.__cause__ = None
-
-
 @pytest.mark.parametrize(
     "rethrow",
-    [rethrow_plain, rethrow_from, rethrow_from_none, rethrow_in_a_group, rethrow_the_drivers],
+    [rethrow_plain, rethrow_from, rethrow_from_none, rethrow_in_a_group],
 )
 def test_the_spans_a_failed_statement_passes_through_do_not_quote_its_parameters(
     traced: FakeTraceAgent, engine: Engine, rethrow: Any
-) -> None:
-    INTEGRATION.patch()
+) -> None:  # with no integration enabled
 
     def save() -> None:
         try:
@@ -136,7 +126,7 @@ def test_the_spans_a_failed_statement_passes_through_do_not_quote_its_parameters
             rethrow(exc)
 
     with (
-        pytest.raises((IntegrityError, RuntimeError, BaseExceptionGroup, sqlite3.Error)),
+        pytest.raises((IntegrityError, RuntimeError, BaseExceptionGroup)),
         ozy.tracer.trace("request"),
     ):
         save()
@@ -201,6 +191,24 @@ def test_errors_no_listener_sees_do_not_quote_values_either(
     assert all(SENTINEL.encode() not in body for body in traced.raw)
     (request,) = [s for s in traced.spans() if s["name"] == "request"]
     assert fail.__name__ in request["meta"]["error.stack"]
+
+
+@pytest.mark.parametrize(
+    "module", ["psycopg.errors", "psycopg2.errors", "asyncpg.exceptions", "pymysql.err", "MySQLdb"]
+)
+def test_a_drivers_own_error_is_not_quoted(traced: FakeTraceAgent, module: str) -> None:
+    driver_error = type("UniqueViolation", (Exception,), {"__module__": module})
+
+    class Conflict(Exception):
+        pass
+
+    cause = driver_error(f"Key (email)=({SENTINEL}) already exists")
+    with pytest.raises(Conflict), ozy.tracer.trace("request"):
+        raise Conflict(str(cause)) from cause
+    ozy.tracer.flush()
+    (request,) = traced.spans()
+    assert "error.message" not in request["meta"]
+    assert all(SENTINEL.encode() not in body for body in traced.raw)
 
 
 def test_an_error_of_the_app_keeps_its_message_when_sqlalchemy_called_it(

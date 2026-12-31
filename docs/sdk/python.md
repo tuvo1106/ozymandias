@@ -448,10 +448,14 @@ Runnable: `examples/flask-app`.
 (`Key (email)=(a@b.c) already exists`, `[parameters: ('a@b.c',)]`), so a failed statement records the
 exception's **type** only. Every span the exception then passes through, or an exception raised from
 it, records its type and stack without any message. The same goes for any other error that SQLAlchemy
-defines or raises, such as a stored value it cannot convert. Not covered: an error from your own
-column type, or a new exception that quotes the text and has no link to the first. The full text is still in the exception, so your
-logs have it unless you pass `hide_parameters=True` to `create_engine`. The one thing this cannot protect is a statement
-an application built by pasting values into the SQL string itself.
+defines or raises, such as a stored value it cannot convert. The rule needs no
+integration, and holds for the common drivers used on their own too (psycopg, asyncpg, PyMySQL,
+mysqlclient and others: `_QUOTING_PACKAGES` in `_span.py`).
+
+Not covered: values pasted into the SQL string itself, an error from your own column type, and a new
+exception that quotes the text but has no link to the first. The full text is still in the exception,
+so your logs have it. `create_engine(hide_parameters=True)` removes SQLAlchemy's `[parameters: ...]`
+from it, but not what the driver quotes.
 
 **Redis.** Only the command name is recorded: keys and values are user data often enough
 (`session:<token>`) that "keys are fine" is a leak waiting to happen. A failure records the exception

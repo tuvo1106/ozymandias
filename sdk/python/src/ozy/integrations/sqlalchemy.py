@@ -16,7 +16,6 @@ from collections.abc import Callable
 from typing import Any
 
 from .. import tracer as _tracer
-from .._span import withhold_message, withhold_messages_from
 from . import register_integration
 from ._patching import active_span
 
@@ -24,8 +23,6 @@ _log = logging.getLogger("ozy")
 
 MAX_STATEMENT_CHARS = 2000
 _SPAN_KEY = "_ozy_span"
-
-withhold_messages_from("sqlalchemy")
 
 _DIALECT_NAMES = {"postgresql": "postgres"}
 _LISTENERS = ("before_cursor_execute", "after_cursor_execute", "handle_error")
@@ -78,7 +75,6 @@ def _after(
 
 def _on_error(exception_context: Any) -> None:
     try:
-        withhold_message(getattr(exception_context, "original_exception", None))  # the driver's
         context = getattr(exception_context, "execution_context", None)
         span = getattr(context, _SPAN_KEY, None)
         if span is None:
