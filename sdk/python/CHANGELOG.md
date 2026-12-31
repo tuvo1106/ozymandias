@@ -9,6 +9,9 @@ package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A failed SQLAlchemy statement or Redis command no longer sends the values in it.** The message and stack
+  on the spans the error passed through, such as the request, quoted them. Those spans have the
+  type and a stack without messages.
 - An `httpx` redirect to a host that is not in `inject_hosts` does not carry the trace headers.
 - A span whose `resource`, `service` or `name` is a number is sent as text, and any other object as its type's name. On the first span of a trace it used to lose the whole trace.
 - An `httpx` request or an arq enqueue that is cancelled, by a timeout for example, has its span.

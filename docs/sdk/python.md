@@ -310,7 +310,8 @@ raises.
 **Lifecycle.** Ids are random (`os.urandom`; 128-bit trace, 64-bit span, lowercase hex, never zero).
 `start` is wall-clock microseconds; `duration` comes from the monotonic clock, so a clock step during
 a span cannot make it negative. An exception leaving a `with` block sets `error=1` and
-`error.type` / `error.message` / `error.stack`, then **propagates unchanged**: the same object, not a
+`error.type` / `error.message` / `error.stack` (no message for a database's error, see
+[Integrations](#integrations)), then **propagates unchanged**: the same object, not a
 wrapper. A `CancelledError` ends the span but is not an error. `finish()` is idempotent.
 
 **Context.** The active span lives in a `contextvars.ContextVar`, so it survives `await`, is copied
@@ -443,14 +444,16 @@ Keep health checks out of the numbers with `ozy.integrations.wsgi.INTEGRATION.ex
 Runnable: `examples/flask-app`.
 
 **SQLAlchemy.** The statement text is the resource; **parameters are never read**, so no bound value
-(an email, a token) can reach a span. A driver's error message can quote a value (PostgreSQL's
-`DETAIL: Key (email)=(a@b.c) already exists`), so a failed statement records the exception type and
-only the **first line** of its message, and no stack. The one thing this cannot protect is a statement
+(an email, a token) can reach a span. The error messages of drivers and of SQLAlchemy quote them
+(`Key (email)=(a@b.c) already exists`, `[parameters: ('a@b.c',)]`), so a failed statement records the
+exception's **type** only. Every span the exception then passes through, or an exception raised from
+it, records its type and stack without any message. The full text is still in the exception, so your
+logs have it unless you pass `hide_parameters=True` to `create_engine`. The one thing this cannot protect is a statement
 an application built by pasting values into the SQL string itself.
 
 **Redis.** Only the command name is recorded: keys and values are user data often enough
 (`session:<token>`) that "keys are fine" is a leak waiting to happen. A failure records the exception
-type only, since Redis errors quote arguments.
+type only, since Redis errors quote arguments, and so do the spans it passes through.
 
 **httpx.** Headers are injected for **no** host by default (the Node `fetch` integration does the same):
 a trace id and a sampling decision are a correlation handle and a lever a third party should not hold

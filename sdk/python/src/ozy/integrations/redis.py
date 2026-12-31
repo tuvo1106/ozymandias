@@ -1,7 +1,8 @@
 """Redis: one ``redis.command`` span per command or pipeline, sync and ``redis.asyncio``.
 
 * **Only the command's name is recorded.** Keys are user data often enough (``session:<token>``).
-  An error keeps its *type* only, because Redis messages quote the arguments.
+  An error keeps its *type* only, here and in the spans it passes through, because Redis messages
+  quote the arguments.
 * **Only inside a trace**: a root span would count as a request in the agent's statistics. That
   leaves out arq's polling of its queue.
 """
@@ -14,6 +15,7 @@ from collections.abc import Callable
 from typing import Any
 
 from .. import tracer as _tracer
+from .._span import withhold_message
 from . import register_integration
 from ._patching import PatchSet, active_span
 
@@ -43,6 +45,7 @@ def _start(resource: str) -> Any:
 
 
 def _fail(span: Any, exc: BaseException) -> None:
+    withhold_message(exc)
     span.error = 1
     cls = type(exc)
     span.set_tag("error.type", f"{cls.__module__}.{cls.__qualname__}")

@@ -82,23 +82,74 @@ def test_a_failing_statement_marks_the_span_and_still_leaks_no_parameter(
     failed = [s for s in db_spans(traced) if s["error"] == 1]
     assert len(failed) == 1
     assert failed[0]["meta"]["error.type"] == "sqlite3.IntegrityError"
-    assert "UNIQUE constraint failed" in failed[0]["meta"]["error.message"]
+    assert "error.message" not in failed[0]["meta"]
     assert "error.stack" not in failed[0]["meta"]
     assert all(SENTINEL.encode() not in body for body in traced.raw)
 
 
-def test_only_the_first_line_of_a_driver_error_is_kept() -> None:
-    ctx = SimpleNamespace()
-    tags: dict[str, Any] = {}
-    span: Any = SimpleNamespace(tags=tags, error=0, finished=False, set_tag=tags.__setitem__)
-    span.finish = lambda: setattr(span, "finished", True)
-    ctx._ozy_span = span
-    exc = Exception(f'duplicate key value violates unique constraint "x"\nDETAIL: Key ({SENTINEL})')
-    ozy_sa._on_error(SimpleNamespace(execution_context=ctx, original_exception=exc))
-    assert span.tags["error.message"] == 'duplicate key value violates unique constraint "x"'
-    assert SENTINEL not in str(span.tags)
-    assert span.error == 1
-    assert span.finished
+def rethrow_plain(exc: BaseException) -> None:
+    raise exc
+
+
+def rethrow_from(exc: BaseException) -> None:
+    raise RuntimeError(f"saving failed: {exc}") from exc
+
+
+def rethrow_from_none(exc: BaseException) -> None:
+    raise RuntimeError(f"saving failed: {exc}") from None
+
+
+def rethrow_in_a_group(exc: BaseException) -> None:
+    group = BaseExceptionGroup("tasks", [exc])
+    try:
+        raise group
+    finally:
+        group.__context__ = None  # reachable as a member only, as from an asyncio.TaskGroup
+
+
+@pytest.mark.parametrize(
+    "rethrow", [rethrow_plain, rethrow_from, rethrow_from_none, rethrow_in_a_group]
+)
+def test_the_spans_a_failed_statement_passes_through_do_not_quote_its_parameters(
+    traced: FakeTraceAgent, engine: Engine, rethrow: Any
+) -> None:
+    INTEGRATION.patch()
+
+    def save() -> None:
+        try:
+            with engine.begin() as conn:
+                for _ in range(2):
+                    conn.execute(text("INSERT INTO users (email) VALUES (:e)"), {"e": SENTINEL})
+        except IntegrityError as exc:
+            rethrow(exc)
+
+    with (
+        pytest.raises((IntegrityError, RuntimeError, BaseExceptionGroup)),
+        ozy.tracer.trace("request"),
+    ):
+        save()
+    ozy.tracer.flush()
+    assert all(SENTINEL.encode() not in body for body in traced.raw)
+    (request,) = [s for s in traced.spans() if s["name"] == "request"]
+    assert request["error"] == 1
+    assert request["meta"]["error.type"].rsplit(".", 1)[-1] in (
+        "IntegrityError",
+        "RuntimeError",
+        "BaseExceptionGroup",
+        "ExceptionGroup",
+    )
+    assert "error.message" not in request["meta"]
+    assert "in save" in request["meta"]["error.stack"]
+
+
+def test_an_error_that_is_not_the_databases_keeps_its_message(traced: FakeTraceAgent) -> None:
+    INTEGRATION.patch()
+    with pytest.raises(ValueError, match="no such size"), ozy.tracer.trace("request"):
+        raise ValueError("no such size")
+    ozy.tracer.flush()
+    (request,) = [s for s in traced.spans() if s["name"] == "request"]
+    assert request["meta"]["error.message"] == "no such size"
+    assert "ValueError: no such size" in request["meta"]["error.stack"]
 
 
 def test_a_long_statement_is_truncated_to_2000_characters(
