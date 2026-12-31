@@ -7,6 +7,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **The Python SDK is version 0.3.0**, so that an app with a vendored 0.2.0 wheel takes the new one: `uv` keeps a wheel whose version did not change.
+
 ### Fixed
 
 - **Python SDK: values from a failed SQL statement or Redis command could reach a trace** through the error on the request span. Traces already stored keep them until they expire.
