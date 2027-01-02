@@ -7,6 +7,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **A visual architecture guide** in `docs/architecture/`: a map of the system and 12 sequence diagrams of its major flows. Open `index.html` from a clone.
+
 ### Changed
 
 - **The Python SDK is version 0.3.0**, so that an app with a vendored 0.2.0 wheel takes the new one: `uv` keeps a wheel whose version did not change.

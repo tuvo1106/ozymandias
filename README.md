@@ -64,6 +64,7 @@ full size every night. `make smoke` and `fuzz-long` stay manual, once per milest
 ## Docs
 
 - [DESIGN.md](DESIGN.md) — how it works, as built
+- [docs/architecture/](docs/architecture/index.html) — a visual guide for newcomers, with sequence diagrams: open `index.html` in a browser from your clone, no server or network needed
 - [PLAN.md](PLAN.md) — architecture, decisions, milestone map
 - [AGENTS.md](AGENTS.md) — how to work in this repo
 - [CONTRIBUTING.md](CONTRIBUTING.md) — commits, PRs, ADRs
