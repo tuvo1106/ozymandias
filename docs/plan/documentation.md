@@ -12,6 +12,7 @@ reader can't learn the mechanism from the repo, the milestone is not done.
 | `CONTRIBUTING.md` | Template file: commit/PR/ADR process and "where things live" (extended for this repo's doc set) | process changes |
 | `PLAN.md`, `docs/plan/*` | The plan. Specs are edited to match reality in the same PR as a deviation, which is justified by an ADR | a spec turns out wrong |
 | `DESIGN.md` | **Living architecture doc** — how the system works *as built*: data flow, each component's mechanism, on-disk formats, config reference, design decisions with trade-off and rejected alternative. Created in M0, grows every milestone | any architectural change, same commit |
+| `docs/architecture/` | **Visual guide for newcomers**: a system map, sequence diagrams of the major flows, failures, decisions and a code map. One HTML page that opens from disk. A snapshot that names its commit; `DESIGN.md` wins where they differ | a flow it draws changes |
 | `docs/wire-protocol.md` | Normative payload spec | any payload change, same commit |
 | `docs/formats/*.md` | Byte-level on-disk format specs: `wal.md`, `chunk.md`, `block-index.md`, `log-chunk.md`, `tracestore-keys.md`, `queue-segment.md`. Precise enough to write an independent reader | format change (+ version bump) |
 | `docs/api.md` | HTTP API reference for `/api/v1/*`: params, response schema, errors, curl example per endpoint | endpoint change |

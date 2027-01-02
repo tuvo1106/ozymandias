@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Inside ozymandias</title>
+<style>
+/* Colours are the roles of web/src/index.css in the repo: same names, same values. */
+:root{color-scheme:light dark;--font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+--page:light-dark(#f5f6f8,#15171c);--panel:light-dark(#fff,#1d2026);--raised:light-dark(#eceef2,#272b33);--line:light-dark(#dcdfe5,#2f343d);--edge:light-dark(#b4bac5,#474d59);
+--ink:light-dark(#16181d,#e6e8ec);--dim:light-dark(#454b56,#b3b9c4);--mute:light-dark(#5d6471,#969eac);
+--accent:light-dark(#6340c8,#a78bfa);--on-accent:light-dark(#fff,#1b1430);--ok:light-dark(#0d6e4c,#3fb68b);--bad:light-dark(#b32a27,#f27c79);--on-bad:light-dark(#fff,#16181d);
+--series-1:light-dark(#2a78d6,#3987e5);--series-2:light-dark(#eb6834,#d95926);
+--nav:#1b1430;--nav-on:#3b2a6b;--nav-dim:#c3bcd6;--nav-ink:#fff;--head:light-dark(#1b1430,#3b2a6b);--bg:var(--page)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font);overflow-x:clip}
+.band{padding:clamp(32px,4.5vw,68px) max(16px,calc((100vw - 1240px)/2),4vw)}
+.sea{--bg:var(--panel);background:var(--bg);border-block:1px solid var(--line)}
+.hero{background:var(--nav);--ink:var(--nav-ink);--accent:#a78bfa;--on-accent:#1b1430;color:var(--nav-ink);border:0}
+h1,h2,h3,h4{line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,4.4vw,52px);font-weight:700}
+h2{font-size:clamp(28px,3.2vw,40px);font-weight:700;margin-bottom:14px}
+h3{font-size:23px;font-weight:700;margin:46px 0 10px}
+h4{font-size:16.5px;font-weight:700;margin:18px 0 6px}
+p{margin:0 0 14px;max-width:68ch}
+a{color:inherit;text-decoration-color:var(--accent);text-underline-offset:3px;text-decoration-thickness:2px}
+code,pre,.m{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:.9em}
+code{overflow-wrap:anywhere}
+pre{background:var(--raised);border-radius:4px;padding:14px 16px;margin:0 0 16px;line-height:1.5}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+nav{display:flex;gap:4px;padding:0 max(16px,calc((100vw - 1240px)/2),4vw);background:var(--nav);color:var(--nav-dim);border-top:1px solid var(--nav-on);z-index:5}
+nav a{padding:13px 9px;text-decoration:none;font-weight:600;font-size:14.5px;white-space:nowrap}
+nav a:hover{background:var(--nav-on);color:var(--nav-ink)}
+@media(min-width:900px){nav{position:sticky;top:0}}
+.hero{display:grid;gap:28px;grid-template-columns:minmax(0,1fr);align-items:start}
+@media(min-width:980px){.hero{grid-template-columns:minmax(0,5fr) minmax(0,8fr)}}
+.picks{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}
+.picks button{min-height:44px;padding:6px 16px;border:1px solid var(--edge);background:none;border-radius:4px;font-weight:600}
+.picks button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+#legend{margin:0;padding-left:22px}#legend li{margin-bottom:7px}
+svg{display:block;max-width:100%}svg text{font-family:var(--font);fill:var(--ink)}
+.two{display:grid;gap:10px 40px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+.two h3:first-child,.two h4:first-child{margin-top:0}
+dl{margin:0;display:grid;gap:14px 40px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+dt{font-weight:700}dd{margin:0}
+figure{margin:22px 0 34px}
+figcaption{font-weight:700;font-size:19px;line-height:1.25;margin-bottom:12px;max-width:60ch}
+.seq{display:grid;gap:22px 30px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:1080px){.seq{grid-template-columns:minmax(0,1.75fr) minmax(0,1fr)}}
+@media(min-width:1080px){.seq.wide{grid-template-columns:minmax(0,1fr)}.wide .list{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:28px}.wide .list h4{grid-column:1/-1}}
+.pic{overflow-x:auto}
+.seq .g{cursor:pointer}.seq.on .g{opacity:.28}.seq.on .g.hit{opacity:1}
+.list{display:grid;gap:2px;align-content:start}
+@media(min-width:620px) and (max-width:1079px){.list{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}.list h4{grid-column:1/-1}}
+.list h4{margin:12px 0 2px;color:var(--mute)}
+.list button{display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;text-align:left;background:none;border:0;padding:7px 8px 7px 4px;font-size:15px;line-height:1.42;align-items:start}
+.list button:hover{background:var(--raised)}.list button[aria-pressed=true]{background:var(--raised);box-shadow:inset 0 0 0 2px var(--accent);border-radius:4px}
+.list b{background:var(--dim);color:var(--bg);border-radius:13px;font-size:13px;height:22px;width:22px;line-height:23px;text-align:center}
+.list .k b{background:var(--accent);color:var(--on-accent)}.list .x b{background:var(--bad);color:var(--on-bad)}
+table{border-collapse:collapse;width:100%;font-size:15.5px;line-height:1.42}
+th,td{text-align:left;vertical-align:top;padding:10px 18px 10px 0;border-bottom:1px solid var(--line)}
+th{font-weight:700;border-bottom:2px solid var(--ink)}td:first-child{font-weight:600}
+td.hd{font-weight:700;color:var(--mute);padding-top:26px;font-size:18px}
+.num td:not(:first-child),.num th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+ol.steps{margin:0;padding-left:24px;max-width:72ch}ol.steps li{margin-bottom:8px;padding-left:4px}
+.bars{display:grid;gap:5px;margin:0 0 14px}
+.bars div.r{display:grid;grid-template-columns:130px minmax(0,1fr) 84px;gap:10px;align-items:center;font-size:14.5px}
+.bars .t{height:18px;display:flex;background:var(--raised)}.bars i{display:block;height:100%}
+.src{font-size:14.5px;color:var(--mute)}
+.big{font-size:clamp(34px,5vw,54px);font-weight:700;line-height:1}
+.facts{display:grid;gap:20px 34px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));margin:20px 0 8px}
+@media(max-width:600px){table{font-size:15px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td.hd{padding:14px 0 0}.stack td:not(.hd)::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;font-weight:400;color:var(--mute)}.stack td:empty{display:none}.bars div.r{grid-template-columns:96px minmax(0,1fr) 66px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero" id="top">
+<div>
+<h1>Inside ozymandias</h1>
+<p style="margin-top:16px;font-size:18px">ozymandias collects metrics, logs and traces from your applications, stores them in engines written mostly from scratch, and answers questions about them. Two Go programs do the work: an <b>agent</b> beside your apps, and a server called <b>ozyd</b>.</p>
+<p>Pick a route. The gaps between the panels are the network, where things can go missing.</p>
+<div class="picks" id="picks"></div>
+<ol id="legend"></ol>
+</div>
+<div class="scroll"><div id="map" style="min-width:600px"></div></div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#start">Start here</a><a href="#metrics">Metrics</a><a href="#queue">The queue</a><a href="#tsdb">Metric storage</a><a href="#query">Queries</a><a href="#logs">Logs</a><a href="#traces">Traces</a><a href="#monitors">Monitors</a><a href="#pull">Without an SDK</a><a href="#failure">Failure</a><a href="#access">Access</a><a href="#decisions">Decisions</a><a href="#bugs">Bugs</a><a href="#code">Code map</a>
+</nav>
+
+<section class="band" id="start">
+<h2>Six ideas explain most of the code</h2>
+<div class="two">
+<div><h4>Telemetry must never hurt the app</h4><p>An SDK call formats a line, sends it and returns. It does not wait, retry or throw. If anything must be lost, it is lost here, and counted wherever it can be.</p></div>
+<div><h4>An acknowledgement is a promise</h4><p>Every stage says yes only after the data is safe to that stage's standard. Most of the hard bugs were a promise made one step too early.</p></div>
+<div><h4>Repeat work, never skip it</h4><p>Positions are saved after the work, so a crash redoes the last batch. That is at-least-once delivery. It is safe because applying a record twice leaves the stores as applying it once did, with one known gap for logs.</p></div>
+<div><h4>Every buffer has a limit</h4><p>Each queue has a cap and a stated rule for when it is full: drop and count, drop the oldest, or refuse. Nothing grows until the process dies.</p></div>
+<div><h4>Count first, sample second</h4><p>Request, error and latency figures come from every span. Only afterwards does the agent choose which traces to keep as examples.</p></div>
+<div><h4>A tag is a series</h4><p>Each new combination of tag values creates a new time series. So tags carry a route pattern and never a user id, and limits exist at several layers to catch mistakes.</p></div>
+</div>
+<h3>Words you will meet</h3>
+<dl>
+<div><dt>Metric</dt><dd>A number over time with a name, such as <code>http.request.count</code>.</dd></div>
+<div><dt>Tag</dt><dd>A <code>key:value</code> label on a metric, such as <code>route:/pay</code>.</dd></div>
+<div><dt>Series</dt><dd>One metric name plus one exact set of tags. It is the unit the metric store keeps.</dd></div>
+<div><dt>Sketch</dt><dd>A compact summary of many values that can answer any percentile within 1%, and can be merged with others.</dd></div>
+<div><dt>Span and trace</dt><dd>A span is one timed operation. A trace is the tree of spans that one request caused, across services.</dd></div>
+<div><dt>Entry span</dt><dd>The first span a service records for a request. Service statistics count these.</dd></div>
+<div><dt>Write-ahead log (WAL)</dt><dd>A file that changes are appended to before they count as saved. After a crash it is read back to rebuild memory.</dd></div>
+<div><dt>fsync</dt><dd>The call that forces written bytes onto the disk. It took about 4 ms on the Mac used for the benchmarks, so much of the design is about sharing one.</dd></div>
+<div><dt>Stream</dt><dd>All logs with the same service, source, host, env and status.</dd></div>
+</dl>
+<h3>Two programs, and why not more</h3>
+<div class="two">
+<div><h4>agent</h4><p>One per host. It receives StatsD on UDP 8125, spans on 8126 and OpenTelemetry on 4318. It also tails logs and polls the host, containers and services. It reduces all this to a small, steady stream.</p></div>
+<div><h4>ozyd</h4><p>One process on port 9400 holding intake, the queue, five stores, the query engine, the monitors and the web UI. The parts talk through interfaces such as <code>MetricStore</code>, so a store can be replaced without touching the others.</p></div>
+</div>
+</section>
+
+<section class="band sea" id="metrics">
+<h2>A metric, from function call to server</h2>
+<p>The agent exists mostly for this path. However often your code calls <code>increment()</code>, one series leaves the host as one point every ten seconds. In a one-minute load test, 3 million messages left the agent as 10 payloads, and none were lost.</p>
+<figure><figcaption>The app is finished after step 2. Everything else is the agent's problem.</figcaption><div class="seq" data-s="metric"></div></figure>
+<h3>What happens inside a ten-second bucket</h3>
+<table class="stack"><thead><tr><th>Type</th><th>Within a bucket</th><th>When nothing arrives</th><th>Why</th></tr></thead><tbody>
+<tr><td>Counter</td><td>Sum, divided by the sample rate</td><td>Sends 0 until 5 minutes after the last data</td><td>"Nothing happened" is a fact. A gap would read as "we don't know".</td></tr>
+<tr><td>Gauge</td><td>Last value wins</td><td>Sends nothing</td><td>Filling a gap would invent a reading nobody took.</td></tr>
+<tr><td>Set</td><td>Count of distinct members</td><td>Sends nothing</td><td>Same reasoning as a gauge.</td></tr>
+<tr><td>Histogram</td><td>Average, min, max, median, p95 and count, from a sample of at most 10,000 values</td><td>Sends nothing</td><td>Kept for StatsD clients. These percentiles cannot be combined across hosts.</td></tr>
+<tr><td>Distribution</td><td>A DDSketch</td><td>Sends nothing</td><td>Sketches merge exactly, so a fleet-wide p95 is a real p95.</td></tr>
+</tbody></table>
+<div class="two" style="margin-top:26px">
+<div><h4>A sample that arrives late</h4><p>If its bucket has already been sent, the sample goes into the oldest bucket still open. The time is slightly wrong, but the count is right. Sending a second point for the old bucket would fail, because the store keeps one value per series per timestamp.</p></div>
+<div><h4>A restarted agent</h4><p>The old agent flushed its last, partial bucket on the way out. The new one therefore stamps nothing before the next bucket boundary, so the two never write the same timestamp. (<a data-adr="0029-a-restarted-agent-writes-no-bucket-its-predecessor-did">ADR-0029</a>)</p></div>
+</div>
+</section>
+
+<section class="band" id="queue">
+<h2>The queue makes "yes" mean "safe"</h2>
+<p>All four signals share this path through ozyd: series, sketches, logs and traces each have their own topic and consumer. The <code>202</code> answer means the data is on disk in the queue. It does not mean a query can see it yet; that comes a few milliseconds later unless there is a backlog.</p>
+<figure><figcaption>Apply, sync, then commit. Any other order can lose data in a crash.</figcaption><div class="seq" data-s="queue"></div></figure>
+<h3>Why a second delivery is harmless</h3>
+<table class="stack"><thead><tr><th>Store</th><th>Applying a record twice</th><th>Because</th></tr></thead><tbody>
+<tr><td>Metrics</td><td>No change</td><td>The same value at the same time is accepted as a no-op.</td></tr>
+<tr><td>Sketches</td><td>No change</td><td>The last write wins for each series and bucket.</td></tr>
+<tr><td>Traces</td><td>No change</td><td>A span overwrites itself by key. A service-map edge is counted only if the span was new.</td></tr>
+<tr><td>Logs</td><td>No change while the log is still in memory</td><td>The store compares time and a hash with the in-memory head. A batch already sealed into a block is stored twice. This gap is known and pinned by a test.</td></tr>
+<tr><td>Live tail</td><td>A line may show twice</td><td>The tail is told after the store and keeps no positions.</td></tr>
+</tbody></table>
+<h3>When a topic fills up</h3>
+<div class="bars" aria-label="Queue fullness thresholds">
+<div class="r"><span>Logs, traces</span><div class="t"><i style="width:80%;background:var(--edge)"></i><i style="width:20%;background:var(--bad)"></i></div><span>to 80%</span></div>
+<div class="r"><span>Series, sketches</span><div class="t"><i style="width:95%;background:var(--edge)"></i><i style="width:5%;background:var(--bad)"></i></div><span>to 95%</span></div>
+</div>
+<p>Grey is accepted, red is refused. Past its mark, a topic answers <code>429</code> and asks the sender to wait five seconds. Metrics hold out longest because they are cheap and monitors read them. Each topic is judged on its own 2 GiB cap. A full topic refuses new data and never deletes old data, because the old data was already promised. (<a data-adr="0057-shed-order-and-query-limit">ADR-0057</a>)</p>
+<h3>What each hop guarantees</h3>
+<table class="stack"><thead><tr><th>Hop</th><th>Guarantee</th><th>What can be lost</th></tr></thead><tbody>
+<tr><td>App to agent</td><td>At most once</td><td>UDP packets under load, and traces when the agent is busy or down.</td></tr>
+<tr><td>Agent memory</td><td>At least once after a flush</td><td>A crash loses the open ten-second buckets and any payload not yet on disk.</td></tr>
+<tr><td>Agent to ozyd</td><td>At least once</td><td>The oldest data, if an outage outlasts the disk buffer (512 MiB per endpoint).</td></tr>
+<tr><td>Log file to ozyd</td><td>At least once</td><td>Nothing while the file exists. The file is the buffer. One exception: a multi-line Rails request still being assembled.</td></tr>
+<tr><td>Queue to stores</td><td>At least once</td><td>Nothing. Store errors are retried until they succeed.</td></tr>
+</tbody></table>
+</section>
+
+<section class="band sea" id="tsdb">
+<h2>The metric store: a log, a head and blocks</h2>
+<p>This is the largest piece written from scratch, under <code>internal/tsdb</code>. Three parts share the job. The <b>write-ahead log</b> makes writes durable. The <b>head</b> holds recent samples in memory for fast reads and writes. <b>Blocks</b> are finished two-hour files that never change, so any number of readers can use them without locks.</p>
+<figure><figcaption>Where a sample lives as it ages</figcaption><div class="pic"><svg id="life" viewBox="0 0 1000 250" style="min-width:760px" role="img" aria-label="Recent samples are held in the head and the write-ahead log. Older ones move to two-hour blocks, which are merged three at a time and deleted after fifteen days."></svg></div></figure>
+<h3>Writing</h3>
+<figure><figcaption>Two writers share the disk: whoever arrives during one fsync rides on the next</figcaption><div class="seq" data-s="append"></div></figure>
+<p>This shows direct mode, where each request waits for the store. In the default queued mode the consumer is the only writer, and it asks for one sync per batch. The code path through the head is the same.</p>
+<div class="two">
+<div><h4>Why one big critical section</h4><p>Finding the series, logging the samples and applying them happen under one lock. Every time they were separated, acknowledged samples were lost: replay saw a different order, or cleanup removed a series a writer still held.</p></div>
+<div><h4>Why samples are append-only</h4><p>Each sample is encoded relative to the one before, at bit positions. There is no slot to go back and edit. An older timestamp, or a different value at the same one, is refused and counted in <code>ozy.tsdb.ooo_rejected</code>. (<a data-adr="0011-samples-are-append-only">ADR-0011</a>)</p></div>
+</div>
+<h3>Moving memory to disk</h3>
+<figure><figcaption>Cutting a block: at every instant the data is in the log, in the block, or in both</figcaption><div class="seq" data-s="cut"></div></figure>
+<h3>Starting after a crash</h3>
+<ol class="steps">
+<li><b>Finish old business.</b> Complete half-done deletions and remove <code>.tmp</code> blocks. The rename to the final name is the commit, so a <code>.tmp</code> was never real.</li>
+<li><b>Open the blocks.</b> A damaged one is renamed <code>.corrupt-&lt;time&gt;</code>, reported loudly and skipped. Nothing is deleted. A disk read error, by contrast, stops the start, because the block may be fine.</li>
+<li><b>Drop merged leftovers.</b> If a compaction crashed before removing its sources, the sources go now.</li>
+<li><b>Repair the log.</b> Cut off a half-written last record. Anything appended after it would be unreachable forever.</li>
+<li><b>Replay the log</b> into a fresh head, skipping what blocks already hold. One gigabyte took 3.8 s on a Mac laptop.</li>
+</ol>
+<h3>Why it compresses so well</h3>
+<p>Samples arrive on a steady beat and change slowly. So the store writes the <em>change in the gap</em> between timestamps, and the <em>bits that differ</em> between values. When neither surprises, each costs one bit. This runs the same encoding on twelve samples:</p>
+<div class="picks" id="gpick"></div>
+<div id="gor"></div>
+<p class="src">The layout is the one in <a data-src="docs/formats/chunk.md">docs/formats/chunk.md</a>, after Facebook's Gorilla paper. On realistic data, whole blocks measured 4.87 bytes per sample, index included, against 16 raw.</p>
+<h3>Finding series quickly</h3>
+<p>The index maps every <code>key:value</code> pair to a sorted list of series ids, called postings. The filter <code>{service:api, env:prod}</code> intersects two short lists and reads only the series in both. In a block, tag strings are stored once and the lists are stored as small differences, which keeps the index near 4% of the block.</p>
+<h3>Percentiles live in a second store</h3>
+<p>You cannot average percentiles. Suppose host A served 1,000 requests with a p95 of 20 ms and host B served 10 with a p95 of 2,000 ms. The average is 1,010 ms, yet at least 95% of all the requests finished about as fast as host A's. So distributions are stored as sketches in Pebble, an embedded key-value store, and merged when queried. The exact count, sum, min and max go to the metric store as ordinary series. Those series also supply the tag index, so there is only one. (<a data-adr="0015-sketch-storage-and-identity">ADR-0015</a>)</p>
+</section>
+
+<section class="band" id="query">
+<h2>A chart is one query pipeline</h2>
+<pre>sum:http.request.count{service:api} by {route}.as_rate()
+└─ combine  └─ metric   └─ select    └─ group  └─ convert</pre>
+<figure><figcaption>A dashboard loads as one batch, so its widgets share a time grid and the expensive reads</figcaption><div class="seq" data-s="query"></div></figure>
+<h3>Time first, then space</h3>
+<p>Two hosts report request counts every ten seconds. The chart asks for 30-second buckets.</p>
+<div class="two">
+<div><h4>1. Reduce each series over time</h4><table class="num"><thead><tr><th>Host</th><th>10 s counts</th><th>Bucket 1</th><th>Bucket 2</th></tr></thead><tbody><tr><td>web-1</td><td>3 5 4 | 6 0 3</td><td>12</td><td>9</td></tr><tr><td>web-2</td><td>10 12 8 | 9 – –</td><td>30</td><td>9</td></tr></tbody></table></div>
+<div><h4>2. Combine the series, then convert</h4><table class="num"><thead><tr><th>Step</th><th>Bucket 1</th><th>Bucket 2</th></tr></thead><tbody><tr><td><code>sum</code> across hosts</td><td>42</td><td>18</td></tr><tr><td><code>.as_rate()</code>, per second</td><td>1.4</td><td>0.6</td></tr></tbody></table></div>
+</div>
+<p style="margin-top:20px">The other order would weight hosts by how often they happened to report. Three more rules prevent charts that mislead:</p>
+<ol class="steps">
+<li><b>Empty is not zero.</b> A bucket with no data is null, and stays null unless the query says <code>.fill()</code>.</li>
+<li><b>One grid per request.</b> Arithmetic between two lines needs the same time axis. Two different rollup widths are an error rather than a silent guess. (<a data-adr="0016-one-grid-per-query">ADR-0016</a>)</li>
+<li><b>Nothing is cached between requests,</b> so nothing can be stale. Work is shared only inside one batch. (<a data-adr="0018-shared-selection-in-a-batch">ADR-0018</a>)</li>
+</ol>
+</section>
+
+<section class="band sea" id="logs">
+<h2>A log line is not read until it is stored</h2>
+<p>More precisely: the agent does not <em>remember</em> having read it. It saves its place in the file only after ozyd answers, so the log file itself is the buffer and no line needs a second queue.</p>
+<figure><figcaption>Step 7 is the whole guarantee. A crash before it repeats lines; nothing skips them.</figcaption><div class="seq" data-s="logship"></div></figure>
+<div class="two">
+<div><h4>Files are followed by identity</h4><p>A file is its device and inode number, not its name. After rotation the old file is still read to its end under its new name, and the new file starts at zero. A file that shrinks was truncated and restarts.</p></div>
+<div><h4>Polling, not file events</h4><p>File events do not cross the mounts an agent in a container reads through. A one-second poll works everywhere. Measured delay from file to live tail was 1.1 s.</p></div>
+<div><h4>Redaction runs last</h4><p>Parsing moves text between fields. Running redaction after everything else means no later stage can bring a secret back. It happens on the host, so secrets never leave it.</p></div>
+<div><h4>An unknown format is kept</h4><p>If no parser matches, the line is stored as plain text. Losing a line because its format was unexpected is the worst way to fail.</p></div>
+</div>
+<h3>Searching</h3>
+<figure><figcaption>The index picks streams, filters rule out blocks, and only the rest is read</figcaption><div class="seq" data-s="logread"></div></figure>
+<p>The store indexes five labels and nothing else, as Loki does. That makes writes and storage cheap and leaves search to scan. To avoid reading everything, each block carries a <b>Bloom filter</b>: a small set that can say "definitely not here" about a piece of text. It holds every three-letter window of the text, because search matches substrings and a filter of whole words would give wrong answers.</p>
+<div class="facts"><div><div class="big">10.8 s</div>to find one rare id in 1.21 GiB of logs without filters</div><div><div class="big" style="color:var(--accent)">78 ms</div>with them: 1 block read, 5,037 skipped</div><div><div class="big">6.4×</div>compression on the same logs</div></div>
+<p class="src">Synthetic request logs on one Mac laptop. Filters do not help a negation, a number comparison or a word found in every block; those still scan.</p>
+</section>
+
+<section class="band" id="traces">
+<h2>A trace survives a job queue</h2>
+<p>The example is a web service that saves a submission and hands it to a background worker through Redis. The two processes never talk directly, yet their spans join into one tree.</p>
+<figure><figcaption>The trace context travels inside the job's own arguments</figcaption><div class="seq" data-s="trace"></div></figure>
+<h4>The result, as the trace view shows it</h4>
+<div class="bars" id="water"></div>
+<p class="src">Blue bars are the two processes, orange bars are work inside them. Durations are made up for illustration. The gap before <code>arq.job</code> is time spent waiting in the queue.</p>
+<div class="two">
+<div><h4>Inside a process</h4><p>The current span is held in a <code>ContextVar</code> in Python or <code>AsyncLocalStorage</code> in Node. It follows <code>await</code> and new tasks. It does not follow a thread, which is why <code>wrap_executor</code> exists.</p></div>
+<div><h4>Between processes</h4><p>HTTP calls carry <code>x-ozy-*</code> headers and the W3C <code>traceparent</code>. A malformed header gives no context at all, so the receiver starts a new trace and does not continue a broken one.</p></div>
+</div>
+<h3>Counting before sampling</h3>
+<figure><figcaption>Every span is counted in step 3, before step 5 decides whether to keep the trace</figcaption><div class="seq" data-s="agenttrace"></div></figure>
+<p>If statistics came from stored traces, a 5% sample of 1,000 requests a second would read as 50. Scaling up does not fix it, because failed requests are kept on purpose and bias the sample. So SDKs send every trace to the agent, even those marked "drop".</p>
+<div class="two">
+<div><h4>Services agree without talking</h4><p>Whether to keep a trace is a pure function of its id: multiply by a constant and compare with the rate. Python, Node and Go compute the same answer, checked against one shared file of test vectors. Later services inherit the first one's decision.</p></div>
+<div><h4>The rate adjusts itself</h4><p>The agent aims for 50 traces a second per service. It returns a rate with each response: 1 for a quiet service, and <code>50 / observed</code> for a busy one.</p></div>
+</div>
+<h3>Keys chosen for the questions</h3>
+<p>Traces are stored in Pebble, which keeps keys sorted. So a good key turns a question into one short scan. Start time is stored inverted, which puts the newest first.</p>
+<table class="stack"><thead><tr><th>Key</th><th>Written for</th><th>Answers</th></tr></thead><tbody>
+<tr><td><code>s · trace · span</code></td><td>Every span</td><td>Show me this whole trace</td></tr>
+<tr><td><code>e · env · service · ~start</code></td><td>Entry spans</td><td>Latest requests to this service</td></tr>
+<tr><td><code>r · env · service · resource · ~start</code></td><td>Entry spans</td><td>Latest requests to this route</td></tr>
+<tr><td><code>x · env · service · ~start</code></td><td>Entry spans that failed</td><td>Only errors, without reading successes</td></tr>
+<tr><td><code>g · hour · env · parent · child</code></td><td>Calls between services</td><td>The service map, as running counters</td></tr>
+<tr><td><code>t · hour · trace</code></td><td>Each trace</td><td>What is old enough to delete</td></tr>
+</tbody></table>
+<p class="src" style="margin-top:12px">Simplified: the index keys also end in trace and span ids, and one more prefix lists known services. See <a data-src="docs/formats/tracestore-keys.md">the key layout</a>.</p>
+</section>
+
+<section class="band sea" id="monitors">
+<h2>A monitor looks slightly into the past</h2>
+<p>A monitor is a query, a threshold and a message: <code>avg(last_5m):avg:jobs.queue.depth{*} by {queue} &gt; 20</code>. Each group, here each queue, has its own state.</p>
+<figure><figcaption>State, history and the owed message are saved in one transaction, then delivered</figcaption><div class="seq" data-s="monitor"></div></figure>
+<div class="two">
+<div><h4>Why the window ends 30 seconds ago</h4><p>The newest bucket is usually still arriving. Read at "now", every count would seem to fall to zero. Each alert is 30 seconds later as a result. A late alert is an annoyance; a false one teaches people to ignore alerts. (<a data-adr="0047-monitors-evaluate-behind-now">ADR-0047</a>)</p></div>
+<div><h4>Why deliver from a table</h4><p>If the process dies after saving and before sending, the row is still there and is sent at the next start. If it dies after sending and before deleting, the message goes out twice. Twice beats never. (<a data-adr="0048-monitor-state-in-sqlite-with-an-outbox">ADR-0048</a>)</p></div>
+</div>
+<h3>Two thresholds stop the flapping</h3>
+<p id="hyst"></p>
+<figure><div class="pic"><svg id="mon" viewBox="0 0 1000 300" style="min-width:680px" role="img" aria-label="A value crossing its alert level several times but alerting once, because recovery needs a lower level"></svg></div></figure>
+<table class="stack"><thead><tr><th>From</th><th>To</th><th>When</th></tr></thead><tbody>
+<tr><td>OK or WARN</td><td>ALERT</td><td>Past <code>critical</code> for the required number of checks in a row</td></tr>
+<tr><td>OK</td><td>WARN</td><td>Past <code>warning</code></td></tr>
+<tr><td>ALERT</td><td>WARN or OK</td><td>Back past <code>critical_recovery</code>; to OK only if also past <code>warning_recovery</code></td></tr>
+<tr><td>WARN</td><td>OK</td><td>Back past <code>warning_recovery</code></td></tr>
+<tr><td>Any but NO_DATA</td><td>NO_DATA</td><td>The group had data and has been silent for <code>no_data_timeframe</code>, if the monitor asks for this</td></tr>
+<tr><td>NO_DATA</td><td>Any</td><td>Data returns; it is judged as if from OK</td></tr>
+<tr><td>Any</td><td>Forgotten</td><td>Silent for 24 hours, so old containers do not pile up</td></tr>
+</tbody></table>
+<p style="margin-top:18px">The whole machine is one pure function, <code>state.Step</code>. The editor's backtest runs the same function over the past day, so its markers show what the scheduler would have done. Nothing is recalculated in the browser.</p>
+</section>
+
+<section class="band" id="pull">
+<h2>Apps without an SDK</h2>
+<p>No SDK is required. The agent can go and fetch data itself, or accept a stock OpenTelemetry SDK. A container is set up by its own labels, so the agent's configuration never needs to name it.</p>
+<figure><figcaption>Three labels on a container turn into a running check</figcaption><div class="seq" data-s="disco"></div></figure>
+<div class="two">
+<div><h4>One goroutine per source</h4><p>A slow Docker daemon holds up only the Docker collector. This is true by construction and does not depend on careful timeouts.</p></div>
+<div><h4>Rates are computed here</h4><p>Most sources report running totals. The agent subtracts two readings and sends a per-second value. After a counter reset it skips one interval and does not invent a spike. Prometheus instead stores the total and works out rates at query time.</p></div>
+</div>
+<h3>OpenTelemetry</h3>
+<table class="stack"><thead><tr><th>Signal</th><th>What the agent does</th><th>If ozyd is down</th></tr></thead><tbody>
+<tr><td>Traces</td><td>Decodes the protobuf by hand, maps attributes to our span fields, and makes the sampling decision the sender cannot. Then the same path as native spans.</td><td>Held in the agent's memory, then on disk</td></tr>
+<tr><td>Logs</td><td>Maps them and passes them on, answering only when ozyd has them</td><td>Answers 503, so the sender keeps and retries them</td></tr>
+<tr><td>Metrics</td><td>Turns totals since process start into increases per interval, then feeds the aggregator</td><td>Same as any metric</td></tr>
+</tbody></table>
+</section>
+
+<section class="band sea" id="failure">
+<h2>What happens when things break</h2>
+<figure><figcaption>ozyd goes away for a while, and comes back</figcaption><div class="seq" data-s="outage"></div></figure>
+<p>The disk buffer needs <code>forwarder.buffer_path</code> to be set, as the compose stack does. Without it, the agent drops its oldest payloads once memory is full.</p>
+<table class="stack"><thead><tr><th>Failure</th><th>What happens</th><th>What you see</th></tr></thead><tbody>
+<tr><td>Agent is down</td><td>Apps notice nothing. Metrics and traces sent meanwhile are lost. Logs wait in their files.</td><td>A gap in charts</td></tr>
+<tr><td>ozyd is killed</td><td>Nothing acknowledged is lost. The queue delivers again from the last saved offset.</td><td>50 kills during ingest: 6,868 acknowledged logs, 0 missing, 0 stored twice</td></tr>
+<tr><td>A store is slow</td><td>Its topic grows, then intake answers 429 and the agent holds the data.</td><td><code>ozy.queue.lag_seconds</code> rises</td></tr>
+<tr><td>An fsync fails</td><td>That log stops accepting writes until restart. The kernel may have dropped the data, and a retry could falsely succeed.</td><td><code>/readyz</code> is 503 and names the store</td></tr>
+<tr><td>Disk is full</td><td>ozyd stays up and refuses writes. It accepts them again once there is space.</td><td>Errors at intake, none silent</td></tr>
+<tr><td>A metric block is damaged</td><td>It is renamed aside at startup and the rest is served.</td><td><code>ozy.tsdb.blocks_quarantined</code></td></tr>
+<tr><td>A trace or sketch database is damaged</td><td>Found at startup, the whole database is set aside and a new one begins. Nothing is deleted.</td><td>An error in the log, and older traces or percentiles missing</td></tr>
+<tr><td>A tag explodes</td><td>New series past 10,000 per metric are refused. Other metrics are unaffected.</td><td><code>ozy.tsdb.series_limit_rejected</code></td></tr>
+<tr><td>Monitoring itself stalls</td><td>If no check finishes for three intervals (two minutes at least), alerting is declared down.</td><td>A banner in the UI</td></tr>
+</tbody></table>
+<h3>Stopping cleanly has an order</h3>
+<div class="two">
+<div><h4>The agent stops first</h4><ol class="steps"><li>Stop inputs: collectors, StatsD, receivers, tailers.</li><li>Flush every bucket that has begun.</li><li>Give the forwarder 5 seconds to send, then spill the rest to disk.</li></ol></div>
+<div><h4>Then ozyd</h4><ol class="steps"><li><code>/readyz</code> turns 503 and the listener closes. Requests in flight get 10 seconds.</li><li>Consumers stop at a record boundary. The unfinished batch is not committed.</li><li>The queue closes, then the stores. A consumer must never find its store gone.</li></ol></div>
+</div>
+<h3>Backup without stopping</h3>
+<p><code>ozyd backup</code> asks the running server to snapshot itself. The queue is copied <b>first</b> and the stores after, so a store can only be newer than the queue's saved offsets. A restore then repeats some work and loses none. In the other order, an offset could claim data that the store's copy never had. A manifest with a hash of every file is written last, and restore checks all of it before writing anything. (<a data-adr="0060-online-backup-and-readiness">ADR-0060</a>)</p>
+</section>
+
+<section class="band" id="access">
+<h2>Who gets in, and how much they may send</h2>
+<p>Authentication is off by default, for local use. Turned on, it has two kinds of credential that do not open each other's doors. Turned on without a password, ozyd refuses to start.</p>
+<table class="stack"><thead><tr><th>Path</th><th>Needs</th><th>Detail</th></tr></thead><tbody>
+<tr><td><code>/v1/*</code></td><td>An API key</td><td>Random, shown once, stored only as a hash. Each key can limit requests, bytes, spans, daily log volume and active series.</td></tr>
+<tr><td><code>/api/*</code>, <code>/debug/*</code></td><td>The admin login</td><td>One password and a 12-hour session cookie. Wrong guesses pass through one slow gate.</td></tr>
+<tr><td>Health, login, UI files</td><td>Nothing</td><td>A new endpoint under <code>/api</code> is private until someone decides otherwise.</td></tr>
+</tbody></table>
+<h3>The order of checks on an incoming batch</h3>
+<ol class="steps">
+<li><b>Key and rate limits.</b> Over a limit is <code>429</code> with a time to wait.</li>
+<li><b>Is the topic nearly full?</b> Checked before the body is read, so refusing is cheap.</li>
+<li><b>Size and shape.</b> At most 4 MiB compressed and 16 MiB unpacked. Each item is validated alone, so one bad series does not sink its neighbours.</li>
+<li><b>Tag rules.</b> An operator can drop a tag that is exploding, before it is stored.</li>
+<li><b>Type check.</b> A name first seen as a counter cannot return as a gauge.</li>
+<li><b>Series limits for the key,</b> then the queue.</li>
+</ol>
+</section>
+
+<section class="band sea" id="decisions">
+<h2>The decisions, and what they cost</h2>
+<p>The repo records 72 decisions in <a data-src="docs/adr">docs/adr</a>. These shape the system most. Every one rejected something reasonable.</p>
+<table class="stack" id="dec"><thead><tr><th>Decision</th><th>Instead of</th><th>Why</th><th>The cost</th></tr></thead><tbody></tbody></table>
+</section>
+
+<section class="band" id="bugs">
+<h2>Seven bugs that explain the odd-looking code</h2>
+<p>If some code seems more careful than it needs to be, one of these is probably why.</p>
+<div class="two">
+<div><h4>61% of the database vanished on a clean restart</h4><p>Cutting a block deleted old log segments, assuming their samples were in blocks. But the head's oldest samples can sit several segments back. Tests wrote too little data to fill one segment, so they passed. Now a checkpoint carries forward everything the head still holds.</p></div>
+<div><h4>One lost record became unlimited loss</h4><p>After a crash, replay stopped correctly at a half-written record but left it in place. New writes were appended behind it, where no replay could reach them. The log is now repaired before it is opened for writing.</p></div>
+<div><h4>A query missed data that was there</h4><p>A read looked at blocks, then the head. A block cut in between moved samples from the second to the first, and both reads missed them. Reading the head first means they can only be seen twice, and the merge removes the copy.</p></div>
+<div><h4>A cleanup that lost new arrivals</h4><p>Samples accepted while a block was being written were left out of it and then truncated. The head now refuses that time range before the copy starts.</p></div>
+<div><h4>Retrying fsync hid the loss</h4><p>After a failed fsync, the kernel may discard the unsaved pages and report success next time. Three review rounds each found another order of events that slipped past the rule, until it moved under the lock that guards the log itself.</p></div>
+<div><h4>The queue first made storage slower</h4><p>The first queued version stored 18–23% <em>less</em> than writing directly, because every record still paid its own fsync. One sync per batch of 64 raised stored series from 18,800 to 81,500 points a second. (<a data-adr="0063-queued-mode-syncs-once-per-consumer-batch">ADR-0063</a>)</p></div>
+<div><h4>A monitor that added percentages</h4><p>A 5-minute sum over an error ratio added up thirty percentages, so 1% errors read as 30. The dry run showed 0 and looked fine, because the app was healthy. Shipped monitors are now evaluated on data that should fire.</p></div>
+</div>
+</section>
+
+<section class="band sea" id="code">
+<h2>Where to find it</h2>
+<table class="stack"><thead><tr><th>To understand</th><th>Read</th><th>Begin at</th></tr></thead><tbody>
+<tr><td>How ozyd is wired</td><td><a data-src="internal/server">internal/server</a></td><td><code>server.go</code>, then <code>open.go</code></td></tr>
+<tr><td>How the agent is wired</td><td><a data-src="internal/agent/agent.go">internal/agent</a></td><td><code>Agent.Run</code></td></tr>
+<tr><td>StatsD and aggregation</td><td><a data-src="internal/agent/aggregator">agent/statsd, agent/aggregator</a></td><td><code>Aggregator.Add</code></td></tr>
+<tr><td>Sending and the disk buffer</td><td><a data-src="internal/agent/forwarder">agent/forwarder, agent/spool</a></td><td><code>Forwarder.next</code></td></tr>
+<tr><td>Intake and the consumer loop</td><td><a data-src="internal/intake/consume.go">internal/intake</a></td><td><code>RunConsumer</code></td></tr>
+<tr><td>The queue</td><td><a data-src="internal/queue">internal/queue</a></td><td><code>doc.go</code>, <code>Topic.Produce</code></td></tr>
+<tr><td>Metric storage</td><td><a data-src="internal/tsdb">internal/tsdb</a></td><td><code>head.Append</code>, <code>db.CutBlock</code>, <code>db.Select</code></td></tr>
+<tr><td>Sketches</td><td><a data-src="internal/sketch">internal/sketch, internal/sketchstore</a></td><td><code>doc.go</code></td></tr>
+<tr><td>The metric query language</td><td><a data-src="internal/query/metricql">internal/query/metricql</a></td><td><code>eval/doc.go</code></td></tr>
+<tr><td>Log tailing and parsing</td><td><a data-src="internal/agent/tailer">agent/tailer, agent/logpipeline</a></td><td>both <code>doc.go</code> files</td></tr>
+<tr><td>Log storage and search</td><td><a data-src="internal/logstore">internal/logstore, query/logql</a></td><td><code>Store.Search</code></td></tr>
+<tr><td>Traces</td><td><a data-src="internal/agent/tracerecv">agent/tracerecv, sampler, internal/tracestore</a></td><td><code>Handler.Accept</code></td></tr>
+<tr><td>Monitors</td><td><a data-src="internal/monitor">internal/monitor</a></td><td><code>Scheduler.evaluate</code>, <code>state.Step</code></td></tr>
+<tr><td>What an SDK does</td><td><a data-src="sdk/python/src/ozy">sdk/python, sdk/node</a></td><td><code>_statsd.py</code>, <code>_tracer.py</code></td></tr>
+<tr><td>The UI</td><td><a data-src="web/src">web/src</a></td><td><code>app/routes.tsx</code></td></tr>
+<tr><td>Every payload and every file format</td><td><a data-src="docs/wire-protocol.md">docs/wire-protocol.md</a>, <a data-src="docs/formats">docs/formats</a></td><td>These two are normative</td></tr>
+</tbody></table>
+<h3>A first afternoon with the code</h3>
+<ol class="steps">
+<li>Run <code>make up</code>, then send one metric by hand: <code>printf 'my.metric:1|c|#env:dev\n' | nc -u -w1 localhost 8125</code></li>
+<li>Open <code>localhost:9400/metrics/explorer</code> and find it. Expect to wait about ten seconds.</li>
+<li>Read <code>RunConsumer</code> in <code>internal/intake/consume.go</code>. It is short, and the durability argument rests on it.</li>
+<li>Read <code>CutBlock</code> in <code>internal/tsdb/db/maintain.go</code> and work out what a crash after each line would leave behind.</li>
+<li>Run <code>make chaos</code> to watch the system survive kills, a full disk and a flood.</li>
+<li>Read the learning notes for the part you liked, in <a data-src="docs/notes">docs/notes</a>. They record what went wrong.</li>
+</ol>
+<p class="src" style="margin-top:24px">Describes v0.8.0, commit 585958b, checked against the code on 2 January 2027. Measured figures come from the repo's own notes and benchmarks, mostly on one Mac laptop.</p>
+</section>
+
+<script src="app.js"></script>
+</body>
+</html>
